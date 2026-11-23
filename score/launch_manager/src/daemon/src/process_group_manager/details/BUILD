@@ -553,6 +553,22 @@ lm_cc_test(
     ],
 )
 
+lm_cc_test(
+    name = "process_shutdown_CT",
+    srcs = ["process_shutdown_CT.cpp"],
+    linkopts = linker_wrap_symbols(MOCK_SYSCALLS_WRAPPED_SYMBOLS),
+    linkstatic = True,
+    deps = [
+        ":os_handler",
+        ":process_info_node",
+        ":process_launcher",
+        ":safe_process_map",
+        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
+        "//tests/utils/mocks:mock_syscalls",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "dependency_graph",
     hdrs = [
