@@ -157,7 +157,10 @@ bool ProcessGroupManager::initialize()
 void ProcessGroupManager::deinitialize()
 {
     // ucm_polling_thread_.stopPolling();
-    watchdog_->disable();
+    if (watchdog_)
+    {
+        watchdog_->disable();
+    }
 
     pending_activation_queue_.stop();
 
@@ -166,7 +169,10 @@ void ProcessGroupManager::deinitialize()
         event_queue_->stop();
     }
     os_handler_.reset();
-    alive_monitor_->stopMonitoring();
+    if (alive_monitor_)
+    {
+        alive_monitor_->stopMonitoring();
+    }
 
     // Join the worker threads before destroying the process groups: a worker may
     // still be (de)activating a Component owned by a graph, so tearing the
@@ -323,11 +329,8 @@ void ProcessGroupManager::allProcessGroupsOff()
                     continue;
                 }
                 // We need to complete any slots here to prevent them causing a hang
-                else if (
-                    std::holds_alternative<GetActiveRunTarget>(*event) ||
-                    std::holds_alternative<SetRequestedRunTarget>(*event))
+                else if (unblockRequests(*event, ExecErrc::kShuttingDown))
                 {
-                    graph_->unblockComponentEvent(*event, ExecErrc::kShuttingDown);
                 }
                 else
                 {
@@ -382,6 +385,15 @@ void ProcessGroupManager::allProcessGroupsOff()
         thread_pool_->stop();
         graph_->forceKillProcesses();
         thread_pool_.reset();
+    }
+
+    if (event_queue_)
+    {
+        event_queue_->stop();  // prevent more requests coming in
+        while (auto event = event_queue_->getNextEvent())
+        {
+            unblockRequests(*event, ExecErrc::kShuttingDown);
+        }
     }
 }
 
@@ -473,6 +485,11 @@ void ProcessGroupManager::handleGetActiveRunTarget(GetActiveRunTarget* event) co
 
 Result<IdentifierHash> ProcessGroupManager::getActiveRunTarget() const noexcept
 {
+    if (!event_queue_)
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+
     CompletionSlot<Result<IdentifierHash>> slot;
 
     const bool push_result = event_queue_->push(GetActiveRunTarget{&slot});
@@ -570,8 +587,26 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
     }
 }
 
+bool ProcessGroupManager::unblockRequests(const ComponentEvent& event, ExecErrc reason) noexcept
+{
+    if (std::holds_alternative<GetActiveRunTarget>(event) || std::holds_alternative<SetRequestedRunTarget>(event))
+    {
+        if (graph_)
+        {
+            graph_->unblockComponentEvent(event, reason);
+        }
+        return true;
+    }
+    return false;
+}
+
 Result<void> ProcessGroupManager::setRequestedRunTarget(IdentifierHash run_target, bool force) noexcept
 {
+    if (!event_queue_)
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+
     CompletionSlot<Result<void>> slot;
 
     const bool push_result = event_queue_->push(SetRequestedRunTarget{run_target, &slot, force});

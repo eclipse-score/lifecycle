@@ -348,5 +348,41 @@ TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShut
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 }
 
+TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDown)
+{
+    RecordProperty(
+        "Description",
+        "Verify getActiveRunTarget and setRequestedRunTarget return kShuttingDown after run() has exited.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, disable()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    std::promise<void> release_running;
+    auto release_future = release_running.get_future().share();
+    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
+        release_future.wait();
+        return osal::OsalReturnType::kSuccess;
+    });
+
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    std::thread run_thread([this]() {
+        process_group_manager_->run();
+    });
+
+    release_running.set_value();
+    process_group_manager_->cancel();
+    run_thread.join();
+
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
+    EXPECT_FALSE(set_result.has_value());
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+
+    auto active_result = process_group_manager_->getActiveRunTarget();
+    EXPECT_FALSE(active_result.has_value());
+    EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
+}
+
 }  // namespace
 }  // namespace score::mw::lifecycle::internal

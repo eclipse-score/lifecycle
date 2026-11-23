@@ -14,6 +14,11 @@
 #ifndef PROCESSGROUPMANAGER_HPP_INCLUDED
 #define PROCESSGROUPMANAGER_HPP_INCLUDED
 
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string_view>
+
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
 #include "score/mw/launch_manager/common/concurrency/mpsc_bounded_queue.hpp"
@@ -35,11 +40,8 @@
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
+#include "score/mw/lifecycle/execution_error.h"
 #include "score/result/result.h"
-#include <ctime>
-#include <memory>
-#include <optional>
-#include <string_view>
 
 namespace score::mw::lifecycle::internal
 {
@@ -178,6 +180,10 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Respond to a SetRequestedRunTarget event.
     void handleSetRequestedRunTarget(SetRequestedRunTarget* event) noexcept;
+
+    /// @brief Unblock a GetActiveRunTarget or SetRequestedRunTarget request with the given reason.
+    /// @return true if the event was a request and was unblocked, false otherwise.
+    bool unblockRequests(const ComponentEvent& event, ExecErrc reason) noexcept;
 
     /// @brief Discard all queued run target requests, logging each one that is dropped.
     /// @param reason Why the queue is being cleared, for the log.
