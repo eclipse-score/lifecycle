@@ -334,5 +334,28 @@ TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShut
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 }
 
+TEST(ProcessGroupManagerTest, InitializeFailsWhenRecoveryClientIsNull)
+{
+    RecordProperty(
+        "Description", "Verify that initialize() returns false and fails startup cleanly if recovery_client is null.");
+
+    auto alive_monitor = std::make_unique<NiceMock<MockAliveMonitor>>();
+    ON_CALL(*alive_monitor, init).WillByDefault(Return(true));
+    auto watchdog = std::make_unique<NiceMock<MockWatchdogIf>>();
+    auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
+    auto config = makeMinimalConfig();
+
+    ProcessGroupManager pgm(
+        config.takeGraph(),
+        std::move(alive_monitor),
+        nullptr,
+        std::move(watchdog),
+        config.takeWatchdog(),
+        std::move(process_interface));
+
+    EXPECT_FALSE(pgm.initialize());
+    pgm.deinitialize();
+}
+
 }  // namespace
 }  // namespace score::mw::lifecycle::internal
