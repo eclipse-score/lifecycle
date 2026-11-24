@@ -80,6 +80,7 @@
             ]
         },
         "Off": {
+            "transition_timeout_ms": 6000,
             "depends_on": []
         }
     },

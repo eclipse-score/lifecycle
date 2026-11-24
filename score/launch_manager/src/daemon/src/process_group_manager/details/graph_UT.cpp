@@ -15,12 +15,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <future>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -665,6 +667,23 @@ TEST_F(GraphImplicitOffTargetTest, offTransitionTimeoutFallsBackToDefault)
     EXPECT_EQ(graph_->getOffStateTransitionTimeout(), internal::kDefaultOffStateTransitionTimeout);
 }
 
+TEST_F(GraphImplicitOffTargetTest, offRunTargetUsesDefaultTransitionTimeout)
+{
+    RecordProperty(
+        "Description",
+        "Test that the Off Run Target created by the graph uses the built-in default transition timeout");
+
+    completeTransition(IdentifierHash{run_target_name(0)});
+
+    const auto before = std::chrono::steady_clock::now();
+    ASSERT_TRUE(graph_->startTransitionToOffState());
+    const auto after = std::chrono::steady_clock::now();
+    const std::chrono::milliseconds timeout = internal::kDefaultOffStateTransitionTimeout;
+
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+}
+
 /// @brief Fixture that configures the "Off" Run Target with a distinctive transition timeout.
 class GraphOffStateTimeoutTest : public GraphTest
 {
@@ -697,6 +716,253 @@ TEST_F(GraphOffStateTimeoutTest, returnsConfiguredOffTimeout)
         "Test that getOffStateTransitionTimeout returns the transition_timeout_ms configured for the Off Run Target");
 
     EXPECT_EQ(graph_->getOffStateTransitionTimeout(), std::chrono::milliseconds{kOffTimeoutMs});
+}
+
+/// @brief Fixture with Run Targets that have different transition timeouts.
+class GraphTransitionTimeoutTest : public GraphTest
+{
+  protected:
+    void SetUp() override
+    {
+        GraphTest::SetUp();
+        graph_->registerActiveRunTargetCallback([this](IdentifierHash target, RunTargetActivationSource source) {
+            activations_.emplace_back(target, source);
+        });
+    }
+
+    void SetConfig() override
+    {
+        auto procs = generateProcessComponents(2);
+        // test_process_1 is started only once test_process_0 is running.
+        procs[1].component_properties.depends_on = {procs[0].name};
+        auto rts = generateRunTargets(4);
+        // RunTarget0: short timeout, starts test_process_0 and then test_process_1.
+        rts[1].depends_on = {procs[1].name};
+        rts[1].transition_timeout_ms = kShortTimeoutMs;
+        // RunTarget1: long timeout.
+        rts[2].depends_on = {procs[0].name};
+        rts[2].transition_timeout_ms = kLongTimeoutMs;
+        // RunTarget2: no timeout configured.
+        rts[3].depends_on = {procs[0].name};
+        // RunTarget3: short timeout.
+        rts[4].depends_on = {procs[0].name};
+        rts[4].transition_timeout_ms = kShortTimeoutMs;
+        fallback_.transition_timeout_ms = kFallbackTimeoutMs;
+        auto config = ConfigBuilder{}
+                          .setComponents(std::move(procs))
+                          .setRunTargets(std::move(rts))
+                          .setInitialRunTarget("Startup")
+                          .setFallbackRunTarget(std::move(fallback_))
+                          .build();
+
+        graph_config_ = config.takeGraph();
+    }
+
+    /// @brief Wait until a transition to a Run Target with the short timeout has expired.
+    static void waitPastShortTimeout()
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds{2U * kShortTimeoutMs});
+    }
+
+    static constexpr std::uint32_t kShortTimeoutMs = 50;
+    static constexpr std::uint32_t kLongTimeoutMs = 10000;
+    static constexpr std::uint32_t kFallbackTimeoutMs = 4321;
+
+    std::vector<std::pair<IdentifierHash, RunTargetActivationSource>> activations_{};
+};
+
+TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
+{
+    RecordProperty(
+        "Description",
+        "Test that the transition timeout configured for the fallback Run Target is used for its transition");
+
+    completeTransition(IdentifierHash{run_target_name(2)});
+
+    // Stopping test_process_0 keeps the transition to the fallback Run Target in progress.
+    const auto before = std::chrono::steady_clock::now();
+    graph_->startTransition(IdentifierHash{Graph::recovery_state_name});
+    const auto after = std::chrono::steady_clock::now();
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+    const std::chrono::milliseconds timeout{kFallbackTimeoutMs};
+
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+}
+
+TEST_F(GraphTransitionTimeoutTest, zeroTimeoutDoesNotLimitActivation)
+{
+    RecordProperty("Description", "Test that an activation without a configured transition timeout never expires");
+
+    graph_->startTransition(IdentifierHash{run_target_name(2)});
+    const auto job = job_queue_->pop()->value();
+    waitPastShortTimeout();
+
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    executeJobSuccessfully(job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+}
+
+TEST_F(GraphTransitionTimeoutTest, deadlineBoundary)
+{
+    RecordProperty(
+        "Description", "Test that the transition timeout is reached exactly when the configured time has elapsed");
+
+    const auto before = std::chrono::steady_clock::now();
+    graph_->startTransition(IdentifierHash{run_target_name(1)});
+    const auto after = std::chrono::steady_clock::now();
+    const std::chrono::milliseconds timeout{kLongTimeoutMs};
+
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+}
+
+TEST_F(GraphTransitionTimeoutTest, finishedTransitionIsNotCancelled)
+{
+    RecordProperty("Description", "Test that a transition which has already finished is not cancelled later");
+
+    completeTransition(IdentifierHash{run_target_name(3)});
+    waitPastShortTimeout();
+
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+}
+
+TEST_F(GraphTransitionTimeoutTest, activationWithinTimeoutSucceeds)
+{
+    RecordProperty("Description", "Test that an activation finishing within its transition timeout succeeds");
+
+    completeTransition(IdentifierHash{run_target_name(1)});
+
+    ASSERT_EQ(activations_.size(), 1U);
+    EXPECT_EQ(activations_[0].first, IdentifierHash{run_target_name(1)});
+}
+
+TEST_F(GraphTransitionTimeoutTest, expiredActivationIsCancelledWhileJobInFlight)
+{
+    RecordProperty(
+        "Description",
+        "Test that an expired activation which is cancelled while a job is in flight fails once the job finishes, "
+        "as done by the ProcessGroupManager main loop");
+
+    graph_->startTransition(IdentifierHash{run_target_name(3)});
+    const auto job = job_queue_->pop()->value();
+    waitPastShortTimeout();
+
+    ASSERT_TRUE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+
+    executeJobSuccessfully(job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_TRUE(activations_.empty());
+}
+
+TEST_F(GraphTransitionTimeoutTest, lateCompletionFailsTransition)
+{
+    RecordProperty(
+        "Description",
+        "Test that an activation completing after its transition timeout fails, even before the main loop checked "
+        "the timeout");
+
+    graph_->startTransition(IdentifierHash{run_target_name(3)});
+    const auto job = job_queue_->pop()->value();
+    waitPastShortTimeout();
+
+    executeJobSuccessfully(job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_TRUE(activations_.empty());
+}
+
+TEST_F(GraphTransitionTimeoutTest, lateInitialActivationReportsFallbackAsRecoveryAction)
+{
+    RecordProperty(
+        "Description",
+        "Test that the fallback Run Target activated after an expired initial activation is reported as "
+        "kRecoveryAction");
+
+    graph_->startInitialTransition(IdentifierHash{run_target_name(3)});
+    const auto job = job_queue_->pop()->value();
+    waitPastShortTimeout();
+    executeJobSuccessfully(job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    ASSERT_EQ(graph_->getState(), GraphState::kUndefinedState);
+
+    // As started by the ProcessGroupManager when the graph is in kUndefinedState.
+    graph_->startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+    const auto deactivation = job_queue_->pop()->value();
+    ASSERT_EQ(deactivation.type, ComponentTaskType::kDeactivate);
+    executeJobSuccessfully(deactivation);
+    graph_->handleComponentEvent(DeactivationComplete{IdentifierHash{process_name(0)}});
+
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activations_.size(), 1U);
+    EXPECT_EQ(activations_[0].first, IdentifierHash{Graph::recovery_state_name});
+    EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kRecoveryAction);
+}
+
+TEST_F(GraphTransitionTimeoutTest, noSuccessorIsStartedAfterDeadline)
+{
+    RecordProperty(
+        "Description",
+        "Test that no further component is started once the transition timeout has expired, even before the main "
+        "loop checked the timeout");
+
+    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    const auto job = job_queue_->pop()->value();
+    ASSERT_EQ(job.component.get().getIdentifier(), IdentifierHash{process_name(0)});
+    waitPastShortTimeout();
+
+    executeJobSuccessfully(job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+
+    EXPECT_FALSE(job_queue_->pop(1ms).has_value());
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+}
+
+TEST_F(GraphTransitionTimeoutTest, offTransitionRespectsTimeout)
+{
+    RecordProperty(
+        "Description", "Test that a transition to Off is limited by its transition timeout like any other Run Target");
+
+    completeTransition(IdentifierHash{run_target_name(1)});
+    ASSERT_TRUE(graph_->startTransitionToOffState());
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+    waitPastShortTimeout();
+
+    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+}
+
+TEST_F(GraphTransitionTimeoutTest, cancellationIsNotChargedToNextActivation)
+{
+    RecordProperty(
+        "Description",
+        "Test that the time taken to cancel a transition does not count towards the timeout of the next one");
+
+    graph_->startTransition(IdentifierHash{run_target_name(1)});
+    const auto old_job = job_queue_->pop()->value();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+
+    // The cancelled activation takes longer to finish than the next Run Target's transition timeout.
+    waitPastShortTimeout();
+    executeJobSuccessfully(old_job);
+    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    ASSERT_EQ(graph_->getState(), GraphState::kUndefinedState);
+
+    graph_->startTransition(IdentifierHash{run_target_name(3)});
+
+    EXPECT_NE(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
 }
 
 class GraphHandleComponentEventTest : public GraphTest
