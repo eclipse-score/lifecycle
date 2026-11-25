@@ -102,8 +102,7 @@ class ProcessGroupManager final : public IRunTargetControl
     /// `processGroupHandler()` methods until SIGINT or SIGTERM is received, then transitions all the
     /// process groups to the "Off" state before returning. Each time a piece of work is serviced, wait on
     /// the semaphore so as not to consume cpu cycles unduly.
-    /// @return Returns true if the process group manager ran successfully, false otherwise.
-    bool run();
+    void run();
 
     /// @brief Cancels processGroupManager main routine as though SIGTERM had been sent
     void cancel();
@@ -130,8 +129,7 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Start the initial transition to the machine process group startup state.
     /// @details Starts the transition of the graph to the initial Run Target of the configuration by calling the
     /// graph's `startInitialTransition()` method.
-    /// @return Always true.
-    bool startInitialTransition();
+    void startInitialTransition();
 
     /// @brief Process a state transition request
     void processStateTransition();
@@ -164,8 +162,8 @@ class ProcessGroupManager final : public IRunTargetControl
     void allProcessGroupsOff();
 
     /// @brief Initializes the process groups.
-    /// @return Returns true if initialization was successful, false otherwise.
-    bool initializeProcessGroups();
+    /// @note In future, we may wish to make this return a result if process group construction can fail.
+    void initializeProcessGroups();
 
     /// @brief Creates process component objects, including the job queue and worker threads.
     void createProcessComponentsObjects(std::size_t total_processes);
