@@ -240,10 +240,8 @@ void ProcessGroupManager::run()
                 "ComponentEventQueue overflow - one or more events were lost");
         }
 
-        if (graph_)
-        {
-            processGroupHandler(*graph_);
-        }
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph), "Graph pointer must be valid during execution");
+        processGroupHandler(*graph_);
 
         watchdog_->serviceWatchdog();
     }
@@ -254,7 +252,7 @@ void ProcessGroupManager::run()
 
 void ProcessGroupManager::processComponentEvents()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
 
     while (auto event = event_queue_->getNextEvent())
     {
@@ -275,13 +273,13 @@ void ProcessGroupManager::processComponentEvents()
 
 void ProcessGroupManager::startInitialTransition()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
     graph_->startInitialTransition(IdentifierHash{configuration_.initial_run_target_});
 }
 
 void ProcessGroupManager::allProcessGroupsOff()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
 
     // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
