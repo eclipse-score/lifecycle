@@ -90,14 +90,11 @@ class ProcessGroupManager final : public IRunTargetControl
     /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
     /// the run() method will be exited in the event of those signals
     /// Creates the process map, worker threads and worker job queues.
-    /// Creates and initialises the shared memory for the nudge semaphore, always using FD #4,
-    /// and stores a pointer to it.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
 
     /// @brief De-initialises the process group manager
     /// deletes worker threads, worker jobs and the process map and then de-initialises the configuration manager
-    /// un-maps the memory for the nudge semaphore
     void deinitialize();
 
     /// @brief Self-initiates the state transition to Startup, then enters
