@@ -127,6 +127,17 @@ libslog2parse.so.1                       # System log parsing library
 libsocket.so.4                           # Socket library (needed by libcrypto)
 libz.so                                  # Zlib compression library
 
+#######################################################################
+## security only: security policy support
+#######################################################################
+[uid=0 gid=0 perms=0555] /proc/boot/secpolpush=secpolpush
+[uid=0 gid=0 perms=0555] /proc/boot/secpolmonitor=secpolmonitor
+[uid=0 gid=0 perms=0555] /proc/boot/secpol=secpol
+# only for debugging use-case using secpolgenerate:
+[uid=0 gid=0 perms=0755] /proc/boot/secpolgenerate=secpolgenerate
+[uid=0 gid=0 perms=0755] /lib/libsecpol-gen.so=libsecpol-gen.so
+[uid=0 gid=0 perms=0755] /lib/secpol-preload.so=secpol-preload.so
+
 # qcrypto plugin loaded by the random service at runtime
 [search=${QNX_TARGET}/x86_64/lib/dll] qcrypto-openssl-3.so
 

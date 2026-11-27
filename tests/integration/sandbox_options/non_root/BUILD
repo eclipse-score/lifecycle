@@ -43,7 +43,11 @@ integration_test(
         "//tests/utils/test_helper:verification_process",
     ],
     config = ":config.json",
-    env = {"NON_ROOT_ID": _NON_ROOT_ID},
+    data = ["//quality/security:capabilities.txt"],
+    env = {
+        "CAPABILITIES_FILE": "$(execpath //quality/security:capabilities.txt)",
+        "NON_ROOT_ID": _NON_ROOT_ID,
+    },
     # Sanitizers cannot reserve their shadow memory under the RLIMIT_AS configured for the processes.
     target_compatible_with = [
         "@platforms//os:linux",

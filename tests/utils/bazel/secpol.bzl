@@ -1,0 +1,81 @@
+# *******************************************************************************
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0
+#
+# SPDX-License-Identifier: Apache-2.0
+# *******************************************************************************
+"""Rule that compiles QNX security policy sources with the SDP's host `secpolcompile`."""
+
+_SDP_HOST_DIR = "host/linux/x86_64"
+_SDP_TARGET_DIR = "target/qnx"
+
+def _secpol_compile_impl(ctx):
+    sdp_files = ctx.files.sdp
+    compiler = None
+    for f in sdp_files:
+        if f.path.endswith("{}/usr/bin/secpolcompile".format(_SDP_HOST_DIR)):
+            compiler = f
+            break
+    if compiler == None:
+        fail("secpolcompile not found in {}".format(ctx.attr.sdp.label))
+
+    # SDP root = everything before "host/linux/x86_64/usr/bin/secpolcompile".
+    sdp_root = compiler.path[:-len("{}/usr/bin/secpolcompile".format(_SDP_HOST_DIR)) - 1]
+
+    out = ctx.actions.declare_file(ctx.attr.out if ctx.attr.out else ctx.label.name + ".bin")
+
+    args = ctx.actions.args()
+    if ctx.attr.event_file:
+        args.add("-e")
+    if ctx.attr.mutable:
+        args.add("-m")
+    if ctx.attr.policy_id:
+        args.add("-p", ctx.attr.policy_id)
+    args.add("-o", out)
+    args.add_all(ctx.files.srcs)
+
+    ctx.actions.run(
+        executable = compiler,
+        arguments = [args],
+        inputs = depset(ctx.files.srcs, transitive = [depset(sdp_files)]),
+        outputs = [out],
+        env = {
+            "QNX_HOST": "{}/{}".format(sdp_root, _SDP_HOST_DIR),
+            "QNX_TARGET": "{}/{}".format(sdp_root, _SDP_TARGET_DIR),
+        },
+        mnemonic = "SecpolCompile",
+        progress_message = "Compiling QNX security policy %{label}",
+        # Passes through --action_env (e.g. HOME) so the QNX license is found.
+        use_default_shell_env = True,
+    )
+    return [DefaultInfo(files = depset([out]))]
+
+secpol_compile = rule(
+    implementation = _secpol_compile_impl,
+    attrs = {
+        "srcs": attr.label_list(
+            allow_files = True,
+            mandatory = True,
+            doc = "Security policy source files (.pol).",
+        ),
+        "sdp": attr.label(
+            default = Label("@score_qcc_x86_64_toolchain_pkg//:all_files"),
+            doc = "QNX SDP package providing the host secpolcompile binary.",
+        ),
+        "out": attr.string(doc = "Output file name. Defaults to <name>.bin."),
+        "policy_id": attr.string(doc = "Policy id passed via -p."),
+        "mutable": attr.bool(doc = "Pass -m: allow later policy versions to be pushed to procnto."),
+        "event_file": attr.bool(doc = "Pass -e: emit a secpolgenerate event file instead of a binary policy."),
+    },
+    doc = """Compiles security policy sources into a binary policy (e.g. secpol.bin).
+
+secpolcompile performs a QNX license check, so the host needs a valid license in
+~/.qnx/license. Build with `--action_env=HOME` (and without sandboxing if the
+license directory is not readable) for this action to succeed.""",
+)
