@@ -90,6 +90,18 @@
     # SSH daemon - ITF test harness communicates via SSH
     echo "---> Starting SSH daemon"
     /proc/boot/sshd -f /var/ssh/sshd_config
+
+    if [ -f /proc/boot/secpolgenerate_marker ]; then
+        #marker means we run secpolgenerate
+        echo "---> Starting secpolgenerate"
+        on -d secpolgenerate -u -t 32
+        waitfor /dev/secpolgenerate 5
+        ln -P /lib/libsecpol-gen.so /proc/boot/libsecpol.so.1
+    fi
+    if [ -f /proc/boot/secpol.bin ]; then
+        echo "---> Applying security policy"
+        secpolpush
+    fi
 }
 
 [uid=0 gid=0 perms=0444] /etc/qcrypto.conf {
@@ -127,6 +139,17 @@ libslog2parse.so.1                       # System log parsing library
 libsocket.so.4                           # Socket library (needed by libcrypto)
 libz.so                                  # Zlib compression library
 
+#######################################################################
+## security only: security policy support
+#######################################################################
+[uid=0 gid=0 perms=0555] /proc/boot/secpolpush=secpolpush
+[uid=0 gid=0 perms=0555] /proc/boot/secpolmonitor=secpolmonitor
+[uid=0 gid=0 perms=0555] /proc/boot/secpol=secpol
+# only for debugging use-case using secpolgenerate:
+[uid=0 gid=0 perms=0755] /proc/boot/secpolgenerate=secpolgenerate
+[uid=0 gid=0 perms=0755] /lib/libsecpol-gen.so=libsecpol-gen.so
+[uid=0 gid=0 perms=0755] /lib/secpol-preload.so=secpol-preload.so
+
 # qcrypto plugin loaded by the random service at runtime
 [search=${QNX_TARGET}/x86_64/lib/dll] qcrypto-openssl-3.so
 
@@ -147,6 +170,7 @@ toybox                                   # Minimal Unix utilities collection (re
 [type=link] rm=toybox                    # Remove files and directories
 [type=link] echo=toybox                  # Display text
 [type=link] grep=toybox                  # Search text patterns in files
+[type=link] id=toybox                    # Print user and group IDs (used by the non-root tests)
 [type=link] mkdir=toybox                 # Create directories
 [type=link] chgrp=toybox                 # Change group ownership
 [type=link] chown=toybox                 # Change file ownership
@@ -167,6 +191,7 @@ fsevmgr                                  # File system event manager
 if_up                                    # Bring network interface up
 ifconfig                                 # Configure network interfaces
 ksh                                      # Korn shell - provides command-line interface and scripting
+ln                                       # Create links (ln -P: pathname-space link, used to swap in libsecpol-gen.so)
 mkqnx6fs                                 # Create QNX6 file systems
 mount                                    # File system mount utility - mounts/unmounts file systems
 on                                       # Command execution utility - runs commands with specific options

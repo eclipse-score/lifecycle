@@ -1,0 +1,31 @@
+# Launch manager policy. Contains only the rules for score_lifecycle_t.
+# System-level rules needed by the test environment live in
+# tests/utils/environments/secpol.txt and are compiled separately.
+
+type score_lifecycle_t;
+
+# === Rules for type score_lifecycle_t ============
+# mw::com message passing endpoints are named LoLa_2_<pid>_<QM|ASIL_B>, where <pid> is the
+# PID of the process creating the endpoint, so it changes on every run.
+allow_attach score_lifecycle_t /mw_com/message_passing/LoLa_*;
+allow score_lifecycle_t self:ability {
+    nonroot
+    spawn
+    prot_exec
+    priority:0-253
+    map_fixed
+};
+allow score_lifecycle_t self:ability {
+    nonroot
+    setuid:0,666
+    setgid:0,123,321,456,666
+    fork
+    priority:0-253
+    pgrp
+    signal:15
+    rlimit:0,2-6
+    xprocess_mem_read:1000
+    pathspace
+    public_channel
+    channel_connect:score_lifecycle_t
+};

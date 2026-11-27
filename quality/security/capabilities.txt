@@ -1,0 +1,10 @@
+# The only capabilities the launch manager needs to apply the sandbox options (see
+# ProcessLauncher::setSchedulingAndSecurity) and to signal the components it started:
+#   CAP_SETUID / CAP_SETGID - setuid(), setgid(), setgroups() to the configured identity
+#   CAP_KILL                - kill() components running under a different uid
+#   CAP_SYS_NICE            - sched_setscheduler() with SCHED_FIFO / SCHED_RR
+# RLIMIT_* values in the config only lower hard limits, so CAP_SYS_RESOURCE is deliberately absent.
+CAP_SETUID
+CAP_SETGID
+CAP_KILL
+CAP_SYS_NICE

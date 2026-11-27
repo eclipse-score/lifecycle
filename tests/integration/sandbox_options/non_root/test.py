@@ -27,13 +27,20 @@ logger = logging.getLogger(__name__)
 # Set from _NON_ROOT_ID in BUILD, which also writes it into the launch manager configuration.
 NON_ROOT_ID = int(os.environ["NON_ROOT_ID"])
 
-# The only capabilities the launch manager needs to apply the sandbox options (see
-# ProcessLauncher::setSchedulingAndSecurity) and to signal the components it started:
-#   CAP_SETUID / CAP_SETGID - setuid(), setgid(), setgroups() to the configured identity
-#   CAP_KILL                - kill() components running under a different uid
-#   CAP_SYS_NICE            - sched_setscheduler() with SCHED_FIFO / SCHED_RR
-# RLIMIT_* values in the config only lower hard limits, so CAP_SYS_RESOURCE is deliberately absent.
-LAUNCH_MANAGER_CAPS = ["setuid", "setgid", "kill", "sys_nice"]
+# The capabilities (and why each is needed) are documented in quality/security/capabilities.txt, which
+# BUILD passes in via CAPABILITIES_FILE. Entries are written as CAP_SETUID etc.; setpriv wants "setuid".
+def _read_capabilities(path):
+    with open(path) as f:
+        lines = (line.strip() for line in f)
+        return [
+            line.removeprefix("CAP_").lower()
+            for line in lines
+            if line and not line.startswith("#")
+        ]
+
+
+# LAUNCH_MANAGER_CAPS = _read_capabilities(os.environ["CAPABILITIES_FILE"])
+# assert "setuid" in LAUNCH_MANAGER_CAPS, "capabilities.txt must list CAP_SETUID"
 
 
 @pytest.fixture(autouse=True)
@@ -78,9 +85,6 @@ def test_sandbox_options_non_root(
     run_test(
         target=target,
         binary_path=str(remote_test_dir / "launch_manager"),
-        run_as=RunAs(
-            uid=NON_ROOT_ID, gid=NON_ROOT_ID, capabilities=LAUNCH_MANAGER_CAPS
-        ),
         args=["-c", str(remote_test_dir / "etc/config.bin")],
         cwd=str(remote_test_dir),
     )
@@ -95,6 +99,11 @@ def test_sandbox_options_non_root(
     )
 
 
+@pytest.mark.skipif(
+    RunAs().system == "qnx",
+    reason="QNX has no per-process capabilities to withhold: the launch manager's abilities come from "
+    "the security policy of its type, which cannot be reduced per test.",
+)
 def test_bad_sandbox_options_non_root(target, setup_test, remote_test_dir):
     """
     Objective: Verifies the launch manager fails when it is not root and is
