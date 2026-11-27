@@ -40,19 +40,29 @@ def _secpol_compile_impl(ctx):
     args.add("-o", out)
     args.add_all(ctx.files.srcs)
 
+    # Same license setup as rules_imagefs: the sandbox mounts ~/.qnx read-only, so
+    # the license lockfile cannot be created there. Use a writable config dir
+    # (/var/tmp is made writable via --sandbox_writable_path) and the shared
+    # license file instead.
+    env = {
+        "QNX_HOST": "{}/{}".format(sdp_root, _SDP_HOST_DIR),
+        "QNX_TARGET": "{}/{}".format(sdp_root, _SDP_TARGET_DIR),
+        "QNX_CONFIGURATION_EXCLUSIVE": "/var/tmp/.qnx",
+        "QNX_SHARED_LICENSE_FILE": "/opt/score_qnx/license/licenses",
+    }
+    for var in ("QNXLM_LICENSE_FILE", "LM_LICENSE_FILE"):
+        val = ctx.configuration.default_shell_env.get(var, "")
+        if val:
+            env[var] = val
+
     ctx.actions.run(
         executable = compiler,
         arguments = [args],
         inputs = depset(ctx.files.srcs, transitive = [depset(sdp_files)]),
         outputs = [out],
-        env = {
-            "QNX_HOST": "{}/{}".format(sdp_root, _SDP_HOST_DIR),
-            "QNX_TARGET": "{}/{}".format(sdp_root, _SDP_TARGET_DIR),
-        },
+        env = env,
         mnemonic = "SecpolCompile",
         progress_message = "Compiling QNX security policy %{label}",
-        # Passes through --action_env (e.g. HOME) so the QNX license is found.
-        use_default_shell_env = True,
     )
     return [DefaultInfo(files = depset([out]))]
 
@@ -75,7 +85,7 @@ secpol_compile = rule(
     },
     doc = """Compiles security policy sources into a binary policy (e.g. secpol.bin).
 
-secpolcompile performs a QNX license check, so the host needs a valid license in
-~/.qnx/license. Build with `--action_env=HOME` (and without sandboxing if the
-license directory is not readable) for this action to succeed.""",
+secpolcompile performs a QNX license check. Like rules_imagefs, the action uses
+QNX_CONFIGURATION_EXCLUSIVE=/var/tmp/.qnx and the shared license file
+/opt/score_qnx/license/licenses, so no HOME / --action_env is needed.""",
 )
