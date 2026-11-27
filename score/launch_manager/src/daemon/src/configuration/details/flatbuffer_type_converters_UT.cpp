@@ -995,6 +995,75 @@ TEST_F(ConverterTest, ConvertSandboxSupplementaryGidOutOfRangeReturnsError)
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
+TEST_F(ConverterTest, ConvertRecoveryActionNullReturnsNullopt)
+{
+    RecordProperty("Description", "convertRecoveryAction with nullptr returns nullopt.");
+    auto result = convertRecoveryAction(nullptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionSwitchRunTarget)
+{
+    RecordProperty("Description", "convertRecoveryAction maps switch_run_target to SwitchRunTargetAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(**result), IsTrue());
+    EXPECT_THAT(std::get<SwitchRunTargetAction>(**result).run_target, Eq("SafeState"));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionRestart)
+{
+    RecordProperty("Description", "convertRecoveryAction maps restart to RestartAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    EXPECT_THAT(std::holds_alternative<RestartAction>(**result), IsTrue());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionBothSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with both alternatives set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionNoneSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with no alternative set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
 TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
 {
     RecordProperty("Description", "convertDeploymentConfig maps a restart recovery action to RestartAction.");
@@ -1002,7 +1071,8 @@ TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
     auto bin_dir = fbb.CreateString("/opt/bin");
     auto work_dir = fbb.CreateString("/tmp");
     auto sandbox = buildDefaultSandbox(fbb);
-    auto action = fb::CreateRestartAction(fbb);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
     auto deploy = fb::CreateDeploymentConfig(
         fbb,
         1500 /*ready_timeout_ms*/,
@@ -1012,8 +1082,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
         work_dir,
         3 /*activation_retry_attempts*/,
         100 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::RestartAction,
-        action.Union(),
+        ra,
         sandbox);
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
@@ -1034,7 +1103,8 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
     auto work_dir = fbb.CreateString("/tmp");
     auto sandbox = buildDefaultSandbox(fbb);
     auto target = fbb.CreateString("SafeState");
-    auto action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
     auto deploy = fb::CreateDeploymentConfig(
         fbb,
         1500 /*ready_timeout_ms*/,
@@ -1044,8 +1114,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::SwitchRunTargetAction,
-        action.Union(),
+        ra,
         sandbox);
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
@@ -1073,7 +1142,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1106,7 +1174,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryAttemptsCarriedThrou
         work_dir,
         3 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1133,7 +1200,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryAttemptsRetur
         work_dir,
         ::flatbuffers::nullopt /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1160,7 +1226,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryDelayCarriedThrough)
         work_dir,
         0 /*activation_retry_attempts*/,
         250 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1187,7 +1252,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryDelayReturnsE
         work_dir,
         0 /*activation_retry_attempts*/,
         ::flatbuffers::nullopt /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1214,7 +1278,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingReadyTimeoutReturnsError)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1241,7 +1304,6 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingShutdownTimeoutReturnsError)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     fbb.Finish(deploy);
@@ -1276,7 +1338,6 @@ TEST_F(ConverterTest, ConvertComponentValid)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
 
@@ -1323,7 +1384,6 @@ TEST_F(ConverterTest, ConvertComponentsValid)
             work_dir,
             0 /*activation_retry_attempts*/,
             0 /*activation_retry_delay_ms*/,
-            fb::RecoveryAction::NONE /*recovery_action_type*/,
             0 /*recovery_action*/,
             sandbox);
         auto comp_name = fbb.CreateString(name);
@@ -1369,7 +1429,6 @@ TEST_F(ConverterTest, ConvertComponentsWithInvalidComponentReturnsError)
         work_dir,
         0 /*activation_retry_attempts*/,
         0 /*activation_retry_delay_ms*/,
-        fb::RecoveryAction::NONE /*recovery_action_type*/,
         0 /*recovery_action*/,
         sandbox);
     auto comp_name = fbb.CreateString("BadComp");
