@@ -11,7 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
+load("//tests/utils/bazel:unit_test.bzl", "MOCK_SYSCALLS_WRAPPED_SYMBOLS", "linker_wrap_symbols", "lm_cc_test")
 
 cc_library(
     name = "return_types",
@@ -50,6 +50,7 @@ cc_library(
         ":ifile_waiter",
         ":return_types",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
+        "@score_baselibs//score/concurrency:interruptible_wait",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/language/safecpp/string_view:zstring_view",
         "@score_baselibs//score/os:errno",
@@ -190,6 +191,98 @@ cc_library(
     deps = [
         ":semaphore",
         "//score/launch_manager/src/daemon/src/common:log",
+    ],
+)
+
+cc_library(
+    name = "start_process",
+    srcs = select({
+        "@platforms//os:linux": ["details/linux/start_process.cpp"],
+        "@platforms//os:qnx": ["details/qnx/start_process.cpp"],
+    }),
+    hdrs = ["start_process.hpp"] + select({
+        "@platforms//os:linux": [],
+        "@platforms//os:qnx": ["details/qnx/start_process_internal.hpp"],
+    }),
+    include_prefix = "score/mw/launch_manager/osal",
+    linkopts = select({
+        "@platforms//os:qnx": ["-lsecpol"],
+        "//conditions:default": [],
+    }),
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score:__subpackages__"],
+    deps = [
+        ":ipc_comms",
+        ":return_types",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/configuration:component_config",
+    ] + select({
+        "@platforms//os:linux": [
+            ":security_policy",
+            ":set_affinity",
+            ":set_groups",
+            ":sys_exit",
+            "//score/launch_manager/src/daemon/src/common:signal_safe_log",
+            "//score/launch_manager/src/daemon/src/configuration:environment_config",
+            "//score/launch_manager/src/daemon/src/configuration:process_command",
+            "@score_baselibs//score/language/futurecpp",
+        ],
+        "@platforms//os:qnx": [
+            "@score_baselibs//score/os:errno",
+            "@score_baselibs//score/os:fcntl",
+            "@score_baselibs//score/os:sched",
+            "@score_baselibs//score/os:spawn",
+            "@score_baselibs//score/os:unistd",
+            "@score_baselibs//score/os/qnx:secpol",
+            "@score_baselibs//score/os/qnx:unistd",
+            "@score_baselibs//score/os/utils:signal",
+        ],
+    }),
+)
+
+lm_cc_test(
+    name = "start_process_linux_UT",
+    srcs = ["details/linux/start_process_UT.cpp"],
+    linkopts = linker_wrap_symbols(MOCK_SYSCALLS_WRAPPED_SYMBOLS),
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":start_process",
+        "//tests/utils/mocks:mock_syscalls",
+        "@googletest//:gtest_main",
+    ],
+)
+
+lm_cc_test(
+    name = "start_process_qnx_UT",
+    srcs = ["details/qnx/start_process_UT.cpp"],
+    # baselibs provides no abstraction for prlimit()
+    linkopts = linker_wrap_symbols(["prlimit"]),
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:qnx"],
+    deps = [
+        ":start_process",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:fcntl_mock",
+        "@score_baselibs//score/os/mocklib:sched_mock",
+        "@score_baselibs//score/os/mocklib:spawn_mock",
+        "@score_baselibs//score/os/mocklib:unistd_mock",
+        "@score_baselibs//score/os/mocklib/qnx:secpol_mock",
+        "@score_baselibs//score/os/mocklib/qnx:unistd_mock",
+        "@score_baselibs//score/os/utils/mocklib:signal_mock",
+    ],
+)
+
+cc_library(
+    name = "mock_start_process",
+    testonly = True,
+    hdrs = ["mock_start_process.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score:__subpackages__"],
+    deps = [
+        ":start_process",
+        "@googletest//:gtest",
     ],
 )
 
