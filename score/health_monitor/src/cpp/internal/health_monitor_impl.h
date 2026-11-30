@@ -33,6 +33,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace score::health_monitor::details
@@ -85,12 +86,13 @@ class HealthMonitorImpl final : public HealthMonitor
     };
 
     /// @brief Checks the configuration and creates the health monitor with all its monitors.
+    /// @param config Configuration whose tag text may go away after this call.
     /// @param client Client that `Start()` connects. It must not be null.
     /// @param time OS interface through which the monitors and the worker read `CLOCK_MONOTONIC`.
     /// @return The health monitor, or the error of the first failed check, as `HealthMonitorBuilder::Build()` lists.
     /// @pre `time` outlives the health monitor and every monitor taken from it.
     static score::Result<std::unique_ptr<HealthMonitorImpl>>
-    Create(Config&& config, std::unique_ptr<SupervisorClient> client, const score::os::Time& time) noexcept;
+    Create(const Config& config, std::unique_ptr<SupervisorClient> client, const score::os::Time& time) noexcept;
 
     HealthMonitorImpl(const HealthMonitorImpl&) = delete;
     HealthMonitorImpl(HealthMonitorImpl&&) = delete;
@@ -110,7 +112,7 @@ class HealthMonitorImpl final : public HealthMonitor
         score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
         score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
         score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-        Config&& config,
+        const Config& config,
         std::unique_ptr<SupervisorClient> client,
         const score::os::Time& time) noexcept;
 

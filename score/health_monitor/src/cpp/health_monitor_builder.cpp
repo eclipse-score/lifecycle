@@ -119,7 +119,7 @@ score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Build() && n
     config.thread_parameters = std::move(thread_parameters_);
 
     auto health_monitor =
-        details::HealthMonitorImpl::Create(std::move(config), SupervisorClient::Create(), score::os::Time::instance());
+        details::HealthMonitorImpl::Create(config, SupervisorClient::Create(), score::os::Time::instance());
     if (!health_monitor.has_value())
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(health_monitor.error());

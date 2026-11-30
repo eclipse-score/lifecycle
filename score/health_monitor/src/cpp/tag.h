@@ -15,6 +15,7 @@
 #define SCORE_HEALTH_MONITOR_TAG_H
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <type_traits>
 
@@ -26,15 +27,21 @@ namespace details
 /// @brief Name of a monitor, deadline or state, compared by text.
 /// @tparam Kind Empty type that makes each tag kind a distinct type.
 /// @warning The tag keeps a pointer to the text and does not copy it.
-/// A tag made from a local `char` array dangles when the array goes out of scope.
+/// A tag dangles when its text goes away.
 template <typename Kind>
 class Tag final
 {
   public:
     /// @brief Creates a tag that refers to `text`.
-    /// @pre `text` has static storage duration, which is always true for a string literal.
+    /// @pre `text` outlives the tag, which is always true for a string literal.
     template <std::size_t N>
     constexpr explicit Tag(const char (&text)[N]) noexcept : text_{text, N - 1U}
+    {
+    }
+
+    /// @brief Creates a tag that refers to `text`.
+    /// @pre `text` outlives every use of the tag.
+    constexpr explicit Tag(const std::string_view text) noexcept : text_{text}
     {
     }
 
@@ -42,7 +49,12 @@ class Tag final
     template <std::size_t N>
     explicit Tag(char (&text)[N]) = delete;
 
-    /// @brief Returns the text. It ends with a null character that `Size()` does not count.
+    /// @brief Rejects a temporary string, which is destroyed at the end of the expression.
+    explicit Tag(std::string&& text) = delete;
+
+    /// @brief Returns the text.
+    /// The text ends with a null character only if the tag comes from a literal or from the health monitor.
+    /// `Size()` does not count that character.
     constexpr const char* Data() const noexcept
     {
         return text_.data();

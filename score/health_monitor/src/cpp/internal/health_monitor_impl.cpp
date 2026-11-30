@@ -23,6 +23,8 @@
 #include "score/mw/log/log_types.h"
 #include "score/mw/log/logger.h"
 #include "score/result/error.h"
+#include "score/utils/string_registry/registry_string_view.h"
+#include "score/utils/string_registry/string_registry.h"
 
 #include <score/assert.hpp>
 #include <score/span.hpp>
@@ -30,6 +32,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -150,10 +153,122 @@ std::optional<MonitorTag> FindUntaken(
     return std::nullopt;
 }
 
+/// @brief Returns the registry that stores the tag text of every health monitor in the process.
+/// @note The first call creates the registry, and static destruction destroys it.
+/// @warning A static object destroyed after the registry must not hold a health monitor or a taken monitor.
+score::utils::string_registry::StringRegistry& Registry() noexcept
+{
+    static score::utils::string_registry::StringRegistry registry{};
+    return registry;
+}
+
+/// @brief Returns a tag that refers to the registry copy of the text of `tag`.
+/// The copy lives until static destruction.
+template <typename Kind>
+Tag<Kind> Intern(const Tag<Kind>& tag) noexcept
+{
+    const auto inserted = Registry().Insert(std::string_view{tag.Data(), tag.Size()});
+    return Tag<Kind>{inserted.first.StringView()};
+}
+
+/// @brief Creates the deadline monitors of `configs` and adds each of them to `evaluators`.
+score::Result<score::containers::NonRelocatableVector<MonitorEntry<DeadlineMonitor>>> CreateDeadlineMonitors(
+    const std::vector<HealthMonitorImpl::Config::DeadlineMonitorConfig>& configs,
+    const score::os::Time& time,
+    score::containers::NonRelocatableVector<MonitorEvaluator*>& evaluators) noexcept
+{
+    score::containers::NonRelocatableVector<MonitorEntry<DeadlineMonitor>> deadline_monitors{configs.size()};
+    for (const HealthMonitorImpl::Config::DeadlineMonitorConfig& deadline_monitor : configs)
+    {
+        const MonitorTag tag{Intern(deadline_monitor.tag)};
+        std::vector<DeadlineConfig> deadlines;
+        deadlines.reserve(deadline_monitor.deadlines.size());
+        for (const DeadlineConfig& deadline : deadline_monitor.deadlines)
+        {
+            score::cpp::ignore = deadlines.emplace_back(DeadlineConfig{Intern(deadline.tag), deadline.range});
+        }
+
+        auto monitor = DeadlineMonitorImpl::Create(tag, deadlines, time);
+        if (!monitor.has_value())
+        {
+            return score::MakeUnexpected<score::containers::NonRelocatableVector<MonitorEntry<DeadlineMonitor>>>(
+                monitor.error());
+        }
+
+        score::cpp::ignore = evaluators.emplace_back(monitor->get());
+        score::cpp::ignore =
+            deadline_monitors.emplace_back(MonitorEntry<DeadlineMonitor>{tag, *std::move(monitor), false});
+    }
+
+    return deadline_monitors;
+}
+
+/// @brief Creates the heartbeat monitors of `configs` and adds each of them to `evaluators`.
+score::Result<score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>> CreateHeartbeatMonitors(
+    const std::vector<HealthMonitorImpl::Config::HeartbeatMonitorConfig>& configs,
+    const std::chrono::milliseconds internal_processing_cycle,
+    const score::os::Time& time,
+    score::containers::NonRelocatableVector<MonitorEvaluator*>& evaluators) noexcept
+{
+    score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>> heartbeat_monitors{configs.size()};
+    for (const HealthMonitorImpl::Config::HeartbeatMonitorConfig& heartbeat_monitor : configs)
+    {
+        const MonitorTag tag{Intern(heartbeat_monitor.tag)};
+        auto monitor = HeartbeatMonitorImpl::Create(tag, heartbeat_monitor.range, internal_processing_cycle, time);
+        if (!monitor.has_value())
+        {
+            return score::MakeUnexpected<score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>>(
+                monitor.error());
+        }
+
+        score::cpp::ignore = evaluators.emplace_back(monitor->get());
+        score::cpp::ignore =
+            heartbeat_monitors.emplace_back(MonitorEntry<HeartbeatMonitor>{tag, *std::move(monitor), false});
+    }
+
+    return heartbeat_monitors;
+}
+
+/// @brief Creates the logic monitors of `configs` and adds each of them to `evaluators`.
+score::Result<score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>> CreateLogicMonitors(
+    const std::vector<HealthMonitorImpl::Config::LogicMonitorConfig>& configs,
+    score::containers::NonRelocatableVector<MonitorEvaluator*>& evaluators) noexcept
+{
+    score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>> logic_monitors{configs.size()};
+    for (const HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : configs)
+    {
+        const MonitorTag tag{Intern(logic_monitor.tag)};
+        std::vector<StateNode> states;
+        states.reserve(logic_monitor.states.size());
+        for (const StateNode& node : logic_monitor.states)
+        {
+            std::vector<StateTag> allowed_states;
+            allowed_states.reserve(node.allowed_states.size());
+            for (const StateTag& target : node.allowed_states)
+            {
+                score::cpp::ignore = allowed_states.emplace_back(Intern(target));
+            }
+            score::cpp::ignore = states.emplace_back(StateNode{Intern(node.state), std::move(allowed_states)});
+        }
+
+        auto monitor = LogicMonitorImpl::Create(tag, Intern(logic_monitor.initial_state), std::move(states));
+        if (!monitor.has_value())
+        {
+            return score::MakeUnexpected<score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>>(
+                monitor.error());
+        }
+
+        score::cpp::ignore = evaluators.emplace_back(monitor->get());
+        score::cpp::ignore = logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{tag, *std::move(monitor), false});
+    }
+
+    return logic_monitors;
+}
+
 }  // namespace
 
 score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
-    Config&& config,
+    const Config& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
 {
@@ -186,58 +301,31 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
     score::containers::NonRelocatableVector<MonitorEvaluator*> evaluators{
         config.deadline_monitors.size() + config.heartbeat_monitors.size() + config.logic_monitors.size()};
 
-    score::containers::NonRelocatableVector<MonitorEntry<DeadlineMonitor>> deadline_monitors{
-        config.deadline_monitors.size()};
-    for (const HealthMonitorImpl::Config::DeadlineMonitorConfig& deadline_monitor : config.deadline_monitors)
+    auto deadline_monitors = CreateDeadlineMonitors(config.deadline_monitors, time, evaluators);
+    if (!deadline_monitors.has_value())
     {
-        auto monitor = DeadlineMonitorImpl::Create(deadline_monitor.tag, deadline_monitor.deadlines, time);
-        if (!monitor.has_value())
-        {
-            return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(monitor.error());
-        }
-
-        score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore = deadline_monitors.emplace_back(
-            MonitorEntry<DeadlineMonitor>{deadline_monitor.tag, *std::move(monitor), false});
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(deadline_monitors.error());
     }
 
-    score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>> heartbeat_monitors{
-        config.heartbeat_monitors.size()};
-    for (const HealthMonitorImpl::Config::HeartbeatMonitorConfig& heartbeat_monitor : config.heartbeat_monitors)
+    auto heartbeat_monitors =
+        CreateHeartbeatMonitors(config.heartbeat_monitors, config.internal_processing_cycle, time, evaluators);
+    if (!heartbeat_monitors.has_value())
     {
-        auto monitor = HeartbeatMonitorImpl::Create(
-            heartbeat_monitor.tag, heartbeat_monitor.range, config.internal_processing_cycle, time);
-        if (!monitor.has_value())
-        {
-            return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(monitor.error());
-        }
-
-        score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore = heartbeat_monitors.emplace_back(
-            MonitorEntry<HeartbeatMonitor>{heartbeat_monitor.tag, *std::move(monitor), false});
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(heartbeat_monitors.error());
     }
 
-    score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>> logic_monitors{config.logic_monitors.size()};
-    for (HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : config.logic_monitors)
+    auto logic_monitors = CreateLogicMonitors(config.logic_monitors, evaluators);
+    if (!logic_monitors.has_value())
     {
-        auto monitor =
-            LogicMonitorImpl::Create(logic_monitor.tag, logic_monitor.initial_state, std::move(logic_monitor.states));
-        if (!monitor.has_value())
-        {
-            return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(monitor.error());
-        }
-
-        score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore =
-            logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{logic_monitor.tag, *std::move(monitor), false});
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(logic_monitors.error());
     }
 
     return std::unique_ptr<HealthMonitorImpl>{new HealthMonitorImpl{
-        std::move(deadline_monitors),
-        std::move(heartbeat_monitors),
-        std::move(logic_monitors),
+        *std::move(deadline_monitors),
+        *std::move(heartbeat_monitors),
+        *std::move(logic_monitors),
         std::move(evaluators),
-        std::move(config),
+        config,
         std::move(client),
         time}};
 }
@@ -248,7 +336,7 @@ HealthMonitorImpl::HealthMonitorImpl(
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
     score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-    Config&& config,
+    const Config& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
     : HealthMonitor{},
@@ -258,7 +346,7 @@ HealthMonitorImpl::HealthMonitorImpl(
       evaluators_{std::move(evaluators)},
       supervisor_api_cycle_{config.supervisor_api_cycle},
       internal_processing_cycle_{config.internal_processing_cycle},
-      thread_parameters_{std::move(config.thread_parameters)},
+      thread_parameters_{config.thread_parameters},
       client_{std::move(client)},
       time_{time}
 {

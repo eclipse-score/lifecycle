@@ -57,6 +57,7 @@ class HealthMonitorBuilder final
     HealthMonitorBuilder WithThreadParameters(ThreadParameters&& thread_parameters) && noexcept;
 
     /// @brief Creates the health monitor with all its monitors.
+    /// The health monitor keeps its own copy of every tag text.
     /// @return The health monitor, or one of these errors:
     /// `ErrorCode::kNoMonitors` if no monitor was added.
     /// `ErrorCode::kInvalidArgument` if a tag repeats or a deadline monitor has no deadline.

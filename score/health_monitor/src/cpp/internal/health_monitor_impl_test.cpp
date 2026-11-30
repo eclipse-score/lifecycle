@@ -25,6 +25,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -83,11 +84,7 @@ class HealthMonitorImplTest : public ::testing::Test
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
 
-        auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
-        client_ = client.get();
-        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
-        ASSERT_TRUE(result.has_value());
-        monitor_ = std::move(result).value();
+        CreateFrom(config);
     }
 
     void CreateWithLogic()
@@ -101,11 +98,7 @@ class HealthMonitorImplTest : public ::testing::Test
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
 
-        auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
-        client_ = client.get();
-        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
-        ASSERT_TRUE(result.has_value());
-        monitor_ = std::move(result).value();
+        CreateFrom(config);
     }
 
     /// @brief Creates `monitor_` with a heartbeat monitor and a deadline monitor with "deadline_a" in `[min, max]`.
@@ -114,6 +107,13 @@ class HealthMonitorImplTest : public ::testing::Test
         const std::chrono::milliseconds min,
         const std::chrono::milliseconds max,
         const bool with_logic = false)
+    {
+        CreateFrom(ConfigWithDeadline(min, max, with_logic));
+    }
+
+    /// @brief Returns the configuration that `CreateWithDeadline()` creates `monitor_` from.
+    static HealthMonitorImpl::Config
+    ConfigWithDeadline(const std::chrono::milliseconds min, const std::chrono::milliseconds max, const bool with_logic)
     {
         HealthMonitorImpl::Config config;
         config.heartbeat_monitors.push_back(
@@ -130,10 +130,15 @@ class HealthMonitorImplTest : public ::testing::Test
         }
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
+        return config;
+    }
 
+    /// @brief Creates `monitor_` from `config` with a new strict client mock.
+    void CreateFrom(const HealthMonitorImpl::Config& config)
+    {
         auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
         client_ = client.get();
-        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
+        auto result = HealthMonitorImpl::Create(config, std::move(client), score::os::Time::instance());
         ASSERT_TRUE(result.has_value());
         monitor_ = std::move(result).value();
     }
@@ -742,4 +747,43 @@ TEST_F(HealthMonitorImplTest, TakenDeadlineMonitorAndDeadlineWorkAfterTheHealthM
     ASSERT_TRUE(handle.has_value());
     handle.value().Stop();
     EXPECT_TRUE(deadline_before.value()->Start().has_value());
+}
+
+TEST_F(HealthMonitorImplTest, TagsOfATakenMonitorStayValidAfterTheHealthMonitorIsDestroyed)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__state_id, comp_req__health_monitor__concurrency");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a taken logic monitor still matches its state tags after the configuration text is gone and "
+        "the health monitor is destroyed.");
+
+    {
+        const std::string first{"logic-state-first-from-file"};
+        const std::string second{"logic-state-second-from-file"};
+        HealthMonitorImpl::Config config{ConfigWithDeadline(0ms, 5000ms, true)};
+        config.logic_monitors.front().initial_state = StateTag{first};
+        config.logic_monitors.front().states = {
+            StateNode{StateTag{first}, {StateTag{second}}}, StateNode{StateTag{second}, {StateTag{first}}}};
+        CreateFrom(config);
+    }
+    ExpectConnectAndNotify();
+    auto heartbeat = monitor_->GetHeartbeatMonitor(kHeartbeat);
+    auto deadline_monitor = monitor_->GetDeadlineMonitor(kDeadlineMonitor);
+    auto result = monitor_->GetLogicMonitor(kLogic);
+    ASSERT_TRUE(heartbeat.has_value());
+    ASSERT_TRUE(deadline_monitor.has_value());
+    ASSERT_TRUE(result.has_value());
+    auto taken = std::move(result).value();
+    ASSERT_TRUE(monitor_->Start().has_value());
+
+    monitor_.reset();
+
+    const auto transition = taken->Transition(StateTag{"logic-state-second-from-file"});
+    ASSERT_TRUE(transition.has_value());
+    EXPECT_EQ(transition.value(), StateTag{"logic-state-second-from-file"});
+    const auto state = taken->State();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state.value(), StateTag{"logic-state-second-from-file"});
 }

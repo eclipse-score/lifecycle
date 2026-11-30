@@ -259,7 +259,7 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
 
     std::atomic<std::size_t> notifications{0U};
     auto created = HealthMonitorImpl::Create(
-        std::move(config), std::make_unique<CountingSupervisorClient>(notifications), score::os::Time::instance());
+        config, std::make_unique<CountingSupervisorClient>(notifications), score::os::Time::instance());
     ASSERT_TRUE(created.has_value());
     const auto health_monitor = std::move(created).value();
 

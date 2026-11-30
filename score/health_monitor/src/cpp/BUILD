@@ -109,6 +109,8 @@ cc_library(
         "@score_baselibs//score/os:time",
         "@score_baselibs//score/result",
         "@score_baselibs//score/result:error",
+        "@score_baselibs//score/utils/string_registry",
+        "@score_baselibs//score/utils/string_registry:registry_string_view",
     ],
 )
 

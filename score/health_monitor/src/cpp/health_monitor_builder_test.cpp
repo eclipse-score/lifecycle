@@ -25,7 +25,9 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <ratio>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -718,4 +720,54 @@ TEST(HealthMonitorBuilderThreadParametersTest, RejectsOneInvalidCpuAmongValidOne
     const std::array<std::size_t, 2> cpus{{0U, static_cast<std::size_t>(cpu_count)}};
 
     ExpectError(WithThreadParameters(ThreadParameters{}.WithAffinity(cpus)).Build(), ErrorCode::kInvalidArgument);
+}
+
+TEST(HealthMonitorBuilderTest, BuildKeepsTagsAfterTheCallerTextIsGone)
+{
+    RecordProperty(
+        "PartiallyVerifies",
+        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
+        "comp_req__health_monitor__state_id");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that monitors, deadlines and states named by text that is gone after Build can still be taken and "
+        "used by their tags.");
+
+    std::unique_ptr<HealthMonitor> health_monitor;
+    {
+        const std::string heartbeat{"heartbeat-monitor-from-file"};
+        const std::string deadline_monitor{"deadline-monitor-from-file"};
+        const std::string deadline{"deadline-from-configuration-file"};
+        const std::string logic{"logic-monitor-from-file-text"};
+        const std::string first{"logic-state-first-from-file"};
+        const std::string second{"logic-state-second-from-file"};
+        const std::array<StateTag, 1> from_first{{StateTag{second}}};
+        const std::array<StateTag, 1> from_second{{StateTag{first}}};
+        auto built =
+            HealthMonitorBuilder{}
+                .AddHeartbeatMonitor(MonitorTag{heartbeat}, HeartbeatMonitorBuilder{kRange})
+                .AddDeadlineMonitor(
+                    MonitorTag{deadline_monitor}, DeadlineMonitorBuilder{}.AddDeadline(DeadlineTag{deadline}, kRange))
+                .AddLogicMonitor(
+                    MonitorTag{logic},
+                    LogicMonitorBuilder{StateTag{first}}
+                        .AddState(StateTag{first}, from_first)
+                        .AddState(StateTag{second}, from_second))
+                .Build();
+        ASSERT_TRUE(built.has_value());
+        health_monitor = std::move(built).value();
+    }
+
+    EXPECT_TRUE(health_monitor->GetHeartbeatMonitor(MonitorTag{"heartbeat-monitor-from-file"}).has_value());
+    auto taken_deadline_monitor = health_monitor->GetDeadlineMonitor(MonitorTag{"deadline-monitor-from-file"});
+    ASSERT_TRUE(taken_deadline_monitor.has_value());
+    EXPECT_TRUE(
+        taken_deadline_monitor.value()->GetDeadline(DeadlineTag{"deadline-from-configuration-file"}).has_value());
+    auto taken_logic = health_monitor->GetLogicMonitor(MonitorTag{"logic-monitor-from-file-text"});
+    ASSERT_TRUE(taken_logic.has_value());
+    const auto transition = taken_logic.value()->Transition(StateTag{"logic-state-second-from-file"});
+    ASSERT_TRUE(transition.has_value());
+    EXPECT_EQ(transition.value(), StateTag{"logic-state-second-from-file"});
 }

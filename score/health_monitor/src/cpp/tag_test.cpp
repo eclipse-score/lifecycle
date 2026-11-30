@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
+#include <string_view>
 #include <type_traits>
 
 using namespace score::health_monitor;
@@ -23,6 +25,8 @@ namespace
 {
 
 constexpr MonitorTag kConstexprTag{"abc"};
+constexpr std::string_view kViewText{"abc"};
+constexpr MonitorTag kViewTag{kViewText};
 
 }  // namespace
 
@@ -38,6 +42,12 @@ static_assert(!std::is_convertible_v<DeadlineTag, StateTag>);
 static_assert(!std::is_convertible_v<StateTag, MonitorTag>);
 static_assert(!std::is_constructible_v<MonitorTag, char (&)[4]>);
 static_assert(!std::is_convertible_v<char (&)[4], MonitorTag>);
+
+static_assert(kViewTag == kConstexprTag);
+static_assert(std::is_constructible_v<MonitorTag, std::string_view>);
+static_assert(std::is_constructible_v<MonitorTag, std::string&>);
+static_assert(!std::is_constructible_v<MonitorTag, std::string&&>);
+static_assert(!std::is_convertible_v<std::string_view, MonitorTag>);
 
 TEST(TagTest, EqualityComparesTextNotPointer)
 {
@@ -129,4 +139,24 @@ TEST(TagTest, DataPointsToText)
     const DeadlineTag tag{"deadline"};
 
     EXPECT_STREQ(tag.Data(), "deadline");
+}
+
+TEST(TagTest, TagFromStringViewEqualsTagFromLiteral)
+{
+    RecordProperty(
+        "PartiallyVerifies",
+        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
+        "comp_req__health_monitor__state_id");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a tag made from a string refers to that string and equals a literal tag with the same text.");
+
+    const std::string text{"same"};
+    const MonitorTag tag{text};
+
+    EXPECT_TRUE(tag == MonitorTag{"same"});
+    EXPECT_EQ(tag.Data(), text.data());
+    EXPECT_EQ(tag.Size(), text.size());
 }
