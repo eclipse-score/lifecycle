@@ -19,7 +19,7 @@ kSuccess : the requested Run Target is active
 kInTransition : Run Target transition is in progress
 kAborting : Wait for ongoing jobs to finish after\na failure or transition cancellation
 kUndefinedState : No ongoing jobs, graph is in\nan undefined but consistent state
-state kComponentRecovery #LightCoral
+state kComponentRecovery
 kComponentRecovery : At least one Component-local\nRecovery action is being executed
 
 [*] --> kSuccess : construction
