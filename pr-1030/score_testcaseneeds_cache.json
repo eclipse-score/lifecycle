@@ -196,6 +196,20 @@
     "FullyVerifies": "comp_req__launch_man__rc_lifecycle, comp_req__launch_man__rt_comp_dep"
   },
   {
+    "name": "test_shared_dependency_shutdown",
+    "file": "tests/integration/shared_dependency_shutdown/test.py",
+    "line": "20",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__termination_dependency",
+    "FullyVerifies": "comp_req__launch_man__stop_process_dependents"
+  },
+  {
     "name": "test_lm_shutdown_during_switch_to_off",
     "file": "tests/integration/lm_shutdown_during_switch_to_off/test.py",
     "line": "19",
@@ -8542,7 +8556,7 @@
   {
     "name": "ConverterTest__ConvertSwitchRunTargetActionNullReturnsNullopt",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "306",
+    "line": "308",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8556,7 +8570,7 @@
   {
     "name": "ConverterTest__ConvertSwitchRunTargetActionValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "313",
+    "line": "315",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8570,7 +8584,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionNullReturnsDefault",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "327",
+    "line": "329",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8584,7 +8598,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "336",
+    "line": "338",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8598,7 +8612,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionMissingReportingCycleReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "355",
+    "line": "357",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8612,7 +8626,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionMissingToleranceReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "369",
+    "line": "371",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8626,7 +8640,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionBothIndicationsAbsentReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "383",
+    "line": "385",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8640,7 +8654,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionOnlyMinIndicationsPresent",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "396",
+    "line": "398",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8654,7 +8668,7 @@
   {
     "name": "ConverterTest__ConvertComponentAliveSupervisionOnlyMaxIndicationsPresent",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "412",
+    "line": "414",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8668,7 +8682,7 @@
   {
     "name": "ConverterTest__ConvertApplicationProfileValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "432",
+    "line": "434",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8682,7 +8696,7 @@
   {
     "name": "ConverterTest__ConvertApplicationProfileMissingTypeReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "447",
+    "line": "449",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8696,7 +8710,7 @@
   {
     "name": "ConverterTest__ConvertApplicationProfileMissingSelfTerminatingReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "461",
+    "line": "463",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8710,7 +8724,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionNullDeath",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "475",
+    "line": "477",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8724,7 +8738,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionWithProcessState",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "481",
+    "line": "483",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8738,7 +8752,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionWithFileState",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "494",
+    "line": "496",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8752,7 +8766,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionWithBothStatesReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "508",
+    "line": "510",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8766,7 +8780,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionWithNeitherStateDeath",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "523",
+    "line": "525",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8780,7 +8794,7 @@
   {
     "name": "ConverterTest__ConvertReadyConditionWithMissingPollingIntervalReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "537",
+    "line": "539",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8794,7 +8808,7 @@
   {
     "name": "ConverterTest__ConvertFileExistenceStateMapsDeath",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "552",
+    "line": "554",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8808,7 +8822,7 @@
   {
     "name": "ConverterTest__ConvertFileExistenceStateMapsBothValues",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "561",
+    "line": "563",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8822,7 +8836,7 @@
   {
     "name": "ConverterTest__ConvertFileStateValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "568",
+    "line": "570",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8836,7 +8850,7 @@
   {
     "name": "ConverterTest__ConvertFileStateDefaultsToExists",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "585",
+    "line": "587",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8850,7 +8864,7 @@
   {
     "name": "ConverterTest__ConvertFileStateWithoutPollingIntervalReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "600",
+    "line": "602",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8864,7 +8878,7 @@
   {
     "name": "ConverterTest__ConvertSandboxValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "616",
+    "line": "618",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8878,7 +8892,7 @@
   {
     "name": "ConverterTest__ConvertSandboxNoRlimitsYieldsEmptyVector",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "660",
+    "line": "662",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8892,7 +8906,7 @@
   {
     "name": "ConverterTest__ConvertSandboxWithoutAffinityMaskHasNoValue",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "673",
+    "line": "675",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8906,7 +8920,7 @@
   {
     "name": "ConverterTest__ToPlatformResourceConvertsRlimitConstants",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "690",
+    "line": "692",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8920,7 +8934,7 @@
   {
     "name": "ConverterTest__ToPlatformResourceUnknownEnumeratorDies",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "710",
+    "line": "712",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8934,7 +8948,7 @@
   {
     "name": "ConverterTest__ConvertRlimitsUnlimitedSentinelResolvedToRlimInfinity",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "719",
+    "line": "721",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8948,7 +8962,7 @@
   {
     "name": "ConverterTest__ConvertRlimitsNullVectorYieldsEmptyVector",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "741",
+    "line": "743",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8962,7 +8976,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingUidReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "749",
+    "line": "751",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8976,7 +8990,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingGidReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "769",
+    "line": "771",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -8990,7 +9004,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingSchedulingPolicyReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "789",
+    "line": "791",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9004,7 +9018,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingSchedulingPriorityReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "809",
+    "line": "811",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9018,7 +9032,35 @@
   {
     "name": "ConverterTest__ConvertSandboxSchedulingPriorityInRangeIsKept",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "879",
+    "line": "883",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "ConverterTest__ConvertSandboxStoresPriorityRangeOfPolicy",
+    "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
+    "line": "904",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "ConverterTest__ConvertSandboxUsesStoredPriorityRange",
+    "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
+    "line": "928",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9032,7 +9074,7 @@
   {
     "name": "ConverterTest__ConvertSandboxUidOutOfRangeReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "900",
+    "line": "955",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9046,7 +9088,7 @@
   {
     "name": "ConverterTest__ConvertSandboxSupplementaryGidOutOfRangeReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "921",
+    "line": "976",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9060,7 +9102,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionNullReturnsNullopt",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "943",
+    "line": "998",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9074,7 +9116,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionSwitchRunTarget",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "951",
+    "line": "1006",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9088,7 +9130,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionRestart",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "968",
+    "line": "1023",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9102,7 +9144,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionBothSetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "983",
+    "line": "1038",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9116,7 +9158,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionNoneSetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "999",
+    "line": "1054",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9130,7 +9172,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigRestartRecoveryAction",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1012",
+    "line": "1067",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9144,7 +9186,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigSwitchRunTargetRecoveryAction",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1043",
+    "line": "1098",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9158,7 +9200,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1074",
+    "line": "1129",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9172,7 +9214,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigActivationRetryAttemptsCarriedThrough",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1106",
+    "line": "1161",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9186,7 +9228,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingActivationRetryAttemptsReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1132",
+    "line": "1187",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9200,7 +9242,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigActivationRetryDelayCarriedThrough",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1158",
+    "line": "1213",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9214,7 +9256,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingActivationRetryDelayReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1184",
+    "line": "1239",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9228,7 +9270,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingReadyTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1210",
+    "line": "1265",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9242,7 +9284,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingShutdownTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1236",
+    "line": "1291",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9256,7 +9298,7 @@
   {
     "name": "ConverterTest__ConvertComponentValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1262",
+    "line": "1317",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9270,7 +9312,7 @@
   {
     "name": "ConverterTest__ConvertComponentsValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1308",
+    "line": "1363",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9284,7 +9326,7 @@
   {
     "name": "ConverterTest__ConvertComponentsWithInvalidComponentReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1354",
+    "line": "1409",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9298,7 +9340,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetsValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1391",
+    "line": "1446",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9312,7 +9354,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetsWithInvalidRunTargetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1419",
+    "line": "1474",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9326,7 +9368,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1444",
+    "line": "1499",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9340,7 +9382,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetMissingTransitionTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1467",
+    "line": "1522",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9354,7 +9396,7 @@
   {
     "name": "ConverterTest__ConvertFallbackRunTargetValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1489",
+    "line": "1544",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9368,7 +9410,7 @@
   {
     "name": "ConverterTest__ConvertFallbackRunTargetMissingTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1506",
+    "line": "1561",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9382,7 +9424,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionNullReturnsDefault",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1519",
+    "line": "1574",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9396,7 +9438,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1527",
+    "line": "1582",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9410,7 +9452,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionMissingCycleReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1540",
+    "line": "1595",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9424,7 +9466,7 @@
   {
     "name": "ConverterTest__ConvertWatchdogNullReturnsNullopt",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1553",
+    "line": "1608",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9438,7 +9480,7 @@
   {
     "name": "ConverterTest__ConvertWatchdogValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1561",
+    "line": "1616",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9452,7 +9494,7 @@
   {
     "name": "ConverterTest__ConvertWatchdogMissingMaxTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1579",
+    "line": "1634",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9466,7 +9508,7 @@
   {
     "name": "ConverterTest__ConvertWatchdogMissingDeactivateReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1598",
+    "line": "1653",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9480,7 +9522,7 @@
   {
     "name": "ConverterTest__ConvertWatchdogMissingMagicCloseReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1617",
+    "line": "1672",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9494,7 +9536,7 @@
   {
     "name": "ConverterTest__ConvertEnvironmentalVariables",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1636",
+    "line": "1691",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9508,7 +9550,7 @@
   {
     "name": "ConverterTest__ConvertEnvironmentalVariablesNullReturnsEmpty",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1661",
+    "line": "1716",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9648,7 +9690,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/FifoAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "842",
+    "line": "846",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9662,7 +9704,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/FifoBelowMin",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "842",
+    "line": "846",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9676,7 +9718,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/RrAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "842",
+    "line": "846",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9690,7 +9732,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/OtherAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "842",
+    "line": "846",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -9704,7 +9746,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/OtherBelowMin",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "842",
+    "line": "846",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
@@ -12561,6 +12603,20 @@
     "name": "LinearGraphTest__TransitionToCStopsNodesNotNeededByC",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
     "line": "636",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "SharedDependencyOfTwoRootsTest__SharedDependencyWaitsForEveryDependentToActuallyFinish",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
+    "line": "699",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
