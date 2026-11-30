@@ -100,7 +100,6 @@ class ProcessGroupManager final : public IRunTargetControl
     /// `processGroupHandler()` methods until SIGINT or SIGTERM is received, then transitions all the
     /// process groups to the "Off" state before returning. Each time a piece of work is serviced, wait on
     /// the semaphore so as not to consume cpu cycles unduly.
-    /// On a critical error the watchdog is fired and the loop is left without servicing the watchdog again.
     /// @return Returns true if the process group manager ran successfully, false otherwise.
     bool run();
 
