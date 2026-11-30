@@ -39,7 +39,7 @@ bazel_dep(name = "score_docs_as_code", version = "9.1.1")
 bazel_dep(name = "score_tooling", version = "3.1.0")
 
 bazel_dep(name = "score_rust_policies", version = "0.0.5", dev_dependency = True)
-bazel_dep(name = "score_devcontainer", version = "1.14.0", dev_dependency = True)
+bazel_dep(name = "score_devcontainer", version = "1.15.0", dev_dependency = True)
 bazel_dep(name = "score_coverage", version = "0.4.2", dev_dependency = True)
 
 bazel_dep(name = "score_process_description", version = "2.2.5")
@@ -76,12 +76,19 @@ _WARNING_KNOWN_FEATURES = [
     "@score_cpp_policies//warnings/gcc/features:minimal_warnings",
 ]
 
-_SANITIZER_KNOWN_FEATURES = [
+# S-CORE Sanitizer Features
+# These features are shared by GCC and Clang. The toolchain adds its own
+# UBSan variant, which implies the base feature and supplies the correct link flags.
+_SANITIZER_FEATURES = [
     "@score_cpp_policies//sanitizers/features:asan",
     "@score_cpp_policies//sanitizers/features:debug_symbols",
     "@score_cpp_policies//sanitizers/features:lsan",
     "@score_cpp_policies//sanitizers/features:tsan",
     "@score_cpp_policies//sanitizers/features:ubsan_base",
+]
+# end S-CORE Sanitizer Features
+
+_LINUX_GCC_SANITIZER_FEATURES = _SANITIZER_FEATURES + [
     "@score_cpp_policies//sanitizers/features:ubsan_gcc",
 ]
 
@@ -89,7 +96,7 @@ _SANITIZER_KNOWN_FEATURES = [
 gcc.toolchain(
     name = "score_gcc_x86_64_toolchain",
     extra_enabled_features = _WARNING_ENABLED_FEATURES,
-    extra_known_features = _WARNING_KNOWN_FEATURES + _SANITIZER_KNOWN_FEATURES,
+    extra_known_features = _WARNING_KNOWN_FEATURES + _LINUX_GCC_SANITIZER_FEATURES,
     target_cpu = "x86_64",
     target_os = "linux",
     use_default_package = True,
@@ -98,7 +105,7 @@ gcc.toolchain(
 gcc.toolchain(
     name = "score_gcc_aarch64_toolchain",
     extra_enabled_features = _WARNING_ENABLED_FEATURES,
-    extra_known_features = _WARNING_KNOWN_FEATURES + _SANITIZER_KNOWN_FEATURES,
+    extra_known_features = _WARNING_KNOWN_FEATURES + _LINUX_GCC_SANITIZER_FEATURES,
     target_cpu = "aarch64",
     target_os = "linux",
     use_default_package = True,
@@ -309,11 +316,11 @@ oci.pull(
 )
 use_repo(oci, "debian-test-runtime", "debian-test-runtime_linux_amd64")
 
-bazel_dep(name = "score_baselibs", version = "0.2.19")
+bazel_dep(name = "score_baselibs", version = "0.2.21")
 bazel_dep(name = "score_communication", version = "0.6.0")
 
 # Needed for remote backend, should be removed in https://github.com/eclipse-score/lifecycle/issues/983
-bazel_dep(name = "score_logging", version = "0.2.8")
+bazel_dep(name = "score_logging", version = "0.2.9")
 
 # Needed to fix bazel mod errors
 # see https://github.com/grpc/grpc-java/issues/12165

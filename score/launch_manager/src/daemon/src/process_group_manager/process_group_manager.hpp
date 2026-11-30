@@ -90,14 +90,11 @@ class ProcessGroupManager final : public IRunTargetControl
     /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
     /// the run() method will be exited in the event of those signals
     /// Creates the process map, worker threads and worker job queues.
-    /// Creates and initialises the shared memory for the nudge semaphore, always using FD #4,
-    /// and stores a pointer to it.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
 
     /// @brief De-initialises the process group manager
     /// deletes worker threads, worker jobs and the process map and then de-initialises the configuration manager
-    /// un-maps the memory for the nudge semaphore
     void deinitialize();
 
     /// @brief Self-initiates the state transition to Startup, then enters
@@ -198,16 +195,16 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief The process interface object associated with the ProcessGroupManager.
     std::unique_ptr<osal::IProcess> process_interface_;
 
-    /// @brief Waits for FileState ready conditions; injected into ProcessInfoNode via ProcessHandling.
+    /// @brief Waits for FileState ready conditions; injected into Component via ProcessHandling.
     osal::FileWaiter file_waiter_;
 
     /// @brief Shared pointer to the SafeProcessMap object.
     std::shared_ptr<SafeProcessMap> process_map_;
 
-    /// @brief Unique pointer to the worker threads handling ProcessInfoNode jobs.
+    /// @brief Unique pointer to the worker threads handling Component jobs.
     std::unique_ptr<ThreadPool<ComponentTask>> thread_pool_;
 
-    /// @brief Shared pointer to the job queue for ProcessInfoNode jobs.
+    /// @brief Shared pointer to the job queue for Component jobs.
     std::shared_ptr<WorkerQueue> worker_jobs_;
 
     /// @brief Pointer to the gaph.

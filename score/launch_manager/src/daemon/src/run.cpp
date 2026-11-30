@@ -149,8 +149,8 @@ int run(int argc, const char* argv[])
                 return EXIT_FAILURE;
         }
     }
-    // reserve files descriptor osal::IpcCommsSync::sync_fd (fd3)
-    // the file descriptors are closed inside the handleComms function.
+    // reserve file descriptor osal::IpcCommsSync::sync_fd
+    // in child processes it is replaced by dup2() in handleComms(); here it is closed before returning.
     reserveFD(osal::IpcCommsSync::sync_fd);
 
     int exit_code = EXIT_FAILURE;
