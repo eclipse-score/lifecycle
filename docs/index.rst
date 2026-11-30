@@ -83,7 +83,7 @@ The Release Notes document the changes, known issues and compatibility informati
 
    release/index
 
-.. _quick-start-building-testing:
+.. _lifecycle-quick-start-building-testing:
 
 Quick Start - Building and Testing
 ----------------------------------
