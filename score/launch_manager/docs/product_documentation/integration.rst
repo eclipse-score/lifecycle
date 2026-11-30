@@ -63,6 +63,30 @@ Example: ``launch_manager -c /opt/launch_manager/etc/lm_config.bin``
 If ``-c`` is not specified, the **Launch Manager** will attempt to load the
 configuration from the default path ``etc/launch_manager_config.bin``.
 
+Watchdog
+--------
+
+The **Launch Manager** services the watchdog implementation once per main loop iteration.
+The main loop iteration time is currently hardcoded, see :ref:`known limitations <lm_known_limitations_watchdog>` for details.
+In case of a critical error detected by the **Launch Manager**, the **Launch Manager** process aborts.
+
+The default watchdog implementation is currently a placeholder that does not service any watchdog.
+A proper default implementation will be provided later.
+The integrator can already provide a custom watchdog implementation (see below) to supervise the **Launch Manager**.
+
+
+Custom implementation
+^^^^^^^^^^^^^^^^^^^^^
+
+To connect the **Launch Manager** to a watchdog (e.g. a hardware watchdog device), a custom implementation can be provided.
+
+A custom implementation is a ``cc_library`` that implements the interface
+``@score_lifecycle//score/launch_manager:watchdog_interface_cc``.
+Select it with the label flag:
+
+``--@score_lifecycle//config:watchdog_impl=//my/pkg:my_custom_watchdog``
+
+
 State manager mw::com config
 ----------------------------
 

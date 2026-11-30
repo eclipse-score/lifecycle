@@ -504,6 +504,7 @@ lm_cc_test(
     name = "process_group_manager_UT",
     srcs = ["process_group_manager_UT.cpp"],
     deps = [
+        ":component_event_queue",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_monitor",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
@@ -512,6 +513,8 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/process_group_manager",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
         "//score/launch_manager/src/daemon/src/recovery_client:mock_recovery_client",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
     ],
 )

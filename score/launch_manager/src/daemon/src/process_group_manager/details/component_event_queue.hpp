@@ -31,9 +31,16 @@ namespace score::mw::lifecycle::internal
 class ComponentEventQueue final : public IComponentEventPublisherConsumer
 {
   public:
+    /// @brief Capacity of a queue for the given number of components.
+    static constexpr std::size_t capacityFor(std::size_t components) noexcept
+    {
+        return components * 3U;
+    }
+
     /// @brief Creates a queue with capacity for three events per component.
     /// @param components Number of components the queue serves.
-    explicit ComponentEventQueue(std::size_t components) : queue_(components * 3U), capacity_(components * 3U)
+    explicit ComponentEventQueue(std::size_t components)
+        : queue_(capacityFor(components)), capacity_(capacityFor(components))
     {
     }
 

@@ -133,6 +133,24 @@ jobs:
     permissions:
       contents: read
 
+  custom-watchdog-build:
+    name: Build with custom watchdog
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Bazel with shared caching
+        uses: eclipse-score/cicd-actions/setup-bazel-cache@cache
+        with:
+          disk-cache-key: ${{ github.job }}
+          enable-profiling: false
+
+      - name: Build Launch Manager with a custom watchdog implementation
+        working-directory: tests/integration/watchdog/custom_watchdog_build
+        run: bazel build //...
+
   docs-check:
     name: Check documentation
     uses: eclipse-score/cicd-workflows/.github/workflows/docs-verify.yml@8d80e8df150cae21d53cbc8031d0f970648f7a67 # v0.0.3
@@ -199,6 +217,7 @@ jobs:
       - codeql
       - dwyu
       - iwyu
+      - custom-watchdog-build
       - gitlint
     runs-on: ubuntu-slim
     permissions: {}
