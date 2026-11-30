@@ -49,7 +49,7 @@ struct CheckpointIntervalMsArg
     static constexpr type default_value = static_cast<int>(kDefaultCheckpointInterval.count());
 };
 
-struct PidfileArg
+struct PidFileArg
 {
     static constexpr std::string_view name = "--pidfile";
     using type = std::string_view;
@@ -79,7 +79,7 @@ struct Config
 
 bool parse_options(int argc, char** argv, Config& config)
 {
-    const auto [checkpoint_interval_ms, pidfile] = ParseArgs<CheckpointIntervalMsArg, PidfileArg>(argc, argv);
+    const auto [checkpoint_interval_ms, pidfile] = ParseArgs<CheckpointIntervalMsArg, PidFileArg>(argc, argv);
     if (checkpoint_interval_ms <= 0)
     {
         return false;
