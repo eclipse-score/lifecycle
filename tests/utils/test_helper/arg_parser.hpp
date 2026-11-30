@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 
 namespace score::mw::lifecycle::test
 {
@@ -68,6 +69,12 @@ template <>
 inline int ConvertArg<int>(const char* raw_value)
 {
     return std::atoi(raw_value);
+}
+
+template <>
+inline std::string_view ConvertArg<std::string_view>(const char* raw_value)
+{
+    return std::string_view{raw_value};
 }
 
 /// @brief Parses all given arguments, supporting both valued arguments and boolean flags.
