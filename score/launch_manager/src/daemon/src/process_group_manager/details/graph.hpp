@@ -45,6 +45,7 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Queue through which component tasks are passed to the worker threads.
 using WorkerQueue =
     MPMCConcurrentQueue<std::optional<ComponentTask>, static_cast<std::size_t>(ProcessLimits::kMaxProcesses)>;
 
@@ -120,7 +121,9 @@ static constexpr GraphState state_results[][static_cast<uint>(GraphState::kUndef
 /// @brief A Run Target waiting to be activated, and why it was requested.
 struct PendingTransition
 {
+    /// @brief Run Target to activate, or an empty identifier if no transition is pending.
     IdentifierHash run_target{""};
+    /// @brief Reason for requesting the pending activation.
     RunTargetActivationSource source{RunTargetActivationSource::kStateManagerRequest};
 };
 
@@ -138,7 +141,9 @@ class Graph final
     /// @details A Component cannot be moved, so it is held by pointer.
     using Node = std::variant<std::unique_ptr<Component>, RunTarget>;
 
+    /// @brief Name of the Run Target used for shutdown.
     static constexpr std::string_view off_state_name{"Off"};
+    /// @brief Name of the fallback Run Target used for recovery.
     static constexpr std::string_view recovery_state_name{"fallback_run_target"};
 
     /// @brief Constructor to initialize a Graph object.
@@ -146,7 +151,6 @@ class Graph final
     /// @param configuration Configuration containing Run Target and component information.
     /// @param job_queue Queue to push component jobs to for multithreaded processing.
     /// @param process_handling The interfaces used to start, stop and report on the OS processes.
-    /// @param transition_result_receiver Object to notify when the initial transition is complete.
     Graph(
         uint32_t max_num_nodes,
         configuration::GraphConfig& configuration,
@@ -285,7 +289,7 @@ class Graph final
     /// completes. Moves the graph state to kUndefinedState and posts the appropriate event.
     void handleNonTransitionExecution();
 
-    /// @brief Number of jobs that have been queued but are not yet executed
+    /// @brief Number of queued component jobs whose completion has not yet been processed.
     int32_t jobs_in_progress_{0};
 
     /// @brief Nodes for all unique processes in this process group, plus a virtual RunTarget node
@@ -307,7 +311,7 @@ class Graph final
     /// @brief Mutex protecting concurrent access to requested_state_.
     mutable std::mutex requested_state_mutex_{};
 
-    /// @brief Config pointer to set up graph nodes
+    /// @brief Configuration used to construct graph nodes and Run Targets.
     configuration::GraphConfig& configuration_;
 
     /// @brief Queue to push component tasks to
@@ -316,7 +320,7 @@ class Graph final
     /// @brief The interfaces passed to the process nodes to control their OS processes
     ProcessHandling process_handling_;
 
-    /// @brief Set the true if this is the initial state transition
+    /// @brief True while the initial Run Target transition is being handled.
     bool is_initial_state_transition_{false};
 
     /// @brief Why the current transition was started
@@ -328,7 +332,7 @@ class Graph final
     /// @brief Constant for Off state.
     const IdentifierHash off_state_{"Off"};
 
-    /// @brief Stores the timestamp based on the system clock when starting a request
+    /// @brief Monotonic timestamp recorded at the start of a transition request.
     std::chrono::time_point<std::chrono::steady_clock> request_start_time_{};
 
     /// @brief Stop token generator for transitions.
@@ -337,6 +341,7 @@ class Graph final
     /// @brief Transition timeout for Off state
     std::chrono::milliseconds off_state_transition_timeout_{0};
 
+    /// @brief Optional callback reporting successful Run Target activation and its source.
     std::optional<ActivationCallbackT> active_run_target_callback_;
 };
 

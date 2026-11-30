@@ -22,6 +22,7 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Kind of work a ComponentTask performs on its component.
 enum class ComponentTaskType : std::uint_least8_t
 {
     /// @brief This task is to start activation of the component

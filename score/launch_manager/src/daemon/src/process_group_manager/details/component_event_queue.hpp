@@ -31,10 +31,13 @@ namespace score::mw::lifecycle::internal
 class ComponentEventQueue final : public IComponentEventPublisherConsumer
 {
   public:
+    /// @brief Creates a queue with capacity for three events per component.
+    /// @param components Number of components the queue serves.
     explicit ComponentEventQueue(std::size_t components) : queue_(components * 3U), capacity_(components * 3U)
     {
     }
 
+    /// @brief Stops the queue so that no thread stays blocked in waitForEvents().
     ~ComponentEventQueue()
     {
         stop();
@@ -47,6 +50,7 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
 
     /// @brief Enqueues an event. If the queue is full, the event is dropped immediately and
     /// getOverflow() will subsequently return true.
+    /// @param event Event to transfer to the main thread.
     /// @returns False if the event is dropped.
     [[nodiscard]] bool push(ComponentEvent&& event) override
     {
@@ -98,8 +102,11 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
     }
 
   private:
+    /// @brief Bounded queue transferring events from producer threads to the main thread.
     mw::lifecycle::internal::MpscBoundedQueue<ComponentEvent> queue_;
+    /// @brief Maximum number of events that can be queued.
     std::size_t capacity_;
+    /// @brief Sticky flag indicating that an event was dropped because the queue was full.
     std::atomic<bool> overflow_{false};
 };
 

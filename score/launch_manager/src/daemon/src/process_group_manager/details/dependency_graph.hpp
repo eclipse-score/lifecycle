@@ -174,23 +174,28 @@ class DependencyGraph
     /// @brief Iterator over node values.
     struct ValueIterator
     {
+        /// @brief Underlying map iterator used to access the key and stored node value.
         iterator it;
+        /// @brief Returns the key and a reference to the stored node value.
         std::pair<Key, T&> operator*()
         {
             return std::pair<Key, T&>(it->first, it->second.value);
         }
 
+        /// @brief Moves to the next node.
         ValueIterator& operator++()
         {
             ++it;
             return *this;
         }
 
+        /// @brief True if the underlying map iterators differ.
         bool operator!=(const ValueIterator& other) const
         {
             return it != other.it;
         }
 
+        /// @brief True if the underlying map iterators are equal.
         bool operator==(const ValueIterator& other) const
         {
             return it == other.it;
@@ -209,6 +214,9 @@ class DependencyGraph
         return ValueIterator{nodes_.end()};
     }
 
+    /// @brief Find the node associated with the given key.
+    /// @param key Identifier of the node to find.
+    /// @returns Iterator to the node, or end() if the key is absent.
     ValueIterator find(Key key)
     {
         return ValueIterator{nodes_.find(key)};
@@ -218,6 +226,7 @@ class DependencyGraph
     /// @brief The number of nodes the graph expects to hold
     std::size_t capacity_;
 
+    /// @brief Nodes indexed by key, including their dependency relationships.
     std::unordered_map<Key, GraphNode> nodes_;
 
     /// @brief Presized queue reused by single-threaded traversals.

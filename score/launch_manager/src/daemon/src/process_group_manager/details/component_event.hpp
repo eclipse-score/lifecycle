@@ -83,6 +83,7 @@ struct [[nodiscard]] SupervisionFailure
 /// @details Handled by the ProcessGroupManager to process incoming state manager requests
 struct [[nodiscard]] GetActiveRunTarget
 {
+    /// @brief Non-owning slot for returning the active Run Target or an error to the caller.
     CompletionSlot<Result<IdentifierHash>>* completion{nullptr};
 };
 
@@ -90,7 +91,9 @@ struct [[nodiscard]] GetActiveRunTarget
 /// @details Handled by the ProcessGroupManager to process incoming state manager requests
 struct [[nodiscard]] SetRequestedRunTarget
 {
+    /// @brief Identifier of the Run Target requested by the caller.
     IdentifierHash run_target;
+    /// @brief Non-owning slot for returning the request acceptance result to the caller.
     CompletionSlot<Result<void>>* completion{nullptr};
     /// @brief If true, the request was forced by the user.
     bool forced{false};
