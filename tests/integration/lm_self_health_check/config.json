@@ -1,0 +1,19 @@
+{
+    "schema_version": 2,
+    "components": {},
+    "run_targets": {
+        "Startup": {
+            "depends_on": []
+        }
+    },
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "depends_on": []
+    },
+    "watchdog": {
+        "device_file_path": "/tmp/tests/lm_self_health_check/fake_watchdog",
+        "max_timeout_ms": 5000,
+        "deactivate_on_shutdown": true,
+        "require_magic_close": false
+    }
+}
