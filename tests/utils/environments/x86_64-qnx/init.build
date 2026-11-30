@@ -90,6 +90,14 @@
     # SSH daemon - ITF test harness communicates via SSH
     echo "---> Starting SSH daemon"
     /proc/boot/sshd -f /var/ssh/sshd_config
+
+    # Images without a policy (qemu_image_secpolgenerate) skip this: the test harness
+    # starts secpolgenerate itself, see secpolgenerate_output in
+    # tests/utils/plugins/integration.py.
+    if [ -f /proc/boot/secpol.bin ]; then
+        echo "---> Applying security policy"
+        secpolpush
+    fi
 }
 
 [uid=0 gid=0 perms=0444] /etc/qcrypto.conf {
