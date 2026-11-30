@@ -26,12 +26,6 @@
 namespace score::mw::lifecycle::test
 {
 
-// Reads the heartbeat of the default Launch Manager watchdog the way an integrator does today.
-//
-// There is no public Launch Manager target for the heartbeat yet (see the Watchdog section of the
-// integration documentation), so the region name and the layout are copied from default_watchdog.hpp.
-// They must be kept in sync with it.
-
 /// @brief Name of the shared memory region with the Launch Manager heartbeat (kHeartbeatShmPath).
 constexpr const char* kHeartbeatShmPath{"/launch_manager_heartbeat"};
 
@@ -45,9 +39,6 @@ static_assert(std::atomic<std::uint64_t>::is_always_lock_free, "The heartbeat co
 static_assert(std::is_standard_layout_v<Heartbeat>, "The heartbeat must have a stable layout.");
 
 /// @brief Read-only view of the Launch Manager heartbeat.
-/// @details The region is created with score::memory::shared, which places its own control block at the start of the
-/// region. The heartbeat is located at getUsableBaseAddress(), not at offset 0, so the region must be opened with
-/// score::memory::shared and cannot simply be mapped with shm_open()/mmap().
 class HeartbeatReader
 {
   public:

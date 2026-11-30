@@ -28,16 +28,12 @@ using score::mw::lifecycle::test::HeartbeatReader;
 namespace
 {
 
-/// @brief Main loop cycle time of the Launch Manager (kMainLoopCycleTimeMs, see known limitations).
-/// The heartbeat is incremented at least once per cycle.
-constexpr std::chrono::milliseconds kMainLoopCycle{50};
-
 /// @brief Time to observe the heartbeat. Long enough for several increments of a running Launch Manager.
-constexpr auto kObservationTime = 10 * kMainLoopCycle;
+constexpr auto kObservationTime = std::chrono::milliseconds{1000};
 
 /// @brief SIGSTOP is delivered asynchronously. A main loop iteration that is already running when kill() returns can
 /// still increment the heartbeat, so the frozen value is only taken after this settle time.
-constexpr auto kStopSettleTime = 4 * kMainLoopCycle;
+constexpr auto kStopSettleTime = std::chrono::milliseconds{500};
 
 /// @brief Resumes the Launch Manager when leaving the scope, so that a failed expectation does not leave it stopped.
 class ResumeOnExit
@@ -64,10 +60,6 @@ class ResumeOnExit
 // While the Launch Manager runs, it increments the heartbeat counter of the default watchdog every main loop
 // iteration. When the Launch Manager stops executing, the heartbeat must stop increasing, so that an external monitor
 // can detect it.
-//
-// The Launch Manager is frozen with SIGSTOP and resumed with SIGCONT. Both are plain POSIX signals and work on all
-// targets without a debugger. This process is a child of the Launch Manager and keeps running while it is stopped.
-// It does not interact with the Launch Manager while it is stopped.
 TEST(WatchdogHeartbeatCounter, StopsIncreasingWhileLaunchManagerIsFrozen)
 {
     const pid_t launch_manager = getppid();
