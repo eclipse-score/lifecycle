@@ -23,8 +23,6 @@ Component
 
 * The ``activation_retry_delay_ms`` is currently not evaluated by the Launch Manager.
   This also applies to the start attempts of a ``restart`` recovery action.
-* The ``recovery_action`` only supports ``switch_run_target`` with the
-  ``run_target`` set to ``fallback_run_target``.
 * The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See https://github.com/eclipse-score/lifecycle/issues/1079
 * The ``recovery_action`` ``switch_run_target`` only supports the ``run_target``
   set to ``fallback_run_target``.
