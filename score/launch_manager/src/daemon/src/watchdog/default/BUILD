@@ -31,6 +31,9 @@ cc_library(
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "@score_communication//score/memory/shared",
     ],
+    # onCriticalError() is only referenced by libraries that are linked before this one. Without alwayslink, its
+    # object file would not be pulled in, depending on the link order.
+    alwayslink = True,
 )
 
 lm_cc_test(

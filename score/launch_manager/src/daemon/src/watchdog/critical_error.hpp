@@ -23,9 +23,8 @@ namespace score::mw::lifecycle::internal::watchdog
 /// @brief Type of a critical error of the Launch Manager.
 enum class CriticalErrorType : std::uint8_t
 {
-    kGeneralError,           ///< Unrecoverable error without a more specific type.
-    kQueueOverflow,          ///< An internal event queue overflowed; events were lost.
-    kThreadAliveCheckFailed  ///< A thread alive check failed, it may be indicative of a deadlock.
+    kGeneralError,  ///< Unrecoverable error without a more specific type.
+    kQueueOverflow  ///< An internal event queue overflowed; events were lost.
 };
 
 /// @brief Returns the name of the error type, for logging.
@@ -39,8 +38,6 @@ constexpr std::string_view toString(CriticalErrorType type) noexcept
             return "GeneralError";
         case CriticalErrorType::kQueueOverflow:
             return "QueueOverflow";
-        case CriticalErrorType::kThreadAliveCheckFailed:
-            return "ThreadAliveCheckFailed";
         default:
             return "Unknown";
     }
@@ -51,13 +48,13 @@ constexpr std::string_view toString(CriticalErrorType type) noexcept
 /// terminating the Launch Manager (the default implementation logs the error and calls std::abort()).
 ///
 /// Contract:
-/// - Production implementations must not return.
+/// - Must not return ([[noreturn]]), also not in test doubles.
 /// - May be called from any thread, possibly concurrently with IWatchdog::serviceWatchdog() on the main thread.
 /// - Must not be called in a forked child process before exec.
 ///
 /// @param type Type of the critical error.
 /// @param msg Human readable description of the error.
-void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept;
+[[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept;
 
 }  // namespace score::mw::lifecycle::internal::watchdog
 

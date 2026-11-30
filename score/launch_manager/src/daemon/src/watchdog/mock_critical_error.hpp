@@ -25,6 +25,11 @@ namespace score::mw::lifecycle::internal::watchdog
 {
 
 /// @brief Reusable gmock mock for onCriticalError(), for use by tests of units that report critical errors.
+/// @details onCriticalError() is [[noreturn]]. The library defines it: it writes "onCriticalError(<type>): <msg>" to
+/// stderr, forwards to the currently alive instance and then calls std::abort(). Use it in death tests:
+/// @code
+/// EXPECT_DEATH({ MockCriticalError critical_error; ...; codeUnderTest(); }, "onCriticalError\\(QueueOverflow\\)");
+/// @endcode
 class MockCriticalError
 {
   public:

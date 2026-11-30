@@ -15,6 +15,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdlib>
+#include <iostream>
+
 namespace score::mw::lifecycle::internal::watchdog
 {
 
@@ -40,15 +43,23 @@ MockCriticalError* MockCriticalError::instance() noexcept
     return instance_.load();
 }
 
-void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
+[[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
 {
+    // Written to stderr, so that death tests can match it (EXPECT_DEATH only captures stderr).
+    std::cerr << "onCriticalError(" << toString(type) << "): " << msg << std::endl;
+
     MockCriticalError* const mock{MockCriticalError::instance()};
     if (mock == nullptr)
     {
         ADD_FAILURE() << "Unexpected onCriticalError(" << toString(type) << "): " << msg;
-        return;
     }
-    mock->onCriticalError(type, msg);
+    else
+    {
+        mock->onCriticalError(type, msg);
+    }
+
+    // onCriticalError() must not return, so neither does the mock.
+    std::abort();
 }
 
 }  // namespace score::mw::lifecycle::internal::watchdog

@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/mock_iprocess.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
@@ -225,38 +226,63 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogService
     EXPECT_TRUE(run_result);
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall)
+/// @brief Tests in which the Launch Manager terminates. gtest runs test suites ending in "DeathTest" first.
+class ProcessGroupManagerWatchdogDeathTest : public ProcessGroupManagerWatchdogTest
 {
-    // Given
-    // More than the component event queue can hold (capacity == number of OS processes * 3; makeMinimalConfig has a
-    // single component)
-    constexpr int kNumRecoveryRequests = 16;
-
-    // Expected
-    expectNormalStartup();
-    // The overflow is detected in the first loop iteration, before the watchdog is serviced.
-    // After the critical error, the watchdog must not be serviced anymore (StrictMock fails on serviceWatchdog()).
-    MockCriticalError critical_error;
-    EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _)).Times(1);
-    EXPECT_CALL(*watchdog_, deinit()).Times(1);
-    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
-
-    // When
-    ASSERT_TRUE(process_group_manager_->initialize());
-
-    // Deliver more recovery requests than the component event queue can hold,
-    // forcing the queue to drop events and latch its sticky overflow flag.
-    // run() observes the overflow and reports a critical error.
-    ASSERT_TRUE(recovery_callback_);
-    for (int i = 0; i < kNumRecoveryRequests; ++i)
+  protected:
+    void SetUp() override
     {
-        recovery_callback_(IdentifierHash{"comp_a"}, std::chrono::nanoseconds{0});
+        RecordProperty("TestType", "unit-test");
+        RecordProperty("DerivationTechnique", "explorative-testing");
     }
 
-    auto run_result = process_group_manager_->run();
+    void TearDown() override
+    {
+        // Nothing was created in this process.
+    }
+};
 
-    // Then
-    EXPECT_FALSE(run_result);
+TEST_F(
+    ProcessGroupManagerWatchdogDeathTest,
+    GivenMinimalConfig_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall)
+{
+    // Given
+    // One more than the component event queue can hold (makeMinimalConfig has a single component)
+    constexpr std::size_t kNumRecoveryRequests = ComponentEventQueue::capacityFor(1U) + 1U;
+
+    // The ProcessGroupManager runs worker threads, so the death test re-executes the test binary instead of forking.
+    ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
+
+    // Expected
+    // onCriticalError() does not return (the default implementation aborts), so run() does not return either and the
+    // watchdog is not serviced anymore. The mock behaves the same and names the error type, so the death can be
+    // attributed to the expected critical error.
+    EXPECT_DEATH(
+        {
+            ProcessGroupManagerWatchdogTest::SetUp();
+            expectNormalStartup();
+            MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
+            // The overflow is detected before the watchdog is serviced. If the critical error is missing, leave run()
+            // on the first serviceWatchdog(), so that the test fails ("failed to die") instead of running forever.
+            EXPECT_CALL(*watchdog_, serviceWatchdog()).WillRepeatedly([this]() {
+                process_group_manager_->cancel();
+            });
+
+            // When
+            static_cast<void>(process_group_manager_->initialize());
+
+            // Deliver more recovery requests than the component event queue can hold,
+            // forcing the queue to drop events and latch its sticky overflow flag.
+            // run() observes the overflow and reports a critical error.
+            for (std::size_t i = 0U; i < kNumRecoveryRequests; ++i)
+            {
+                recovery_callback_(IdentifierHash{"comp_a"}, std::chrono::nanoseconds{0});
+            }
+
+            static_cast<void>(process_group_manager_->run());
+        },
+        "onCriticalError\\(QueueOverflow\\)");
 }
 
 TEST_F(ProcessGroupManagerWatchdogTest, GivenWatchdogInitFails_ExpectInitializeFails)

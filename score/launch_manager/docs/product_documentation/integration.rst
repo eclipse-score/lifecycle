@@ -71,8 +71,22 @@ The main loop iteration time is currently hardcoded, see :ref:`known limitations
 As long as the heartbeat is being updated, the **Launch Manager** is considered healthy.
 In case of a critical error detected by the **Launch Manager**, the **Launch Manager** process exits and the heartbeat stops being updated.
 
-An official API will be provided to access the heartbeat value from shared memory.
-Currently, the heartbeat can be accessed directly from shared memory using the layout defined in ``default_watchdog.hpp``.
+An official API will be provided to access the heartbeat value from shared memory in the future.
+Currently, the heartbeat can be accessed directly from shared memory using the layout defined in
+``score/launch_manager/src/daemon/src/watchdog/default/default_watchdog.hpp``.
+This header is not part of a public target, so the name and the layout have to be copied:
+
+  .. code-block:: cpp
+
+     auto resource = score::memory::shared::SharedMemoryFactory::Open("/launch_manager_heartbeat", false);
+     const auto* counter = static_cast<const std::atomic<std::uint64_t>*>(resource->getUsableBaseAddress());
+     const auto value = counter->load(std::memory_order_relaxed);
+
+* The region is created when the **Launch Manager** starts and removed when it shuts down.
+  After a restart of the **Launch Manager**, the region has to be opened again,
+  because an existing mapping still refers to the removed region and does not increase anymore.
+
+``tests/integration/watchdog/heartbeat_counter`` shows a complete example.
 
 The integrator is responsible for creating a custom application to service an external monitor based on the heartbeat value
 and to escalate or handle critical errors appropriately.

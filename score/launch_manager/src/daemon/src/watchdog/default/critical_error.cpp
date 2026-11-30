@@ -20,7 +20,7 @@
 namespace score::mw::lifecycle::internal::watchdog
 {
 
-void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
+[[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
 {
     // The heartbeat region of the DefaultWatchdog is intentionally left in place: a frozen counter tells an external
     // monitor that the Launch Manager terminated abnormally.

@@ -25,7 +25,6 @@ TEST(CriticalErrorTest, ToString_ReturnsNameOfErrorType)
     RecordProperty("Description", "toString() returns the name of each CriticalErrorType value.");
     EXPECT_EQ(toString(CriticalErrorType::kGeneralError), "GeneralError");
     EXPECT_EQ(toString(CriticalErrorType::kQueueOverflow), "QueueOverflow");
-    EXPECT_EQ(toString(CriticalErrorType::kThreadAliveCheckFailed), "ThreadAliveCheckFailed");
 }
 
 TEST(CriticalErrorTest, ToString_ReturnsUnknownForOutOfRangeValue)
