@@ -18,9 +18,21 @@ using namespace score::mw::lifecycle;
 
 TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenRequestsAreRejected)
 {
-    ASSERT_TRUE(check_clean({gatedStartedPath("gated"), gatedReleasePath("gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("gated"));
 
-    InitializeClient();
+    std::unique_ptr<ILmControl> client;
+
+    TEST_STEP("Initialize client")
+    {
+        auto maybe_client = InitializeClient();
+        ASSERT_TRUE(maybe_client.has_value());
+        client = std::move(maybe_client).value();
+    }
+
+    TEST_STEP("Report running")
+    {
+        report_running();
+    }
 
     TEST_STEP("Wait for Startup activation")
     {
@@ -29,12 +41,11 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenR
 
     TEST_STEP("Block the activation queue with gated run target")
     {
-        BlockRunTargetActivation();
+        BlockRunTargetActivation(*client, "run_target_gated", "gated");
     }
 
     TEST_STEP("Fill the queue with max requests")
     {
-        // Queue capacity is 10, so we should be able to queue exactly 10 items
         for (int i = 0; i < score::mw::lifecycle::internal::kPendingActivationQueueCapacity; ++i)
         {
             const std::string_view run_target_view = "run_target_" + std::to_string(i);
@@ -54,12 +65,13 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenR
 
     TEST_STEP("Release gated run target to process queue")
     {
-        UnblockRunTargetActivation();
+        UnblockRunTargetActivation("gated");
     }
 
-    TEST_STEP("Wait for gated run_target_gated activation")
+    TEST_STEP("Wait for gated process to terminate")
     {
         WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_gated");
+        WaitForGatedProcessExit("gated");
     }
 
     TEST_STEP("Verify all queued activations occur in FIFO order")

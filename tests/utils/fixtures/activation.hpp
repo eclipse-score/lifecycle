@@ -77,6 +77,12 @@ class ActivationFixture : public ControlClientFixture
     {
         ASSERT_TRUE(wait_for_file(gatedExitingPath(process_name)));
     }
+
+    bool CleanAllGatedProcessFiles(std::string_view process_name)
+    {
+        return check_clean(
+            {gatedStartedPath(process_name), gatedReleasePath(process_name), gatedExitingPath(process_name)});
+    }
 };
 
 #endif  // TESTS_UTILS_FIXTURES_ACTIVATION_FIXTURE_HPP

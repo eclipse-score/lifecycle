@@ -24,14 +24,14 @@ from attribute_plugin import add_test_properties
 def test_activation_queue(target, setup_test, assert_test_results, remote_test_dir):
     """
     Objective: Verifies activation queue behavior including:
-    - Multiple items can be queued until max capacity (10) is reached
+    - Multiple items can be queued until max capacity is reached
     - Requests are rejected when the queue is full
     - Queue behaves in FIFO (First-In-First-Out) order
 
     Expected Behaviour:
     - Block the activation queue by starting a gated activation
-    - Queue 10 non-forced run target activations (filling the queue)
-    - Attempt to queue an 11th activation (should be rejected - queue full)
+    - Queue non-forced run target activations (filling the queue)
+    - Attempt to queue an additional activation (should be rejected - queue full)
     - Release the gated activation
     - Verify all 10 queued activations occur in FIFO order
     """
@@ -43,4 +43,4 @@ def test_activation_queue(target, setup_test, assert_test_results, remote_test_d
         cwd=str(remote_test_dir),
     )
 
-    assert_test_results({"control_client_test_driver.xml", "gated.xml"})
+    assert_test_results({"control_client_test_driver.xml"})
