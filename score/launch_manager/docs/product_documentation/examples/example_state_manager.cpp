@@ -93,14 +93,8 @@ int main(int argc, const char* argv[])
         return EXIT_FAILURE;
     }
 
-    // wait until the initial run target activation has completed
-    while (!startup_finished.load())
-    {
-        std::this_thread::sleep_for(100ms);
-    }
-
-    // activate a different run target
-    const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{"Running"}, true);
+    // This activation will be queued until the initial run target activation is complete
+    const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{"Running"}, false);
     if (result.has_value())
     {
         std::cout << "Successfully requested Run Target " << std::endl;
