@@ -591,9 +591,9 @@ recovery actions.</p>
 </dl>
 <p><strong>Properties:</strong></p>
 <dl class="simple">
-<dt>restart (object, optional)</dt><dd><p>Description: Defines a recovery action that restarts the POSIX process associated with this component.
-Only the failed component is restarted: components depending on it keep running and the active <strong>Run Target</strong> stays active.
-The restart has no parameters of its own and must be an empty object (<code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;:</span> <span class="pre">{}</span></code>). The number of start attempts is taken from the component’s <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_attempts</span></code> (up to <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span> <span class="pre">+</span> <span class="pre">1</span></code> starts per recovery), and the delay between attempts from <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_delay_ms</span></code>. If no start attempt reaches the <strong>Ready State</strong>, the <strong>Launch Manager</strong> switches to the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.
+<dt>restart (object, optional)</dt><dd><p>Description: Defines a recovery action that attempts to reactivate the failed component.
+Only the affected component is reactivated, while dependent components continue running and the active <strong>Run Target</strong> remains active.
+The action takes no parameters and must be specified as an empty object (<code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;:</span> <span class="pre">{}</span></code>). If reactivation fails, the <strong>Launch Manager</strong> activates the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.
 Only supported for components (<code class="docutils literal notranslate"><span class="pre">deployment_config.recovery_action</span></code>), not for <strong>Run Targets</strong>.</p>
 </dd>
 <dt>switch_run_target (object, optional)</dt><dd><p>Description: Defines a recovery action that switches to a different <strong>Run Target</strong>. This can be a new <strong>Run Target</strong> or the current one to retry its activation.</p>
@@ -718,19 +718,15 @@ Additional properties: Each key represents an environment variable name, and its
 </dd>
 <dt>working_dir (string, optional)</dt><dd><p>Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary’s directory (<code class="docutils literal notranslate"><span class="pre">bin_dir</span></code>) is used as the working directory by default.</p>
 </dd>
-<dt>activation_retry_attempts (integer, optional)</dt><dd><p>Description: Specifies the number of additional attempts the <strong>Launch Manager</strong> makes to activate the component when it fails to reach its <strong>Ready State</strong>.
-A value of 0 means the component is started once and a failure to start fails the component activation.
-The retry attempts are applied for component activation during <strong>Run Target</strong> transition and in case of a configured <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action.
-Component activation failure during a <strong>Run Target</strong> transition leads to transition failure.
-Component activation failure as part of a <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action, fails the recovery action.
+<dt>activation_retry_attempts (integer, optional)</dt><dd><p>Description: Specifies the number of additional attempts the <strong>Launch Manager</strong> makes to activate a component if it fails to reach its <strong>Ready State</strong>. A value of 0 means the component is started once. If the component fails to reach its <strong>Ready State</strong> after all attempts, the corresponding <strong>Run Target</strong> activation or recovery action fails.
 Constraint: Must be between 0 and 255 inclusive.
 Default: 0</p>
 </dd>
-<dt>activation_retry_delay_ms (integer, optional)</dt><dd><p>Description: Specifies the delay duration, in milliseconds, that the <strong>Launch Manager</strong> waits before each activation retry, including the start attempts of a <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action. This value is currently not evaluated by the <strong>Launch Manager</strong>.
+<dt>activation_retry_delay_ms (integer, optional)</dt><dd><p>Description: Specifies the delay duration, in milliseconds, that the <strong>Launch Manager</strong> waits before each activation retry. This value is currently not evaluated by the <strong>Launch Manager</strong>.
 Constraint: Must be between 0 and 4294967295 inclusive.
 Default: 0</p>
 </dd>
-<dt>recovery_action (object, optional)</dt><dd><p>Description: Specifies the recovery action to execute when the component malfunctions after successfully reaching its <strong>Ready State</strong>. Either <code class="docutils literal notranslate"><span class="pre">restart</span></code> to restart only this component, or <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> to switch to another <strong>Run Target</strong>.
+<dt>recovery_action (object, optional)</dt><dd><p>Description: Specifies the recovery action to execute when the component malfunctions outside of a <strong>Run Target</strong> activation. Either <code class="docutils literal notranslate"><span class="pre">restart</span></code> to reactivate only this component, or <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> to switch to another <strong>Run Target</strong>.
 Reference: This property refers to the <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> reusable type defined in this schema.</p>
 </dd>
 <dt>sandbox (object, optional)</dt><dd><p>Description: Defines the sandbox configuration parameters that isolate and constrain the component’s runtime execution, enhancing system security and stability.</p>

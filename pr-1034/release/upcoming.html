@@ -500,7 +500,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-3f87168b">
+  <div class="need_container docutils container" id="SNCB-cbdbac82">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -562,8 +562,8 @@ being a non-profit and open source organization, can not take over any liability
 <h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>Component recovery action <code class="docutils literal notranslate"><span class="pre">deployment_config.recovery_action.restart</span></code> is now supported.
-When a component terminates unexpectedly after reaching its Ready State, only this component
-is restarted while the active Run Target stays active. The restart uses the component’s
+If a component terminates unexpectedly after successful Run Target activation, only the affected component
+is restarted while the Run Target remains active. The restart uses the component’s
 <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> (and <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code>) settings. If the restart
 fails, the Launch Manager switches to the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
 </ul>

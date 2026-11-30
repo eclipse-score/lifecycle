@@ -520,17 +520,14 @@
 <section id="component">
 <h3>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>The <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code> is currently not evaluated by the Launch Manager.
-This also applies to the start attempts of a <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code> is currently not evaluated by the Launch Manager.</p></li>
 <li><p>The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a></p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> only supports the <code class="docutils literal notranslate"><span class="pre">run_target</span></code>
 set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
 <li><p>There is no limit on the number of <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery actions over time. Each
-unexpected termination after reaching the Ready State triggers a new recovery with
+unexpected termination outside of a Run Target activation triggers a new recovery with
 the full <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> budget, so a component that reliably reaches
 the Ready State and then terminates is restarted indefinitely.</p></li>
-<li><p>The <code class="docutils literal notranslate"><span class="pre">ready_timeout_ms</span></code> is used as the timeout until process state Running is
-reached, even in case the ReadyCondition is <code class="docutils literal notranslate"><span class="pre">process_state:Terminated</span></code>.</p></li>
 </ul>
 </section>
 <section id="run-target">
