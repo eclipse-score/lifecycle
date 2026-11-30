@@ -29,9 +29,6 @@ Component
   unexpected termination outside of a Run Target activation triggers a new recovery with
   the full ``activation_retry_attempts`` budget, so a component that reliably reaches
   the Ready State and then terminates is restarted indefinitely.
-* The ``ready_timeout_ms`` is used as the timeout until process state Running is
-  reached, even in case the ReadyCondition is ``process_state:Terminated``.
-
 
 Run Target
 ----------
