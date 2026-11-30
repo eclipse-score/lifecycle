@@ -1087,7 +1087,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<RestartAction>(*result->recovery_action), IsTrue());
@@ -1119,7 +1119,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(*result->recovery_action), IsTrue());
