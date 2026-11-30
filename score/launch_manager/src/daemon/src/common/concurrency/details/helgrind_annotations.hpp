@@ -14,9 +14,10 @@
 #ifndef HELGRIND_ANNOTATIONS_HPP_INCLUDED
 #define HELGRIND_ANNOTATIONS_HPP_INCLUDED
 
-// When built with --config=host the system compiler finds valgrind/helgrind.h
-// in its default include paths and the real annotations are active.  Under any
-// other config the header is absent and the macros expand to no-ops.
+// The real annotations are active when the compiler finds valgrind/helgrind.h
+// in its default include paths, e.g. a system compiler with valgrind installed.
+// The S-CORE toolchains, also used by --config=host, do not provide the header,
+// so there the macros expand to no-ops.
 #if __has_include(<valgrind/helgrind.h>)
 #include <valgrind/helgrind.h>
 #else
