@@ -45,8 +45,8 @@ New Features
 ~~~~~~~~~~~~
 
 - Component recovery action ``deployment_config.recovery_action.restart`` is now supported.
-  When a component terminates unexpectedly after reaching its Ready State, only this component
-  is restarted while the active Run Target stays active. The restart uses the component's
+  If a component terminates unexpectedly after successful Run Target activation, only the affected component
+  is restarted while the Run Target remains active. The restart uses the component's
   ``activation_retry_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
   fails, the Launch Manager switches to the ``fallback_run_target``.
 

@@ -125,9 +125,9 @@ recovery_action (object)
 **Properties:**
 
 restart (object, optional)
-    Description: Defines a recovery action that restarts the POSIX process associated with this component.
-    Only the failed component is restarted: components depending on it keep running and the active **Run Target** stays active.
-    The restart has no parameters of its own and must be an empty object (``"restart": {}``). The number of start attempts is taken from the component's ``deployment_config.activation_retry_attempts`` (up to ``activation_retry_attempts + 1`` starts per recovery), and the delay between attempts from ``deployment_config.activation_retry_delay_ms``. If no start attempt reaches the **Ready State**, the **Launch Manager** switches to the ``fallback_run_target``.
+    Description: Defines a recovery action that attempts to reactivate the failed component.
+    Only the affected component is reactivated, while dependent components continue running and the active **Run Target** remains active.
+    The action takes no parameters and must be specified as an empty object (``"restart": {}``). If reactivation fails, the **Launch Manager** activates the ``fallback_run_target``.
     Only supported for components (``deployment_config.recovery_action``), not for **Run Targets**.
 
 switch_run_target (object, optional)
@@ -279,21 +279,17 @@ working_dir (string, optional)
     Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary's directory (``bin_dir``) is used as the working directory by default.
 
 activation_retry_attempts (integer, optional)
-    Description: Specifies the number of additional attempts the **Launch Manager** makes to activate the component when it fails to reach its **Ready State**. 
-    A value of 0 means the component is started once and a failure to start fails the component activation.
-    The retry attempts are applied for component activation during **Run Target** transition and in case of a configured ``restart`` recovery action.
-    Component activation failure during a **Run Target** transition leads to transition failure.
-    Component activation failure as part of a ``restart`` recovery action, fails the recovery action.
+    Description: Specifies the number of additional attempts the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 0 means the component is started once. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
     Constraint: Must be between 0 and 255 inclusive.
     Default: 0
 
 activation_retry_delay_ms (integer, optional)
-    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry, including the start attempts of a ``restart`` recovery action. This value is currently not evaluated by the **Launch Manager**.
+    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry. This value is currently not evaluated by the **Launch Manager**.
     Constraint: Must be between 0 and 4294967295 inclusive.
     Default: 0
 
 recovery_action (object, optional)
-    Description: Specifies the recovery action to execute when the component malfunctions after successfully reaching its **Ready State**. Either ``restart`` to restart only this component, or ``switch_run_target`` to switch to another **Run Target**.
+    Description: Specifies the recovery action to execute when the component malfunctions outside of a **Run Target** activation. Either ``restart`` to reactivate only this component, or ``switch_run_target`` to switch to another **Run Target**.
     Reference: This property refers to the ``recovery_action`` reusable type defined in this schema.
 
 sandbox (object, optional)
