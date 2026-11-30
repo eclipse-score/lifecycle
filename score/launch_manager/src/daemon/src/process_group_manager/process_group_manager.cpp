@@ -233,9 +233,6 @@ bool ProcessGroupManager::run()
                 watchdog::onCriticalError(
                     watchdog::CriticalErrorType::kQueueOverflow,
                     "ComponentEventQueue overflow - one or more events were lost");
-                // Leave the loop without servicing the watchdog again.
-                result = false;
-                break;
             }
 
             if (graph_)

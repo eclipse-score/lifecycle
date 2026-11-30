@@ -66,8 +66,8 @@ configuration from the default path ``etc/launch_manager_config.bin``.
 Watchdog
 --------
 
-By default, the **Launch Manager** provides a heartbeat value in shared memory which
-is increased on every main loop iteration and on every succeessful health check.
+By default, the **Launch Manager** provides a heartbeat value in shared memory which is increased on every main loop iteration.
+The main loop iteration time is currently hardcoded, see :ref:`known limitations <lm_known_limitations_watchdog>` for details.
 As long as the heartbeat is being updated, the **Launch Manager** is considered healthy.
 In case of a critical error detected by the **Launch Manager**, the **Launch Manager** process exits and the heartbeat stops being updated.
 
