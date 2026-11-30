@@ -12,7 +12,7 @@
           "CodeLinks": [
             {
               "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition.hpp",
-              "line": 258,
+              "line": 264,
               "tag": "// req-Id:",
               "need": "comp_req__launch_man__dep_based_startup_order",
               "full_line": "// req-Id: comp_req__launch_man__dep_based_startup_order"
@@ -258,6 +258,15 @@
               "name": "test_lm_shutdown_during_rt_switch",
               "file": "tests/integration/lm_shutdown_during_rt_switch/test.py",
               "line": 19,
+              "need": "feat_req__lifecycle__termination_dependency",
+              "verify_type": "partially",
+              "result": "passed",
+              "result_text": ""
+            },
+            {
+              "name": "test_shared_dependency_shutdown",
+              "file": "tests/integration/shared_dependency_shutdown/test.py",
+              "line": 20,
               "need": "feat_req__lifecycle__termination_dependency",
               "verify_type": "partially",
               "result": "passed",
@@ -785,6 +794,32 @@
         }
       },
       {
+        "need": "comp_req__launch_man__stop_process_dependents",
+        "links": {
+          "CodeLinks": [],
+          "TestLinks": [
+            {
+              "name": "test_shared_dependency_shutdown",
+              "file": "tests/integration/shared_dependency_shutdown/test.py",
+              "line": 20,
+              "need": "comp_req__launch_man__stop_process_dependents",
+              "verify_type": "fully",
+              "result": "passed",
+              "result_text": ""
+            },
+            {
+              "name": "test_component_order",
+              "file": "tests/integration/component_order/test.py",
+              "line": 20,
+              "need": "comp_req__launch_man__stop_process_dependents",
+              "verify_type": "fully",
+              "result": "passed",
+              "result_text": ""
+            }
+          ]
+        }
+      },
+      {
         "need": "comp_req__launch_man__lazy_check",
         "links": {
           "CodeLinks": [],
@@ -829,23 +864,6 @@
               "file": "tests/integration/process_simple_rep_failure/test.py",
               "line": 19,
               "need": "comp_req__launch_man__rc_os_state",
-              "verify_type": "fully",
-              "result": "passed",
-              "result_text": ""
-            }
-          ]
-        }
-      },
-      {
-        "need": "comp_req__launch_man__stop_process_dependents",
-        "links": {
-          "CodeLinks": [],
-          "TestLinks": [
-            {
-              "name": "test_component_order",
-              "file": "tests/integration/component_order/test.py",
-              "line": 20,
-              "need": "comp_req__launch_man__stop_process_dependents",
               "verify_type": "fully",
               "result": "passed",
               "result_text": ""

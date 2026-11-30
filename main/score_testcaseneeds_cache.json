@@ -196,6 +196,20 @@
     "FullyVerifies": "comp_req__launch_man__rc_lifecycle, comp_req__launch_man__rt_comp_dep"
   },
   {
+    "name": "test_shared_dependency_shutdown",
+    "file": "tests/integration/shared_dependency_shutdown/test.py",
+    "line": "20",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__termination_dependency",
+    "FullyVerifies": "comp_req__launch_man__stop_process_dependents"
+  },
+  {
     "name": "test_lm_shutdown_during_switch_to_off",
     "file": "tests/integration/lm_shutdown_during_switch_to_off/test.py",
     "line": "19",
@@ -12393,6 +12407,20 @@
     "name": "LinearGraphTest__TransitionToCStopsNodesNotNeededByC",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
     "line": "636",
+    "result": "passed",
+    "repo_name": "local_repo",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "SharedDependencyOfTwoRootsTest__SharedDependencyWaitsForEveryDependentToActuallyFinish",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
+    "line": "699",
     "result": "passed",
     "repo_name": "local_repo",
     "hash": "",
