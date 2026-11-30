@@ -96,6 +96,10 @@
     "url": "https://eclipse-score.github.io/lifecycle/pr-1122/"
   },
   {
+    "version": "pr-1123",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1123/"
+  },
+  {
     "version": "pr-823",
     "url": "https://eclipse-score.github.io/lifecycle/pr-823/"
   },
@@ -162,9 +166,5 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
-  },
-  {
-    "version": "pr-1123",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1123/"
   }
 ]
