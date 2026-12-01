@@ -95,7 +95,7 @@ class IComponent
     {
         return RequestResult::kFailure;
     }
-    
+
     /// @returns The identifier of the component in the graph.
     [[nodiscard]] virtual IdentifierHash getIdentifier() const = 0;
 
