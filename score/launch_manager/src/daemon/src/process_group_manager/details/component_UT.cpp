@@ -2111,6 +2111,40 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
     // deactivate() is never called because there is nothing reading the event queue
 }
 
+TEST(ComponentTest, SupervisionDeactivatedOnSuccessfulSelfTermination)
+{
+    RecordProperty(
+        "Description",
+        "Given an active supervised, self-terminating component. "
+        "When its process terminates without failure. "
+        "Then supervision is deactivated right away, while the component remains active.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    auto* const supervision = handle.get();
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedSelfTerminatingConfig());
+
+    InSequence sequence;
+    EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
+    EXPECT_CALL(*supervision, deactivateSupervision(_)).WillOnce(Return(true));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
+    EXPECT_TRUE(component.active());
+}
+
 TEST(ComponentTest, SupervisionDeactivatedBeforeStopAction)
 {
     RecordProperty(
