@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include <score/assert.hpp>
 

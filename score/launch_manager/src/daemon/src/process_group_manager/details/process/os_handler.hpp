@@ -19,7 +19,7 @@
 #include <string>
 #include <thread>
 
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/os/sys_wait.h"
 #include "score/os/utils/thread.h"
 

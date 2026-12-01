@@ -14,7 +14,7 @@
 #ifndef MOCK_SAFE_PROCESS_MAP_INSERTER_HPP_INCLUDED
 #define MOCK_SAFE_PROCESS_MAP_INSERTER_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include <gmock/gmock.h>
 
 namespace score::mw::lifecycle::internal

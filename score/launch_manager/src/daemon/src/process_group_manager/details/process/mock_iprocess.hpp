@@ -13,7 +13,7 @@
 #ifndef MOCK_IPROCESS_HPP_INCLUDED
 #define MOCK_IPROCESS_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include <gmock/gmock.h>
 
 namespace score::mw::lifecycle::internal::osal

@@ -18,12 +18,12 @@
 #include <memory>
 #include <thread>
 
-#include "score/mw/launch_manager/process_group_manager/details/os_handler.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
 
 #include "score/mw/launch_manager/common/constants.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/mock_component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/mock_component_controller.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/mock_component.hpp"
 #include "score/os/mocklib/sys_wait_mock.h"
 
 using namespace testing;

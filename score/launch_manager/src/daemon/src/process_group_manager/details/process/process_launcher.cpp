@@ -26,7 +26,7 @@
 #include "score/mw/launch_manager/osal/semaphore.hpp"
 #include "score/mw/launch_manager/osal/shm_open_anon.hpp"
 #include "score/mw/launch_manager/osal/start_process.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_launcher.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include <score/assert.hpp>
 #include <cerrno>
 #include <chrono>

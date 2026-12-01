@@ -13,7 +13,7 @@
 #ifndef MOCK_COMPONENT_HPP_INCLUDED
 #define MOCK_COMPONENT_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <gmock/gmock.h>
 
 namespace score::mw::lifecycle::internal

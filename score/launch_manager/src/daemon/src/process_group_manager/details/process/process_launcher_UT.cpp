@@ -19,7 +19,7 @@
 #include <thread>
 
 #include "score/mw/launch_manager/osal/mock_start_process.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_launcher.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/os/mocklib/semaphoremock.h"
 #include "tests/utils/mocks/mock_syscalls.hpp"
 

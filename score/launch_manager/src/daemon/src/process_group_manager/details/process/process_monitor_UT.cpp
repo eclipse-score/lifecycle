@@ -11,9 +11,9 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/process_group_manager/details/mock_component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/mock_component_event_queue.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_monitor.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
+#include "score/mw/launch_manager/process_group_manager/mock_component.hpp"
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
