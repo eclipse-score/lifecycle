@@ -1296,6 +1296,30 @@
     "url": ""
   },
   {
+    "name": "test_multi_start",
+    "file": "tests/integration/multi_start/test.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__running_processes",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_multi_start",
+    "file": "tests/integration/multi_start/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__multi_start_support",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_lifecycle_lang_support",
     "file": "tests/integration/lifecycle_lang_support/test.py",
     "line": 18,
