@@ -34,11 +34,11 @@ using score::health_monitor::testing::MakeTaken;
 namespace
 {
 
-const MonitorTag kHeartbeatTag{"heartbeat"};
-const MonitorTag kLogicTag{"logic"};
-const MonitorTag kDeadlineMonitorTag{"deadlines"};
-const DeadlineTag kDeadlineTag{"processing"};
-const StateTag kRunningState{"running"};
+const MonitorTagView kHeartbeatTag{"heartbeat"};
+const MonitorTagView kLogicTag{"logic"};
+const MonitorTagView kDeadlineMonitorTag{"deadlines"};
+const DeadlineTagView kDeadlineTag{"processing"};
+const StateTagView kRunningState{"running"};
 
 class ExampleComponent
 {
@@ -253,7 +253,7 @@ TEST_F(MockUsageCycleTest, CycleSurfacesInvalidTransitionAndSkipsDeadline)
 
     EXPECT_CALL(heartbeat_, Heartbeat());
     EXPECT_CALL(logic_, Transition(kRunningState))
-        .WillOnce(::testing::Return(score::MakeUnexpected<StateTag>(MakeError(ErrorCode::kInvalidTransition))));
+        .WillOnce(::testing::Return(score::MakeUnexpected<StateTagView>(MakeError(ErrorCode::kInvalidTransition))));
     EXPECT_CALL(deadline_, DoStart()).Times(0);
     EXPECT_CALL(deadline_, DoStop()).Times(0);
 

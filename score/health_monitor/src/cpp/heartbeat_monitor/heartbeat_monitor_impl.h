@@ -47,7 +47,7 @@ class HeartbeatMonitorImpl final : public HeartbeatMonitor, public MonitorEvalua
     /// @return The monitor, or `ErrorCode::kInvalidArgument` if the cycle is at least twice `range.Min()`.
     /// @pre `time` outlives the monitor.
     static score::Result<std::shared_ptr<HeartbeatMonitorImpl>> Create(
-        const MonitorTag& tag,
+        const MonitorTagView tag,
         const TimeRange& range,
         const std::chrono::milliseconds internal_processing_cycle,
         const score::os::Time& time) noexcept;
@@ -63,8 +63,11 @@ class HeartbeatMonitorImpl final : public HeartbeatMonitor, public MonitorEvalua
     /// @pre Only the worker thread calls it.
     bool Evaluate(const std::chrono::steady_clock::time_point hmon_start) noexcept override;
 
+    /// @brief Returns the tag of the monitor.
+    MonitorTagView GetTag() const noexcept;
+
   private:
-    HeartbeatMonitorImpl(const MonitorTag& tag, const TimeRange& range, const score::os::Time& time) noexcept;
+    HeartbeatMonitorImpl(const MonitorTagView tag, const TimeRange& range, const score::os::Time& time) noexcept;
 
     /// @brief Tag logged with each failure.
     MonitorTag tag_;

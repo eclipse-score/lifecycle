@@ -23,13 +23,14 @@ namespace score::health_monitor
 {
 
 /// @brief Configuration of one deadline monitor, given to `HealthMonitorBuilder::AddDeadlineMonitor()`.
+/// @pre The text of each tag outlives the call to `HealthMonitorBuilder::Build()`.
 class DeadlineMonitorBuilder final
 {
   public:
     /// @brief Adds a deadline that must stop within `range` after it starts.
     /// @note A second deadline with the same tag makes `HealthMonitorBuilder::Build()` fail.
     /// @note A monitor without deadlines makes `HealthMonitorBuilder::Build()` fail.
-    DeadlineMonitorBuilder AddDeadline(const DeadlineTag& tag, const TimeRange& range) && noexcept;
+    DeadlineMonitorBuilder AddDeadline(const DeadlineTagView tag, const TimeRange& range) && noexcept;
 
   private:
     friend class HealthMonitorBuilder;
@@ -37,7 +38,7 @@ class DeadlineMonitorBuilder final
     /// @brief One deadline and its range.
     struct Entry
     {
-        DeadlineTag tag;
+        DeadlineTagView tag;
         TimeRange range;
     };
 

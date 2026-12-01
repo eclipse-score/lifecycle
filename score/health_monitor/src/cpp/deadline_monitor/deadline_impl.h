@@ -37,8 +37,8 @@ class DeadlineImpl final : public Deadline
     /// @pre `range.Max()` is at most `std::numeric_limits<std::uint32_t>::max()` milliseconds.
     /// @pre `state` and `time` outlive the deadline.
     DeadlineImpl(
-        const MonitorTag& monitor_tag,
-        const DeadlineTag& tag,
+        const MonitorTagView monitor_tag,
+        const DeadlineTagView tag,
         const TimeRange& range,
         DeadlineState& state,
         const score::os::Time& time,
@@ -64,8 +64,8 @@ class DeadlineImpl final : public Deadline
     std::uint32_t EarliestStopMs(const std::uint32_t expected) const noexcept;
 
     /// @brief Tag of the monitor, logged with each failure.
-    MonitorTag monitor_tag_;
-    DeadlineTag tag_;
+    MonitorTagView monitor_tag_;
+    DeadlineTagView tag_;
     /// @brief Shortest allowed time from start to stop in milliseconds.
     std::uint32_t range_min_ms_;
     /// @brief Longest allowed time from start to stop in milliseconds.

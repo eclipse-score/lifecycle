@@ -35,7 +35,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-const MonitorTag kHeartbeat{"heartbeat"};
+const MonitorTagView kHeartbeat{"heartbeat"};
 
 /// @brief Builds a health monitor with one heartbeat monitor and takes that monitor.
 class StubSupervisorClientTest : public ::testing::Test

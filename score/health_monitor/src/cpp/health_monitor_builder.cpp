@@ -30,7 +30,7 @@ namespace score::health_monitor
 {
 
 HealthMonitorBuilder HealthMonitorBuilder::AddDeadlineMonitor(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     DeadlineMonitorBuilder&& monitor) && noexcept
 {
     score::cpp::ignore = deadline_monitors_.emplace_back(tag, std::move(monitor));
@@ -38,7 +38,7 @@ HealthMonitorBuilder HealthMonitorBuilder::AddDeadlineMonitor(
 }
 
 HealthMonitorBuilder HealthMonitorBuilder::AddHeartbeatMonitor(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     HeartbeatMonitorBuilder&& monitor) && noexcept
 {
     score::cpp::ignore = heartbeat_monitors_.emplace_back(tag, std::move(monitor));
@@ -46,7 +46,7 @@ HealthMonitorBuilder HealthMonitorBuilder::AddHeartbeatMonitor(
 }
 
 HealthMonitorBuilder HealthMonitorBuilder::AddLogicMonitor(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     LogicMonitorBuilder&& monitor) && noexcept
 {
     score::cpp::ignore = logic_monitors_.emplace_back(tag, std::move(monitor));
@@ -102,11 +102,12 @@ score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Build() && n
     for (auto& tag_and_monitor : logic_monitors_)
     {
         LogicMonitorBuilder& monitor{tag_and_monitor.second};
-        std::vector<details::StateNode> states;
+        std::vector<details::StateNodeConfig> states;
         states.reserve(monitor.states_.size());
         for (LogicMonitorBuilder::Node& node : monitor.states_)
         {
-            score::cpp::ignore = states.emplace_back(details::StateNode{node.state, std::move(node.allowed_states)});
+            score::cpp::ignore =
+                states.emplace_back(details::StateNodeConfig{node.state, std::move(node.allowed_states)});
         }
 
         score::cpp::ignore = config.logic_monitors.emplace_back(

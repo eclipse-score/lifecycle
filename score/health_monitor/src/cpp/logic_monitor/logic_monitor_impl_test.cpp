@@ -24,6 +24,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -38,24 +39,24 @@ namespace
 using Monitor = LogicMonitorImpl;
 using TimePoint = std::chrono::steady_clock::time_point;
 
-const MonitorTag kTag{"logic"};
-const StateTag kS1{"s1"};
-const StateTag kS2{"s2"};
-const StateTag kS3{"s3"};
-const StateTag kOther{"other"};
+const MonitorTagView kTag{"logic"};
+const StateTagView kS1{"s1"};
+const StateTagView kS2{"s2"};
+const StateTagView kS3{"s3"};
+const StateTagView kOther{"other"};
 const TimePoint kStart{};
 
 /// @brief Graph s1 to s2 to s3, where s3 can return to s1 or stay in s3, and s1 and s2 cannot stay.
-std::vector<StateNode> MakeStates()
+std::vector<StateNodeConfig> MakeStates()
 {
-    std::vector<StateNode> states;
-    states.push_back(StateNode{kS1, {kS2}});
-    states.push_back(StateNode{kS2, {kS3}});
-    states.push_back(StateNode{kS3, {kS1, kS3}});
+    std::vector<StateNodeConfig> states;
+    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(StateNodeConfig{kS2, {kS3}});
+    states.push_back(StateNodeConfig{kS3, {kS1, kS3}});
     return states;
 }
 
-std::shared_ptr<Monitor> MakeMonitor(const StateTag& initial_state = kS1)
+std::shared_ptr<Monitor> MakeMonitor(const StateTagView initial_state = kS1)
 {
     auto result = Monitor::Create(kTag, initial_state, MakeStates());
     EXPECT_TRUE(result.has_value());
@@ -101,7 +102,7 @@ TEST(LogicMonitorImplCreateTest, RejectsNoStates)
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that an empty state list fails with kInvalidArgument.");
 
-    ExpectError(Monitor::Create(kTag, kS1, std::vector<StateNode>{}), ErrorCode::kInvalidArgument);
+    ExpectError(Monitor::Create(kTag, kS1, std::vector<StateNodeConfig>{}), ErrorCode::kInvalidArgument);
 }
 
 TEST(LogicMonitorImplCreateTest, RejectsRepeatedStateWithEqualTargets)
@@ -112,10 +113,10 @@ TEST(LogicMonitorImplCreateTest, RejectsRepeatedStateWithEqualTargets)
     RecordProperty(
         "Description", "Check that two nodes with the same state and the same targets fail with kInvalidArgument.");
 
-    std::vector<StateNode> states;
-    states.push_back(StateNode{kS1, {kS2}});
-    states.push_back(StateNode{kS1, {kS2}});
-    states.push_back(StateNode{kS2, {kS1}});
+    std::vector<StateNodeConfig> states;
+    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(StateNodeConfig{kS2, {kS1}});
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -128,10 +129,10 @@ TEST(LogicMonitorImplCreateTest, RejectsRepeatedStateWithDifferentTargets)
     RecordProperty(
         "Description", "Check that two nodes with the same state and different targets fail with kInvalidArgument.");
 
-    std::vector<StateNode> states;
-    states.push_back(StateNode{kS1, {kS2}});
-    states.push_back(StateNode{kS2, {kS1}});
-    states.push_back(StateNode{kS1, {kS1}});
+    std::vector<StateNodeConfig> states;
+    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(StateNodeConfig{kS2, {kS1}});
+    states.push_back(StateNodeConfig{kS1, {kS1}});
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -143,8 +144,8 @@ TEST(LogicMonitorImplCreateTest, RejectsUndefinedTarget)
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "Check that a node that lists a state without a node fails with kInvalidArgument.");
 
-    std::vector<StateNode> states;
-    states.push_back(StateNode{kS1, {kS2}});
+    std::vector<StateNodeConfig> states;
+    states.push_back(StateNodeConfig{kS1, {kS2}});
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -460,9 +461,9 @@ TEST(LogicMonitorImplConcurrencyTest, EvaluatePassesBeforeTheInvalidTransitionAn
         "Check that Evaluate on one thread returns true while another thread makes "
         "valid transitions, and false after the invalid one.");
 
-    std::vector<StateNode> states;
-    states.push_back(StateNode{kS1, {kS2}});
-    states.push_back(StateNode{kS2, {kS1}});
+    std::vector<StateNodeConfig> states;
+    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(StateNodeConfig{kS2, {kS1}});
     auto created = Monitor::Create(kTag, kS1, std::move(states));
     ASSERT_TRUE(created.has_value());
     const auto monitor = std::move(created).value();
@@ -471,7 +472,7 @@ TEST(LogicMonitorImplConcurrencyTest, EvaluatePassesBeforeTheInvalidTransitionAn
     std::atomic<bool> done{false};
     std::atomic<bool> all_valid_succeeded{true};
     std::thread worker{[&] {
-        StateTag target{kS2};
+        StateTagView target{kS2};
         for (int i{0}; i < transitions; ++i)
         {
             if (!monitor->Transition(target).has_value())
@@ -498,4 +499,42 @@ TEST(LogicMonitorImplConcurrencyTest, EvaluatePassesBeforeTheInvalidTransitionAn
 
     EXPECT_TRUE(all_valid_succeeded.load());
     EXPECT_FALSE(monitor->Evaluate(kStart));
+}
+
+TEST(LogicMonitorImplTagTest, KeepsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__state_id");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a logic monitor copies its tags, so transitions work after the configured text was overwritten "
+        "and destroyed, and that Transition and State return the text of the monitor, not of the caller.");
+
+    std::shared_ptr<Monitor> monitor;
+    {
+        std::string tag{"logic monitor with a long tag"};
+        std::string first{"first state with a long tag"};
+        std::string second{"second state with a long tag"};
+        std::vector<StateNodeConfig> states;
+        states.push_back(StateNodeConfig{StateTagView{first}, {StateTagView{second}}});
+        states.push_back(StateNodeConfig{StateTagView{second}, {StateTagView{first}}});
+        auto result = Monitor::Create(MonitorTagView{tag}, StateTagView{first}, std::move(states));
+        ASSERT_TRUE(result.has_value());
+        monitor = std::move(result).value();
+        tag.assign(tag.size(), 'x');
+        first.assign(first.size(), 'x');
+        second.assign(second.size(), 'x');
+    }
+    const std::string target{"second state with a long tag"};
+
+    const auto moved = monitor->Transition(StateTagView{target});
+
+    ASSERT_TRUE(moved.has_value());
+    EXPECT_TRUE(moved.value() == StateTagView{"second state with a long tag"});
+    EXPECT_NE(static_cast<const void*>(moved.value().Data()), static_cast<const void*>(target.data()));
+    const auto state = monitor->State();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_TRUE(state.value() == StateTagView{"second state with a long tag"});
+    EXPECT_EQ(state.value().Data(), moved.value().Data());
 }

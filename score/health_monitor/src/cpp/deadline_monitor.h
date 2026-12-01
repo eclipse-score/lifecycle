@@ -39,7 +39,7 @@ class DeadlineMonitor
     /// `ErrorCode::kAlreadyTaken` if a handle of this deadline exists.
     /// @note Destroying the handle frees the deadline for the next call. A failed deadline stays failed.
     /// A call concurrent with the destruction of the handle gets the deadline or `ErrorCode::kAlreadyTaken`.
-    virtual score::Result<Taken<Deadline>> GetDeadline(const DeadlineTag& tag) noexcept = 0;
+    virtual score::Result<Taken<Deadline>> GetDeadline(const DeadlineTagView tag) noexcept = 0;
 
   protected:
     DeadlineMonitor() = default;

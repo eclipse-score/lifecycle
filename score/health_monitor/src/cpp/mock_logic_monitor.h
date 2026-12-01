@@ -25,8 +25,8 @@ namespace score::health_monitor::testing
 class LogicMonitorMock : public LogicMonitor
 {
   public:
-    MOCK_METHOD(score::Result<StateTag>, Transition, (const StateTag& state), (noexcept, override));
-    MOCK_METHOD(score::Result<StateTag>, State, (), (const, noexcept, override));
+    MOCK_METHOD(score::Result<StateTagView>, Transition, (const StateTagView state), (noexcept, override));
+    MOCK_METHOD(score::Result<StateTagView>, State, (), (const, noexcept, override));
 };
 
 }  // namespace score::health_monitor::testing

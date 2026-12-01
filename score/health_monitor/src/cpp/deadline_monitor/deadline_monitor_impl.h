@@ -35,7 +35,7 @@ namespace score::health_monitor::details
 
 struct DeadlineConfig
 {
-    DeadlineTag tag;
+    DeadlineTagView tag;
     TimeRange range;
 };
 
@@ -54,11 +54,13 @@ class DeadlineMonitorImpl final : public DeadlineMonitor,
     /// @return The monitor, or `ErrorCode::kInvalidArgument` if `deadlines` is empty, a deadline tag repeats,
     /// or a range maximum is above `std::numeric_limits<std::uint32_t>::max()` milliseconds.
     /// @pre `time` outlives the monitor.
-    static score::Result<std::shared_ptr<DeadlineMonitorImpl>>
-    Create(const MonitorTag& tag, const std::vector<DeadlineConfig>& deadlines, const score::os::Time& time) noexcept;
+    static score::Result<std::shared_ptr<DeadlineMonitorImpl>> Create(
+        const MonitorTagView tag,
+        const std::vector<DeadlineConfig>& deadlines,
+        const score::os::Time& time) noexcept;
 
     /// @note The returned deadline shares ownership of this monitor, so the call allocates nothing.
-    score::Result<Taken<Deadline>> GetDeadline(const DeadlineTag& tag) noexcept override;
+    score::Result<Taken<Deadline>> GetDeadline(const DeadlineTagView tag) noexcept override;
 
     /// @brief Logs each deadline that stopped too early or runs past its maximum, with the monitor tag.
     /// @param hmon_start Not used: a deadline is measured from its own start.
@@ -67,15 +69,28 @@ class DeadlineMonitorImpl final : public DeadlineMonitor,
     /// @note It reads the clock before each deadline state, so a deadline stopped in time never counts as missed.
     bool Evaluate(const std::chrono::steady_clock::time_point hmon_start) noexcept override;
 
+    /// @brief Returns the tag of the monitor.
+    MonitorTagView GetTag() const noexcept;
+
   private:
+    /// @brief State of one deadline, which the worker evaluates and which keeps a failure across takes.
+    struct ActiveDeadline
+    {
+        /// @brief Copies `deadline_tag`.
+        explicit ActiveDeadline(const DeadlineTagView deadline_tag) noexcept;
+
+        DeadlineTag tag;
+        DeadlineState state;
+    };
+
     /// @brief Configured deadline, its deadline object, and whether a handle holds it.
     struct DeadlineTemplate final : public ReleaseHook
     {
-        /// @pre `state` and `time` outlive the template.
+        /// @pre `active` and `time` outlive the template.
         DeadlineTemplate(
-            const MonitorTag& monitor_tag,
-            const DeadlineConfig& config,
-            DeadlineState& state,
+            const MonitorTagView monitor_tag,
+            ActiveDeadline& active,
+            const TimeRange& range,
             const score::os::Time& time,
             const std::chrono::steady_clock::time_point monitor_start) noexcept;
 
@@ -86,22 +101,13 @@ class DeadlineMonitorImpl final : public DeadlineMonitor,
         /// @brief Marks the deadline as free.
         void OnRelease() noexcept override;
 
-        DeadlineTag tag;
+        DeadlineTagView tag;
         std::atomic<bool> in_use;
         DeadlineImpl deadline;
     };
 
-    /// @brief State of one deadline, which the worker evaluates and which keeps a failure across takes.
-    struct ActiveDeadline
-    {
-        explicit ActiveDeadline(const DeadlineTag& deadline_tag) noexcept;
-
-        DeadlineTag tag;
-        DeadlineState state;
-    };
-
     DeadlineMonitorImpl(
-        const MonitorTag& tag,
+        const MonitorTagView tag,
         const std::vector<DeadlineConfig>& deadlines,
         const score::os::Time& time) noexcept;
 

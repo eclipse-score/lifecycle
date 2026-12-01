@@ -40,15 +40,15 @@ using ::testing::StrictMock;
 namespace
 {
 
-const MonitorTag kHeartbeat{"heartbeat"};
-const MonitorTag kSecondHeartbeat{"second_heartbeat"};
-const MonitorTag kLogic{"logic"};
-const MonitorTag kDeadlineMonitor{"deadline"};
-const DeadlineTag kDeadlineA{"deadline_a"};
-const MonitorTag kUnknown{"unknown"};
-const StateTag kStateA{"a"};
-const StateTag kStateB{"b"};
-const StateTag kStateOther{"other"};
+const MonitorTagView kHeartbeat{"heartbeat"};
+const MonitorTagView kSecondHeartbeat{"second_heartbeat"};
+const MonitorTagView kLogic{"logic"};
+const MonitorTagView kDeadlineMonitor{"deadline"};
+const DeadlineTagView kDeadlineA{"deadline_a"};
+const MonitorTagView kUnknown{"unknown"};
+const StateTagView kStateA{"a"};
+const StateTagView kStateB{"b"};
+const StateTagView kStateOther{"other"};
 score::Result<void> Success()
 {
     return {};
@@ -97,7 +97,7 @@ class HealthMonitorImplTest : public ::testing::Test
             HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeat, TimeRange{kHealthyMin, kHealthyMax}});
         config.logic_monitors.push_back(
             HealthMonitorImpl::Config::LogicMonitorConfig{
-                kLogic, kStateA, {StateNode{kStateA, {kStateB}}, StateNode{kStateB, {kStateA}}}});
+                kLogic, kStateA, {StateNodeConfig{kStateA, {kStateB}}, StateNodeConfig{kStateB, {kStateA}}}});
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
 
@@ -126,7 +126,7 @@ class HealthMonitorImplTest : public ::testing::Test
         {
             config.logic_monitors.push_back(
                 HealthMonitorImpl::Config::LogicMonitorConfig{
-                    kLogic, kStateA, {StateNode{kStateA, {kStateB}}, StateNode{kStateB, {kStateA}}}});
+                    kLogic, kStateA, {StateNodeConfig{kStateA, {kStateB}}, StateNodeConfig{kStateB, {kStateA}}}});
         }
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
