@@ -35,3 +35,26 @@ test command.
 |`--test_arg=--no-local-cleanup` | Integration tests don't clean up after running    |`bazel test //... --test_arg=--no-local-cleanup` |
 |`--test_arg="--test_runner=XYZ"`| Integration tests run with the given test runner  |`bazel test //... --test_arg="--test_runner=time` |
 |`--test_arg=-s`                 | More logging from the python test framework       |`bazel test //... --test_arg=-s`                 |
+
+## Generating a security policy (QNX)
+
+To find out which abilities and path attachments the system needs, run the QEMU
+integration tests on an image that uses `secpolgenerate` instead of enforcing
+`secpol.bin`:
+
+```
+bazel test --config=x86_64-qnx --config=secpolgenerate <test target>
+```
+
+`--config=secpolgenerate` must come after `--config=x86_64-qnx`. It selects the
+`qemu_image_secpolgenerate` image and passes `--secpolgenerate` to the test. After each
+test, `policy.txt`, `unused.txt` and `errors.txt` (copied from `/dev/secpolgenerate/` on the
+target) are written to `secpolgenerate/<test>/` in the test's undeclared outputs
+(`bazel-testlogs/<target>/test.outputs/outputs.zip`). Each test boots its own target, so
+merge the rules from several tests into `tests/utils/environments/secpol.txt` (system) and
+`quality/security/secpol.txt` (launch manager).
+
+In this mode the Launch Manager is started with `on -T score_lifecycle_t` (see `run_test`), so
+the generated policy has its own `# === Rules for type score_lifecycle_t` section. It is also
+written on its own to `policy_score_lifecycle_t.txt`. Pass `--test_arg=--secpolgenerate-type=<type>`
+to use another type name.

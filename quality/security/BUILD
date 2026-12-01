@@ -10,17 +10,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-load("//tests/utils/bazel:secpol.bzl", "secpol_compile")
-
 exports_files(
-    ["capabilities.txt"],
-    visibility = ["//tests:__subpackages__"],
-)
-
-secpol_compile(
-    name = "secpol",
-    srcs = ["secpol.txt"],
-    out = "secpol.bin",
-    # target_compatible_with = ["@platforms//os:linux"],
-    visibility = ["//tests:__subpackages__"],
+    [
+        "capabilities.txt",
+        "secpol.txt",
+    ],
+    visibility = ["//visibility:public"],
 )

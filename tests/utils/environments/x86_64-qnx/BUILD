@@ -29,8 +29,35 @@ pkg_files(
     prefix = "/etc",
 )
 
+# Security policy (system + launch manager)
+pkg_files(
+    name = "secpol",
+    srcs = ["//tests/utils/environments:secpol"],
+    prefix = "/proc/boot",
+    renames = {"//tests/utils/environments:secpol": "secpol.bin"},
+)
+
 qnx_ifs(
     name = "qemu_image",
+    srcs = [
+        ":logging_config.json",
+        ":secpol",
+    ],
+    build_file = ":init.build",
+    target_compatible_with = ["@platforms//os:qnx"],
+    visibility = [
+        "//config:__pkg__",
+        "//examples:__subpackages__",
+        "//tests:__subpackages__",
+    ],
+)
+
+# Variant of the image that generates the security policy instead of enforcing one
+# (see tests/README.md, "Generating a security policy"). It uses the same init.build:
+# without /proc/boot/secpol.bin in the image, startup.sh does not push a policy and the
+# test harness starts secpolgenerate (--secpolgenerate, tests/utils/plugins/integration.py).
+qnx_ifs(
+    name = "qemu_image_secpolgenerate",
     srcs = [":logging_config.json"],
     build_file = ":init.build",
     target_compatible_with = ["@platforms//os:qnx"],

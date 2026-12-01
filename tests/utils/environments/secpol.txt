@@ -27,6 +27,10 @@ ability network/ipsec allow { root };
 ability network/admin allow { root };
 ability network/jailroot allow { root nonroot };
 
+# The test harness starts the launch manager over SSH as `on -T score_lifecycle_t`,
+# so the SSH session's type must be allowed to switch to it, and to drop to uid/gid 1000
+# (QNX_NON_ROOT_ID in tests/utils/testing_utils/run_test.py). score_lifecycle_t itself
+# is declared in quality/security/secpol.txt, which is compiled together with this file.
 # === Rules for type default ============
 allow_attach default {
     /dev/slog
@@ -88,6 +92,9 @@ allow default self:ability {
     prot_exec
     map_fixed
     srandom
+    settypeid:score_lifecycle_t
+    setuid:1000
+    setgid:1000
 };
 derive_type default run default__run;
 derive_type default privsep default__privsep;
@@ -102,6 +109,9 @@ allow default__run self:ability {
     prot_exec
     map_fixed
     srandom
+    settypeid:score_lifecycle_t
+    setuid:1000
+    setgid:1000
 };
 # === Mount point permission rules ============
 # These represent uses of secpol_resmgr_attach(). By using mount_point
