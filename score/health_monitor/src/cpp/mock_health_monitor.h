@@ -30,14 +30,14 @@ class HealthMonitorMock : public HealthMonitor
     MOCK_METHOD(
         score::Result<Taken<DeadlineMonitor>>,
         GetDeadlineMonitor,
-        (const MonitorTag& tag),
+        (const MonitorTagView tag),
         (noexcept, override));
     MOCK_METHOD(
         score::Result<Taken<HeartbeatMonitor>>,
         GetHeartbeatMonitor,
-        (const MonitorTag& tag),
+        (const MonitorTagView tag),
         (noexcept, override));
-    MOCK_METHOD(score::Result<Taken<LogicMonitor>>, GetLogicMonitor, (const MonitorTag& tag), (noexcept, override));
+    MOCK_METHOD(score::Result<Taken<LogicMonitor>>, GetLogicMonitor, (const MonitorTagView tag), (noexcept, override));
     MOCK_METHOD(score::Result<void>, Start, (), (noexcept, override));
 };
 

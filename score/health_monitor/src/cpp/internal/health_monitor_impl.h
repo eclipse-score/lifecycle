@@ -42,7 +42,7 @@ namespace score::health_monitor::details
 template <typename Monitor>
 struct MonitorEntry
 {
-    MonitorTag tag;
+    MonitorTagView tag;
     std::shared_ptr<Monitor> monitor;
     bool taken{false};
 };
@@ -57,23 +57,23 @@ class HealthMonitorImpl final : public HealthMonitor
         /// @brief Deadlines of one deadline monitor.
         struct DeadlineMonitorConfig
         {
-            MonitorTag tag;
+            MonitorTagView tag;
             std::vector<DeadlineConfig> deadlines;
         };
 
         /// @brief Tag and time range of one heartbeat monitor.
         struct HeartbeatMonitorConfig
         {
-            MonitorTag tag;
+            MonitorTagView tag;
             TimeRange range;
         };
 
         /// @brief State graph of one logic monitor.
         struct LogicMonitorConfig
         {
-            MonitorTag tag;
-            StateTag initial_state;
-            std::vector<StateNode> states;
+            MonitorTagView tag;
+            StateTagView initial_state;
+            std::vector<StateNodeConfig> states;
         };
 
         std::vector<DeadlineMonitorConfig> deadline_monitors;
@@ -99,9 +99,9 @@ class HealthMonitorImpl final : public HealthMonitor
     HealthMonitorImpl& operator=(const HealthMonitorImpl&) = delete;
     HealthMonitorImpl& operator=(HealthMonitorImpl&&) = delete;
 
-    score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTag& tag) noexcept override;
-    score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTag& tag) noexcept override;
-    score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTag& tag) noexcept override;
+    score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTagView tag) noexcept override;
+    score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTagView tag) noexcept override;
+    score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTagView tag) noexcept override;
     score::Result<void> Start() noexcept override;
 
   private:

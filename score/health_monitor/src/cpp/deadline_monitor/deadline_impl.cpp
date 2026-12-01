@@ -31,8 +31,8 @@ namespace score::health_monitor::details
 
 // codeql[cpp/number-of-parameters-per-function] Deviation: Each parameter is a different dependency of the deadline, and a parameter struct would only move the same fields to a different type.
 DeadlineImpl::DeadlineImpl(
-    const MonitorTag& monitor_tag,
-    const DeadlineTag& tag,
+    const MonitorTagView monitor_tag,
+    const DeadlineTagView tag,
     const TimeRange& range,
     DeadlineState& state,
     const score::os::Time& time,

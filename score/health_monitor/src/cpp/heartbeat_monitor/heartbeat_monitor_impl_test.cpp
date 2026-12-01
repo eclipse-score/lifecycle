@@ -40,7 +40,7 @@ namespace
 using Monitor = HeartbeatMonitorImpl;
 using TimePoint = std::chrono::steady_clock::time_point;
 
-const MonitorTag kTag{"heartbeat"};
+const MonitorTagView kTag{"heartbeat"};
 // Starts at 100 s so that a time before creation is still a non-negative timespec.
 const TimePoint kCreation{100s};
 

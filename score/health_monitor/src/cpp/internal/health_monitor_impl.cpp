@@ -42,7 +42,7 @@ namespace
 template <typename Monitor>
 score::Result<Taken<Monitor>> TakeMonitor(
     score::containers::NonRelocatableVector<MonitorEntry<Monitor>>& entries,
-    const MonitorTag& tag) noexcept
+    const MonitorTagView tag) noexcept
 {
     const auto entry = std::find_if(entries.begin(), entries.end(), [&tag](const MonitorEntry<Monitor>& candidate) {
         return candidate.tag == tag;
@@ -97,9 +97,9 @@ score::Result<void> CheckCycles(
 
 score::Result<void> CheckUniqueTags(const HealthMonitorImpl::Config& config) noexcept
 {
-    score::containers::NonRelocatableVector<MonitorTag> seen{
+    score::containers::NonRelocatableVector<MonitorTagView> seen{
         config.deadline_monitors.size() + config.heartbeat_monitors.size() + config.logic_monitors.size()};
-    const auto add = [&seen](const MonitorTag& tag) noexcept {
+    const auto add = [&seen](const MonitorTagView tag) noexcept {
         if (std::find(seen.cbegin(), seen.cend(), tag) != seen.cend())
         {
             GetLogger().LogError() << "Monitor tag" << ToLogString(tag) << "is used by more than one monitor.";
@@ -136,7 +136,7 @@ score::Result<void> CheckUniqueTags(const HealthMonitorImpl::Config& config) noe
 
 /// @brief Returns the tag of the first monitor of `entries` that is not taken, or no value if all are taken.
 template <typename Monitor>
-std::optional<MonitorTag> FindUntaken(
+std::optional<MonitorTagView> FindUntaken(
     const score::containers::NonRelocatableVector<MonitorEntry<Monitor>>& entries) noexcept
 {
     for (const MonitorEntry<Monitor>& entry : entries)
@@ -198,7 +198,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
         score::cpp::ignore = deadline_monitors.emplace_back(
-            MonitorEntry<DeadlineMonitor>{deadline_monitor.tag, *std::move(monitor), false});
+            MonitorEntry<DeadlineMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
     }
 
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>> heartbeat_monitors{
@@ -214,14 +214,13 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
         score::cpp::ignore = heartbeat_monitors.emplace_back(
-            MonitorEntry<HeartbeatMonitor>{heartbeat_monitor.tag, *std::move(monitor), false});
+            MonitorEntry<HeartbeatMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
     }
 
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>> logic_monitors{config.logic_monitors.size()};
-    for (HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : config.logic_monitors)
+    for (const HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : config.logic_monitors)
     {
-        auto monitor =
-            LogicMonitorImpl::Create(logic_monitor.tag, logic_monitor.initial_state, std::move(logic_monitor.states));
+        auto monitor = LogicMonitorImpl::Create(logic_monitor.tag, logic_monitor.initial_state, logic_monitor.states);
         if (!monitor.has_value())
         {
             return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(monitor.error());
@@ -229,7 +228,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
         score::cpp::ignore =
-            logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{logic_monitor.tag, *std::move(monitor), false});
+            logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
     }
 
     return std::unique_ptr<HealthMonitorImpl>{new HealthMonitorImpl{
@@ -264,7 +263,7 @@ HealthMonitorImpl::HealthMonitorImpl(
 {
 }
 
-score::Result<Taken<DeadlineMonitor>> HealthMonitorImpl::GetDeadlineMonitor(const MonitorTag& tag) noexcept
+score::Result<Taken<DeadlineMonitor>> HealthMonitorImpl::GetDeadlineMonitor(const MonitorTagView tag) noexcept
 {
     if (worker_.has_value())
     {
@@ -274,7 +273,7 @@ score::Result<Taken<DeadlineMonitor>> HealthMonitorImpl::GetDeadlineMonitor(cons
     return TakeMonitor(deadline_monitors_, tag);
 }
 
-score::Result<Taken<HeartbeatMonitor>> HealthMonitorImpl::GetHeartbeatMonitor(const MonitorTag& tag) noexcept
+score::Result<Taken<HeartbeatMonitor>> HealthMonitorImpl::GetHeartbeatMonitor(const MonitorTagView tag) noexcept
 {
     if (worker_.has_value())
     {
@@ -284,7 +283,7 @@ score::Result<Taken<HeartbeatMonitor>> HealthMonitorImpl::GetHeartbeatMonitor(co
     return TakeMonitor(heartbeat_monitors_, tag);
 }
 
-score::Result<Taken<LogicMonitor>> HealthMonitorImpl::GetLogicMonitor(const MonitorTag& tag) noexcept
+score::Result<Taken<LogicMonitor>> HealthMonitorImpl::GetLogicMonitor(const MonitorTagView tag) noexcept
 {
     if (worker_.has_value())
     {
@@ -301,7 +300,7 @@ score::Result<void> HealthMonitorImpl::Start() noexcept
         return score::MakeUnexpected(ErrorCode::kAlreadyStarted);
     }
 
-    std::optional<MonitorTag> untaken{FindUntaken(deadline_monitors_)};
+    std::optional<MonitorTagView> untaken{FindUntaken(deadline_monitors_)};
     if (!untaken.has_value())
     {
         untaken = FindUntaken(heartbeat_monitors_);

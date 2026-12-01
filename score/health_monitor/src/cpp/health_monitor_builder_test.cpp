@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ratio>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -36,13 +37,13 @@ using namespace std::chrono_literals;
 namespace
 {
 
-const MonitorTag kHeartbeat{"heartbeat"};
-const MonitorTag kOtherHeartbeat{"other_heartbeat"};
-const MonitorTag kDeadline{"deadline"};
-const MonitorTag kOtherDeadline{"other_deadline"};
-const MonitorTag kLogic{"logic"};
-const DeadlineTag kDeadlineA{"deadline_a"};
-const DeadlineTag kDeadlineB{"deadline_b"};
+const MonitorTagView kHeartbeat{"heartbeat"};
+const MonitorTagView kOtherHeartbeat{"other_heartbeat"};
+const MonitorTagView kDeadline{"deadline"};
+const MonitorTagView kOtherDeadline{"other_deadline"};
+const MonitorTagView kLogic{"logic"};
+const DeadlineTagView kDeadlineA{"deadline_a"};
+const DeadlineTagView kDeadlineB{"deadline_b"};
 
 // Valid for the default internal processing cycle of 100 ms.
 const TimeRange kRange{100ms, 200ms};
@@ -59,9 +60,11 @@ HealthMonitorBuilder OneHeartbeat()
 
 LogicMonitorBuilder TwoStateLogic()
 {
-    const std::array<StateTag, 1> from_a{{StateTag{"b"}}};
-    const std::array<StateTag, 1> from_b{{StateTag{"a"}}};
-    return LogicMonitorBuilder{StateTag{"a"}}.AddState(StateTag{"a"}, from_a).AddState(StateTag{"b"}, from_b);
+    const std::array<StateTagView, 1> from_a{{StateTagView{"b"}}};
+    const std::array<StateTagView, 1> from_b{{StateTagView{"a"}}};
+    return LogicMonitorBuilder{StateTagView{"a"}}
+        .AddState(StateTagView{"a"}, from_a)
+        .AddState(StateTagView{"b"}, from_b);
 }
 
 HealthMonitorBuilder WithCycles(const std::chrono::milliseconds internal, const std::chrono::milliseconds supervisor)
@@ -362,9 +365,9 @@ TEST(HealthMonitorBuilderTest, LogicGraphErrorPropagates)
     RecordProperty(
         "Description", "Check that a logic state that lists an undefined target fails with kInvalidArgument.");
 
-    const std::array<StateTag, 1> allowed{{StateTag{"missing"}}};
+    const std::array<StateTagView, 1> allowed{{StateTagView{"missing"}}};
     auto builder = HealthMonitorBuilder{}.AddLogicMonitor(
-        kLogic, LogicMonitorBuilder{StateTag{"a"}}.AddState(StateTag{"a"}, allowed));
+        kLogic, LogicMonitorBuilder{StateTagView{"a"}}.AddState(StateTagView{"a"}, allowed));
 
     ExpectError(std::move(builder).Build(), ErrorCode::kInvalidArgument);
 }
@@ -416,20 +419,23 @@ TEST(HealthMonitorBuilderTest, LogicMonitorKeepsACopyOfTheAllowedStates)
         "Description", "Check that an allowed transition works although the array given to AddState is gone at Build.");
 
     auto builder = [] {
-        const std::array<StateTag, 1> from_a{{StateTag{"b"}}};
-        const std::array<StateTag, 1> from_b{{StateTag{"a"}}};
+        const std::array<StateTagView, 1> from_a{{StateTagView{"b"}}};
+        const std::array<StateTagView, 1> from_b{{StateTagView{"a"}}};
         return HealthMonitorBuilder{}.AddLogicMonitor(
-            kLogic, LogicMonitorBuilder{StateTag{"a"}}.AddState(StateTag{"a"}, from_a).AddState(StateTag{"b"}, from_b));
+            kLogic,
+            LogicMonitorBuilder{StateTagView{"a"}}
+                .AddState(StateTagView{"a"}, from_a)
+                .AddState(StateTagView{"b"}, from_b));
     }();
     auto health_monitor = std::move(builder).Build();
     ASSERT_TRUE(health_monitor.has_value());
     auto logic = health_monitor.value()->GetLogicMonitor(kLogic);
     ASSERT_TRUE(logic.has_value());
 
-    const auto transition = logic.value()->Transition(StateTag{"b"});
+    const auto transition = logic.value()->Transition(StateTagView{"b"});
 
     ASSERT_TRUE(transition.has_value());
-    EXPECT_EQ(transition.value(), StateTag{"b"});
+    EXPECT_EQ(transition.value(), StateTagView{"b"});
 }
 
 TEST(HealthMonitorBuilderTest, DeadlineMonitorAloneCountsAsAMonitor)
@@ -519,7 +525,7 @@ TEST(HealthMonitorBuilderTest, BuiltDeadlineMonitorHandsOutEachAddedDeadline)
 
     EXPECT_TRUE(deadline_monitor.value()->GetDeadline(kDeadlineA).has_value());
     EXPECT_TRUE(deadline_monitor.value()->GetDeadline(kDeadlineB).has_value());
-    ExpectError(deadline_monitor.value()->GetDeadline(DeadlineTag{"unknown"}), ErrorCode::kUnknownTag);
+    ExpectError(deadline_monitor.value()->GetDeadline(DeadlineTagView{"unknown"}), ErrorCode::kUnknownTag);
 }
 
 TEST(HealthMonitorBuilderTest, RejectsDeadlineMonitorWithTheTagOfAHeartbeatMonitor)
@@ -718,4 +724,57 @@ TEST(HealthMonitorBuilderThreadParametersTest, RejectsOneInvalidCpuAmongValidOne
     const std::array<std::size_t, 2> cpus{{0U, static_cast<std::size_t>(cpu_count)}};
 
     ExpectError(WithThreadParameters(ThreadParameters{}.WithAffinity(cpus)).Build(), ErrorCode::kInvalidArgument);
+}
+
+TEST(HealthMonitorBuilderTest, TagTextMayGoAwayAfterBuild)
+{
+    RecordProperty(
+        "PartiallyVerifies",
+        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
+        "comp_req__health_monitor__state_id");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that every monitor, deadline and state can be taken or used by its tag after the text given to the "
+        "builders was overwritten once Build returned.");
+
+    std::string heartbeat{"heartbeat monitor with a long tag"};
+    std::string deadline_monitor{"deadline monitor with a long tag"};
+    std::string deadline{"deadline with a long tag"};
+    std::string logic{"logic monitor with a long tag"};
+    std::string first{"first state with a long tag"};
+    std::string second{"second state with a long tag"};
+    const std::array<StateTagView, 1> from_first{{StateTagView{second}}};
+    const std::array<StateTagView, 1> from_second{{StateTagView{first}}};
+
+    auto built = HealthMonitorBuilder{}
+                     .AddHeartbeatMonitor(MonitorTagView{heartbeat}, HeartbeatMonitorBuilder{kRange})
+                     .AddDeadlineMonitor(
+                         MonitorTagView{deadline_monitor},
+                         DeadlineMonitorBuilder{}.AddDeadline(DeadlineTagView{deadline}, kRange))
+                     .AddLogicMonitor(
+                         MonitorTagView{logic},
+                         LogicMonitorBuilder{StateTagView{first}}
+                             .AddState(StateTagView{first}, from_first)
+                             .AddState(StateTagView{second}, from_second))
+                     .Build();
+    ASSERT_TRUE(built.has_value());
+    for (std::string* const text :
+         std::array<std::string*, 6>{{&heartbeat, &deadline_monitor, &deadline, &logic, &first, &second}})
+    {
+        text->assign(text->size(), 'x');
+    }
+    HealthMonitor& health_monitor{*built.value()};
+
+    EXPECT_TRUE(health_monitor.GetHeartbeatMonitor(MonitorTagView{"heartbeat monitor with a long tag"}).has_value());
+    auto taken_deadline_monitor = health_monitor.GetDeadlineMonitor(MonitorTagView{"deadline monitor with a long tag"});
+    ASSERT_TRUE(taken_deadline_monitor.has_value());
+    EXPECT_TRUE(taken_deadline_monitor.value()->GetDeadline(DeadlineTagView{"deadline with a long tag"}).has_value());
+    auto taken_logic_monitor = health_monitor.GetLogicMonitor(MonitorTagView{"logic monitor with a long tag"});
+    ASSERT_TRUE(taken_logic_monitor.has_value());
+    const auto state = taken_logic_monitor.value()->State();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_TRUE(state.value() == StateTagView{"first state with a long tag"});
+    EXPECT_TRUE(taken_logic_monitor.value()->Transition(StateTagView{"second state with a long tag"}).has_value());
 }

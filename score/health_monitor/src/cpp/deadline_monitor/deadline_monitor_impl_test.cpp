@@ -27,6 +27,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -43,11 +44,11 @@ namespace
 using Monitor = DeadlineMonitorImpl;
 using TimePoint = std::chrono::steady_clock::time_point;
 
-const MonitorTag kTag{"deadlines"};
-const DeadlineTag kA{"a"};
-const DeadlineTag kB{"b"};
-const DeadlineTag kC{"c"};
-const DeadlineTag kUnknown{"unknown"};
+const MonitorTagView kTag{"deadlines"};
+const DeadlineTagView kA{"a"};
+const DeadlineTagView kB{"b"};
+const DeadlineTagView kC{"c"};
+const DeadlineTagView kUnknown{"unknown"};
 // Starts at 100 s so that a time before creation is still a non-negative timespec.
 const TimePoint kCreation{100s};
 // Largest deadline timestamp and largest range maximum.
@@ -89,7 +90,7 @@ class DeadlineMonitorImplTest : public ::testing::Test
     }
 
     /// @brief Returns the taken deadline, or `nullptr` if the monitor is missing or refuses it.
-    Deadline* Take(const DeadlineTag& tag)
+    Deadline* Take(const DeadlineTagView tag)
     {
         if (monitor_ == nullptr)
         {
@@ -1044,4 +1045,46 @@ TEST_F(DeadlineMonitorImplTest, TakenDeadlineWorksAfterTheTakenMonitorIsDestroye
     EXPECT_TRUE(raw->Evaluate(kCreation));
     taken_.clear();
     EXPECT_TRUE(weak.expired());
+}
+
+TEST_F(DeadlineMonitorImplTest, LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__deadline_id, comp_req__health_monitor__dl_too_early");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a deadline monitor copies its tags, so a deadline can be taken by its tag and its failure is "
+        "logged with both tags after the configured text was overwritten and destroyed.");
+
+    {
+        std::string monitor_text{"deadline monitor with a long tag"};
+        std::string deadline_text{"deadline with a long tag"};
+        std::vector<DeadlineConfig> deadlines;
+        deadlines.push_back(DeadlineConfig{DeadlineTagView{deadline_text}, TimeRange{80ms, 120ms}});
+        auto result = Monitor::Create(MonitorTagView{monitor_text}, deadlines, time_);
+        ASSERT_TRUE(result.has_value());
+        monitor_ = std::move(result).value();
+        monitor_text.assign(monitor_text.size(), 'x');
+        deadline_text.assign(deadline_text.size(), 'x');
+    }
+    Deadline* const deadline{Take(DeadlineTagView{"deadline with a long tag"})};
+    ASSERT_NE(deadline, nullptr);
+    auto handle = StartAt(*deadline, 10ms);
+    ::testing::NiceMock<score::mw::log::RecorderMock> recorder;
+    std::vector<std::string> logged;
+    ON_CALL(recorder, StartRecord(::testing::_, ::testing::_))
+        .WillByDefault(
+            ::testing::Return(score::cpp::optional<score::mw::log::SlotHandle>{score::mw::log::SlotHandle{}}));
+    ON_CALL(recorder, LogStringView(::testing::_, ::testing::_))
+        .WillByDefault([&logged](const score::mw::log::SlotHandle&, const std::string_view text) {
+            logged.emplace_back(text);
+        });
+    const ScopedLogRecorder scoped_recorder{recorder};
+
+    StopAt(handle, 20ms);
+
+    EXPECT_THAT(logged, ::testing::Contains(std::string{"deadline monitor with a long tag"}));
+    EXPECT_THAT(logged, ::testing::Contains(std::string{"deadline with a long tag"}));
 }

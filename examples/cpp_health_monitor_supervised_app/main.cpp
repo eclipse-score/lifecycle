@@ -135,10 +135,10 @@ int main(int argc, char** argv)
     auto deadline_builder =
         DeadlineMonitorBuilder{}
             .AddDeadline(
-                DeadlineTag{"deadline_1"},
+                DeadlineTagView{"deadline_1"},
                 TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config->deadlineMaxInMs)})
             .AddDeadline(
-                DeadlineTag{"deadline_2"},
+                DeadlineTagView{"deadline_2"},
                 TimeRange{
                     std::chrono::milliseconds(2),
                     std::chrono::milliseconds(20)});  // Not used, only shows
@@ -148,15 +148,15 @@ int main(int argc, char** argv)
     HeartbeatMonitorBuilder heartbeat_builder{
         TimeRange{std::chrono::milliseconds(10), std::chrono::milliseconds(config->deadlineMaxInMs + 100U)}};
 
-    constexpr StateTag kIdle{"idle"};
-    constexpr StateTag kMeasuring{"measuring"};
-    const std::array<StateTag, 1> from_idle{{kMeasuring}};
-    const std::array<StateTag, 1> from_measuring{{kIdle}};
+    constexpr StateTagView kIdle{"idle"};
+    constexpr StateTagView kMeasuring{"measuring"};
+    const std::array<StateTagView, 1> from_idle{{kMeasuring}};
+    const std::array<StateTagView, 1> from_measuring{{kIdle}};
     auto logic_builder = LogicMonitorBuilder{kIdle}.AddState(kIdle, from_idle).AddState(kMeasuring, from_measuring);
 
-    constexpr MonitorTag kDeadlineMonitor{"deadline_monitor"};
-    constexpr MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
-    constexpr MonitorTag kLogicMonitor{"logic_monitor"};
+    constexpr MonitorTagView kDeadlineMonitor{"deadline_monitor"};
+    constexpr MonitorTagView kHeartbeatMonitor{"heartbeat_monitor"};
+    constexpr MonitorTagView kLogicMonitor{"logic_monitor"};
 
     {
         // The internal processing cycle is well below the heartbeat period, so no cycle sees two heartbeats.
@@ -187,7 +187,7 @@ int main(int argc, char** argv)
         const auto heartbeat_mon = std::move(heartbeat_monitor_res).value();
         const auto logic_mon = std::move(logic_monitor_res).value();
 
-        auto deadline_res = deadline_mon->GetDeadline(DeadlineTag{"deadline_1"});
+        auto deadline_res = deadline_mon->GetDeadline(DeadlineTagView{"deadline_1"});
         if (!deadline_res.has_value())
         {
             std::cerr << "Failed to get deadline" << std::endl;

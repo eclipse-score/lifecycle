@@ -22,9 +22,16 @@ namespace score::health_monitor::details
 
 /// @brief Returns the text of `tag` in the form the log stream takes.
 template <typename Kind>
-constexpr score::mw::log::LogString ToLogString(const Tag<Kind>& tag) noexcept
+constexpr score::mw::log::LogString ToLogString(const TagView<Kind> tag) noexcept
 {
     return score::mw::log::LogString{tag.Data(), tag.Size()};
+}
+
+/// @brief Returns the text of `tag` in the form the log stream takes.
+template <typename Kind, typename Allocator>
+score::mw::log::LogString ToLogString(const Tag<Kind, Allocator>& tag) noexcept
+{
+    return ToLogString(tag.View());
 }
 
 }  // namespace score::health_monitor::details
