@@ -324,6 +324,18 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
     // before a termination can be reported.
 
     state_ = TerminatingState{handle};
+
+    if (config_->deployment_config.shutdown_timeout_ms == 0U)
+    {
+        if (!isAlive(handle))
+        {
+            state_ = TerminatedState{};
+            return true;
+        }
+
+        return stopForcefullyAndWait(lock, handle);
+    }
+
     const Result<RequestResult> stopped = stop_action_->stop(cpp::stop_token{}, handle);
 
     // Without a resource, or if its termination was already handled, no termination will be reported
@@ -356,9 +368,14 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
 
     LM_LOG_WARN() << ComponentId{config_->name, &handle}
                   << "did not terminate within the shutdown timeout, stopping it forcefully";
+    return stopForcefullyAndWait(lock, handle);
+}
+
+bool Component::stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle)
+{
     const Result<RequestResult> forced = force_stop_action_->forceStop(cpp::stop_token{}, handle);
 
-    // Like the stop request, a forced stop also fails if the resource has terminated in the meantime,
+    // A forced stop also fails if the resource has terminated in the meantime,
     // so the termination is waited for in either case.
     if (waitUntilTerminated(lock, kMaxSigKillDelay))
     {
