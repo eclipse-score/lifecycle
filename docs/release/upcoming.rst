@@ -12,8 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-.. document:: lifecycle Release Note Upcoming
-   :id: doc__lifecycle_release_note_upcoming
+.. document:: lifecycle Release Note v0.0.0
+   :id: doc__lifecycle_release_note_v0_0_0
    :status: valid
    :version: 1
    :safety: ASIL_B
@@ -44,32 +44,33 @@ Changes to the Module
 New Features
 ~~~~~~~~~~~~
 
-- None
 
 Improvements
 ~~~~~~~~~~~~
 
-- None
 
 Bug Fixes
 ~~~~~~~~~
 
-- None
-
 Other Changes by Label
 ~~~~~~~~~~~~~~~~~~~~~~
 
-- None
 
 Compatibility
 ~~~~~~~~~~~~~
 
-- None
+- The following platforms are supported using the `bazel_cpp_toolchains <https://github.com/eclipse-score/bazel_cpp_toolchains>`_:
+
+  - `x86_64-unknown-linux-gnu`
+  - `aarch64-unknown-linux-gnu`
+  - `x86_64-unknown-nto-qnx800`
+  - `aarch64-unknown-nto-qnx800`
 
 Performed Verification
 ~~~~~~~~~~~~~~~~~~~~~~
 
-- None
+- Build on all supported platforms
+- Unit test execution on all supported platforms
 
 Known Issues
 ~~~~~~~~~~~~
@@ -84,6 +85,6 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- Component and Run Target names used in `depends_on`, `initial_run_target` and `switch_run_target.run_target` may now only contain letters, digits, `_` and `-`. Configurations with other characters in these names are rejected.
+- None
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

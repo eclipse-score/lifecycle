@@ -37,6 +37,21 @@ cc_library(
 )
 
 cc_library(
+    name = "arg_parser",
+    hdrs = ["arg_parser.hpp"],
+    visibility = ["//tests:__subpackages__"],
+)
+
+cc_library(
+    name = "shm_counter",
+    hdrs = ["shm_counter.hpp"],
+    visibility = ["//tests:__subpackages__"],
+    deps = [
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_library(
     name = "test_helper",
     srcs = ["test_helper.cpp"],
     hdrs = ["test_helper.hpp"],
@@ -54,7 +69,6 @@ cc_library(
     visibility = ["//tests:__subpackages__"],
     deps = [
         "//score/launch_manager/src/lm_control",
-        "@googletest//:gtest_main",
     ],
 )
 
@@ -113,8 +127,7 @@ cc_binary(
     deps = [
         ":gated_process_helper",
         ":test_helper",
-        "//score/launch_manager:lifecycle_cc",
-        "@googletest//:gtest_main",
+        "//score/launch_manager/src/lifecycle_client:report_running",
     ],
 )
 
@@ -134,6 +147,7 @@ cc_binary(
     srcs = ["counting_process.cpp"],
     visibility = ["//tests:__subpackages__"],
     deps = [
+        ":arg_parser",
         ":test_helper",
         "//score/launch_manager:lifecycle_cc",
     ],
@@ -144,6 +158,7 @@ cc_binary(
     srcs = ["simple_supervised_app.cpp"],
     visibility = ["//tests:__subpackages__"],
     deps = [
+        ":arg_parser",
         "//score/launch_manager:alive_cc",
         "//score/launch_manager:lifecycle_cc",
     ],
@@ -163,6 +178,7 @@ cc_binary(
     srcs = ["waiting_process.cpp"],
     visibility = ["//tests:__subpackages__"],
     deps = [
+        ":arg_parser",
         ":test_helper",
     ],
 )

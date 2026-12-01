@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "//tests/utils/test_helper:gated_process_helper",
         "@googletest//:gtest_main",
@@ -28,11 +29,11 @@ cc_binary(
 integration_test(
     name = "replaced_activation",
     timeout = "short",
-    srcs = ["replaced_activation.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//tests/utils/test_helper:gated_process",
         "//score/launch_manager",
     ],
-    config = ":replaced_activation.json",
+    config = ":config.json",
 )

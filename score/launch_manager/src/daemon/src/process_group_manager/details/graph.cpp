@@ -11,20 +11,43 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include <ctime>
-
-#include <score/span.hpp>
-#include <algorithm>
+#include <stdint.h>
 #include <chrono>
 #include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <type_traits>
-#include <unordered_map>
+#include <utility>
 #include <variant>
+#include <vector>
 
+#include "score/mw/launch_manager/common/concurrency/concurrency_error_domain.hpp"
+#include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
+#include "score/mw/launch_manager/common/constants.hpp"
+#include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
+#include "score/mw/launch_manager/configuration/component_config.hpp"
+#include "score/mw/launch_manager/configuration/config.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_info_node.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/run_target.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
+#include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
+#include "score/mw/lifecycle/execution_error.h"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
+#include "score/result/error.h"
+#include "score/result/result.h"
+#include <score/stop_token.hpp>
 
 #include "score/assert.hpp"
 
@@ -40,7 +63,7 @@ namespace
 /// @param run_target_map Map to keep the translation between IDHash to Index
 /// @return A populated dependency graph with all components and Run Targets.
 void CreateDependencyGraph(
-    DependencyGraph<IdentifierHash, Graph::Component>& graph,
+    DependencyGraph<IdentifierHash, Graph::Node>& graph,
     configuration::GraphConfig& config,
     ProcessHandling process_handling,
     std::chrono::milliseconds& off_state_transition_timeout)
@@ -50,14 +73,23 @@ void CreateDependencyGraph(
     std::vector<std::pair<IdentifierHash, std::vector<std::string>>> pending_dependencies;
     pending_dependencies.reserve(graph.capacity());
 
+    const ComponentFactory factory{
+        *process_handling.process_interface_,
+        *process_handling.process_map_,
+        *process_handling.file_waiter_,
+        process_handling.supervision_factory};
+
     // add all comps
     for (auto& component_config : config.components_)
     {
         const auto name = component_config.name;
         auto depends_on = std::move(component_config.component_properties.depends_on);
 
+        Result<std::unique_ptr<Component>> component =
+            factory.create(std::make_shared<configuration::ComponentConfig>(std::move(component_config)));
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(component.has_value(), "Failed to create component");
         const auto index = graph.try_emplace(
-            IdentifierHash{name}, std::in_place_type<ProcessInfoNode>, std::move(component_config), process_handling);
+            IdentifierHash{name}, std::in_place_type<std::unique_ptr<Component>>, std::move(component).value());
 
         LM_LOG_DEBUG() << "Creating component node:" << name;
         pending_dependencies.emplace_back(index, std::move(depends_on));
@@ -197,21 +229,17 @@ void Graph::queueReadyNodes()
         LM_LOG_DEBUG() << "Node" << node << "is ready for"
                        << (task_type == ComponentTaskType::kActivate ? std::string_view("activation")
                                                                      : std::string_view("deactivation"));
-        std::visit(
-            [this, task_type](auto& component) {
-                using ComponentT = std::decay_t<decltype(component)>;
-                if constexpr (std::is_same_v<ComponentT, RunTarget>)
-                {
-                    updateRunTargetInPlace(component, task_type);
-                }
-                else
-                {
-                    // Queue ProcessInfoNode for execution on worker thread; completion arrives later
-                    // via a ComponentEvent, draining into nodeExecuted() -> onNodeFinished().
-                    tryQueueNode(ComponentTask{task_type, component, stop_source_.get_token()});
-                }
-            },
-            nodes_[node]);
+        Graph::Node& graph_node = nodes_[node];
+        if (RunTarget* const run_target = std::get_if<RunTarget>(&graph_node))
+        {
+            updateRunTargetInPlace(*run_target, task_type);
+        }
+        else
+        {
+            // Queue processes for execution on worker thread; completion arrives later
+            // via a ComponentEvent, draining into nodeExecuted() -> onNodeFinished().
+            tryQueueNode(ComponentTask{task_type, componentOf(graph_node), stop_source_.get_token()});
+        }
     }
 }
 
@@ -276,11 +304,11 @@ void Graph::tryQueueNode(ComponentTask task)
 bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource source)
 {
     LM_LOG_DEBUG() << "Graph starting transition to" << pg_state;
-    // Set before the transition can finish synchronously below, which reports the activation source.
-    transition_source_ = source;
     IdentifierHash old_state_name;
     {
         std::lock_guard<std::mutex> lock(requested_state_mutex_);
+        // Set before the transition can finish synchronously below, which reports the activation source.
+        transition_source_ = source;
         old_state_name = requested_state_;
         requested_state_ = pg_state;
     }
@@ -363,10 +391,6 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
 
                 setState(GraphState::kAborting);
 
-                // Need to clean up any leftover resources
-                IComponent& failingComponent = componentOf(nodes_[data.node_identifier]);
-                static_cast<void>(failingComponent.deactivate({}));
-
                 if (jobs_in_progress_ == 0)
                 {
                     handleNonTransitionExecution();
@@ -384,6 +408,40 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
 
                 IComponent& failingComponent = componentOf(nodes_[data.process_identifier]);
                 failingComponent.handleSupervisionFailure(data.failure_timestamp);
+            }
+            else
+            {
+                SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE(
+                    "It is a programmer error to call handleComponentEvent with an unhandled type.");
+            }
+        },
+        event);
+}
+
+void Graph::unblockComponentEvent(const ComponentEvent& event, const ExecErrc reason)
+{
+    std::visit(
+        [reason](const auto& data) {
+            using T = std::decay_t<decltype(data)>;
+            if constexpr (std::is_same_v<T, GetActiveRunTarget>)
+            {
+                if (data.completion != nullptr)
+                {
+                    data.completion->complete(score::MakeUnexpected(reason));
+                }
+            }
+            else if constexpr (std::is_same_v<T, SetRequestedRunTarget>)
+            {
+                if (data.completion != nullptr)
+                {
+                    data.completion->complete(score::MakeUnexpected(reason));
+                }
+            }
+            else
+            {
+                SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE(
+                    "It is a programmer error to call unblockComponentEvent with anything other than "
+                    "GetActiveRunTarget|SetRequestedRunTarget.");
             }
         },
         event);
@@ -440,28 +498,13 @@ void Graph::cancel()
 
 void Graph::forceKillProcesses()
 {
-    for (const auto [id, component] : nodes_)
+    for (const auto [id, node] : nodes_)
     {
-        if (const ProcessInfoNode* process = std::get_if<ProcessInfoNode>(&component))
+        if (const auto* const process_component = std::get_if<std::unique_ptr<Component>>(&node))
         {
-            osal::ProcessID pid = process->getPid();
-            if (pid > 0)
-            {
-                // forceTermination already handles errors appropriately, so we can ignore its result.
-                static_cast<void>(process_handling_.process_interface_->forceTermination(pid));
-            }
+            (*process_component)->forceStop();
         }
     }
-}
-
-ProcessInfoNode* Graph::getProcessInfoNode(IdentifierHash process_index)
-{
-    if (nodes_.find(process_index) == nodes_.end())
-    {
-        return nullptr;
-    }
-
-    return std::get_if<ProcessInfoNode>(&nodes_[process_index]);
 }
 
 GraphState Graph::getState() const
@@ -487,11 +530,6 @@ IdentifierHash Graph::setPendingState(IdentifierHash new_state, RunTargetActivat
     }
 
     return old_state;
-}
-
-IdentifierHash Graph::getPendingState()
-{
-    return pending_.run_target;
 }
 
 PendingTransition Graph::getPendingTransition() const

@@ -235,6 +235,8 @@ ready_condition.process_state (string, optional)
 
 ready_condition.file_state (object, optional)
     Description: Specifies a ready condition based on the existence of a file at a given path.
+    If the component's process terminates before the file has reached the required state, the file state is checked once more and the component fails to become ready if it is not met.
+    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps checking the file state until it is met or the ``ready_timeout_ms`` expires.
 
 ready_condition.file_state.file_path (string, required)
     Description: Specifies the absolute path to the file being watched.
@@ -290,12 +292,6 @@ activation_retry_delay_ms (integer, optional)
     Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry. This value is currently not evaluated by the **Launch Manager**.
     Constraint: Must be between 0 and 4294967295 inclusive.
     Default: 0
-
-ready_recovery_action (object, optional)
-    **Deprecated.** Use ``activation_retry_attempts`` and ``activation_retry_delay_ms`` instead. ``restart.number_of_attempts`` is converted to ``activation_retry_attempts`` and ``restart.delay_before_restart_ms`` is converted to ``activation_retry_delay_ms`` automatically (a warning is printed).
-
-    Description: Specifies the recovery action to execute when the component fails to reach its **Ready State** within the configured ``ready_timeout_ms``. This action is limited to ``restart`` operations.
-    Reference: This property refers to the ``recovery_action`` reusable type defined in this schema, specifically enforcing the ``restart`` option.
 
 recovery_action (object, optional)
     Description: Specifies the recovery action to execute when the component malfunctions after successfully reaching its **Ready State**. This action is limited to ``switch_run_target`` operations.
