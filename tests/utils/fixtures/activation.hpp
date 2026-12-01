@@ -18,6 +18,8 @@
 #include "tests/utils/test_helper/test_helper.hpp"
 #include <score/mw/launch_manager/common/constants.hpp>
 #include <score/mw/lifecycle/ilm_control.hpp>
+#include <functional>
+#include <string>
 
 /// @brief Fixture for tests that need run target activation queue manipulation
 class ActivationFixture : public ControlClientFixture
@@ -38,13 +40,25 @@ class ActivationFixture : public ControlClientFixture
             });
     }
 
-    /// @brief Fill the activation queue with run_target_a
-    /// @param[in] client Control client reference, used to add run targets to the queue
-    void FillActivationQueue(score::mw::lifecycle::ILmControl& client) const
+    /// @brief Capacity of the pending activation queue
+    static constexpr int QueueCapacity()
     {
-        for (int i = 0; i < static_cast<int>(score::mw::lifecycle::internal::kPendingActivationQueueCapacity); ++i)
+        return static_cast<int>(score::mw::lifecycle::internal::kPendingActivationQueueCapacity);
+    }
+
+    /// @brief Fill the activation queue to capacity
+    /// @param[in] client Control client reference, used to add run targets to the queue
+    /// @param[in] name_generator Returns the run target name to request for the i-th queue entry
+    void FillActivationQueue(
+        score::mw::lifecycle::ILmControl& client,
+        const std::function<std::string(int)>& name_generator = [](int) {
+            return std::string{"run_target_a"};
+        }) const
+    {
+        for (int i = 0; i < QueueCapacity(); ++i)
         {
-            const score::mw::lifecycle::RunTargetName run_target{"run_target_a"};
+            const std::string name = name_generator(i);
+            const score::mw::lifecycle::RunTargetName run_target{name};
             const auto result = client.activate_run_target(run_target, false);
             ASSERT_TRUE(result.has_value()) << "Request " << i << ": " << result.error().Message();
         }
