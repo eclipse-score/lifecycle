@@ -12,8 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-Lifecycle Documentation
-=======================
+Lifecycle
+=========
 
 Portable and high-performance implementation of the Lifecycle feature for the S-CORE project,
 consisting of the Launch Manager and the Health Monitor.
