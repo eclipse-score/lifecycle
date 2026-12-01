@@ -41,7 +41,8 @@ score_defaults = json.loads("""
             "security_policy": "",
             "scheduling_policy": "SCHED_OTHER",
             "scheduling_priority": 0,
-            "rlimits": {}
+            "rlimits": {},
+            "umask": "077"
         }
     },
     "component_properties": {
@@ -401,6 +402,8 @@ def gen_config(output_dir, config, input_filename):
             "security_policy": sandbox.get("security_policy", ""),
             "scheduling_policy": sched_policy,
             "scheduling_priority": sandbox.get("scheduling_priority", 0),
+            # The schema only accepts octal strings up to "0777".
+            "umask": int(sandbox.get("umask", "077"), 8),
         }
 
         rlimits_out = build_rlimits(component_name, sandbox)

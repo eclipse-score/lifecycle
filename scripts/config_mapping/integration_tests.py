@@ -297,6 +297,10 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "test_id": "invalid_gid",
     },
     {
+        "config_filename": "invalid_umask.json",
+        "test_id": "invalid_umask",
+    },
+    {
         "config_filename": "invalid_supplementary_group_ids.json",
         "test_id": "invalid_supplementary_group_ids",
     },

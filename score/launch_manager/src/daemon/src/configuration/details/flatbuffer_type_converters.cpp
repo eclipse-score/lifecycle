@@ -508,6 +508,17 @@ score::cpp::expected<Sandbox, IConfigLoader::Error> convertSandbox(
     }
     result.rlimits = std::move(*rlimits);
     result.affinity_mask = optionalScalarValue(fb_sb->affinity_mask());
+    const auto fb_umask = optionalScalarValue(fb_sb->umask());
+    if (fb_umask.has_value())
+    {
+        constexpr std::uint32_t kMaxUmask{511U};  // 0777 in octal
+        if (*fb_umask > kMaxUmask)
+        {
+            LM_LOG_ERROR() << "Sandbox::umask" << *fb_umask << "is out of valid range [ 0," << kMaxUmask << "]";
+            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+        }
+        result.umask = static_cast<mode_t>(*fb_umask);
+    }
     return result;
 }
 

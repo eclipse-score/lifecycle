@@ -633,7 +633,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
         fb::SchedulingPolicy::FIFO,
         50 /*scheduling_priority*/,
         rlimits,
-        3 /*affinity_mask*/);
+        3 /*affinity_mask*/,
+        63 /*umask, 077 in octal*/);
 
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
@@ -656,6 +657,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
     EXPECT_THAT(result->rlimits[1].limit.rlim_max, Eq(RLIM_INFINITY));
     ASSERT_THAT(result->affinity_mask.has_value(), IsTrue());
     EXPECT_THAT(result->affinity_mask.value(), Eq(3U));
+    ASSERT_THAT(result->umask.has_value(), IsTrue());
+    EXPECT_THAT(result->umask.value(), Eq(63U));
 }
 
 TEST_F(ConverterTest, ConvertSandboxNoRlimitsYieldsEmptyVector)
@@ -682,6 +685,42 @@ TEST_F(ConverterTest, ConvertSandboxWithoutAffinityMaskHasNoValue)
     auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->affinity_mask.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertSandboxWithoutUmaskHasNoValue)
+{
+    RecordProperty("Description", "Sandbox without umask configured leaves it as std::nullopt.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = buildDefaultSandbox(fbb);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->umask.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertSandboxUmaskOutOfRangeReturnsInvalidFormat)
+{
+    RecordProperty("Description", "Sandbox with a umask above 0777 returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        1000 /*uid*/,
+        1000 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::OTHER,
+        0 /*scheduling_priority*/,
+        0 /*rlimits*/,
+        ::flatbuffers::nullopt /*affinity_mask*/,
+        512 /*umask, 01000 in octal*/);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
 // ============================================================================

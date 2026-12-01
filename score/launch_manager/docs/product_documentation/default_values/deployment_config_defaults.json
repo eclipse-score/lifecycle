@@ -18,7 +18,8 @@
             "supplementary_group_ids": [],
             "security_policy": "",
             "scheduling_policy": "SCHED_OTHER",
-            "scheduling_priority": 0
+            "scheduling_priority": 0,
+            "umask": "077"
         }
     }
 }

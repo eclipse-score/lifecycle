@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <sched.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
 
@@ -224,6 +225,13 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
             static_cast<void>(signal_safe_log_errno(errno, "setaffinity failed"));
             retval = OsalReturnType::kFail;
         }
+    }
+
+    // req-Id: comp_req__launch_man__umask_support
+    // Set the file mode creation mask, umask() cannot fail
+    if (config.umask.has_value())
+    {
+        static_cast<void>(umask(config.umask.value()));
     }
 
     // Set group ID

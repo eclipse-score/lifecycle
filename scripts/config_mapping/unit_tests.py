@@ -1206,6 +1206,18 @@ def test_gen_config_affinity_mask(tmp_path):
     assert sandbox["affinity_mask"] == 3
 
 
+def test_gen_config_umask(tmp_path):
+    """A configured umask is converted from an octal string to an integer."""
+    sandbox = _gen_config_with_sandbox(tmp_path, {"umask": "027"})
+    assert sandbox["umask"] == 0o027
+
+
+def test_gen_config_umask_default(tmp_path):
+    """Without a configured umask, the default "077" is used."""
+    sandbox = _gen_config_with_sandbox(tmp_path, {})
+    assert sandbox["umask"] == 0o077
+
+
 @pytest.mark.parametrize(
     "value,expected",
     [
