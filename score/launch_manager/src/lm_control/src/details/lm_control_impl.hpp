@@ -174,7 +174,7 @@ class BasicLmControlImpl final : public ILmControl
         }
     }
 
-    score::Result<void> activate_run_target(RunTargetName runTargetName, bool force) override
+    score::Result<void> activate_run_target(RunTargetName runTargetName, ActivationType activation_type) override
     {
         auto* const proxy = connectedProxy();
         if (proxy == nullptr)
@@ -182,10 +182,9 @@ class BasicLmControlImpl final : public ILmControl
             return score::MakeUnexpected(ExecErrc::kCommunicationError);
         }
 
-        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName << " force=" << force;
+        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName << " activation_type=" << activation_type;
 
-        const ActivateRunTargetRequest request{
-            runTargetName, force ? ActivationMode::kForced : ActivationMode::kQueued};
+        const ActivateRunTargetRequest request{runTargetName, activation_type};
 
         const score::Result<MethodResultPtr<ActivateRunTargetResponse>> result = proxy->activate_run_target(request);
         if (!result.has_value())

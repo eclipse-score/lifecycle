@@ -83,7 +83,7 @@ TEST_F(FallbackToSameTargetRestarts, ControlClientTestDriver)
 
     TEST_STEP("Start crashing process")
     {
-        const auto result = client->activate_run_target("run_target_crashing_app_on_runtime", true);
+        const auto result = client->activate_run_target("run_target_crashing_app_on_runtime", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -104,7 +104,7 @@ TEST_F(FallbackToSameTargetRestarts, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target supervision_failure")
     {
-        const auto result = client->activate_run_target("supervision_failure", true);
+        const auto result = client->activate_run_target("supervision_failure", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

@@ -375,7 +375,7 @@ TEST_F(LmControlUT, MethodsFailWhileNotYetConnected)
 
     auto sut = MakeLmControl();
 
-    auto activate = sut->activate_run_target("Running", false);
+    auto activate = sut->activate_run_target("Running", ActivationType::Queued);
     ASSERT_FALSE(activate.has_value());
     EXPECT_EQ(activate.error(), ExecErrc::kCommunicationError);
 
@@ -620,24 +620,24 @@ TEST_F(LmControlUT, ActivateForwardsNameAndQueuedModeByDefault)
         mock_,
         ActivateRunTarget(AllOf(
             Field(&ActivateRunTargetRequest::run_target_name, RunTargetName{"Driving"}),
-            Field(&ActivateRunTargetRequest::mode, ActivationMode::kQueued))))
+            Field(&ActivateRunTargetRequest::activation_type, ActivationType::Queued))))
         .WillOnce(Return(Accepted()));
 
-    // Through the interface: that is where the force=false default lives.
+    // Through the interface: that is where the ActivationType::Queued default lives.
     ILmControl& lm_control = *sut;
     EXPECT_TRUE(lm_control.activate_run_target("Driving").has_value());
 }
 
 TEST_F(LmControlUT, ActivateForcedMapsToForcedMode)
 {
-    RecordProperty("Description", "activate_run_target with force=true maps to forced activation mode.");
+    RecordProperty("Description", "activate_run_target with ActivationType::Forced maps to forced activation mode.");
 
     auto sut = MakeConnected();
 
-    EXPECT_CALL(mock_, ActivateRunTarget(Field(&ActivateRunTargetRequest::mode, ActivationMode::kForced)))
+    EXPECT_CALL(mock_, ActivateRunTarget(Field(&ActivateRunTargetRequest::activation_type, ActivationType::Forced)))
         .WillOnce(Return(Accepted()));
 
-    EXPECT_TRUE(sut->activate_run_target("Driving", /*force=*/true).has_value());
+    EXPECT_TRUE(sut->activate_run_target("Driving", ActivationType::Forced).has_value());
 }
 
 TEST_F(LmControlUT, ActivateRejectionSurfacesRejectionReason)
@@ -649,7 +649,7 @@ TEST_F(LmControlUT, ActivateRejectionSurfacesRejectionReason)
     EXPECT_CALL(mock_, ActivateRunTarget(_))
         .WillOnce(Return(ActivateRunTargetResponse{RequestStatus::kRejected, ExecErrc::kRequestQueueIsFull}));
 
-    auto result = sut->activate_run_target("Driving", false);
+    auto result = sut->activate_run_target("Driving", ActivationType::Queued);
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), ExecErrc::kRequestQueueIsFull);
 }
@@ -662,7 +662,7 @@ TEST_F(LmControlUT, ActivateTransportFailureReturnsCommunicationError)
 
     EXPECT_CALL(mock_, ActivateRunTarget(_)).WillOnce(Return(score::MakeUnexpected(ExecErrc::kFailed)));
 
-    auto result = sut->activate_run_target("Driving", false);
+    auto result = sut->activate_run_target("Driving", ActivationType::Queued);
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
 }

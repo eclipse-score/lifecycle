@@ -47,7 +47,7 @@ TEST_F(ProcessState, ControlClientTestDriver)
 
     TEST_STEP("Activate RunTarget that works")
     {
-        const auto result = client->activate_run_target("working", true);
+        const auto result = client->activate_run_target("working", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -58,7 +58,7 @@ TEST_F(ProcessState, ControlClientTestDriver)
 
     TEST_STEP("Activate RunTarget that times out")
     {
-        const auto result = client->activate_run_target("timeout", true);
+        const auto result = client->activate_run_target("timeout", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

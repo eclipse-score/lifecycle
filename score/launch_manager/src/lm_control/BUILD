@@ -19,6 +19,7 @@ cc_library(
         "src/details/ilm_control.cpp",
     ],
     hdrs = [
+        "src/activation_type.hpp",
         "src/details/lm_control_impl.hpp",
         "src/details/lm_control_service.h",
         "src/fixed_string.hpp",

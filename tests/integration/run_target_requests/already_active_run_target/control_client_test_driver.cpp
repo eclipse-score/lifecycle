@@ -46,7 +46,7 @@ TEST_F(RunTargetRequests, AlreadyActiveRunTarget)
 
     TEST_STEP("Request the already active Run Target")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         ASSERT_FALSE(result.has_value()) << "Request for the already active Run Target must be rejected";
         EXPECT_EQ(result.error(), ExecErrc::kAlreadyInState);
     }

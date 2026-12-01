@@ -54,7 +54,7 @@ class FakeLmControl final : public ILmControl
         return {};
     }
 
-    score::Result<void> activate_run_target(RunTargetName, bool) override
+    score::Result<void> activate_run_target(RunTargetName, ActivationType) override
     {
         return {};
     }

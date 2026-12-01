@@ -47,7 +47,7 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
     TEST_STEP("Send forced request for forced_run_target during recovery action")
     {
         // This forced request should cancel the ongoing recovery action
-        const auto result = client->activate_run_target("forced_run_target", true);
+        const auto result = client->activate_run_target("forced_run_target", ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << "Forced request during recovery action should be accepted: "
                                         << result.error().Message();
     }
