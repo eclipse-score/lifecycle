@@ -1320,6 +1320,18 @@
     "url": ""
   },
   {
+    "name": "test_activation_queue",
+    "file": "tests/integration/activation_queue/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__queue_rt_selection",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_lifecycle_lang_support",
     "file": "tests/integration/lifecycle_lang_support/test.py",
     "line": 18,

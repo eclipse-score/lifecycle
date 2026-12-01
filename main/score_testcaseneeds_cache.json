@@ -560,6 +560,20 @@
     "FullyVerifies": "comp_req__launch_man__multi_start_support"
   },
   {
+    "name": "test_activation_queue",
+    "file": "tests/integration/activation_queue/test.py",
+    "line": "19",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__launch_man__queue_rt_selection"
+  },
+  {
     "name": "test_lifecycle_lang_support",
     "file": "tests/integration/lifecycle_lang_support/test.py",
     "line": "18",
