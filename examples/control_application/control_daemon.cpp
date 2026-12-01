@@ -14,6 +14,7 @@
 #include <chrono>
 #include <csignal>
 #include <iostream>
+#include <thread>
 
 #include "control.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ipc/socket.hpp"
