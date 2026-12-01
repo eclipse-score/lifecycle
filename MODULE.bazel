@@ -104,8 +104,10 @@ gcc.toolchain(
 )
 gcc.toolchain(
     name = "score_gcc_aarch64_toolchain",
+    extra_compile_flags = ["-mno-outline-atomics"],
     extra_enabled_features = _WARNING_ENABLED_FEATURES,
     extra_known_features = _WARNING_KNOWN_FEATURES + _LINUX_GCC_SANITIZER_FEATURES,
+    extra_link_flags = ["-latomic"],
     target_cpu = "aarch64",
     target_os = "linux",
     use_default_package = True,
