@@ -651,7 +651,7 @@
     "name": "test_switch_run_target",
     "file": "tests/integration/switch_run_target/test.py",
     "line": 19,
-    "need": "comp_req__launch_man__launch_manager_shutdown",
+    "need": "comp_req__launch_man__component_shutdown",
     "verify_type": "fully",
     "result": "passed",
     "result_text": "",

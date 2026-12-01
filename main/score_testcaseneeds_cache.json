@@ -333,7 +333,7 @@
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
     "PartiallyVerifies": "feat_req__lifecycle__launch_support, feat_req__lifecycle__process_ordering, feat_req__lifecycle__conditional_startup, feat_req__lifecycle__run_target_support, feat_req__lifecycle__termination_dependency, comp_req__launch_man__process_launch_args",
-    "FullyVerifies": "comp_req__launch_man__switch_run_targets, comp_req__launch_man__launch_manager_shutdown, comp_req__launch_man__process_state_comm, comp_req__launch_man__rt_rt_dep, comp_req__launch_man__rt_comp_dep"
+    "FullyVerifies": "comp_req__launch_man__switch_run_targets, comp_req__launch_man__component_shutdown, comp_req__launch_man__process_state_comm, comp_req__launch_man__rt_rt_dep, comp_req__launch_man__rt_comp_dep"
   },
   {
     "name": "test_parallel_launch",
