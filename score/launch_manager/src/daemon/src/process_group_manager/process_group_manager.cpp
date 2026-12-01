@@ -89,10 +89,10 @@ ProcessGroupManager::ProcessGroupManager(
       recovery_client_(recovery_client),
       watchdog_(std::move(watchdog))
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(recovery_client_ != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog_ != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
 }
 
 bool ProcessGroupManager::initialize()

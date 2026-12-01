@@ -172,7 +172,12 @@ void resetSignalHandlersAndUnblock()
     {
         if (sig == SIGKILL || sig == SIGSTOP)
             continue;
-        err |= sigaction(sig, &act, NULL);
+        // glibc reserves some signals below SIGRTMIN for internal use (e.g. 32/33 for NPTL) and rejects them with
+        // EINVAL. These cannot carry user handlers, so there is nothing to reset.
+        if ((sigaction(sig, &act, NULL) != 0) && (errno != EINVAL))
+        {
+            err = -1;
+        }
     }
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(err == 0, "Failed to reset signal handlers");
 
