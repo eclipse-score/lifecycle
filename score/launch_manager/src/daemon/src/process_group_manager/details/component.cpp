@@ -42,10 +42,13 @@ using score::mw::lifecycle::internal::configuration::ApplicationType;
 /// @brief Identifies a component in logs as "Component: <name>", followed by its handle if it has one.
 struct ComponentId
 {
+    /// @brief Component name included in log messages.
     std::string_view name;
+    /// @brief Optional resource handle included in log messages.
     const Handle* handle{nullptr};
 };
 
+/// @brief Writes the ComponentId to a log stream.
 template <class Stream>
 Stream& operator<<(Stream& stream, const ComponentId& component_id)
 {
@@ -71,6 +74,7 @@ std::ostream& operator<<(std::ostream& stream, const ComponentId& component_id)
 }
 #endif  // LC_LOG_SCORE_MW_LOG
 
+/// @brief Whether a component of the given application type is under alive supervision.
 bool isSupervised(const ApplicationType& application_type) noexcept
 {
     switch (application_type)

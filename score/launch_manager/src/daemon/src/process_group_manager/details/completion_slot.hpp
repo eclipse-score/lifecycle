@@ -42,6 +42,7 @@ class CompletionSlot final
     CompletionSlot& operator=(CompletionSlot&&) = delete;
 
     /// @brief Publishes the result and wakes the waiting thread. Called once, typically by the main thread.
+    /// @param value Result to publish to the waiting caller.
     void complete(T value)
     {
         value_ = std::move(value);

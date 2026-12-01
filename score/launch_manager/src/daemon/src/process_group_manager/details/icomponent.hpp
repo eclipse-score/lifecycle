@@ -33,6 +33,7 @@ namespace score::mw::lifecycle::internal
 class IComponent
 {
   public:
+    /// @brief Outcome of an activation or deactivation request.
     enum class [[nodiscard]] RequestResult : std::uint8_t
     {
         /// @brief The operation succeeded.
@@ -45,6 +46,7 @@ class IComponent
         kFailure
     };
 
+    /// @brief Effect of a reported process termination on the component.
     enum class [[nodiscard]] TerminationResult : std::uint8_t
     {
         /// @brief The termination does not affect the state of the component.
@@ -74,7 +76,7 @@ class IComponent
     {
     }
 
-    /// @returns the index of the component in the graph.
+    /// @returns The identifier of the component in the graph.
     [[nodiscard]] virtual IdentifierHash getIdentifier() const = 0;
 
     /// @returns True if the component is active in the active Run Target.

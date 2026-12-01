@@ -56,8 +56,10 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Set by SIGTERM or cancel() to end the main loop in run().
 static std::atomic_bool em_cancelled{false};
 
+/// @brief SIGTERM handler that ends the main loop.
 static void my_signal_handler(int)
 {
     em_cancelled.store(true);
@@ -87,10 +89,10 @@ ProcessGroupManager::ProcessGroupManager(
       recovery_client_(recovery_client),
       watchdog_(std::move(watchdog))
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(recovery_client_ != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog_ != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
 }
 
 bool ProcessGroupManager::initialize()
@@ -121,7 +123,13 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
-    if (!alive_monitor_->init())
+    if (recovery_client_ == nullptr)
+    {
+        LM_LOG_ERROR() << "Recovery client is null";
+        return false;
+    }
+
+    if (alive_monitor_ == nullptr || !alive_monitor_->init())
     {
         LM_LOG_ERROR() << "Alive monitor initialization failed";
         return false;

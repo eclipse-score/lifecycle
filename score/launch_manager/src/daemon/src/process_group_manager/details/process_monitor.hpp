@@ -27,6 +27,8 @@ namespace score::mw::lifecycle::internal
 class ProcessMonitor final : public IComponentController
 {
   public:
+    /// @brief Creates a monitor that publishes component events.
+    /// @param event_queue Publisher receiving task results and unexpected terminations.
     explicit ProcessMonitor(IComponentEventPublisher& event_queue);
     ~ProcessMonitor() override;
 
@@ -43,6 +45,7 @@ class ProcessMonitor final : public IComponentController
     void terminated(IComponent& component, const Handle& terminated, int32_t status) override;
 
   private:
+    /// @brief Publisher for task results and unexpected termination events sent to the main thread.
     IComponentEventPublisher& event_queue_;
 };
 

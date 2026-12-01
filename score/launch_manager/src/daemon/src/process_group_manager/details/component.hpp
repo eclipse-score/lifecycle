@@ -152,6 +152,7 @@ class Component final : public IComponent
     /// @brief The resource was started, activate() waits for its ready condition.
     struct StartingState final
     {
+        /// @brief Handle of the resource awaiting its ready condition.
         Handle handle_;
 
         /// @brief Whether the resource terminated in a way which fails the activation.
@@ -161,6 +162,7 @@ class Component final : public IComponent
     /// @brief The resource has finished its startup.
     struct ReadyState final
     {
+        /// @brief Handle of the resource that has completed startup.
         Handle handle_;
 
         /// @brief Monotonic time at which supervision was activated, 0 if unsupervised or if the
@@ -171,9 +173,11 @@ class Component final : public IComponent
     /// @brief The resource was asked to stop, stopAndWait() waits for its termination.
     struct TerminatingState final
     {
+        /// @brief Handle of the resource whose termination is being awaited.
         Handle handle_;
     };
 
+    /// @brief The stage the resource is in, one of the states above.
     using State = std::variant<TerminatedState, StartingState, ReadyState, TerminatingState>;
 
     /// @brief Protects the state from concurrent modifications.

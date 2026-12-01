@@ -34,7 +34,9 @@
 #include <memory>
 #include <string>
 
-constexpr int kPidZero = 0;  // This value is used to check if the process ID (uses pid_t) is valid or not.
+/// @brief Used to check if the process ID (uses pid_t) is valid or not.
+constexpr int kPidZero = 0;
+/// @brief Return value of a successful POSIX call.
 constexpr int kPosixSuccess = 0;
 
 namespace score::mw::lifecycle::internal::osal
