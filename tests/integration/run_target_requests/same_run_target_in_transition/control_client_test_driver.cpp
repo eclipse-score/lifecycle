@@ -28,7 +28,7 @@ class SameRunTargetInTransitionFixture : public ActivationFixture
 
 TEST_F(SameRunTargetInTransitionFixture, SameRunTargetInTransition)
 {
-    ASSERT_TRUE(check_clean({gatedStartedPath("gated"), gatedReleasePath("gated"), gatedExitingPath("gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("gated"));
     std::unique_ptr<ILmControl> client;
 
     TEST_STEP("Initialize client")

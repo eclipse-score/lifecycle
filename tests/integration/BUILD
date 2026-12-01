@@ -14,6 +14,7 @@
 test_suite(
     name = "integration",
     tests = [
+        "//tests/integration/activation_queue",
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
         "//tests/integration/complex_monitoring",

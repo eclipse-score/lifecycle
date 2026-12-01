@@ -741,8 +741,8 @@ Run Targets
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall provide support for queueing a
-    :term:`run target selection <Run target>` via the :term:`Control Interface`.
+    The :term:`Launch Manager` shall provide support queuing a :term:`run target selection <Run target>`
+    via the :term:`Control Interface`, to be executed in a First-In-First-Out order.
 
     .. note::
         **Use case:** Queueing a run target selection allows an ongoing transition and all previously queued and 
