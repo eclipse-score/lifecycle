@@ -66,6 +66,21 @@ lm_cc_test(
     ],
 )
 
+lm_cc_test(
+    name = "component_CT",
+    srcs = ["component_CT.cpp"],
+    deps = [
+        ":component",
+        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:mock_start_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:mock_stop_action",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/language/futurecpp",
+    ],
+)
+
 cc_library(
     name = "component_factory",
     srcs = ["component_factory.cpp"],
@@ -352,22 +367,6 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
         "@score_baselibs//score/os/mocklib:sys_wait_mock",
-    ],
-)
-
-lm_cc_test(
-    name = "process_shutdown_UT",
-    srcs = ["process_shutdown_UT.cpp"],
-    linkopts = linker_wrap_symbols(MOCK_SYSCALLS_WRAPPED_SYMBOLS),
-    linkstatic = True,
-    deps = [
-        ":os_handler",
-        ":process_info_node",
-        ":process_launcher",
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
-        "//tests/utils/mocks:mock_syscalls",
-        "@googletest//:gtest_main",
     ],
 )
 
