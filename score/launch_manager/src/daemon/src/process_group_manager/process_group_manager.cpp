@@ -403,15 +403,17 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             }
         }
 
-        if ((last_state != IdentifierHash("")) &&
-            ((last_state != pg.getRequestedRunTarget()) || (GraphState::kUndefinedState == graph_state)))
+        const bool in_the_state_already =
+            last_state == pg.getRequestedRunTarget() && graph_state != GraphState::kUndefinedState;
+        if (last_state != IdentifierHash("") && !in_the_state_already)
         {
             LM_LOG_DEBUG() << "Start transition to" << last_state;
 
             // Already rejected via isValidRunTarget() in processStateTransition() (#541) if invalid.
             const bool started = pg.startTransition(last_state, last_source);
-            SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
                 started, "pending Run Target was not rejected by isValidRunTarget()");
+            static_cast<void>(started);
         }
 
         if (GraphState::kUndefinedState == pg.getState())
@@ -433,7 +435,8 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             pg.setRequestStartTime();
             const bool started = pg.startTransition(
                 IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
-            SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(started, "fallback Run Target node missing");
+            static_cast<void>(started);
         }
     }
     else if (GraphState::kInTransition == graph_state)
