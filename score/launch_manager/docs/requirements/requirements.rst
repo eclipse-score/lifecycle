@@ -322,13 +322,14 @@ Launching Processes
     :security: NO
     :safety: ASIL_B
     :derived_from: feat_req__lifecycle__running_processes[version==1]
-    :status: invalid
-    :tags: unclear
-    :version: 1
-    :valid_from: v2.0.0
+    :status: valid
+    :version: 2
+    :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall permit an executable to be launched more than once.
+    The :term:`Launch Manager` shall allow multiple :term:`Components <Component>`
+    to reference the same executable, and shall be able to launch them
+    concurrently.
 
 
 Process Configuration
