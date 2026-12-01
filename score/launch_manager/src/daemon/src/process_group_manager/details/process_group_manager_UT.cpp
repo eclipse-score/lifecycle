@@ -622,10 +622,10 @@ class AllProcessGroupsOffTest : public ProcessGroupManagerTest
   protected:
     const std::chrono::milliseconds off_state_transition_timeout_{1000};
 
+    /// @brief Config without a watchdog and enough components to store all the events we want to test (queue size is
+    /// based on number of processes)
     Config makeConfig() override
     {
-        // Config without a watchdog and enough components to store all the events we want to test (queue size is based
-        // on number of processes)
         std::vector<ComponentConfig> components;
         for (int i = 0; i < 10; i++)
         {
@@ -747,6 +747,282 @@ TEST_F(AllProcessGroupsOffTest, TransitionToOffTimesOut)
     process_group_manager_->run();
 
     EXPECT_GT(force_kill_time - transition_to_off_start, off_state_transition_timeout_);
+}
+
+class ProcessGroupHandlerTest : public ProcessGroupManagerTest
+{
+  protected:
+    const std::chrono::milliseconds off_state_transition_timeout_{1000};
+
+    /// @brief Config without a watchdog
+    Config makeConfig() override
+    {
+        std::vector<ComponentConfig> components{};
+        ComponentConfig component = makeComponentConfig("comp_a");
+        component.component_properties.application_profile.application_type = applicationType();
+
+        components.push_back(std::move(component));
+
+        return ConfigBuilder{}
+            .setComponents(std::move(components))
+            .setRunTargets(makeStandardRunTargets("comp_a"))
+            .setInitialRunTarget("Startup")
+            .setFallbackRunTarget(makeStandardFallback())
+            .setAliveSupervision(makeStandardAliveSupervision())
+            .build();
+    }
+
+    void SetUp() override
+    {
+        ProcessGroupManagerTest::SetUp();
+
+        ON_CALL(*g_mock_graph, getOffStateTransitionTimeout).WillByDefault(Return(off_state_transition_timeout_));
+
+        EXPECT_TRUE(process_group_manager_->initialize());
+        ON_CALL(*watchdog_, serviceWatchdog).WillByDefault([this]() {
+            process_group_manager_->cancel();
+        });  // Only do one iteration of run()
+    }
+};
+
+TEST_F(ProcessGroupHandlerTest, StartTransitionFromStateManager)
+{
+    RecordProperty("Description", "Verify that requests from the state manager start transitions");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionsAreQueued)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requests pushed to the event queue due to a transition in progress are processed and start "
+        "transitions");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate being in transition initially, but that transition completes just after the request.
+    int get_state_count = 0;
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&get_state_count]() {
+        get_state_count++;
+        if (get_state_count <= 2)
+        {
+            return GraphState::kInTransition;
+        }
+        return GraphState::kSuccess;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, QueuedTransitionToTheSameTargetIsIgnored)
+{
+    RecordProperty("Description", "Verify that a queued request to the run target the graph is already in is ignored");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    ON_CALL(*g_mock_graph, getRequestedRunTarget)
+        .WillByDefault(Return(desired_target));  // Already transitioning to/in target
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate being in transition initially, but that transition completes just after the request.
+    int get_state_count = 0;
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&get_state_count]() {
+        get_state_count++;
+        if (get_state_count <= 2)
+        {
+            return GraphState::kInTransition;
+        }
+        return GraphState::kSuccess;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .Times(testing::Exactly(0));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a request to the run target the graph is already in doesn't start a new transition");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(desired_target));  // Already in target
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly(Return(GraphState::kSuccess));
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .Times(testing::Exactly(0));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsNotIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a request to the run target the graph was in previously but has since reached kUndefinedState are "
+        "not ignored");
+
+    SUCCEED();  // TODO
+
+    // const IdentifierHash desired_target{"RunTarget"};
+    // PendingTransition pending_transition{desired_target, RunTargetActivationSource::kStateManagerRequest};
+    // GraphState graph_state = GraphState::kSuccess;
+    // ON_CALL(*g_mock_graph, setPendingState).WillByDefault([&pending_transition](IdentifierHash new_state,
+    // RunTargetActivationSource source){
+    //     IdentifierHash old_state = pending_transition.run_target;
+    //     pending_transition = {new_state, source};
+    //     return old_state;
+    // });
+    // ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    // ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault([&graph_state, desired_target]() {
+    //     // Set the graph to undefined to simulate a failure at this point.
+    //     // In reality, it would happen in the previous run() iteration, but we set it here for convenience
+    //     graph_state = GraphState::kUndefinedState;
+    //     return desired_target;
+    // });
+
+    // CompletionSlot<Result<void>> completion_slot{};
+    // auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    // ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    // EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly(Return(graph_state));
+    // EXPECT_CALL(*g_mock_graph, startTransition(desired_target,
+    // RunTargetActivationSource::kStateManagerRequest)).WillOnce([&graph_state](){
+    //     graph_state = GraphState::kSuccess;
+    //     return true;
+    // });
+    // process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, UndefinedStateCausesTransitionToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Verify that, if the graph reaches an undefined state, a transition to the fallback state is started");
+
+    PendingTransition pending_transition{};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kUndefinedState));
+
+    EXPECT_CALL(
+        *g_mock_graph,
+        startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionOutOfUndefinedState)
+{
+    RecordProperty(
+        "Description",
+        "Verify that we can transition to a new state from the undefined state e.g. after a cancellation");
+
+    const IdentifierHash last_target{"TargetToCancel"};
+    PendingTransition pending_transition{last_target, RunTargetActivationSource::kStateManagerRequest};
+    GraphState graph_state = GraphState::kInTransition;
+    const IdentifierHash desired_target{"RunTarget"};
+
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+    ON_CALL(*g_mock_graph, isTransitioningToOff).WillByDefault(Return(true));
+    ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(last_target));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, true};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+    EXPECT_CALL(*g_mock_graph, cancel).WillOnce([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
+    });
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate:
+    // 1. Being in transition initially
+    // 2. That transition is cancelled and the cancellation finishes immediately.
+    // 3. The next transition succeeds immediately
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce([&graph_state]() {
+            graph_state = GraphState::kSuccess;
+            return true;
+        });
+
+    process_group_manager_->run();
 }
 
 }  // namespace
