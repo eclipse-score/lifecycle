@@ -29,7 +29,7 @@ struct ProcessHandling
     /// @brief Handle to manage the underlying posix process.
     osal::IProcess* process_interface_{nullptr};
 
-    /// @brief Map to store the state of the process.
+    /// @brief Map interface used to associate launched processes with their components.
     std::shared_ptr<SafeProcessMapInserter> process_map_;
 
     /// @brief Interface used to wait for a FileState ready condition.

@@ -57,11 +57,11 @@ namespace score::mw::lifecycle::internal
 namespace
 {
 
-/// @brief Creates a dependency graph from the configuration.
+/// @brief Adds the nodes and dependencies for all components and Run Targets of the configuration.
+/// @param graph The dependency graph to populate.
 /// @param config The configuration containing components and Run Targets.
 /// @param process_handling The interfaces used to start, stop and report on the OS processes.
-/// @param run_target_map Map to keep the translation between IDHash to Index
-/// @return A populated dependency graph with all components and Run Targets.
+/// @param off_state_transition_timeout Set to the transition timeout of the Off Run Target.
 void CreateDependencyGraph(
     DependencyGraph<IdentifierHash, Graph::Node>& graph,
     configuration::GraphConfig& config,

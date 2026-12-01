@@ -56,8 +56,10 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Set by SIGTERM or cancel() to end the main loop in run().
 static std::atomic_bool em_cancelled{false};
 
+/// @brief SIGTERM handler that ends the main loop.
 static void my_signal_handler(int)
 {
     em_cancelled.store(true);
