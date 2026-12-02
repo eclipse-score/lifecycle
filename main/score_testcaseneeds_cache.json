@@ -7546,7 +7546,7 @@
     "FullyVerifies": null
   },
   {
-    "name": "ControlProviderUT__ActivateRunTarget_ForcedSuccess_Accepted",
+    "name": "ControlProviderUT__ActivateRunTarget_ShuttingDown_Rejected",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
     "line": "502",
     "result": "passed",
@@ -7560,9 +7560,37 @@
     "FullyVerifies": null
   },
   {
+    "name": "ControlProviderUT__ActivateRunTarget_ForcedSuccess_Accepted",
+    "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
+    "line": "522",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
     "name": "ControlProviderUT__GetActiveRunTarget_ActivationInProgress_NotAvailable",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "526",
+    "line": "546",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "ControlProviderUT__GetActiveRunTarget_ShuttingDown_NotAvailable",
+    "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
+    "line": "564",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7576,7 +7604,7 @@
   {
     "name": "ControlProviderUT__GetActiveRunTarget_Available",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "544",
+    "line": "582",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7590,7 +7618,7 @@
   {
     "name": "ControlProviderUT__GetActiveRunTarget_UnexpectedError_Aborts",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "564",
+    "line": "602",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7604,7 +7632,7 @@
   {
     "name": "ControlProviderUT__ActivationResult_AllocateFails_SendNotAttempted",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "590",
+    "line": "628",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7618,7 +7646,7 @@
   {
     "name": "ControlProviderUT__ActivationResult_SendFails_NocrashAfterAllocate",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "603",
+    "line": "641",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7632,7 +7660,7 @@
   {
     "name": "ControlProviderUT__ActivationResult_Success_EventPopulatedAndSent",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "619",
+    "line": "657",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7646,7 +7674,7 @@
   {
     "name": "ControlProviderUT__OfferService_OpenFd_SetsCloexec",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "663",
+    "line": "701",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7660,7 +7688,7 @@
   {
     "name": "ControlProviderUT__OfferService_FSetfdFails_LogsAndContinues",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "698",
+    "line": "736",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7674,7 +7702,7 @@
   {
     "name": "LmControlSpecifierFactoryUT__Create_ReturnsValidSpecifier",
     "file": "score/launch_manager/src/daemon/src/control/control_provider_UT.cpp",
-    "line": "723",
+    "line": "761",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11242,15 +11270,15 @@
     "FullyVerifies": null
   },
   {
-    "name": "ProcessGroupManagerTest__InitializeFailsWhenRecoveryClientIsNull",
+    "name": "ProcessGroupManagerReportingTest__RequestsAfterRunExitedReturnShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
     "line": "351",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
     "url": "",
-    "TestType": null,
-    "DerivationTechnique": null,
+    "TestType": "unit-test",
+    "DerivationTechnique": "explorative-testing",
     "result_text": "",
     "PartiallyVerifies": null,
     "FullyVerifies": null
