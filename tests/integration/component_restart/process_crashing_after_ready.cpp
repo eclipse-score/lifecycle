@@ -87,7 +87,7 @@ TEST(ComponentRestart, ProcessCrashingAfterReady)
     {
         TEST_STEP("Verify the retries of the restart are delayed by activation_retry_delay_ms")
         {
-            const long long retry_delay_ms = std::atoll(retry_delay_env);
+            const long long retry_delay_ms = std::stoll(retry_delay_env);
             const std::vector<long long> start_times = read_start_times(startTimesPath(g_identifier));
             ASSERT_EQ(start_times.size(), static_cast<std::size_t>(g_start_count));
 
