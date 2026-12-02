@@ -17,7 +17,7 @@ load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 package(default_visibility = ["//visibility:public"])
 
 alias(
-    name = "launch_manager_schema",
+    name = "schema",
     actual = "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
 )
 
@@ -158,7 +158,7 @@ docs_bundle(
         ":lifecycle_cc",
         ":lifecycle_rust",
     ],
-    data = [":launch_manager_schema"],
+    data = [":schema"],
     primary_need_id = "comp__lifecycle_launch_manager",
     source_dir = "docs",
     visibility = ["//visibility:public"],
@@ -166,7 +166,7 @@ docs_bundle(
 
 docs_bundle(
     name = "product_documentation",
-    data = [":launch_manager_schema"],
+    data = [":schema"],
     source_dir = "docs/product_documentation",
     tags = ["manual"],
     visibility = ["//visibility:public"],
