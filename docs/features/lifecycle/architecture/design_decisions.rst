@@ -348,15 +348,15 @@ so the rest of the Launch Manager is not affected.
 
 
 
-Forced activation overrides ongoing recovery
-============================================
+Forced activation can override ongoing recovery
+===============================================
 
-.. dec_rec:: Forced activation overrides ongoing recovery
-   :id: dec_rec__lifecycle__forced_activation_overrides_recovery
+.. dec_rec:: Forced activation can override ongoing recovery
+   :id: dec_rec__lifecycle__forced_activation_can_override_recovery
    :status: accepted
    :version: 1
    :context: Architecture
-   :decision: A forced Run Target activation requested by the State Manager overrides any ongoing recovery
+   :decision: A forced Run Target activation requested by the State Manager can override any ongoing recovery
    :consequences: The State Manager stays in control of the Launch Manager at all times and can use a forced activation as a recovery method, at the cost of potentially interrupting a recovery that would have succeeded
    :affects: comp__lifecycle_launch_manager
 
@@ -367,7 +367,7 @@ Context
 -------
 
 The Launch Manager can start a recovery action on its own, for example when a
-component fails or its supervision fails. A recovery action activates a Run
+reporting component fails to report running. A recovery action activates a Run
 Target without a request from the State Manager.
 
 A State Manager requests activations using ``activate_run_target(name, force)``.
@@ -426,4 +426,4 @@ A State Manager can use this to implement its own recovery strategy.
 A State Manager must be aware that a forced activation can interrupt a recovery
 that would otherwise have succeeded.
 
-The decision was discussed in https://github.com/orgs/eclipse-score/discussions/2386.
+This decision was discussed in https://github.com/orgs/eclipse-score/discussions/2386.
