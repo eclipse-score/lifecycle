@@ -15,19 +15,19 @@
 Known Limitations
 *****************
 
-Configuration
-=============
+General
+-------
+
+* The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
+  In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.
 
 Component
 ---------
 
-* The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See https://github.com/eclipse-score/lifecycle/issues/1079
-* The ``recovery_action`` ``switch_run_target`` only supports the ``run_target``
-  set to ``fallback_run_target``.
-* There is no limit on the number of ``restart`` recovery actions over time. Each
-  unexpected termination outside of a Run Target activation triggers a new recovery with
-  the full ``activation_attempts`` budget, so a component that reliably reaches
-  the Ready State and then terminates is restarted indefinitely.
+* The case where a process does not terminate in response to SIGKILL is not yet fully handled. See https://github.com/eclipse-score/lifecycle/issues/1079
+  The intended behavior is subject to discussion.
+* Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
+  These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
 
 Run Target
 ----------
@@ -35,6 +35,21 @@ Run Target
 * The ``recovery_action`` only supports ``switch_run_target`` with the
   ``run_target`` set to ``fallback_run_target``.
 
+Recovery Actions
+----------------
+
+* The ``recovery_action`` ``switch_run_target`` only supports the ``run_target``
+  set to ``fallback_run_target``. The proper recovery action to switch to a different run target is not yet implemented.
+* There is no limit on the number of ``restart`` recovery actions over time. Each
+  unexpected termination outside of a Run Target activation triggers a new recovery with
+  the full ``activation_retry_attempts`` budget, so a component that reliably reaches
+  the Ready State and then terminates is restarted indefinitely.
+
+Alive Supervision
+-----------------
+
+* An alive supervision that fails due to a shared memory overflow (application reports alive notifications until the shared memory is exhausted) is currently a permanent failure.
+  The component cannot recover from this failure and is permanently failed.
 
 .. _lm_known_limitations_watchdog:
 
