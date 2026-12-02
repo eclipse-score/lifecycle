@@ -196,6 +196,20 @@
     "FullyVerifies": null
   },
   {
+    "name": "test_run_target_transition_timeout",
+    "file": "tests/integration/run_target_transition_timeout/run_target_transition_timeout.py",
+    "line": "19",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__launch_man__ra_rt_switch_rt",
+    "FullyVerifies": "comp_req__launch_man__rt_activate_tout"
+  },
+  {
     "name": "test_process_launch_args",
     "file": "tests/integration/process_launch_args/test.py",
     "line": "19",
@@ -13050,7 +13064,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__correctJobDetails",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "263",
+    "line": "265",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13064,7 +13078,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__simpleActivationTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "277",
+    "line": "279",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13078,7 +13092,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__simpleDeactivationTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "294",
+    "line": "296",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13092,7 +13106,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenGetActiveRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "312",
+    "line": "314",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13106,7 +13120,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenSetRequestedRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "333",
+    "line": "335",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13120,7 +13134,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenGetActiveRunTargetEvent_WhenUnblockComponentEventCalled_ThenSlotIsCompleted",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "354",
+    "line": "356",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13134,7 +13148,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenSetRequestedRunTarget_WhenUnblockComponentEventCalled_ThenSlotIsCompleted",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "378",
+    "line": "380",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13148,7 +13162,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenGetActiveRunTargetWithNullSlotEvent_WhenUnblockComponentEventCalled_ThenNullCheck",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "402",
+    "line": "404",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13162,7 +13176,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenSetRequestedRunTargetWithNullSlot_WhenUnblockComponentEventCalled_ThenNullCheck",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "422",
+    "line": "424",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13176,7 +13190,7 @@
   {
     "name": "GraphOrdinaryTransitionTest__GivenInvalidEvent_WhenUnblockComponentEventCalled_ThenAssert",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "442",
+    "line": "444",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13190,7 +13204,7 @@
   {
     "name": "GraphActivationSourceTest__explicitRequestForFallbackIsStateManagerRequest",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "478",
+    "line": "480",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13204,7 +13218,7 @@
   {
     "name": "GraphActivationSourceTest__recoveryTransitionIsRecoveryAction",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "493",
+    "line": "495",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13218,7 +13232,7 @@
   {
     "name": "GraphActivationSourceTest__recoverySourceDoesNotLeakIntoNextTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "504",
+    "line": "506",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13232,7 +13246,7 @@
   {
     "name": "GraphInitialTransitionTest__nothingToDo",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "522",
+    "line": "524",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13246,7 +13260,7 @@
   {
     "name": "GraphInitialTransitionTest__jobFailure",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "531",
+    "line": "533",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13260,7 +13274,7 @@
   {
     "name": "GraphInitialTransitionTest__cancel",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "545",
+    "line": "547",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13274,7 +13288,7 @@
   {
     "name": "GraphOffTransitionTest__normalShutdown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "568",
+    "line": "570",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13288,7 +13302,7 @@
   {
     "name": "GraphOffTransitionTest__shutdownDuringTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "588",
+    "line": "590",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13302,7 +13316,7 @@
   {
     "name": "GraphImplicitOffTargetTest__offRunTargetIsCreatedWhenNotConfigured",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "635",
+    "line": "637",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13316,7 +13330,21 @@
   {
     "name": "GraphImplicitOffTargetTest__offTransitionTimeoutFallsBackToDefault",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "658",
+    "line": "660",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphImplicitOffTargetTest__offRunTargetUsesDefaultTransitionTimeout",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13330,7 +13358,161 @@
   {
     "name": "GraphOffStateTimeoutTest__returnsConfiguredOffTimeout",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "693",
+    "line": "712",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__fallbackTimeoutIsUsed",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "774",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__zeroTimeoutDoesNotLimitActivation",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "793",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__deadlineBoundary",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "809",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__finishedTransitionIsNotCancelled",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "825",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__activationWithinTimeoutSucceeds",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "836",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__expiredActivationIsCancelledWhileJobInFlight",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "846",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__lateCompletionFailsTransition",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "867",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__lateInitialActivationReportsFallbackAsRecoveryAction",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "885",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__noSuccessorIsStartedAfterDeadline",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "912",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__offTransitionRespectsTimeout",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "931",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "GraphTransitionTimeoutTest__cancellationIsNotChargedToNextActivation",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
+    "line": "945",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13344,7 +13526,7 @@
   {
     "name": "GraphHandleComponentEventTest__failedFirstDuringTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "720",
+    "line": "986",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13358,7 +13540,7 @@
   {
     "name": "GraphHandleComponentEventTest__failureFollowedBySuccessFails",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "739",
+    "line": "1005",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13372,7 +13554,7 @@
   {
     "name": "GraphHandleComponentEventTest__cancelAfterFailureStaysAborting",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "758",
+    "line": "1024",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13386,7 +13568,7 @@
   {
     "name": "GraphHandleComponentEventTest__unexpectedTerminationDuringSuccess",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "786",
+    "line": "1052",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13400,7 +13582,7 @@
   {
     "name": "GraphHandleComponentEventTest__unexpectedTerminationDuringTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "806",
+    "line": "1072",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13414,7 +13596,7 @@
   {
     "name": "GraphComponentRecoveryTest__crashWithRestartActionRecoversToSuccess",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "900",
+    "line": "1166",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13428,7 +13610,7 @@
   {
     "name": "GraphComponentRecoveryTest__parallelRecoveriesReturnToSuccessAfterLast",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "927",
+    "line": "1193",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13442,7 +13624,7 @@
   {
     "name": "GraphComponentRecoveryTest__recoveryFailedForLastJobGoesToUndefined",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "949",
+    "line": "1215",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13456,7 +13638,7 @@
   {
     "name": "GraphComponentRecoveryTest__recoveryFailedStopsOtherRecoveries",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "963",
+    "line": "1229",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13470,7 +13652,7 @@
   {
     "name": "GraphComponentRecoveryTest__crashWithoutRecoveryActionDuringRecoveryAborts",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "987",
+    "line": "1253",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13484,7 +13666,7 @@
   {
     "name": "GraphComponentRecoveryTest__crashAgainAfterSuccessfulRecoveryRecoversAgain",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1009",
+    "line": "1275",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13498,7 +13680,7 @@
   {
     "name": "GraphComponentRecoveryTest__cancelDuringRecovery",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1029",
+    "line": "1295",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13512,7 +13694,7 @@
   {
     "name": "GraphComponentRecoveryTest__crashWithRestartActionDuringTransitionAborts",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1050",
+    "line": "1316",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13526,7 +13708,7 @@
   {
     "name": "GraphComponentRecoveryTest__crashWithoutRecoveryActionEscalates",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1087",
+    "line": "1353",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13540,7 +13722,7 @@
   {
     "name": "GraphSupervisionFailureTest__supervisionFailureKillsActiveComponent",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1136",
+    "line": "1402",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13554,7 +13736,7 @@
   {
     "name": "GraphTransitionFailuresTest__UnusualOrderOfFailures",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1158",
+    "line": "1424",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13568,7 +13750,7 @@
   {
     "name": "GraphCancelTest__notInTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1180",
+    "line": "1446",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13582,7 +13764,7 @@
   {
     "name": "GraphCancelTest__cancelsOngoingTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1190",
+    "line": "1456",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13596,7 +13778,7 @@
   {
     "name": "GraphUtilitiesTest__isValidRunTarget",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1213",
+    "line": "1479",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13610,7 +13792,7 @@
   {
     "name": "GraphUtilitiesTest__startTransitionWithUnrecognizedTargetDoesNotCrashOrTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1226",
+    "line": "1492",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13624,7 +13806,7 @@
   {
     "name": "GraphUtilitiesTest__forceKillProcesses",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1244",
+    "line": "1510",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13638,7 +13820,7 @@
   {
     "name": "GraphUtilitiesTest__toString",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1258",
+    "line": "1524",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13652,7 +13834,7 @@
   {
     "name": "GraphUtilitiesTest__gettersSetters",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/graph_UT.cpp",
-    "line": "1272",
+    "line": "1538",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
