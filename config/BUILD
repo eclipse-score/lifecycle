@@ -137,3 +137,10 @@ config_setting(
     },
     visibility = ["//visibility:public"],
 )
+
+# Configuration schemas of this module, for consumers such as the reference integration.
+alias(
+    name = "launch_manager.schema.json",
+    actual = "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
+    visibility = ["//visibility:public"],
+)
