@@ -55,6 +55,8 @@ test_suite(
         "//tests/integration/shared_dependency_shutdown",
         "//tests/integration/shutdown_signal",
         "//tests/integration/smoke",
+        "//tests/integration/stress_tests/health_monitor",
+        "//tests/integration/stress_tests/launch_manager",
         "//tests/integration/switch_run_target",
     ],
 )
