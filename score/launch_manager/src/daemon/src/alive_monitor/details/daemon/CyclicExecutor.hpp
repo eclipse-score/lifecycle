@@ -14,7 +14,6 @@
 #ifndef CYCLICEXECUTOR_HPP_INCLUDED
 #define CYCLICEXECUTOR_HPP_INCLUDED
 
-#include <atomic>
 #include <cerrno>
 #include <memory>
 
@@ -167,13 +166,9 @@ class CyclicExecutor final : public ISupervisionFactory
     {
         SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
             !supervision_manager_.full(), "More alive supervisions than expected were constructed");
-        // Shared between the alive interface, which sets it on a permanent failure, and the supervision handle,
-        // which then refuses further activations of the supervision.
-        auto permanently_failed = std::make_shared<std::atomic<bool>>(false);
-        if (supervision_manager_.constructWorker(
-                id, config, uid, recovery_client_, supervision_state_reader_, permanently_failed))
+        if (supervision_manager_.constructWorker(id, config, uid, recovery_client_, supervision_state_reader_))
         {
-            return std::make_unique<SupervisionHandle>(id, buffer_, permanently_failed);
+            return std::make_unique<SupervisionHandle>(id, buffer_);
         }
         return {};
     }

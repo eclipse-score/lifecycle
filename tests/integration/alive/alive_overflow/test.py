@@ -38,10 +38,9 @@ def test_alive_overflow(target, setup_test, assert_test_results, remote_test_dir
     Expected Behaviour:
       - The overflow fails the alive supervision; the component is stopped and its restart recovery
         starts.
-      - The alive supervision of the component failed permanently, so the activation of every restart
-        attempt is refused and the started process is stopped again.
-      - After activation_retry_attempts + 1 restart attempts the recovery fails and the Launch
-        Manager activates the fallback Run Target.
+      - The overflow is a permanent supervision failure, so every restart attempt fails without
+        starting the process again.
+      - The recovery fails and the Launch Manager activates the fallback Run Target.
       - No process of the component is left running without alive supervision.
     """
 

@@ -32,7 +32,7 @@ TEST(IComponentTest, DefaultHandleSupervisionFailureDoesNothing)
     StrictMock<MockComponent> component;
     IComponent& icomponent = component;
 
-    EXPECT_NO_THROW(icomponent.handleSupervisionFailure(std::chrono::nanoseconds{42}));
+    EXPECT_NO_THROW(icomponent.handleSupervisionFailure(std::chrono::nanoseconds{42}, false));
 }
 
 TEST(IComponentTest, HandleSupervisionFailureIsForwardedToSubclass)
@@ -40,9 +40,9 @@ TEST(IComponentTest, HandleSupervisionFailureIsForwardedToSubclass)
     StrictMock<MockSupervisedComponent> component;
     IComponent& icomponent = component;
 
-    EXPECT_CALL(component, handleSupervisionFailure(std::chrono::nanoseconds{42})).Times(1);
+    EXPECT_CALL(component, handleSupervisionFailure(std::chrono::nanoseconds{42}, false)).Times(1);
 
-    icomponent.handleSupervisionFailure(std::chrono::nanoseconds{42});
+    icomponent.handleSupervisionFailure(std::chrono::nanoseconds{42}, false);
 }
 
 TEST(IComponentTest, DefaultRecoveryActionIsNotConfigured)

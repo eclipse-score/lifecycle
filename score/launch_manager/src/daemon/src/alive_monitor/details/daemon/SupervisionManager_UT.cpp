@@ -13,7 +13,6 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -44,7 +43,7 @@ class MockRecoveryClient : public IRecoveryClient
     MOCK_METHOD(
         bool,
         sendRecoveryRequest,
-        (const IdentifierHash& process_group_identifier, std::chrono::nanoseconds timeout),
+        (const IdentifierHash& process_group_identifier, std::chrono::nanoseconds timeout, bool is_permanent_failure),
         (noexcept, override));
 };
 
@@ -70,8 +69,7 @@ class MockFactory : public factory::IAliveWorkerFactory
         createAliveIf,
         (std::vector<ifappl::MonitorIfDaemon> & interfaces,
          ifappl::CheckpointIpcServer& ipc_server,
-         ifexm::ObservableEvent& event,
-         std::shared_ptr<std::atomic<bool>> permanently_failed),
+         ifexm::ObservableEvent& event),
         (override));
 
     MOCK_METHOD(
@@ -107,9 +105,8 @@ inline auto AddMonitorIf()
 {
     return Invoke([](std::vector<ifappl::MonitorIfDaemon>& interfaces,
                      ifappl::CheckpointIpcServer& ipc_server,
-                     ifexm::ObservableEvent&,
-                     std::shared_ptr<std::atomic<bool>> permanently_failed) {
-        interfaces.emplace_back(ipc_server, "test_interface", permanently_failed);
+                     ifexm::ObservableEvent&) {
+        interfaces.emplace_back(ipc_server, "test_interface");
         return true;
     });
 }
@@ -239,8 +236,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAllSuccessfulC
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
 
     EXPECT_TRUE(result);
 }
@@ -262,8 +258,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithObservableEven
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
 
     EXPECT_FALSE(result);
 }
@@ -287,8 +282,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveIfIpcFail
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
 
     EXPECT_FALSE(result);
 }
@@ -313,8 +307,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveIfFailure
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
 
     EXPECT_FALSE(result);
 }
@@ -340,8 +333,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveSupervisi
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
 
     EXPECT_FALSE(result);
 }
@@ -423,12 +415,9 @@ TEST_F(SupervisionManagerPerformCyclicTriggersTest, ConstructWorker_MultipleWork
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result1 = manager.constructWorker(
-        componentId1, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
-    bool result2 = manager.constructWorker(
-        componentId2, compConfig, 1001, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
-    bool result3 = manager.constructWorker(
-        componentId3, compConfig, 1002, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool result1 = manager.constructWorker(componentId1, compConfig, 1000, recoveryClient, reader);
+    bool result2 = manager.constructWorker(componentId2, compConfig, 1001, recoveryClient, reader);
+    bool result3 = manager.constructWorker(componentId3, compConfig, 1002, recoveryClient, reader);
 
     EXPECT_TRUE(result1);
     EXPECT_TRUE(result2);
@@ -468,8 +457,7 @@ TEST_F(SupervisionManagerPerformCyclicTriggersTest, PerformCyclicTriggers_LoopsE
     ifexm::ObservableEventReader reader(buffer);
 
     // Construct one worker - this populates alive_interfaces_ and alive_supervisions_
-    bool constructResult = manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false));
+    bool constructResult = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
     ASSERT_TRUE(constructResult);
 
     // performCyclicTriggers will call checkInterfaceForNewData and evaluateSupervisions
@@ -526,8 +514,7 @@ TEST_F(SupervisionManagerPerformCyclicTriggersTest, HasAnyRecoveryEnqueueFailed_
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    ASSERT_TRUE(manager.constructWorker(
-        componentId, compConfig, 1000, recoveryClient, reader, std::make_shared<std::atomic<bool>>(false)));
+    ASSERT_TRUE(manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader));
     ASSERT_NE(eventPtr, nullptr);
 
     eventPtr->event.systemClockTimestamp.tv_nsec = 10;

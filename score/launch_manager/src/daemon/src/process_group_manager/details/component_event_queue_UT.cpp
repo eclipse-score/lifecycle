@@ -72,7 +72,7 @@ TEST_F(ComponentEventQueueTest, GetNextEventReturnsSupervisionFailureWithPayload
         "and failure timestamp payload preserved.");
     const IdentifierHash process_identifier{"proc_for_supervision_failure"};
     const std::chrono::nanoseconds failure_timestamp{123456};
-    EXPECT_TRUE(queue_.push(SupervisionFailure{process_identifier, failure_timestamp}));
+    EXPECT_TRUE(queue_.push(SupervisionFailure{process_identifier, failure_timestamp, false}));
 
     auto event = queue_.getNextEvent();
     ASSERT_TRUE(event.has_value());

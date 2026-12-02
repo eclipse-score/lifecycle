@@ -233,8 +233,7 @@ class Alive : public ISupervision,
     void storeSyncEvent(const std::chrono::nanoseconds f_syncTimestamp);
 
     /// @brief Handle data loss reaction
-    /// @param [in] f_syncTimestamp   synchronization timestamp at which the data loss is detected
-    void handleDataLossReaction(const std::chrono::nanoseconds f_syncTimestamp) noexcept(true);
+    void handleDataLossReaction(void) noexcept(true);
 
     /// @brief Switch to state Deactivate
     void switchToDeactivated(void) noexcept(true);
@@ -275,8 +274,14 @@ class Alive : public ISupervision,
     };
 
     /// @brief Switch to state Expired
+    /// @details Sends a recovery request. Any reason other than kFailedToleranceExceeded means that the process can
+    ///          no longer be supervised reliably, so the recovery request indicates a permanent failure.
     /// @param [in] reason    Reason for switch to Expired
     void switchToExpired(EReason reason) noexcept(true);
+
+    /// @brief Send a recovery request for the supervised process
+    /// @param [in] is_permanent_failure   True if the process can no longer be supervised reliably
+    void requestRecovery(bool is_permanent_failure) noexcept(true);
 
     /// @brief Set Next Alive Supervision Cycle
     void setNextCycle(void) noexcept(true);

@@ -34,7 +34,11 @@ class MockComponent : public IComponent
 class MockSupervisedComponent : public MockComponent
 {
   public:
-    MOCK_METHOD(void, handleSupervisionFailure, (std::chrono::nanoseconds failure_timestamp), (override));
+    MOCK_METHOD(
+        void,
+        handleSupervisionFailure,
+        (std::chrono::nanoseconds failure_timestamp, bool is_permanent_failure),
+        (override));
 };
 
 }  // namespace score::mw::lifecycle::internal

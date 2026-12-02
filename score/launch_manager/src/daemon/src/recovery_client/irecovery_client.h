@@ -29,7 +29,7 @@ class IRecoveryClient
 {
   public:
     using RecoveryRequestCallback =
-        std::function<void(const score::mw::lifecycle::IdentifierHash&, std::chrono::nanoseconds)>;
+        std::function<void(const score::mw::lifecycle::IdentifierHash&, std::chrono::nanoseconds, bool)>;
 
     IRecoveryClient() noexcept = default;
     virtual ~IRecoveryClient() noexcept = default;
@@ -43,13 +43,18 @@ class IRecoveryClient
     virtual void setRecoveryRequestCallback(RecoveryRequestCallback callback) noexcept = 0;
 
     /// @brief Send recovery request for a specific process.
-    /// @details Invokes the registered callback with the provided process identifier and failure timestamp.
+    /// @details Invokes the registered callback with the provided process identifier, failure timestamp and
+    ///          permanent failure indication.
     /// @param process_identifier The process that requires recovery.
     /// @param failure_timestamp Timestamp that pinpoints the supervision failure.
+    /// @param is_permanent_failure True if the supervision can no longer supervise the process reliably (e.g. data
+    ///        loss due to a buffer overflow or corrupted data). The process must then be stopped and must not be
+    ///        started again.
     /// @return true if a callback was registered and invoked, false otherwise.
     virtual bool sendRecoveryRequest(
         const score::mw::lifecycle::IdentifierHash& process_identifier,
-        std::chrono::nanoseconds failure_timestamp) noexcept = 0;
+        std::chrono::nanoseconds failure_timestamp,
+        bool is_permanent_failure) noexcept = 0;
 };
 }  // namespace mw::lifecycle
 }  // namespace score

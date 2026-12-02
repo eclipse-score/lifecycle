@@ -57,7 +57,7 @@ class MockRecoveryClient : public IRecoveryClient
     MOCK_METHOD(
         bool,
         sendRecoveryRequest,
-        (const IdentifierHash& process_group_identifier, std::chrono::nanoseconds timeout),
+        (const IdentifierHash& process_group_identifier, std::chrono::nanoseconds timeout, bool is_permanent_failure),
         (noexcept, override));
 };
 

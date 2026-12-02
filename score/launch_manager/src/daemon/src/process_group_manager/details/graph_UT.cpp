@@ -1148,7 +1148,7 @@ TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
     EXPECT_CALL(process_interface_, forceTermination).WillOnce(Return(osal::OsalReturnType::kSuccess));
 
     // A failure timestamped after the supervision was started
-    graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
+    graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns, false});
 }
 
 class GraphTransitionFailuresTest : public GraphTest

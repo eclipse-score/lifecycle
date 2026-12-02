@@ -21,9 +21,6 @@
 
 #include <gmock/gmock.h>
 
-#include <atomic>
-#include <memory>
-
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
 
@@ -42,10 +39,7 @@ extern std::unique_ptr<MockMonitorIfDaemon> g_mock_monitor_if_daemon;
 class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public common::Observable<Checkpoint>
 {
   public:
-    explicit MonitorIfDaemon(
-        CheckpointIpcServer& f_ipcServer_r,
-        const char* f_interfaceName_p,
-        std::shared_ptr<std::atomic<bool>> /*f_permanentlyFailed*/) noexcept(false)
+    explicit MonitorIfDaemon(CheckpointIpcServer& f_ipcServer_r, const char* f_interfaceName_p) noexcept(false)
     {
         if (g_mock_monitor_if_daemon)
         {

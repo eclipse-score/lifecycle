@@ -15,7 +15,6 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
-#include <memory>
 #include <string>
 
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/Checkpoint.hpp"
@@ -54,12 +53,10 @@ struct MonitorIfDaemonFixture
 
     ifexm::ObservableEvent processState;
     ifappl::CheckpointIpcServer ipcServer;
-    std::shared_ptr<std::atomic<bool>> permanentlyFailed = std::make_shared<std::atomic<bool>>(false);
     ifappl::MonitorIfDaemon monitor;
     AliveMock checkpointMock;
 
-    MonitorIfDaemonFixture()
-        : processState(kProcessId), ipcServer{}, monitor(ipcServer, kInterfaceName.data(), permanentlyFailed)
+    MonitorIfDaemonFixture() : processState(kProcessId), ipcServer{}, monitor(ipcServer, kInterfaceName.data())
     {
         processState.attachObserver(monitor);
         monitor.attachObserver(checkpointMock);
@@ -308,40 +305,6 @@ TEST_F(MonitorIfDaemonTest, Active_OverflowDetected_TransitionsToInactiveOverflo
 
     fix.fillIpcBufferToTriggerOverflow();
     fix.monitor.checkForNewData(mockClock());  // overflow detected -> kInactiveOverflow
-}
-
-TEST_F(MonitorIfDaemonTest, Active_OverflowDetected_SetsPermanentlyFailedFlag)
-{
-    RecordProperty(
-        "Description",
-        "When an overflow is detected, the permanently failed flag shared with the supervision handle must be set, "
-        "so that further activations of the supervision are refused.");
-
-    MonitorIfDaemonFixture fix;
-    EXPECT_CALL(fix.checkpointMock, updateData(_)).Times(AnyNumber());
-    fix.initIpc();
-    fix.activateProcess(mockClock());
-    fix.monitor.checkForNewData(mockClock());  // -> kActive
-    EXPECT_FALSE(fix.permanentlyFailed->load());
-
-    fix.fillIpcBufferToTriggerOverflow();
-    fix.monitor.checkForNewData(mockClock());  // overflow detected
-    EXPECT_TRUE(fix.permanentlyFailed->load());
-}
-
-TEST_F(MonitorIfDaemonTest, Active_NoOverflow_PermanentlyFailedFlagNotSet)
-{
-    RecordProperty(
-        "Description", "Forwarding checkpoints without an overflow must not set the permanently failed flag.");
-
-    MonitorIfDaemonFixture fix;
-    EXPECT_CALL(fix.checkpointMock, updateData(_)).Times(AnyNumber());
-    fix.initIpc();
-    fix.activateProcess(mockClock());
-    fix.monitor.checkForNewData(mockClock());  // -> kActive
-    fix.sendCheckpoint(mockClock());
-    fix.monitor.checkForNewData(mockClock());
-    EXPECT_FALSE(fix.permanentlyFailed->load());
 }
 
 TEST_F(MonitorIfDaemonTest, InactiveOverflow_NoProcessRestart_DoesNotRepeatNotification)

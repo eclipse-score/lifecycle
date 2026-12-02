@@ -473,7 +473,7 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                     "Invalid component identifier in SupervisionFailure event");
 
                 IComponent& failingComponent = componentOf(nodes_[data.process_identifier]);
-                failingComponent.handleSupervisionFailure(data.failure_timestamp);
+                failingComponent.handleSupervisionFailure(data.failure_timestamp, data.is_permanent_failure);
             }
             else
             {

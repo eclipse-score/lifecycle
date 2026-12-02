@@ -149,11 +149,9 @@ bool AliveWorkerFactory::createAliveIfIpc(
 bool AliveWorkerFactory::createAliveIf(
     std::vector<ifappl::MonitorIfDaemon>& interfaces,
     ifappl::CheckpointIpcServer& ipc_server,
-    ifexm::ObservableEvent& event,
-    std::shared_ptr<std::atomic<bool>> permanently_failed)
+    ifexm::ObservableEvent& event)
 {
-    return EmplaceAndAttach(
-        interfaces, event, "MonitorInterface", ipc_server, ipc_server.getPath().data(), std::move(permanently_failed));
+    return EmplaceAndAttach(interfaces, event, "MonitorInterface", ipc_server, ipc_server.getPath().data());
 }
 
 // codeql[cpp/number-of-parameters-per-function] Dismiss: A struct wouldn't make it easier to read.

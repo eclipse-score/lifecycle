@@ -104,7 +104,7 @@ void Alive::evaluate(const std::chrono::nanoseconds f_syncTimestamp)
 
     if (data_loss_reason_ != EDataLossReason::kNoDataLoss)
     {
-        handleDataLossReaction(f_syncTimestamp);
+        handleDataLossReaction();
         last_sync_timestamp_ = f_syncTimestamp;
         return;
     }
@@ -190,16 +190,20 @@ void Alive::storeSyncEvent(const std::chrono::nanoseconds f_syncTimestamp)
     }
 }
 
-void Alive::handleDataLossReaction(const std::chrono::nanoseconds f_syncTimestamp) noexcept(true)
+void Alive::handleDataLossReaction(void) noexcept(true)
 {
-    // The data loss is detected at this sync. Using this timestamp ensures that a failure of the current
-    // activation is not considered to belong to a previous activation by the recovery handling.
-    event_timestamp_ = f_syncTimestamp;
-
     // In case of data loss event, state transition from deactivated to expired is accepted.
     if (EStatus::kExpired != alive_status_)
     {
         switchToExpired(EReason::kDataLoss);
+    }
+    else
+    {
+        // Already expired, e.g. due to a previous failure. The data loss may affect a restarted process, whose
+        // activation event is discarded together with the buffer below. Report the permanent failure anyway, so
+        // that the process does not keep running without alive supervision.
+        LM_LOG_ERROR() << "Alive Supervision (" << getConfigName() << ") data loss while EXPIRED";
+        requestRecovery(true);
     }
     time_sorting_update_event_buffer_.clear();
     data_loss_reason_ = EDataLossReason::kNoDataLoss;
@@ -518,11 +522,21 @@ void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
     reference_cycle_end_ = std::chrono::nanoseconds::max();
     data_loss_reason_ = EDataLossReason::kNoDataLoss;
 
-    const bool enqueued = recovery_client_->sendRecoveryRequest(process_identifier_, event_timestamp_);
+    // Only a violation of the configured indications can be recovered by a restart. Any other reason means the
+    // process can no longer be supervised reliably.
+    requestRecovery(reason != EReason::kFailedToleranceExceeded);
+
+    pushResultToObservers(*this);
+}
+
+void Alive::requestRecovery(bool is_permanent_failure) noexcept(true)
+{
+    const bool enqueued =
+        recovery_client_->sendRecoveryRequest(process_identifier_, event_timestamp_, is_permanent_failure);
     if (enqueued)
     {
         LM_LOG_DEBUG() << "Recovery request enqueued successfully for alive supervision" << getConfigName()
-                       << "failure";
+                       << "failure, permanent:" << is_permanent_failure;
     }
     else
     {
@@ -530,8 +544,6 @@ void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
                        << "failure (ring buffer full)";
         recovery_enqueue_failed_ = true;
     }
-
-    pushResultToObservers(*this);
 }
 
 bool Alive::hasRecoveryEnqueueFailed(void) const noexcept

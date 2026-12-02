@@ -25,14 +25,15 @@ void RecoveryClient::setRecoveryRequestCallback(RecoveryRequestCallback callback
 
 bool RecoveryClient::sendRecoveryRequest(
     const score::mw::lifecycle::IdentifierHash& process_identifier,
-    std::chrono::nanoseconds failure_timestamp) noexcept
+    std::chrono::nanoseconds failure_timestamp,
+    bool is_permanent_failure) noexcept
 {
     std::lock_guard<std::mutex> lock(callback_mutex_);
     if (!callback_)
     {
         return false;
     }
-    callback_(process_identifier, failure_timestamp);
+    callback_(process_identifier, failure_timestamp, is_permanent_failure);
     return true;
 }
 }  // namespace score::mw::lifecycle

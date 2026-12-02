@@ -15,7 +15,6 @@
 #define SUPERVISIONMANAGER_HPP_INCLUDED
 
 #include <sys/types.h>
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <memory>
@@ -85,15 +84,13 @@ class SupervisionManager
     /// @param [in] uid The configured uid of the component. Used for IPC access control
     /// @param [in] f_recoveryClient_r       Interface for sending recovery request
     /// @param [in] f_processStateReader_r   Process state reader object for Alive Monitor
-    /// @param [in] f_permanentlyFailed      Flag the alive interface sets when it fails permanently
     /// @return                              Construction is successful (true), otherwise failure (false)
     [[nodiscard]] bool constructWorker(
         const IdentifierHash& id,
         const ComponentAliveSupervision& component_config,
         const uid_t uid,
         std::shared_ptr<mw::lifecycle::IRecoveryClient> f_recoveryClient_r,
-        ifexm::ObservableEventReader& f_processStateReader_r,
-        std::shared_ptr<std::atomic<bool>> f_permanentlyFailed) noexcept(false);
+        ifexm::ObservableEventReader& f_processStateReader_r) noexcept(false);
 
     /// @brief Perform cyclic execution
     /// @details Perform cyclic execution required for alive supervision

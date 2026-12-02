@@ -37,9 +37,6 @@ namespace
 /// @brief Identifier of the component that overflows its alive checkpoint buffer.
 constexpr std::string_view kOverflowing = "overflowing";
 
-/// @brief Must match activation_retry_attempts of the component in the configuration.
-constexpr long kRetryAttempts = 1;
-
 /// @brief Time a process is given to terminate after the fallback Run Target was activated.
 constexpr auto kProcessExitTimeout = 5s;
 
@@ -106,10 +103,9 @@ TEST_F(AliveOverflow, ControlClientTestDriver)
         EXPECT_EQ(result.value(), "fallback_run_target");
     }
 
-    TEST_STEP("Verify the overflowing component was restarted exactly its retry budget")
+    TEST_STEP("Verify the overflowing component was not started again after the permanent supervision failure")
     {
-        // One initial start plus activation_retry_attempts + 1 restart attempts, all of them refused.
-        EXPECT_EQ(read_value(startCountPath(kOverflowing)), 1 + kRetryAttempts + 1);
+        EXPECT_EQ(read_value(startCountPath(kOverflowing)), 1);
     }
 
     TEST_STEP("Verify no process of the overflowing component is left running without alive supervision")

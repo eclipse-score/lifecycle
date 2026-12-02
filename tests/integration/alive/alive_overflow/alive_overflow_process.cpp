@@ -84,8 +84,8 @@ void report_alive_until_termination(const score::mw::lifecycle::Alive& alive)
 /// 1st start:    reports running, reports alive normally for a while, then floods the checkpoint ring buffer so
 ///               that it overflows. Afterwards it keeps reporting alive normally. It is expected to be killed by
 ///               the Launch Manager due to the alive supervision failure.
-/// Later starts: report running and report alive normally until SIGTERM. Their activation is expected to be
-///               refused, as the alive supervision of the component failed permanently.
+/// Later starts: not expected, as the alive supervision of the component failed permanently. They would report
+///               running and report alive normally until SIGTERM.
 int main(int argc, char** argv)
 {
     if (argc < 2)

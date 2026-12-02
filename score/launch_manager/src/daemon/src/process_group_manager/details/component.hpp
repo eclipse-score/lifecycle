@@ -109,9 +109,12 @@ class Component final : public IComponent
     /// @brief Notify the component that its alive supervision has failed.
     /// @details Stops the resource forcefully if the component is ready and the failure belongs to the
     ///          current supervision. The termination is then reported as unexpected.
+    ///          A permanent failure stops the resource forcefully in any state, regardless of the timestamp, and
+    ///          every further activation of the component fails without starting the resource.
     /// @note This method is invoked from the main thread and must not block.
     /// @param failure_timestamp Monotonic timestamp of the supervision failure.
-    void handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp) override;
+    /// @param is_permanent_failure True if the supervision failed permanently.
+    void handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp, bool is_permanent_failure) override;
 
     /// @brief Forcefully stop the resource, if it is running.
     /// @details Does not wait for the termination.
@@ -198,6 +201,10 @@ class Component final : public IComponent
     /// @brief Protects the state from concurrent modifications.
     mutable std::mutex state_mutex_;
 
+    /// @brief Set once the alive supervision failed permanently. The resource is then never started again.
+    /// @details Protected by state_mutex_.
+    bool supervision_failed_permanently_{false};
+
     /// @brief Notified when a termination ends TerminatingState, which is what waitUntilTerminated() waits for.
     std::condition_variable termination_handled_;
 
@@ -258,6 +265,10 @@ class Component final : public IComponent
     /// @param status Exit code of the resource.
     /// @return Whether the termination is ignored or means the component failed.
     TerminationResult tryHandleTerminationInternally(const Handle& terminated, int32_t status);
+
+    /// @brief Mark the supervision as permanently failed and forcefully stop the resource in any state.
+    /// @pre The state must be locked by the caller.
+    void handlePermanentSupervisionFailure();
 
     /// @brief Return the handle of the currently tracked resource.
     /// @pre The state must be locked by the caller.

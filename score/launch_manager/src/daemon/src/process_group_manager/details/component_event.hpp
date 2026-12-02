@@ -95,6 +95,8 @@ struct [[nodiscard]] SupervisionFailure
     IdentifierHash process_identifier;
     /// @brief Timestamp that pinpoints the supervision failure (on the monotonic clock used by Alive supervision).
     std::chrono::nanoseconds failure_timestamp;
+    /// @brief True if the supervision failed permanently, i.e. the process must not be started anymore.
+    bool is_permanent_failure{false};
 };
 
 /// @brief The state manager wants to know which Run Target is currently active.

@@ -61,8 +61,7 @@ class AliveWorkerFactory : public IAliveWorkerFactory
     bool createAliveIf(
         std::vector<ifappl::MonitorIfDaemon>& interfaces,
         ifappl::CheckpointIpcServer& ipc_server,
-        ifexm::ObservableEvent& event,
-        std::shared_ptr<std::atomic<bool>> permanently_failed) override;
+        ifexm::ObservableEvent& event) override;
 
     /// @brief Refer to the description of the base class (IAliveWorkerFactory)
     bool createAliveSupervision(

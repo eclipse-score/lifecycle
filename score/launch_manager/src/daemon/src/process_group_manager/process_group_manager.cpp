@@ -212,10 +212,13 @@ void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_proce
     LM_LOG_DEBUG() << "Creating component event queue...";
     event_queue_ = std::make_unique<ComponentEventQueue>(total_processes);
 
-    recovery_client_->setRecoveryRequestCallback(
-        [this](const IdentifierHash& process_identifier, std::chrono::nanoseconds failure_timestamp) {
-            static_cast<void>(event_queue_->push(SupervisionFailure{process_identifier, failure_timestamp}));
-        });
+    recovery_client_->setRecoveryRequestCallback([this](
+                                                     const IdentifierHash& process_identifier,
+                                                     std::chrono::nanoseconds failure_timestamp,
+                                                     bool is_permanent_failure) {
+        static_cast<void>(
+            event_queue_->push(SupervisionFailure{process_identifier, failure_timestamp, is_permanent_failure}));
+    });
 
     LM_LOG_DEBUG() << "Creating process monitor...";
     process_monitor_ = std::make_unique<ProcessMonitor>(*event_queue_);

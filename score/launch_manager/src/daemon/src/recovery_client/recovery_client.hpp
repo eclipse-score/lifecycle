@@ -34,7 +34,8 @@ class RecoveryClient final : public IRecoveryClient
     void setRecoveryRequestCallback(RecoveryRequestCallback callback) noexcept override;
     bool sendRecoveryRequest(
         const score::mw::lifecycle::IdentifierHash& process_identifier,
-        std::chrono::nanoseconds failure_timestamp) noexcept override;
+        std::chrono::nanoseconds failure_timestamp,
+        bool is_permanent_failure) noexcept override;
 
   private:
     mutable std::mutex callback_mutex_;

@@ -221,6 +221,13 @@ std::optional<Handle> Component::beginActivation(cpp::stop_token stop_token)
         return std::nullopt;
     }
 
+    if (supervision_failed_permanently_)
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name}
+                       << "alive supervision failed permanently, refusing to start the resource";
+        return std::nullopt;
+    }
+
     // Anything left over from a previous activation is dropped.
     ready_condition_->prepare();
 
@@ -259,6 +266,12 @@ IComponent::RequestResult Component::completeActivation(const Result<void>& read
 
     if (starting->terminated_unexpectedly_)
     {
+        return RequestResult::kFailure;
+    }
+
+    if (supervision_failed_permanently_)
+    {
+        // The supervision failed permanently while the resource was starting.
         return RequestResult::kFailure;
     }
 
@@ -493,12 +506,18 @@ bool Component::isExpectedTermination(int32_t status) const
     return config_->component_properties.application_profile.is_self_terminating && (status == 0);
 }
 
-void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp)
+void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp, bool is_permanent_failure)
 {
     const std::lock_guard<std::mutex> lock{state_mutex_};
 
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         supervision_handle_ != nullptr, "Non supervised component received a supervision failure event");
+
+    if (is_permanent_failure)
+    {
+        handlePermanentSupervisionFailure();
+        return;
+    }
 
     const ReadyState* const ready = std::get_if<ReadyState>(&state_);
     if (ready == nullptr)
@@ -526,6 +545,29 @@ void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timest
         // May also fail if the resource terminated in the meantime and its termination is not handled yet.
         LM_LOG_WARN() << ComponentId{config_->name, &ready->handle_}
                       << "failed to stop the resource forcefully after the supervision failure";
+    }
+}
+
+void Component::handlePermanentSupervisionFailure()
+{
+    if (!supervision_failed_permanently_)
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name, currentHandle()}
+                       << "alive supervision failed permanently, the resource will not be started anymore";
+        supervision_failed_permanently_ = true;
+    }
+
+    // Unlike a regular supervision failure, the resource is stopped in any state, as it can no longer be supervised.
+    const Handle* const handle = currentHandle();
+    if ((handle != nullptr) && isAlive(*handle))
+    {
+        const Result<RequestResult> forced = force_stop_action_->forceStop(cpp::stop_token{}, *handle);
+        if (!forced.has_value() || (forced.value() != RequestResult::kSuccess))
+        {
+            // May also fail if the resource terminated in the meantime and its termination is not handled yet.
+            LM_LOG_WARN() << ComponentId{config_->name, handle}
+                          << "failed to stop the resource forcefully after the permanent supervision failure";
+        }
     }
 }
 

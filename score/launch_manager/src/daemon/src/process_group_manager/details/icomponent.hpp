@@ -74,7 +74,11 @@ class IComponent
 
     /// @brief Notify the component that its alive supervision has failed.
     /// @p failure_timestamp Timestamp that pinpoints the supervision failure.
-    virtual void handleSupervisionFailure(std::chrono::nanoseconds /* failure_timestamp */)
+    /// @p is_permanent_failure True if the supervision failed permanently, i.e. the resource must be stopped and
+    ///    must not be started anymore.
+    virtual void handleSupervisionFailure(
+        std::chrono::nanoseconds /* failure_timestamp */,
+        bool /* is_permanent_failure */)
     {
     }
 

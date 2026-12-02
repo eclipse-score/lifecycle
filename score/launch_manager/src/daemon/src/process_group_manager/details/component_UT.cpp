@@ -2289,7 +2289,7 @@ TEST(ComponentTest, SupervisionFailureWhileReadyStopsProcessForcefully)
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    component.handleSupervisionFailure(std::chrono::nanoseconds::max());
+    component.handleSupervisionFailure(std::chrono::nanoseconds::max(), false);
 }
 
 TEST(ComponentTest, SupervisionFailureFromBeforeActivationIsIgnored)
@@ -2318,7 +2318,7 @@ TEST(ComponentTest, SupervisionFailureFromBeforeActivationIsIgnored)
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    component.handleSupervisionFailure(std::chrono::nanoseconds{0});
+    component.handleSupervisionFailure(std::chrono::nanoseconds{0}, false);
 }
 
 TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
@@ -2351,7 +2351,7 @@ TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
-            component.handleSupervisionFailure(std::chrono::nanoseconds::max());
+            component.handleSupervisionFailure(std::chrono::nanoseconds::max(), false);
             return Result<void>{};
         }));
 
@@ -2391,7 +2391,133 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
     ASSERT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
     ASSERT_TRUE(component.active());
 
-    component.handleSupervisionFailure(std::chrono::nanoseconds::max());
+    component.handleSupervisionFailure(std::chrono::nanoseconds::max(), false);
+}
+
+TEST(ComponentTest, PermanentSupervisionFailureStopsReadyProcessRegardlessOfTimestamp)
+{
+    RecordProperty(
+        "Description",
+        "Given an active supervised component. "
+        "When a permanent supervision failure is reported, even with a timestamp from before the activation. "
+        "Then the process is stopped forcefully.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+    EXPECT_CALL(*force_stop_action, forceStop(_, _))
+        .WillOnce(DoAll(WithArg<1>(Invoke(expect_mock_handle)), Return(IComponent::RequestResult::kSuccess)));
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::move(force_stop_action),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedConfig());
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    component.handleSupervisionFailure(std::chrono::nanoseconds{0}, true);
+}
+
+TEST(ComponentTest, PermanentSupervisionFailurePreventsFurtherActivation)
+{
+    RecordProperty(
+        "Description",
+        "Given a supervised component whose process was stopped due to a permanent supervision failure. "
+        "When the component is activated again. "
+        "Then every activation attempt fails without starting the process.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+    EXPECT_CALL(*force_stop_action, forceStop(_, _)).WillOnce(Return(IComponent::RequestResult::kSuccess));
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
+    ON_CALL(*handle, deactivateSupervision(_)).WillByDefault(Return(true));
+    provideSupervision(factory, std::move(handle));
+
+    auto config = supervisedConfig();
+    config->deployment_config.activation_retry_attempts = 2U;
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::move(force_stop_action),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        std::move(config));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    component.handleSupervisionFailure(std::chrono::nanoseconds::max(), true);
+    ASSERT_EQ(terminateFromOtherThread(component, 9), IComponent::TerminationResult::kFailure);
+    ASSERT_FALSE(component.active());
+
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, PermanentSupervisionFailureWhileStartingFailsActivation)
+{
+    RecordProperty(
+        "Description",
+        "Given a supervised component waiting for its ready condition. "
+        "When a permanent supervision failure is reported. "
+        "Then the process is stopped, the activation fails without activating supervision and the remaining "
+        "attempts fail without starting the process again.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+    EXPECT_CALL(*force_stop_action, forceStop(_, _)).WillOnce(Return(IComponent::RequestResult::kSuccess));
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    auto* const ready_condition_ptr = ready_condition.get();
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    auto* const supervision = handle.get();
+    provideSupervision(factory, std::move(handle));
+
+    auto config = supervisedConfig();
+    config->deployment_config.activation_retry_attempts = 2U;
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::move(force_stop_action),
+        std::move(ready_condition),
+        factory,
+        std::move(config));
+
+    EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
+        .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
+            component.handleSupervisionFailure(std::chrono::nanoseconds::max(), true);
+            return Result<void>{};
+        }));
+    EXPECT_CALL(*supervision, activateSupervision(_)).Times(0);
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
+
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component.active());
 }
 
 TEST(ComponentTest, ForceStopStopsRunningProcess)

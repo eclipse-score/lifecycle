@@ -32,7 +32,8 @@ class MockRecoveryClient : public IRecoveryClient
         bool,
         sendRecoveryRequest,
         (const score::mw::lifecycle::IdentifierHash& process_group_identifier,
-         std::chrono::nanoseconds failure_timestamp),
+         std::chrono::nanoseconds failure_timestamp,
+         bool is_permanent_failure),
         (noexcept, override));
 };
 

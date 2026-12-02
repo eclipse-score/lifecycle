@@ -26,14 +26,8 @@
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
 
-MonitorIfDaemon::MonitorIfDaemon(
-    CheckpointIpcServer& f_ipcServer_r,
-    const char* f_interfaceName_p,
-    std::shared_ptr<std::atomic<bool>> f_permanentlyFailed)
-    : Observer<ifexm::ObservableEvent>(),
-      interface_name_(f_interfaceName_p),
-      ipcserver_(f_ipcServer_r),
-      permanently_failed_(std::move(f_permanentlyFailed))
+MonitorIfDaemon::MonitorIfDaemon(CheckpointIpcServer& f_ipcServer_r, const char* f_interfaceName_p)
+    : Observer<ifexm::ObservableEvent>(), interface_name_(f_interfaceName_p), ipcserver_(f_ipcServer_r)
 {
 }
 
@@ -120,9 +114,6 @@ void MonitorIfDaemon::handleOverflow()
 {
     LM_LOG_WARN() << "MonitorInterface: Potential data loss of checkpoint ring buffer occurred."
                   << "Instance:" << interface_name_;
-    // Set before the data loss is reported, so that the flag is visible before any recovery request is sent and
-    // therefore before the process can be restarted. The supervision handle then refuses further activations.
-    permanently_failed_->store(true, std::memory_order_release);
     pushOverflowInfoToObservers();
     status_ = EInternalState::kInactiveOverflow;
 }
