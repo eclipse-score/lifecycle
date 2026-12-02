@@ -311,4 +311,88 @@ TEST_F(AliveSupervisionTest, MaxIndicationViolationExpires)
     EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
 }
 
+TEST_F(AliveSupervisionTest, DataLossExpiresWithSyncTimestamp)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a data loss event (checkpoint with timestamp 0) switches the supervision to expired and "
+        "sends a recovery request stamped with the sync timestamp at which the data loss is detected.");
+    AliveFixture fix = AliveFixture::Builder{}.build();
+
+    EXPECT_CALL(*fix.mockClient, sendRecoveryRequest(fix.kProcessIdentifier, 500ns)).Times(1).WillOnce(Return(true));
+
+    fix.activateProcess(10ns);
+    fix.alive->evaluate(11ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kOk);
+
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(500ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+}
+
+TEST_F(AliveSupervisionTest, DataLossInSameCycleAsActivationSendsRequestNotOlderThanActivation)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a data loss reported in the same cycle as the activation sends a recovery request with a "
+        "timestamp not older than the activation, so that it is not discarded as belonging to a previous "
+        "activation.");
+    AliveFixture fix = AliveFixture::Builder{}.build();
+
+    EXPECT_CALL(*fix.mockClient, sendRecoveryRequest(fix.kProcessIdentifier, 20ns)).Times(1).WillOnce(Return(true));
+
+    fix.alive->evaluate(5ns);
+    fix.activateProcess(10ns);
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(20ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+}
+
+TEST_F(AliveSupervisionTest, DataLossAfterReactivationInExpiredSendsNewRecoveryRequest)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a data loss reported after the process was deactivated and activated again while the "
+        "supervision is expired sends a new recovery request, so the restarted process does not run without "
+        "alive supervision.");
+    AliveFixture fix = AliveFixture::Builder{}.build();
+
+    EXPECT_CALL(*fix.mockClient, sendRecoveryRequest(fix.kProcessIdentifier, 500ns)).Times(1).WillOnce(Return(true));
+    EXPECT_CALL(*fix.mockClient, sendRecoveryRequest(fix.kProcessIdentifier, 800ns)).Times(1).WillOnce(Return(true));
+
+    fix.activateProcess(10ns);
+    fix.alive->evaluate(11ns);
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(500ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+
+    // Process restarted: deactivation, activation and the repeated data loss arrive in the same cycle.
+    fix.deactivateProcess(600ns);
+    fix.activateProcess(700ns);
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(800ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+}
+
+TEST_F(AliveSupervisionTest, RepeatedDataLossWithoutReactivationSendsNoNewRecoveryRequest)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a repeated data loss in state expired without an activation in between does not send "
+        "another recovery request.");
+    AliveFixture fix = AliveFixture::Builder{}.build();
+
+    EXPECT_CALL(*fix.mockClient, sendRecoveryRequest(fix.kProcessIdentifier, 500ns)).Times(1).WillOnce(Return(true));
+
+    fix.activateProcess(10ns);
+    fix.alive->evaluate(11ns);
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(500ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+
+    fix.reportHeartbeat(0ns);  // data loss
+    fix.alive->evaluate(600ns);
+    EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
+}
+
 }  // namespace score::mw::lifecycle::internal::saf::supervision

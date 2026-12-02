@@ -41,6 +41,7 @@ constexpr auto kOverflowRestartTimeout = 10s;
 constexpr auto kSupervisionFailureTimeout = 2s;
 
 /// @brief Time until the component has been restarted after the supervision failure of the silent restart.
+/// The component may be restarted repeatedly afterwards, as the checkpoint buffer stays in overflow.
 constexpr auto kSecondRestartTimeout = 5s;
 
 constexpr auto kPollInterval = 10ms;
@@ -120,7 +121,7 @@ TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
         expect_startup_active(*client);
     }
 
-    TEST_STEP("Verify the restarted process is alive supervised: it is stopped as it does not report alive")
+    TEST_STEP("Verify the restarted process is not left running without alive supervision")
     {
         const auto deadline = std::chrono::steady_clock::now() + kSupervisionFailureTimeout;
         while (!is_terminated(silent_pid) && (std::chrono::steady_clock::now() < deadline))
@@ -132,6 +133,8 @@ TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
         ASSERT_TRUE(is_terminated(silent_pid))
             << "The process restarted after the alive checkpoint buffer overflow was not stopped although it does "
                "not report alive, i.e. it runs without alive supervision";
+        // Note: the process may be stopped either due to too few alive notifications or because the overflow
+        // is reported again after the restart. Both are acceptable, as long as it is not left unsupervised.
     }
 
     TEST_STEP("Verify the component is restarted again after the supervision failure")

@@ -80,6 +80,10 @@ void Alive::updateData(const ifexm::ObservableEvent& f_observable_r) noexcept(tr
 {
     const std::chrono::nanoseconds timestamp{
         timers::TimeConversion::convertToNanoSec(f_observable_r.event.systemClockTimestamp)};
+    if (f_observable_r.event.eventType == score::mw::lifecycle::SupervisionEventType::kActivation)
+    {
+        activated_since_recovery_request_ = true;
+    }
     SupervisionEventSnapshot snapshot{timestamp, f_observable_r.event.eventType};
     if (!time_sorting_update_event_buffer_.push(snapshot, timestamp))
     {
@@ -104,7 +108,7 @@ void Alive::evaluate(const std::chrono::nanoseconds f_syncTimestamp)
 
     if (data_loss_reason_ != EDataLossReason::kNoDataLoss)
     {
-        handleDataLossReaction();
+        handleDataLossReaction(f_syncTimestamp);
         last_sync_timestamp_ = f_syncTimestamp;
         return;
     }
@@ -190,10 +194,16 @@ void Alive::storeSyncEvent(const std::chrono::nanoseconds f_syncTimestamp)
     }
 }
 
-void Alive::handleDataLossReaction(void) noexcept(true)
+void Alive::handleDataLossReaction(const std::chrono::nanoseconds f_syncTimestamp) noexcept(true)
 {
+    // The data loss is detected at this sync. Using this timestamp ensures that a failure of the current
+    // activation is not considered to belong to a previous activation by the recovery handling.
+    event_timestamp_ = f_syncTimestamp;
+
     // In case of data loss event, state transition from deactivated to expired is accepted.
-    if (EStatus::kExpired != alive_status_)
+    // In state Expired, a new recovery request is only sent if the process was (re)activated since the last
+    // recovery request, so that a restarted process never runs without alive supervision.
+    if ((EStatus::kExpired != alive_status_) || activated_since_recovery_request_)
     {
         switchToExpired(EReason::kDataLoss);
     }
@@ -472,6 +482,7 @@ void Alive::switchToFailed(void) noexcept(true)
 void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
 {
     alive_status_ = EStatus::kExpired;
+    activated_since_recovery_request_ = false;
 
     switch (reason)
     {

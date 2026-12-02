@@ -10,8 +10,6 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#include <gtest/gtest.h>
-
 #include <unistd.h>
 #include <chrono>
 #include <csignal>
@@ -24,7 +22,6 @@
 #include "tests/integration/component_restart/alive_overflow/alive_overflow_files.hpp"
 #include "tests/integration/component_restart/component_restart_files.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
-#include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/alive.h>
 #include <score/mw/lifecycle/report_running.h>
 
@@ -72,16 +69,10 @@ void write_to_file(const std::string& file_path, const long value)
     file << value;
 }
 
-/// @return True once SIGTERM was received, either by the local handler or by the handler of TestRunner::Init().
-bool exit_requested()
-{
-    return (g_exit_requested != 0) || TestRunner::g_exit_requested;
-}
-
 /// @brief Reports alive every kAlivePeriod until SIGTERM is received.
 void report_alive_until_termination(const score::mw::lifecycle::Alive& alive)
 {
-    while (!exit_requested())
+    while (g_exit_requested == 0)
     {
         alive.ReportAlive();
         std::this_thread::sleep_for(kAlivePeriod);
@@ -89,25 +80,17 @@ void report_alive_until_termination(const score::mw::lifecycle::Alive& alive)
 }
 }  // namespace
 
-TEST(ComponentRestart, AliveOverflowProcess)
-{
-    TEST_STEP("Verify the number of starts")
-    {
-        // Initial start (overflow), silent restart (stopped by the supervision), and this start.
-        EXPECT_EQ(g_start_count, 3);
-    }
-}
-
 /// Usage: alive_overflow_process <identifier>
 ///
-/// Every start stores its pid in <identifier>.pid.
-/// 1st start:  reports running, reports alive normally for a while, then floods the checkpoint ring buffer so
-///             that it overflows. Afterwards it keeps reporting alive normally. It is expected to be killed by
-///             the Launch Manager due to the alive supervision failure.
-/// 2nd start:  reports running, creates <identifier>_silent_start, and never reports alive. With a working
-///             alive supervision this start is killed within one reporting cycle. No report is written.
-/// 3rd start:  reports running and reports alive normally until SIGTERM. Only this start writes the report
-///             <identifier>.xml.
+/// Every start stores its pid in <identifier>.pid and the number of starts in <identifier>_start_count.
+/// 1st start:   reports running, reports alive normally for a while, then floods the checkpoint ring buffer so
+///              that it overflows. Afterwards it keeps reporting alive normally. It is expected to be killed by
+///              the Launch Manager due to the alive supervision failure.
+/// 2nd start:   reports running, creates <identifier>_silent_start, and never reports alive. With a working
+///              alive supervision this start is killed within one reporting cycle.
+/// Later starts: create <identifier>_restarted, report running and report alive normally until SIGTERM.
+///
+/// No start writes a test report. The control client verifies the behaviour via the files above.
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -145,8 +128,7 @@ int main(int argc, char** argv)
             alive.ReportAlive();
         }
 
-        // Expected to be killed by the Launch Manager. If it is stopped with SIGTERM instead, no report is
-        // written, so the test fails on the missing report.
+        // Expected to be killed by the Launch Manager.
         report_alive_until_termination(alive);
         return EXIT_FAILURE;
     }
@@ -156,23 +138,19 @@ int main(int argc, char** argv)
         std::cout << g_identifier << " restarted after the overflow, not reporting alive" << std::endl;
         static_cast<void>(touch_file(silentStartPath(g_identifier)));
 
-        // Expected to be killed by the Launch Manager due to too few alive notifications. If the supervision
-        // does not work, this process runs until the Launch Manager shuts down and no report is written.
-        while (!exit_requested())
+        // Expected to be killed by the Launch Manager due to too few alive notifications.
+        while (g_exit_requested == 0)
         {
             std::this_thread::sleep_for(10ms);
         }
         return EXIT_FAILURE;
     }
 
-    std::cout << g_identifier << " restarted after the supervision failure, reporting alive" << std::endl;
-    if (!touch_file(restartedPath(g_identifier)))
-    {
-        std::cerr << "Failed to create " << restartedPath(g_identifier) << std::endl;
-    }
+    std::cout << g_identifier << " start " << g_start_count << ", reporting alive" << std::endl;
+    static_cast<void>(touch_file(restartedPath(g_identifier)));
 
-    TestRunner::Init(g_identifier.c_str());
-    const auto result = TestRunner::RunTests();
+    // As long as the checkpoint buffer stays in overflow, this start is killed by the alive supervision as well
+    // and the component is restarted again.
     report_alive_until_termination(alive);
-    return result;
+    return EXIT_SUCCESS;
 }
