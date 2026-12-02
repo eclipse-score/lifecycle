@@ -65,8 +65,11 @@ import %workspace%/quality/iwyu/iwyu.bazelrc
 build:stub --@score_baselibs//score/mw/log/flags:KRemote_Logging=False
 
 # Target configuration for running tests on localhost
+build:host --config=x86_64-linux
 build:host --//config:integration_mode=host
 build:host --//config:unit_mode=host
+test:host --//config:integration_mode=host
+test:host --//config:unit_mode=host
 
 # Target configuration for CPU:x86-64|OS:Linux build (leveraging central configuration)
 build:x86_64-linux --config=stub
