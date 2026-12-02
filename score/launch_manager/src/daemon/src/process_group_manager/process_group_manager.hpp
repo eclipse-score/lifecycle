@@ -14,30 +14,32 @@
 #ifndef PROCESSGROUPMANAGER_HPP_INCLUDED
 #define PROCESSGROUPMANAGER_HPP_INCLUDED
 
-#include <cstdint>
-#include <ctime>
-#include <memory>
-
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
+#include "score/mw/launch_manager/common/concurrency/mpsc_bounded_queue.hpp"
 #include "score/mw/launch_manager/common/concurrency/thread_pool.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
+#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/osal/wait_for_file.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/os_handler.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_info_node.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
-#include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
+#include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
-#include "score/mw/lifecycle/details/lm_control_service.h"
+#include "score/result/result.h"
+#include <ctime>
+#include <memory>
+#include <optional>
+#include <string_view>
 
 namespace score::mw::lifecycle::internal
 {
@@ -57,23 +59,21 @@ namespace score::mw::lifecycle::internal
 ///     informing SM about unexpected problems (for example process crashes).
 class ProcessGroupManager final : public IRunTargetControl
 {
+    /// @brief Queue through which component tasks are passed to the worker threads.
     using WorkerQueue =
         MPMCConcurrentQueue<std::optional<ComponentTask>, static_cast<std::size_t>(ProcessLimits::kMaxProcesses)>;
 
+    /// @brief Queue of Run Target requests waiting for the ongoing transition to finish.
     using PendingActivationQueue = MpscBoundedQueue<IdentifierHash>;
 
   public:
-    /// @brief Constructs a new ProcessGroupManager object.
-    ///
-    /// This constructor initializes the ProcessGroupManager instance,
-    /// setting up any necessary internal state and preparing it for use.
-    /// @param alive_monitor_thread A unique pointer to an IAliveMonitorThread instance for managing health
-    /// monitoring.
-    /// @param recovery_client A shared pointer to an IRecoveryClient instance for handling recovery operations.
-    /// @param supervision_control_notifier A unique pointer to an ISupervisionControlNotifier instance for notifying
-    /// the Alive Monitor thread of process state changes.
+    /// @brief Constructs a manager with the configuration and services needed to manage components.
+    /// @param config Component definitions, dependencies and Run Target configuration.
+    /// @param alive_monitor Service responsible for monitoring component health.
+    /// @param recovery_client Client delivering recovery requests on supervision failures.
     /// @param watchdog A unique pointer to an IWatchdogIf instance serviced during the main loop. May be nullptr in
     /// legacy configuration where no watchdog is wired.
+    /// @param watchdog_config Optional configuration used to initialize the watchdog.
     /// @param process_interface The interface used to launch and terminate processes. Defaults to the POSIX
     /// ProcessLauncher.
     ProcessGroupManager(
@@ -88,14 +88,11 @@ class ProcessGroupManager final : public IRunTargetControl
     /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
     /// the run() method will be exited in the event of those signals
     /// Creates the process map, worker threads and worker job queues.
-    /// Creates and initialises the shared memory for the nudge semaphore, always using FD #4,
-    /// and stores a pointer to it.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
 
     /// @brief De-initialises the process group manager
     /// deletes worker threads, worker jobs and the process map and then de-initialises the configuration manager
-    /// un-maps the memory for the nudge semaphore
     void deinitialize();
 
     /// @brief Self-initiates the state transition to Startup, then enters
@@ -129,11 +126,9 @@ class ProcessGroupManager final : public IRunTargetControl
     void processGroupHandler(Graph& pg);
 
     /// @brief Start the initial transition to the machine process group startup state.
-    /// @details initial machine process group state pointer is retrieved from configuration manager and if
-    /// the value of not null and a graph for a process group with the correct name exists the
-    /// transistion of that process group to the required state is started by calling the graph's
-    /// `startInitialTransition()` method.
-    /// @return true if the initial transition was started, false otherwise
+    /// @details Starts the transition of the graph to the initial Run Target of the configuration by calling the
+    /// graph's `startInitialTransition()` method.
+    /// @return Always true.
     bool startInitialTransition();
 
     /// @brief Process a state transition request
@@ -159,10 +154,9 @@ class ProcessGroupManager final : public IRunTargetControl
     void processGetInitialMachineStateTransitionResult();
 
     /// @brief Send all process groups to the "Off" state
-    /// @details cancel any Graph for a process group not in the "Off" state, wait for up to 2 seconds for all graphs
-    /// to be no longer in the `kAborting` state, start a transition of remaining process groups to "Off" state,
-    /// and finally wait for all graphs to complete. The final wait is bounded by the largest configured per-process
-    /// shutdown_timeout_ms (plus the SIGKILL grace) so each component's individual shutdown_timeout_ms is respected.
+    /// @details Cancels a transition which is not already heading to the "Off" state, starts the transition to "Off"
+    /// and waits for it to complete. Both waits together are bounded by the Off transition timeout plus the SIGKILL
+    /// grace, after which the remaining processes are killed forcefully.
     /// @warning Side effect: Depending if it is needed to forcefully terminate processes, worker jobs might be stopped
     /// after this call
     void allProcessGroupsOff();
@@ -187,34 +181,37 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Whether a new request has to wait for the current activation to finish.
     [[nodiscard]] bool isActivationBusy() const noexcept;
 
-    /// @brief The configuration object associated with the ProcessGroupManager.
+    /// @brief Component and Run Target configuration used to construct the graph.
     configuration::GraphConfig configuration_;
 
-    /// @brief The configuration object associated with the watchdog.
+    /// @brief Optional settings used to initialize the watchdog.
     std::optional<configuration::WatchdogConfig> watchdog_config_;
 
-    /// @brief The process interface object associated with the ProcessGroupManager.
+    /// @brief OS abstraction used by component actions to launch and control processes.
     std::unique_ptr<osal::IProcess> process_interface_;
 
-    /// @brief Waits for FileState ready conditions; injected into ProcessInfoNode via ProcessHandling.
+    /// @brief Waits for FileState ready conditions; injected into Component via ProcessHandling.
     osal::FileWaiter file_waiter_;
 
-    /// @brief Shared pointer to the SafeProcessMap object.
+    /// @brief Matches process IDs with components and handles early process termination.
     std::shared_ptr<SafeProcessMap> process_map_;
 
-    /// @brief Unique pointer to the worker threads handling ProcessInfoNode jobs.
+    /// @brief Worker pool executing component activation and deactivation tasks.
     std::unique_ptr<ThreadPool<ComponentTask>> thread_pool_;
 
-    /// @brief Shared pointer to the job queue for ProcessInfoNode jobs.
+    /// @brief Queue of component tasks consumed by the worker pool.
     std::shared_ptr<WorkerQueue> worker_jobs_;
 
-    /// @brief Pointer to the gaph.
+    /// @brief Dependency graph managing component and Run Target transitions.
     std::shared_ptr<Graph> graph_{nullptr};
 
+    /// @brief Monitors component health and supplies the factory for alive supervision.
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor_;
 
+    /// @brief Executes component tasks and publishes their results and unexpected terminations.
     std::unique_ptr<ProcessMonitor> process_monitor_;
 
+    /// @brief Waits for child process termination and forwards exit statuses to the process map.
     std::unique_ptr<OsHandler> os_handler_;
 
     /// @brief Queue of ComponentEvents produced by worker/OS-handler threads and drained by run()
@@ -225,6 +222,7 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @details Only accessed from the main loop thread (event handling and processGroupHandler()).
     PendingActivationQueue pending_activation_queue_{kPendingActivationQueueCapacity};
 
+    /// @brief Receives recovery requests; supervision failures are forwarded to the event queue by a callback.
     std::shared_ptr<score::mw::lifecycle::IRecoveryClient> recovery_client_{};
 
     /// @brief The watchdog serviced during the main loop. May be nullptr in legacy configuration.

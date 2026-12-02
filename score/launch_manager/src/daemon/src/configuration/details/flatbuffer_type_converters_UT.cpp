@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace score::mw::lifecycle::internal::configuration
@@ -300,6 +301,8 @@ TYPED_TEST(ValidateRangeTest, RejectsValueBelowMin)
 
 class ConverterTest : public TypeConverterTestBase
 {
+  protected:
+    SchedulingPriorityRanges priority_ranges_{};
 };
 
 TEST_F(ConverterTest, ConvertSwitchRunTargetActionNullReturnsNullopt)
@@ -636,7 +639,7 @@ TEST_F(ConverterTest, ConvertSandboxValid)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->uid, Eq(1000U));
     EXPECT_THAT(result->gid, Eq(1000U));
@@ -664,7 +667,7 @@ TEST_F(ConverterTest, ConvertSandboxNoRlimitsYieldsEmptyVector)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->rlimits, ::testing::IsEmpty());
 }
@@ -677,7 +680,7 @@ TEST_F(ConverterTest, ConvertSandboxWithoutAffinityMaskHasNoValue)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->affinity_mask.has_value(), IsFalse());
 }
@@ -760,7 +763,7 @@ TEST_F(ConverterTest, ConvertSandboxMissingUidReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -780,7 +783,7 @@ TEST_F(ConverterTest, ConvertSandboxMissingGidReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -800,7 +803,7 @@ TEST_F(ConverterTest, ConvertSandboxMissingSchedulingPolicyReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -820,9 +823,133 @@ TEST_F(ConverterTest, ConvertSandboxMissingSchedulingPriorityReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+struct SchedulingPriorityClampTestParam
+{
+    fb::SchedulingPolicy fb_policy;
+    int32_t posix_policy;
+    int32_t configured_priority;
+    bool expect_max;  ///< true: expect the maximum of the policy, false: expect the minimum
+    const char* name;
+};
+
+class ConvertSandboxSchedulingPriorityClampTest : public ::testing::TestWithParam<SchedulingPriorityClampTestParam>
+{
+  protected:
+    SchedulingPriorityRanges priority_ranges_{};
+};
+
+TEST_P(ConvertSandboxSchedulingPriorityClampTest, PriorityOutOfRangeIsClamped)
+{
+    RecordProperty(
+        "Description", "A scheduling priority outside the range of the policy is clamped to the nearest valid value.");
+    const auto& param = GetParam();
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        0 /*uid*/,
+        0 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        param.fb_policy,
+        param.configured_priority);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    const int32_t expected =
+        param.expect_max ? sched_get_priority_max(param.posix_policy) : sched_get_priority_min(param.posix_policy);
+    EXPECT_THAT(result->scheduling_priority, Eq(expected));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ConverterTest,
+    ConvertSandboxSchedulingPriorityClampTest,
+    ::testing::Values(
+        SchedulingPriorityClampTestParam{fb::SchedulingPolicy::FIFO, SCHED_FIFO, 1000, true, "FifoAboveMax"},
+        SchedulingPriorityClampTestParam{fb::SchedulingPolicy::FIFO, SCHED_FIFO, -10, false, "FifoBelowMin"},
+        SchedulingPriorityClampTestParam{fb::SchedulingPolicy::RR, SCHED_RR, 1000, true, "RrAboveMax"},
+        SchedulingPriorityClampTestParam{fb::SchedulingPolicy::OTHER, SCHED_OTHER, 1000, true, "OtherAboveMax"},
+        SchedulingPriorityClampTestParam{fb::SchedulingPolicy::OTHER, SCHED_OTHER, -10, false, "OtherBelowMin"}),
+    [](const ::testing::TestParamInfo<SchedulingPriorityClampTestParam>& param_info) {
+        return std::string{param_info.param.name};
+    });
+
+TEST_F(ConverterTest, ConvertSandboxSchedulingPriorityInRangeIsKept)
+{
+    RecordProperty("Description", "A scheduling priority inside the range of the policy is not changed.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    const int32_t priority = sched_get_priority_min(SCHED_FIFO) + 1;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        0 /*uid*/,
+        0 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::FIFO,
+        priority);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->scheduling_priority, Eq(priority));
+}
+
+TEST_F(ConverterTest, ConvertSandboxStoresPriorityRangeOfPolicy)
+{
+    RecordProperty(
+        "Description", "The priority range of a newly encountered scheduling policy is read from the OS and stored.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        0 /*uid*/,
+        0 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::FIFO,
+        sched_get_priority_min(SCHED_FIFO));
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(priority_ranges_.size(), Eq(1U));
+    ASSERT_THAT(priority_ranges_.count(SCHED_FIFO), Eq(1U));
+    EXPECT_THAT(priority_ranges_.at(SCHED_FIFO).min, Eq(sched_get_priority_min(SCHED_FIFO)));
+    EXPECT_THAT(priority_ranges_.at(SCHED_FIFO).max, Eq(sched_get_priority_max(SCHED_FIFO)));
+}
+
+TEST_F(ConverterTest, ConvertSandboxUsesStoredPriorityRange)
+{
+    RecordProperty(
+        "Description",
+        "For an already encountered scheduling policy, the stored priority range is used instead of asking the OS.");
+    // A range that differs from the one of the OS, so the result shows which range was used.
+    const SchedulingPriorityRange stored_range{
+        sched_get_priority_min(SCHED_FIFO) + 1, sched_get_priority_min(SCHED_FIFO) + 2};
+    priority_ranges_.emplace(SCHED_FIFO, stored_range);
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        0 /*uid*/,
+        0 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::FIFO,
+        sched_get_priority_max(SCHED_FIFO));
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->scheduling_priority, Eq(stored_range.max));
+    EXPECT_THAT(priority_ranges_.size(), Eq(1U));
 }
 
 TEST_F(ConverterTest, ConvertSandboxUidOutOfRangeReturnsError)
@@ -841,7 +968,7 @@ TEST_F(ConverterTest, ConvertSandboxUidOutOfRangeReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -863,9 +990,140 @@ TEST_F(ConverterTest, ConvertSandboxSupplementaryGidOutOfRangeReturnsError)
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
 
-    auto result = convertSandbox(ptr);
+    auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionNullReturnsNullopt)
+{
+    RecordProperty("Description", "convertRecoveryAction with nullptr returns nullopt.");
+    auto result = convertRecoveryAction(nullptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionSwitchRunTarget)
+{
+    RecordProperty("Description", "convertRecoveryAction maps switch_run_target to SwitchRunTargetAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(**result), IsTrue());
+    EXPECT_THAT(std::get<SwitchRunTargetAction>(**result).run_target, Eq("SafeState"));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionRestart)
+{
+    RecordProperty("Description", "convertRecoveryAction maps restart to RestartAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    EXPECT_THAT(std::holds_alternative<RestartAction>(**result), IsTrue());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionBothSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with both alternatives set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionNoneSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with no alternative set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
+{
+    RecordProperty("Description", "convertDeploymentConfig maps a restart recovery action to RestartAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto bin_dir = fbb.CreateString("/opt/bin");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1500 /*ready_timeout_ms*/,
+        2500 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        3 /*activation_retry_attempts*/,
+        100 /*activation_retry_delay_ms*/,
+        ra,
+        sandbox);
+    fbb.Finish(deploy);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<RestartAction>(*result->recovery_action), IsTrue());
+    EXPECT_THAT(result->activation_retry_attempts, Eq(3U));
+    EXPECT_THAT(result->activation_retry_delay_ms, Eq(100U));
+}
+
+TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
+{
+    RecordProperty("Description", "convertDeploymentConfig maps a switch_run_target recovery action.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto bin_dir = fbb.CreateString("/opt/bin");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1500 /*ready_timeout_ms*/,
+        2500 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        0 /*activation_retry_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        ra,
+        sandbox);
+    fbb.Finish(deploy);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(*result->recovery_action), IsTrue());
+    EXPECT_THAT(std::get<SwitchRunTargetAction>(*result->recovery_action).run_target, Eq("SafeState"));
 }
 
 TEST_F(ConverterTest, ConvertDeploymentConfigValid)
@@ -889,7 +1147,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {"--flag"});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {"--flag"}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->ready_timeout_ms, Eq(1500U));
     EXPECT_THAT(result->shutdown_timeout_ms, Eq(2500U));
@@ -921,7 +1179,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryAttemptsCarriedThrou
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_retry_attempts, Eq(3U));
 }
@@ -947,7 +1205,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryAttemptsRetur
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -973,7 +1231,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryDelayCarriedThrough)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_retry_delay_ms, Eq(250U));
 }
@@ -999,7 +1257,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryDelayReturnsE
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1025,7 +1283,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingReadyTimeoutReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1051,7 +1309,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingShutdownTimeoutReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {});
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1088,7 +1346,7 @@ TEST_F(ConverterTest, ConvertComponentValid)
     fbb.Finish(component);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
 
-    auto result = convertComponent(ptr);
+    auto result = convertComponent(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->name, Eq("TestComp"));
     EXPECT_THAT(result->deployment_config.process_command.executablePath(), Eq("/opt/my_binary"));

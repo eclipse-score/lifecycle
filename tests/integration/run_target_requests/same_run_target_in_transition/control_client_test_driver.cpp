@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include "tests/utils/fixtures/activation.hpp"
 #include "tests/utils/test_helper/gated_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
@@ -21,27 +22,20 @@
 
 using namespace score::mw::lifecycle;
 
-TEST(RunTargetRequests, SameRunTargetInTransition)
+class SameRunTargetInTransitionFixture : public ActivationFixture
 {
-    ASSERT_TRUE(check_clean({gatedStartedPath("gated"), gatedReleasePath("gated")}));
+};
+
+TEST_F(SameRunTargetInTransitionFixture, SameRunTargetInTransition)
+{
+    ASSERT_TRUE(CleanAllGatedProcessFiles("gated"));
     std::unique_ptr<ILmControl> client;
 
-    TEST_STEP("Create client")
+    TEST_STEP("Initialize client")
     {
-        auto client_result = ILmControl::Create("StateManager/LaunchManager/Instance");
-        ASSERT_TRUE(client_result.has_value()) << client_result.error().Message();
-        client = std::move(client_result).value();
-    }
-
-    TEST_STEP("Register callback")
-    {
-        const auto result = client->register_run_target_activation_callback(push_event);
-        ASSERT_TRUE(result.has_value());
-    }
-
-    TEST_STEP("Wait for client connection")
-    {
-        ASSERT_TRUE(client->wait_for_connection().has_value());
+        auto maybe_client = InitializeClient();
+        ASSERT_TRUE(maybe_client.has_value()) << maybe_client.error().Message();
+        client = std::move(maybe_client).value();
     }
 
     TEST_STEP("Report running")
@@ -49,20 +43,14 @@ TEST(RunTargetRequests, SameRunTargetInTransition)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
-        TEST_STEP("Callback for Run Target Startup")
-        {
-            EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);
-            EXPECT_EQ(target, "Startup");
-        }
-    });
+    TEST_STEP("Callback for Run Target Startup")
+    {
+        WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
+    }
 
     TEST_STEP("Activate run_target_gated")
     {
-        const auto result = client->activate_run_target("run_target_gated", true);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-        ASSERT_TRUE(wait_for_activation_in_progress(*client));
-        ASSERT_TRUE(wait_for_file(gatedStartedPath("gated")));
+        ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "run_target_gated", "gated"));
     }
 
     TEST_STEP("Request run_target_gated again while it is being activated")
@@ -74,16 +62,13 @@ TEST(RunTargetRequests, SameRunTargetInTransition)
 
     TEST_STEP("Release gated")
     {
-        ASSERT_TRUE(touch_file(gatedReleasePath("gated")));
+        ASSERT_NO_FATAL_FAILURE(UnblockRunTargetActivation("gated"));
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
-        TEST_STEP("Callback for Run Target run_target_gated")
-        {
-            EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);
-            EXPECT_EQ(target, "run_target_gated");
-        }
-    });
+    TEST_STEP("Callback for Run Target run_target_gated")
+    {
+        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_gated");
+    }
 }
 
 int main()

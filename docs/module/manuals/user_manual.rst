@@ -36,7 +36,7 @@ into your project.
 The detailed product documentation of the Launch Manager (concepts, configuration, integration, examples and
 known limitations) can be found in the :ref:`Launch Manager user guide <lm_user_guide>`.
 
-For build and test of the module itself, please refer to the :ref:`quick-start-building-testing`.
+For build and test of the module itself, please refer to the :ref:`lifecycle-quick-start-building-testing`.
 
 Environment Needs
 =================

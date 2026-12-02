@@ -19,7 +19,7 @@ from attribute_plugin import add_test_properties
 @add_test_properties(
     fully_verifies=[
         "comp_req__launch_man__switch_run_targets",
-        "comp_req__launch_man__launch_manager_shutdown",
+        "comp_req__launch_man__component_shutdown",
         "comp_req__launch_man__process_state_comm",
         "comp_req__launch_man__rt_rt_dep",
         "comp_req__launch_man__rt_comp_dep",

@@ -64,7 +64,9 @@
                     }
                 ],
                 "recovery_action": {
-                    "run_target": "Off"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         },
@@ -134,7 +136,9 @@
                     }
                 ],
                 "recovery_action": {
-                    "run_target": "Off"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         },
@@ -208,7 +212,9 @@
                     }
                 ],
                 "recovery_action": {
-                    "run_target": "Off"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         },
@@ -285,7 +291,9 @@
                     }
                 ],
                 "recovery_action": {
-                    "run_target": "Off"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         },
@@ -361,7 +369,9 @@
                     }
                 ],
                 "recovery_action": {
-                    "run_target": "Off"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         }
