@@ -137,31 +137,3 @@ config_setting(
     },
     visibility = ["//visibility:public"],
 )
-
-# Configuration schemas of this module, for consumers such as the reference integration.
-alias(
-    name = "launch_manager.schema.json",
-    actual = "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "health_monitor_config_schema.json",
-    actual = "//score/health_monitor/configuration:health_monitor_config_schema.json",
-    visibility = ["//visibility:public"],
-)
-
-filegroup(
-    name = "config_schemas_files",
-    srcs = [
-        ":health_monitor_config_schema.json",
-        ":launch_manager.schema.json",
-    ],
-    visibility = ["//visibility:private"],
-)
-
-alias(
-    name = "config_schemas",
-    actual = ":config_schemas_files",
-    visibility = ["//visibility:public"],
-)
