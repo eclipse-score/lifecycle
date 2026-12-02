@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -26,11 +27,11 @@ cc_binary(
 
 integration_test(
     name = "ready_condition_file",
-    srcs = ["ready_condition_file.py"],
+    srcs = ["test.py"],
     binaries = [
         "//tests/integration/ready_conditions/file_state/common:file_modifier",
         ":control_client_test_driver",
         "//score/launch_manager",
     ],
-    config = ":ready_condition_file.json",
+    config = ":config.json",
 )

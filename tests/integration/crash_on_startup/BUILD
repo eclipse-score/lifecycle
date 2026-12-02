@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -26,12 +27,12 @@ cc_binary(
 
 integration_test(
     name = "crash_on_startup",
-    srcs = ["crash_on_startup.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//score/launch_manager",
         "//tests/utils/test_helper:process_crashing_on_startup_n_times",
         "//tests/utils/test_helper:verification_process",
     ],
-    config = ":crash_on_startup.json",
+    config = ":config.json",
 )

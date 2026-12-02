@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from attribute_plugin import add_test_properties
 
 # Ensure lifecycle_config.py can be found regardless of how Bazel lays out runfiles
 _scripts_dir = Path(__file__).resolve().parent
@@ -86,10 +87,7 @@ def test_preprocessing_basic():
                     "config_default4": "config_default_value4"
                 },
                 "recovery_action": {
-                    "restart": {
-                        "number_of_attempts": 1,
-                        "delay_before_restart_ms": 500
-                    }
+                    "restart": {}
                 }
             },
             "component_properties": {
@@ -192,37 +190,29 @@ def test_preprocessing_non_merging_dicts():
         "schema_version": 2,
         "defaults": {
             "deployment_config": {
-                "recovery_action": {
-                    "restart": {
-                        "number_of_attempts": 200,
-                        "delay_before_restart_ms": 888,
-                    }
-                },
+                "recovery_action": {"restart": {}},
             }
         },
         "components": {
             "c1": {
                 "component_properties": {},
                 "deployment_config": {
-                    "recovery_action": {"restart": {"number_of_attempts": 5}},
+                    "recovery_action": {
+                        "switch_run_target": {"run_target": "fallback_run_target"}
+                    },
                 },
-            }
+            },
+            "c2": {"component_properties": {}, "deployment_config": {}},
         },
     }
     result = preprocess_defaults(score_defaults, config)
-    # recovery_action should NOT contain delay_before_restart_ms -- user replaced it entirely
-    assert (
-        "delay_before_restart_ms"
-        not in result["components"]["c1"]["deployment_config"]["recovery_action"][
-            "restart"
-        ]
-    )
-    assert (
-        result["components"]["c1"]["deployment_config"]["recovery_action"]["restart"][
-            "number_of_attempts"
-        ]
-        == 5
-    )
+    assert result["components"]["c1"]["deployment_config"]["recovery_action"] == {
+        "switch_run_target": {"run_target": "fallback_run_target"}
+    }
+    # The config default restart replaces the score default switch_run_target
+    assert result["components"]["c2"]["deployment_config"]["recovery_action"] == {
+        "restart": {}
+    }
 
 
 def test_preprocessing_overrides_lists():
@@ -539,6 +529,13 @@ def test_cyclic_dependencies_no_cycle():
     check_cyclic_dependencies(config)  # no exception == pass
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_direct_component_cycle():
     """A -> B -> A in component dependencies should raise (when reachable from a Run Target)."""
     config = {
@@ -554,6 +551,13 @@ def test_cyclic_dependencies_direct_component_cycle():
         check_cyclic_dependencies(config)
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_indirect_component_cycle():
     """A -> B -> C -> A in component dependencies should raise (when reachable)."""
     config = {
@@ -570,6 +574,13 @@ def test_cyclic_dependencies_indirect_component_cycle():
         check_cyclic_dependencies(config)
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_run_target_cycle():
     """Run Target depending on another that depends back should raise."""
     config = {
@@ -598,6 +609,13 @@ def test_cyclic_dependencies_diamond_no_false_positive():
     check_cyclic_dependencies(config)  # no exception == pass
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_component_depends_on_nonexistent():
     """Component depending on something not in components or run_targets should raise."""
     config = {
@@ -610,6 +628,13 @@ def test_cyclic_dependencies_component_depends_on_nonexistent():
         check_cyclic_dependencies(config)
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_run_target_depends_on_unknown():
     """Run Target depending on unknown target/component should raise."""
     config = {
@@ -622,6 +647,13 @@ def test_cyclic_dependencies_run_target_depends_on_unknown():
         check_cyclic_dependencies(config)
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_cyclic_dependencies_self_referencing_component():
     """A component depending on itself should raise."""
     config = {
@@ -715,6 +747,30 @@ def test_custom_validations_recovery_target_not_fallback(full_valid_config):
     assert custom_validations(full_valid_config) is False
 
 
+def test_custom_validations_component_recovery_target_not_fallback(full_valid_config):
+    """Component switch_run_target recovery actions must target fallback_run_target (currently a known limitation)."""
+    full_valid_config["components"]["app1"]["deployment_config"] = {
+        "recovery_action": {"switch_run_target": {"run_target": "Startup"}}
+    }
+    assert custom_validations(full_valid_config) is False
+
+
+def test_custom_validations_component_recovery_target_fallback(full_valid_config):
+    """A component switch_run_target recovery action targeting fallback_run_target is valid."""
+    full_valid_config["components"]["app1"]["deployment_config"] = {
+        "recovery_action": {"switch_run_target": {"run_target": "fallback_run_target"}}
+    }
+    assert custom_validations(full_valid_config) is True
+
+
+def test_custom_validations_component_restart_recovery_action(full_valid_config):
+    """A component restart recovery action is not affected by the fallback_run_target constraint."""
+    full_valid_config["components"]["app1"]["deployment_config"] = {
+        "recovery_action": {"restart": {}}
+    }
+    assert custom_validations(full_valid_config) is True
+
+
 def test_custom_validations_ready_condition_file_state(full_valid_config):
     """A ready condition based on the file state alone is valid."""
     full_valid_config["components"]["app1"]["component_properties"][
@@ -734,6 +790,13 @@ def test_custom_validations_ready_condition_both_states(full_valid_config):
     assert custom_validations(full_valid_config) is False
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_custom_validations_cyclic_deps_fails(full_valid_config):
     """Cyclic dependencies from check_cyclic_dependencies should be caught."""
     full_valid_config["components"]["c1"] = {
@@ -1320,6 +1383,97 @@ def test_gen_config_recovery_action_switch_run_target(tmp_path):
     assert rt_map["Startup"]["recovery_action"]["run_target"] == "fallback_rt"
 
 
+def _gen_component_recovery_action(tmp_path, recovery_action):
+    config = {
+        "schema_version": 2,
+        "components": {
+            "c1": {
+                "component_properties": {
+                    "application_profile": {"application_type": "REPORTING"}
+                },
+                "deployment_config": {
+                    "ready_timeout_ms": 1000,
+                    "shutdown_timeout_ms": 2000,
+                    "bin_dir": "/opt",
+                    "sandbox": {"uid": 1000, "gid": 1000},
+                    "recovery_action": recovery_action,
+                },
+            }
+        },
+        "run_targets": {"Startup": {}},
+        "initial_run_target": "Startup",
+        "fallback_run_target": {},
+        "alive_supervision": {},
+        "watchdog": {},
+    }
+    gen_config(str(tmp_path), config, "test.json")
+    with open(tmp_path / "test_gen.json") as f:
+        return json.load(f)["components"][0]["deployment_config"]
+
+
+def test_gen_config_component_recovery_action_restart(tmp_path):
+    """A component restart recovery action is mapped to an empty RestartAction."""
+    depl = _gen_component_recovery_action(tmp_path, {"restart": {}})
+    assert depl["recovery_action"] == {"restart": {}}
+
+
+def test_gen_config_component_recovery_action_switch_run_target(tmp_path):
+    """A component switch_run_target recovery action is mapped to a SwitchRunTargetAction."""
+    depl = _gen_component_recovery_action(
+        tmp_path, {"switch_run_target": {"run_target": "fallback_run_target"}}
+    )
+    assert depl["recovery_action"] == {
+        "switch_run_target": {"run_target": "fallback_run_target"}
+    }
+
+
+def test_gen_config_component_recovery_action_unknown_rejected(tmp_path):
+    """An unknown component recovery action is rejected instead of silently dropped."""
+    with pytest.raises(ValueError, match="unsupported recovery_action"):
+        _gen_component_recovery_action(tmp_path, {"unknown": {}})
+
+
+def _config_with_component_recovery_action(recovery_action):
+    config = _config_with_rlimits({})
+    config["components"]["app1"]["deployment_config"]["recovery_action"] = (
+        recovery_action
+    )
+    return config
+
+
+def test_schema_accepts_component_restart(schema_file):
+    schema = load_json_file(schema_file)
+    config = _config_with_component_recovery_action({"restart": {}})
+    assert schema_validation(config, schema) is True
+
+
+@pytest.mark.parametrize(
+    "restart",
+    [{"number_of_attempts": 1}, {"delay_before_restart_ms": 0}],
+    ids=["number_of_attempts", "delay_before_restart_ms"],
+)
+def test_schema_rejects_component_restart_parameters(schema_file, restart):
+    """restart has no parameters of its own; it uses the activation_retry_* settings."""
+    schema = load_json_file(schema_file)
+    config = _config_with_component_recovery_action({"restart": restart})
+    assert schema_validation(config, schema) is False
+
+
+def test_schema_rejects_component_restart_and_switch_run_target(schema_file):
+    schema = load_json_file(schema_file)
+    config = _config_with_component_recovery_action(
+        {"restart": {}, "switch_run_target": {"run_target": "fallback_run_target"}}
+    )
+    assert schema_validation(config, schema) is False
+
+
+def test_schema_rejects_run_target_restart(schema_file):
+    schema = load_json_file(schema_file)
+    config = _config_with_component_recovery_action({"restart": {}})
+    config["run_targets"]["Startup"] = {"recovery_action": {"restart": {}}}
+    assert schema_validation(config, schema) is False
+
+
 def test_gen_config_scheduling_policy_mapping(tmp_path):
     """scheduling_policy should be mapped: SCHED_OTHER->OTHER, SCHED_FIFO->FIFO, SCHED_RR->RR."""
     for src, expected in SCHED_POLICY_MAP.items():
@@ -1425,32 +1579,6 @@ def test_gen_config_activation_retry_inherited_and_overridden(tmp_path, key):
     config = _activation_retry_config(key, defaults_value=4, component_value=1)
     config = preprocess_defaults(score_defaults, config)
     assert _generated_activation_retry(tmp_path, config, key) == {"c1": 1, "c2": 4}
-
-
-def test_ready_recovery_action_converted_to_activation_retry(tmp_path):
-    """The deprecated ready_recovery_action is converted to both activation_retry_* values."""
-    config = _activation_retry_config("activation_retry_attempts")
-    config["components"]["c1"]["deployment_config"]["ready_recovery_action"] = {
-        "restart": {"number_of_attempts": 5, "delay_before_restart_ms": 250}
-    }
-    config = preprocess_defaults(score_defaults, config)
-    depl = config["components"]["c1"]["deployment_config"]
-    assert "ready_recovery_action" not in depl
-    assert depl["activation_retry_attempts"] == 5
-    assert depl["activation_retry_delay_ms"] == 250
-
-
-def test_ready_recovery_action_does_not_override_activation_retry(tmp_path):
-    """Explicit activation_retry_* values take precedence over ready_recovery_action."""
-    config = _activation_retry_config("activation_retry_attempts", component_value=2)
-    depl = config["components"]["c1"]["deployment_config"]
-    depl["ready_recovery_action"] = {
-        "restart": {"number_of_attempts": 5, "delay_before_restart_ms": 250}
-    }
-    config = preprocess_defaults(score_defaults, config)
-    depl = config["components"]["c1"]["deployment_config"]
-    assert depl["activation_retry_attempts"] == 2
-    assert depl["activation_retry_delay_ms"] == 250
 
 
 ## TODO

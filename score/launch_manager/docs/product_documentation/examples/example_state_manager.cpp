@@ -11,18 +11,26 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
+#include <score/mw/lifecycle/ilm_control.hpp>
+#include <score/mw/lifecycle/report_running.h>
+#include <score/span.hpp>
 #include <unistd.h>
+#include <stdlib.h>
 #include <atomic>
 #include <chrono>
 #include <csignal>
 #include <iostream>
 #include <memory>
-#include <thread>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "score/mw/com/runtime.h"
+#include "score/mw/lifecycle/fixed_string.hpp"
+#include "score/mw/lifecycle/run_target_activation_source.hpp"
+#include "score/result/error.h"
+#include "score/result/result.h"
 #include "score/string_manipulation/arguments/arguments.h"
-#include <score/mw/lifecycle/ilm_control.hpp>
-#include <score/mw/lifecycle/report_running.h>
 
 using namespace std::literals::chrono_literals;
 
@@ -84,14 +92,8 @@ int main(int argc, const char* argv[])
         return EXIT_FAILURE;
     }
 
-    // wait until the initial run target activation has completed
-    while (!startup_finished.load())
-    {
-        std::this_thread::sleep_for(100ms);
-    }
-
-    // activate a different run target
-    const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{"Running"}, true);
+    // This activation will be queued until the initial run target activation is complete
+    const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{"Running"}, false);
     if (result.has_value())
     {
         std::cout << "Successfully requested Run Target " << std::endl;

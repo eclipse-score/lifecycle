@@ -12,8 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-.. document:: lifecycle Release Note Upcoming
-   :id: doc__lifecycle_release_note_upcoming
+.. document:: lifecycle Release Note v0.0.0
+   :id: doc__lifecycle_release_note_v0_0_0
    :status: valid
    :version: 1
    :safety: ASIL_B
@@ -44,7 +44,11 @@ Changes to the Module
 New Features
 ~~~~~~~~~~~~
 
-- None
+- Component recovery action ``deployment_config.recovery_action.restart`` is now supported.
+  If a component terminates unexpectedly after successful Run Target activation, only the affected component
+  is restarted while the Run Target remains active. The restart uses the component's
+  ``activation_retry_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
+  fails, the Launch Manager switches to the ``fallback_run_target``.
 
 Improvements
 ~~~~~~~~~~~~
@@ -64,12 +68,18 @@ Other Changes by Label
 Compatibility
 ~~~~~~~~~~~~~
 
-- None
+- The following platforms are supported using the `bazel_cpp_toolchains <https://github.com/eclipse-score/bazel_cpp_toolchains>`_:
+
+  - `x86_64-unknown-linux-gnu`
+  - `aarch64-unknown-linux-gnu`
+  - `x86_64-unknown-nto-qnx800`
+  - `aarch64-unknown-nto-qnx800`
 
 Performed Verification
 ~~~~~~~~~~~~~~~~~~~~~~
 
-- None
+- Build on all supported platforms
+- Unit test execution on all supported platforms
 
 Known Issues
 ~~~~~~~~~~~~
@@ -84,6 +94,9 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- Component and Run Target names used in `depends_on`, `initial_run_target` and `switch_run_target.run_target` may now only contain letters, digits, `_` and `-`. Configurations with other characters in these names are rejected.
+- The ``restart`` recovery action no longer accepts the parameters ``number_of_attempts`` and
+  ``delay_before_restart_ms``; it must be configured as an empty object (``"restart": {}``).
+  Configure ``deployment_config.activation_retry_attempts`` and
+  ``deployment_config.activation_retry_delay_ms`` instead.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

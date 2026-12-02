@@ -16,6 +16,7 @@
 #include "score/mw/launch_manager/alive_monitor/mock_alive_monitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
+#include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/mock_iprocess.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_IWatchdogIf.hpp"
@@ -24,6 +25,8 @@
 #include <gtest/gtest.h>
 
 #include <sched.h>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -48,14 +51,12 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 {
     ComponentConfig component;
     component.name = "comp_a";
-    component.description = "Component A";
-    component.component_properties.binary_name = "true";
     component.component_properties.application_profile.application_type = application_type;
     component.component_properties.application_profile.is_self_terminating = true;
     component.component_properties.ready_condition = ReadyCondition{ProcessState::Running};
     component.deployment_config.ready_timeout_ms = 500U;
     component.deployment_config.shutdown_timeout_ms = 500U;
-    component.deployment_config.executable_path = "/bin/true";
+    component.deployment_config.process_command = configuration::ProcessCommand{"/bin/true", {}};
     component.deployment_config.working_dir = "/workspaces/lifecycle";
     component.deployment_config.sandbox.uid = getuid();
     component.deployment_config.sandbox.gid = getgid();
@@ -64,13 +65,11 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 
     RunTargetConfig startup;
     startup.name = "Startup";
-    startup.description = "Initial Run Target";
     startup.depends_on = {"comp_a"};
     startup.transition_timeout_ms = 5000U;
     startup.recovery_action.run_target = "fallback_run_target";
 
     FallbackRunTargetConfig fallback;
-    fallback.description = "Safe state";
     fallback.transition_timeout_ms = 1500U;
 
     AliveSupervisionConfig alive;
@@ -88,7 +87,6 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
     // Shutdown always transitions to the "Off" Run Target, so the configuration must provide one.
     RunTargetConfig off;
     off.name = "Off";
-    off.description = "All components stopped";
     off.transition_timeout_ms = 5000U;
 
     std::vector<RunTargetConfig> run_targets;
@@ -151,11 +149,15 @@ class ProcessGroupManagerWatchdogTest : public Test
         auto watchdog = std::make_unique<StrictMock<MockWatchdogIf>>();
         watchdog_ = watchdog.get();
 
+        // A reporting component waits on and posts to the semaphore, so it must be initialised.
+        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
+
         // Mock the proc launcher calls
         auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
         process_interface_ = process_interface.get();
         ON_CALL(*process_interface_, startProcess)
-            .WillByDefault(DoAll(SetArgReferee<0>(kMockPid), Return(osal::OsalReturnType::kSuccess)));
+            .WillByDefault(
+                DoAll(SetArgReferee<0>(kMockPid), SetArgReferee<1>(sync_), Return(osal::OsalReturnType::kSuccess)));
         ON_CALL(*process_interface_, waitForkRunning).WillByDefault(Return(osal::OsalReturnType::kSuccess));
         ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
         ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
@@ -174,8 +176,15 @@ class ProcessGroupManagerWatchdogTest : public Test
     void TearDown() override
     {
         process_group_manager_->deinitialize();
+        // The components share the semaphore, so they are destroyed before it is deinitialised.
+        process_group_manager_.reset();
+        static_cast<void>(sync_->send_sync_.deinit());
     }
 
+    /// @brief Shared memory of a started process. The launcher is mocked, so only the semaphore is used.
+    alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sync_buffer_{};
+    const osal::IpcCommsP sync_{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer_.data()), [](osal::IpcCommsSync*) {
+                                }};
     MockAliveMonitor* alive_monitor_{};
     MockRecoveryClient* recovery_client_{};
     IRecoveryClient::RecoveryRequestCallback recovery_callback_{};
@@ -309,7 +318,7 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     EXPECT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kActivationInProgress);
 
-    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"InvalidTarget"});
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"InvalidTarget"}, false);
     EXPECT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kRunTargetDoesntExist);
 
@@ -318,7 +327,7 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     run_thread.join();
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsFailedErrorPromptly)
+TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly)
 {
     RecordProperty(
         "Description",
@@ -332,11 +341,34 @@ TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsFail
 
     auto active_result = process_group_manager_->getActiveRunTarget();
     EXPECT_FALSE(active_result.has_value());
-    EXPECT_EQ(active_result.error(), ExecErrc::kFailed);
+    EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
 
-    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"});
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
     EXPECT_FALSE(set_result.has_value());
-    EXPECT_EQ(set_result.error(), ExecErrc::kFailed);
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST(ProcessGroupManagerTest, InitializeFailsWhenRecoveryClientIsNull)
+{
+    RecordProperty(
+        "Description", "Verify that initialize() returns false and fails startup cleanly if recovery_client is null.");
+
+    auto alive_monitor = std::make_unique<NiceMock<MockAliveMonitor>>();
+    ON_CALL(*alive_monitor, init).WillByDefault(Return(true));
+    auto watchdog = std::make_unique<NiceMock<MockWatchdogIf>>();
+    auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
+    auto config = makeMinimalConfig();
+
+    ProcessGroupManager pgm(
+        config.takeGraph(),
+        std::move(alive_monitor),
+        nullptr,
+        std::move(watchdog),
+        config.takeWatchdog(),
+        std::move(process_interface));
+
+    EXPECT_FALSE(pgm.initialize());
+    pgm.deinitialize();
 }
 
 }  // namespace

@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -27,10 +28,10 @@ cc_binary(
 integration_test(
     name = "already_active_run_target",
     timeout = "short",
-    srcs = ["already_active_run_target.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//score/launch_manager",
     ],
-    config = ":already_active_run_target.json",
+    config = ":config.json",
 )

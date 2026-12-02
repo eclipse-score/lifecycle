@@ -21,8 +21,10 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Callback receiving the newly active Run Target and the reason it was activated.
 using ActivationCallbackT = std::function<void(IdentifierHash, RunTargetActivationSource)>;
 
+/// @brief Interface to query the active Run Target and to request a new one.
 class IRunTargetControl
 {
   public:
@@ -30,8 +32,11 @@ class IRunTargetControl
     ///        in transition.
     [[nodiscard]] virtual score::Result<IdentifierHash> getActiveRunTarget() const noexcept = 0;
 
-    /// @brief Set the requested Run Target.
-    [[nodiscard]] virtual score::Result<void> setRequestedRunTarget(IdentifierHash run_target) noexcept = 0;
+    /// @brief Request activation of a Run Target.
+    /// @param run_target Identifier of the requested Run Target.
+    /// @param force Whether to discard queued requests and cancel a conflicting ongoing transition
+    ///              instead of waiting for the current activation to finish.
+    [[nodiscard]] virtual score::Result<void> setRequestedRunTarget(IdentifierHash run_target, bool force) noexcept = 0;
 
     /// @brief Register a callback to be fired when the active Run Target changes.
     virtual void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept = 0;

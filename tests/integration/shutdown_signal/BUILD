@@ -25,6 +25,7 @@ cc_binary(
         ":shutdown_signal_common",
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -44,11 +45,11 @@ cc_binary(
 
 integration_test(
     name = "shutdown_signal",
-    srcs = ["shutdown_signal.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         ":shutdown_signal_process",
         "//score/launch_manager",
     ],
-    config = ":shutdown_signal.json",
+    config = ":config.json",
 )

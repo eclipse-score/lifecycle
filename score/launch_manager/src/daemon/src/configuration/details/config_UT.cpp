@@ -325,7 +325,7 @@ TEST_F(ConfigTest, MoveAssignmentTransfersState)
 {
     RecordProperty("Description", "A move-assigned Config holds the state of the moved-from Config.");
 
-    const RunTargetConfig off{"Off", "", {}, 10U, {}};
+    const RunTargetConfig off{"Off", {}, 10U, {}};
     Config source = ConfigBuilder{}.setInitialRunTarget("Startup").setRunTargets({off}).build();
     Config target = ConfigBuilder{}.setInitialRunTarget("Other").build();
 
@@ -334,6 +334,22 @@ TEST_F(ConfigTest, MoveAssignmentTransfersState)
     EXPECT_THAT(target.graph().initial_run_target_, Eq("Startup"));
     ASSERT_THAT(target.graph().run_targets_.size(), Eq(1U));
     EXPECT_THAT(target.graph().run_targets_[0].name, Eq("Off"));
+}
+
+TEST(RecoveryActionTest, SwitchRunTargetActionHasGlobalScope)
+{
+    RecordProperty("Description", "A switch_run_target recovery action is executed outside of the component.");
+    const RecoveryAction action{SwitchRunTargetAction{"fallback_run_target"}};
+
+    EXPECT_EQ(getScope(action), RecoveryActionScope::kGlobal);
+}
+
+TEST(RecoveryActionTest, RestartActionHasLocalScope)
+{
+    RecordProperty("Description", "A restart recovery action is executed by the component itself.");
+    const RecoveryAction action{RestartAction{}};
+
+    EXPECT_EQ(getScope(action), RecoveryActionScope::kLocal);
 }
 
 }  // namespace

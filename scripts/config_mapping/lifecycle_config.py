@@ -131,64 +131,12 @@ def apply_file_state_defaults(ready_condition):
     ready_condition["file_state"] = {**merged}
 
 
-def migrate_ready_recovery_action(deployment_config, context):
-    """Convert the deprecated 'ready_recovery_action' into 'activation_retry_attempts'
-    and 'activation_retry_delay_ms'.
-
-    'context' is a human readable location (e.g. "Component 'foo'") used in warnings.
-    Mutates deployment_config in place and removes the deprecated key.
-    """
-    if "ready_recovery_action" not in deployment_config:
-        return
-
-    rra = deployment_config.pop("ready_recovery_action")
-    restart = rra.get("restart", {})
-
-    report_warning(
-        f"{context}: 'ready_recovery_action' is deprecated. "
-        f"Use 'deployment_config.activation_retry_attempts' and "
-        f"'deployment_config.activation_retry_delay_ms' instead."
-    )
-
-    for old_key, new_key in [
-        ("number_of_attempts", "activation_retry_attempts"),
-        ("delay_before_restart_ms", "activation_retry_delay_ms"),
-    ]:
-        if new_key in deployment_config:
-            report_warning(
-                f"{context}: both '{new_key}' and the deprecated "
-                f"'ready_recovery_action' are configured; '{new_key}' "
-                f"({deployment_config[new_key]}) takes precedence."
-            )
-            continue
-
-        value = restart.get(old_key, 0)
-        report_warning(
-            f"{context}: converted 'ready_recovery_action.restart.{old_key}' "
-            f"({value}) to '{new_key}'."
-        )
-        deployment_config[new_key] = value
-
-
 def preprocess_defaults(global_defaults, config):
     """
     This function takes the input configuration and fills in any missing fields with default values.
     The resulting file with have no "defaults" entry anymore, but looks like if the user had specified all the fields explicitly.
     """
     config = deepcopy(config)
-
-    # Convert the deprecated ready_recovery_action before merging, so the normal
-    # default inheritance rules apply to the resulting activation_retry_* scalars.
-    config_defaults = config.get("defaults", {})
-    if "deployment_config" in config_defaults:
-        migrate_ready_recovery_action(
-            config_defaults["deployment_config"], "defaults.deployment_config"
-        )
-    for component_name, component_config in config.get("components", {}).items():
-        if "deployment_config" in component_config:
-            migrate_ready_recovery_action(
-                component_config["deployment_config"], f"Component '{component_name}'"
-            )
 
     def dict_merge(dict_a, dict_b):
         """
@@ -413,10 +361,7 @@ def gen_config(output_dir, config, input_filename):
         depl_cfg = component_config["deployment_config"]
         sandbox = depl_cfg["sandbox"]
 
-        component = {
-            "name": component_name,
-            "description": component_config.get("description", ""),
-        }
+        component = {"name": component_name}
 
         app_profile = {
             "application_type": comp_props["application_profile"]["application_type"]
@@ -489,10 +434,18 @@ def gen_config(output_dir, config, input_filename):
             ra = depl_cfg["recovery_action"]
             if "switch_run_target" in ra:
                 deployment["recovery_action"] = {
-                    "run_target": ra["switch_run_target"]["run_target"]
+                    "switch_run_target": {
+                        "run_target": ra["switch_run_target"]["run_target"]
+                    }
                 }
+            elif "restart" in ra:
+                # The restart reuses activation_retry_attempts / activation_retry_delay_ms,
+                # so it has no parameters of its own.
+                deployment["recovery_action"] = {"restart": {}}
             else:
-                deployment["recovery_action"] = ra
+                raise ValueError(
+                    f"Component '{component_name}': unsupported recovery_action {list(ra.keys())}."
+                )
 
         component["deployment_config"] = deployment
         out["components"].append(component)
@@ -508,8 +461,6 @@ def gen_config(output_dir, config, input_filename):
                 .get("run_target", "fallback_run_target")
             },
         }
-        if rt_config.get("description"):
-            rt["description"] = rt_config["description"]
         if "depends_on" in rt_config and rt_config["depends_on"]:
             rt["depends_on"] = rt_config["depends_on"]
         out["run_targets"].append(rt)
@@ -520,8 +471,6 @@ def gen_config(output_dir, config, input_filename):
     fb_out = {}
     if "transition_timeout_ms" in fallback:
         fb_out["transition_timeout_ms"] = fallback["transition_timeout_ms"]
-    if fallback.get("description"):
-        fb_out["description"] = fallback["description"]
     if "depends_on" in fallback and fallback["depends_on"]:
         fb_out["depends_on"] = fallback["depends_on"]
     out["fallback_run_target"] = fb_out
@@ -694,7 +643,7 @@ def custom_validations(config):
         success = False
 
     # Check that for any switch_run_target recovery action, the run_target is set to "fallback_run_target"
-    for _, run_target in config["run_targets"].items():
+    for run_target_name, run_target in config["run_targets"].items():
         recovery_target_name = (
             run_target.get("recovery_action", {})
             .get("switch_run_target", {})
@@ -702,7 +651,20 @@ def custom_validations(config):
         )
         if recovery_target_name != "fallback_run_target":
             report_error(
-                'For any switch_run_target recovery action, the recovery RunTarget must be set to "fallback_run_target".'
+                f"RunTarget '{run_target_name}': for any switch_run_target recovery action, the recovery RunTarget must be set to \"fallback_run_target\"."
+            )
+            success = False
+
+    for component_name, component_config in config["components"].items():
+        recovery_target_name = (
+            component_config.get("deployment_config", {})
+            .get("recovery_action", {})
+            .get("switch_run_target", {})
+            .get("run_target", "fallback_run_target")
+        )
+        if recovery_target_name != "fallback_run_target":
+            report_error(
+                f"Component '{component_name}': for any switch_run_target recovery action, the recovery RunTarget must be set to \"fallback_run_target\"."
             )
             success = False
 

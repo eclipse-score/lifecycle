@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -36,11 +37,11 @@ cc_binary(
 
 integration_test(
     name = "parallel_launch",
-    srcs = ["parallel_launch.py"],
+    srcs = ["test.py"],
     binaries = [
         ":component_parallel_launch",
         ":control_client_test_driver",
         "//score/launch_manager",
     ],
-    config = ":parallel_launch.json",
+    config = ":config.json",
 )

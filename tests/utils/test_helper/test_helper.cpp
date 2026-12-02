@@ -97,7 +97,8 @@ testing::AssertionResult wait_for_files(
         }
         if (std::chrono::steady_clock::now() >= deadline)
         {
-            return testing::AssertionFailure() << "Not created within " << timeout.count() << " ms: " << missing.str();
+            return testing::AssertionFailure()
+                   << "Not created within " << timeout.count() << " ms: " << missing.str() << "\n";
         }
         std::this_thread::sleep_for(kPollInterval);
     }
@@ -137,7 +138,7 @@ void pop_event(
                 return event_received;
             }))
         {
-            ADD_FAILURE() << "No Run Target activation event received within " << timeout.count() << " ms";
+            ADD_FAILURE() << "No Run Target activation event received within " << timeout.count() << " ms\n";
             return;
         }
         std::cout << __FUNCTION__ << "Got event" << std::endl;
@@ -148,4 +149,22 @@ void pop_event(
     event_condition.notify_one();
     // Invoked without holding the mutex so the callback may block or call push_event/pop_event.
     callback(source, target);
+}
+
+void expect_no_events(const std::chrono::milliseconds timeout)
+{
+    {
+        std::cout << __FUNCTION__ << "Locking" << std::endl;
+        std::unique_lock event_lock(event_mutex);
+        if (!event_condition.wait_for(event_lock, timeout, [&] {
+                return event_received;
+            }))
+        {
+            std::cout << "No run target activation event received within " << timeout.count() << " ms\n";
+            return;
+        }
+        event_received = false;
+        ADD_FAILURE() << "Received an event when we expected none";
+    }
+    event_condition.notify_one();
 }

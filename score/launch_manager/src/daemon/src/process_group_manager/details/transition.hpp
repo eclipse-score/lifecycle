@@ -37,15 +37,20 @@ namespace score::mw::lifecycle
 /// @brief What should happen to a ready node right now.
 enum class Action : std::uint8_t
 {
-    Stop,   ///< deactivate the node
-    Start,  ///< activate the node
+    /// @brief deactivate the node
+    Stop,
+
+    /// @brief activate the node
+    Start,
 };
 
 /// @brief Contains a node that is ready to be activated/deactivated
 template <typename Key>
 struct ReadyNode
 {
+    /// @brief Key of the graph node ready for processing.
     Key node;
+    /// @brief Activation or deactivation to perform on the node.
     Action action;
 };
 
@@ -90,11 +95,11 @@ template <typename Key, typename T>
 class Transition
 {
     // The transition is split into two phases:
-    // - Stopping Phase: Every node that is currently running (@ref stopped() is false) and is
-    //   not part of the target subgraph is deactivated. The stop set is derived from live component state across
-    //   the whole graph rather than from a source subgraph, so it also captures nodes left running by a previously
-    //   aborted transition. Once all nodes in the Stopping phase are finished, the transition moves to the Starting
-    //   phase.
+    // - Stopping Phase: Every node that is currently running (per live IComponent::active() state read once, when
+    //   the transition starts — see NodeInfo::stopped_) and is not part of the target subgraph is deactivated. The
+    //   stop set is derived from live component state across the whole graph rather than from a source subgraph, so
+    //   it also captures nodes left running by a previously aborted transition. Once all nodes in the Stopping phase
+    //   are finished, the transition moves to the Starting phase.
     // - Starting Phase: The nodes that need to be activated are processed next. Once all nodes in the
     //   Starting phase are finished, the transition is complete.
     //
@@ -141,44 +146,56 @@ class Transition
         using iterator_category = std::input_iterator_tag;
         using pointer = void;
 
-        Iterator() = default;  // end sentinel: owner_ == nullptr
+        /// @brief Construct an end sentinel without an associated transition.
+        Iterator() = default;
+        /// @brief Construct an iterator and consume the first available ready node.
+        /// @param owner Transition supplying ready nodes, or nullptr for an end sentinel.
         explicit Iterator(Transition* owner) : owner_(owner)
         {
             advance();
         }
 
+        /// @brief Returns the current ready node.
         ReadyNode<Key> operator*() const
         {
             return *current_;
         }
+        /// @brief Consumes the next ready node.
         Iterator& operator++()
         {
             advance();
             return *this;
         }
+        /// @brief Equal if both iterators hold a ready node or both are exhausted.
         bool operator==(const Iterator& other) const
         {
             return current_.has_value() == other.current_.has_value();
         }
+        /// @brief Negation of operator==().
         bool operator!=(const Iterator& other) const
         {
             return !(*this == other);
         }
 
       private:
+        /// @brief Consume the next ready node, or clear the current value when none is available.
         void advance()
         {
             current_ = owner_ ? owner_->nextReady() : std::nullopt;
         }
 
+        /// @brief Transition supplying ready nodes, or nullptr for the end sentinel.
         Transition* owner_ = nullptr;
+        /// @brief Current ready node, or no value when iteration is exhausted.
         std::optional<ReadyNode<Key>> current_;
     };
 
+    /// @brief Begin consuming ready nodes from the current frontier.
     Iterator begin()
     {
         return Iterator{this};
     }
+    /// @brief Return the sentinel marking the end of the available ready nodes.
     Iterator end()
     {
         return Iterator{};
@@ -192,6 +209,12 @@ class Transition
     void onNodeFinished(Key node)
     {
         SCORE_LANGUAGE_FUTURECPP_ASSERT(isValidNode(node));
+
+        if (state_.phase == Phase::Stopping)
+        {
+            // Only place stopped_ is written outside of setup. See NodeInfo::stopped_.
+            state_.node_information.at(node).stopped_ = true;
+        }
 
         --state_.pending;  // completion counter; only detects done-ness, never gates order
 
@@ -232,7 +255,7 @@ class Transition
     }
 
   private:
-    /// @brief True iff @p node is a valid index into the underlying graph, i.e. in [0, size()).
+    /// @brief True iff @p node is a node of the underlying graph.
     bool isValidNode(Key node) const
     {
         return graph_.find(node) != graph_.end();
@@ -260,6 +283,10 @@ class Transition
             NodeInfo& info = state_.node_information[key];
             info.enqueued_ = false;
             info.in_target_subgraph_ = false;
+            // Seeded once, here, from live component state; from this point on, stopped_ is
+            // updated exclusively by onNodeFinished() for the duration of this transition. See
+            // NodeInfo::stopped_.
+            info.stopped_ = !active(key);
         }
 
         state_.target_root = target;
@@ -273,13 +300,20 @@ class Transition
         }
     }
 
+    /// @brief Phase of the transition in progress.
     enum class Phase : std::uint8_t
     {
-        Stopping,  ///< Deactivating nodes exclusive to the `source` state
-        Starting,  ///< Activating new nodes that are exclusive to the `target` state
-        Done,      ///< every participating node has reached its terminal state
+        /// @brief Deactivating nodes exclusive to the `source` state
+        Stopping,
+
+        /// @brief Activating new nodes that are exclusive to the `target` state
+        Starting,
+
+        /// @brief every participating node has reached its terminal state
+        Done,
     };
 
+    /// @brief Information about a graph node for the current transition.
     struct NodeInfo
     {
         /// @brief True if the node is in the subgraph of nodes we wish to process
@@ -296,8 +330,15 @@ class Transition
         /// processed in sequence. Both onNodeFinished() calls detect that all dependents are ready and try to enqueue
         /// successors. Detection of dependency readiness should be reworked to remove this. See #427
         bool enqueued_{false};
+
+        /// @brief True once this node's deactivation for the current transition has actually been
+        /// reported finished.
+        /// @details Seeded from live active() in setupTransition(); from then on updated only by
+        /// onNodeFinished(), not by re-reading active().
+        bool stopped_{true};
     };
 
+    /// @brief Scheduling state of the current transition.
     struct State
     {
         /// @brief The destination subgraph's root (the `target` endpoint)
@@ -306,12 +347,16 @@ class Transition
         /// @brief The nodes that are ready to be activated/deactivated in the current phase, in the order they were
         /// discovered.
         internal::FixedSizeQueue<Key> next_nodes;
-        std::size_t pending = 0;    // nodes still to reach terminal state in this phase
-        Phase phase = Phase::Done;  // active vs deactivation vs finished
+        /// @brief Number of nodes still to reach their terminal state in this phase.
+        std::size_t pending = 0;
+        /// @brief Current stopping, starting or completed phase of the transition.
+        Phase phase = Phase::Done;
 
         /// @brief Information we need to maintain about graph nodes for the current transition
         std::unordered_map<Key, NodeInfo> node_information;
 
+        /// @brief Initialize storage for transition scheduling and per-node information.
+        /// @param nodes Number of graph nodes for which storage is reserved.
         explicit State(std::size_t nodes) : next_nodes(nodes)
         {
             node_information.reserve(nodes);
@@ -324,12 +369,6 @@ class Transition
         return componentOf(graph_[i]).active();
     }
 
-    /// @brief Check if the node is stopped
-    bool stopped(Key i)
-    {
-        return !componentOf(graph_[i]).active();
-    }
-
     /// @brief Check if all dependencies of the given node are active
     bool allDepsActive(Key i)
     {
@@ -339,16 +378,21 @@ class Transition
         });
     }
 
-    /// @brief Check if all dependents of the given node are stopped
+    /// @brief Check if all dependents of the given node have actually finished stopping.
+    /// @details Reads each dependent's tracked stopped_ (see NodeInfo::stopped_), not its live
+    /// active() state, so a dependency is only considered stopped once its own onNodeFinished()
+    /// has been reported for this transition.
     bool allDependentsStopped(Key i)
     {
         const auto& d = graph_.dependents(i);
         return std::all_of(d.begin(), d.end(), [this](Key dep) {
-            return stopped(dep);
+            return state_.node_information.at(dep).stopped_;
         });
     }
 
+    /// @brief Progress and scheduling information for the current transition.
     State state_;
+    /// @brief Graph supplying component states and dependency relationships.
     DependencyGraph<Key, T>& graph_;
 
     /// @brief The action based on whether the transition is in the Stopping or Starting phase
@@ -362,9 +406,11 @@ class Transition
     {
         return state_.phase == Phase::Starting
                    ? (state_.node_information.at(s).in_target_subgraph_ && !active(s) && allDepsActive(s))
-                   : (!state_.node_information.at(s).in_target_subgraph_ && !stopped(s) && allDependentsStopped(s));
+                   : (!state_.node_information.at(s).in_target_subgraph_ && !state_.node_information.at(s).stopped_ &&
+                      allDependentsStopped(s));
     }
 
+    /// @brief Discard all queued ready nodes without changing the pending completion count.
     void clearNextNodes()
     {
         while (!state_.next_nodes.empty())
@@ -420,10 +466,10 @@ class Transition
     /// Then scans the complete graph to initialize:
     /// - pending: the count of running nodes that must be deactivated
     /// - next_nodes: those already ready to be deactivated (dependents all stopped)
-    /// The stop set is every node that is currently running (@ref stopped() is false) and is not in the target
-    /// subgraph. Deriving it from live component state rather than from a source root makes it independent of how the
-    /// previous transition ended, so nodes left running by an aborted transition — even ones outside any assumed
-    /// source subgraph — are still stopped.
+    /// The stop set is every node that is currently running (per live IComponent::active() state — see
+    /// NodeInfo::stopped_) and is not in the target subgraph. Deriving it from live component state rather than from
+    /// a source root makes it independent of how the previous transition ended, so nodes left running by an aborted
+    /// transition — even ones outside any assumed source subgraph — are still stopped.
     void setupDeactivation(Key target)
     {
         graph_.traverse(target, [this](Key i) -> const std::vector<Key>& {
@@ -433,7 +479,7 @@ class Transition
 
         for (const auto& [key, value] : state_.node_information)
         {
-            if (!value.in_target_subgraph_ && !stopped(key))
+            if (!value.in_target_subgraph_ && !value.stopped_)
             {
                 ++state_.pending;
                 if (allDependentsStopped(key))
@@ -454,6 +500,8 @@ template <typename Key, typename T>
 class TransitionBuilder final
 {
   public:
+    /// @brief Initialize the reusable transition for the supplied dependency graph.
+    /// @param graph Graph supplying components and their dependency relationships.
     explicit TransitionBuilder(DependencyGraph<Key, T>& graph) : transition_(graph)
     {
     }

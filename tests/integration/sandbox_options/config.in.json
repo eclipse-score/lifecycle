@@ -1,0 +1,227 @@
+{
+    "schema_version": 2,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/sandbox_options",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Reporting",
+                "is_self_terminating": false,
+                "alive_supervision": {
+                    "reporting_cycle_ms": 100,
+                    "min_indications": 1,
+                    "max_indications": 3,
+                    "failed_cycles_tolerance": 1
+                }
+            },
+            "ready_condition": {
+                "process_state": "Running"
+            }
+        }
+    },
+    "components": {
+        "sandbox_options_process_a": {
+            "component_properties": {
+                "binary_name": "sandbox_options_process_a",
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "process_arguments": [
+                    "--uid=666",
+                    "--gid=666",
+                    "--supplementary-groups=123,321,456",
+                    "--scheduling-policy=SCHED_FIFO",
+                    "--scheduling-priority=10",
+                    "--working-dir=/tmp",
+                    "--affinity=all"
+                ],
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "DefaultPG_app0"
+                },
+                "sandbox": {
+                    "uid": 666,
+                    "gid": 666,
+                    "supplementary_group_ids": [
+                        123,
+                        321,
+                        456
+                    ],
+                    "scheduling_policy": "SCHED_FIFO",
+                    "scheduling_priority": 10
+                },
+                "working_dir": "/tmp"
+            }
+        },
+        "sandbox_options_process_b": {
+            "component_properties": {
+                "binary_name": "sandbox_options_process_b",
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "process_arguments": [
+                    "--uid=0",
+                    "--gid=0",
+                    "--scheduling-policy=SCHED_RR",
+                    "--scheduling-priority=10",
+                    "--rlimit-as=314572800,419430400",
+                    "--rlimit-core=0,1048576",
+                    "--rlimit-cpu=60,120",
+                    "--rlimit-data=268435456,402653184",
+                    "--rlimit-fsize=104857600,unlimited",
+                    "--rlimit-nofile=1024,2048",
+                    "--rlimit-stack=8388608,16777216",
+                    "--affinity=0x1"
+                ],
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "DefaultPG_app1"
+                },
+                "sandbox": {
+                    "uid": 0,
+                    "gid": 0,
+                    "supplementary_group_ids": [],
+                    "scheduling_policy": "SCHED_RR",
+                    "scheduling_priority": 10,
+                    "rlimits": {
+                        "RLIMIT_AS": {
+                            "soft": 314572800,
+                            "hard": 419430400
+                        },
+                        "RLIMIT_CORE": {
+                            "soft": 0,
+                            "hard": 1048576
+                        },
+                        "RLIMIT_CPU": {
+                            "soft": 60,
+                            "hard": 120
+                        },
+                        "RLIMIT_DATA": {
+                            "soft": 268435456,
+                            "hard": 402653184
+                        },
+                        "RLIMIT_FSIZE": {
+                            "soft": 104857600,
+                            "hard": "unlimited"
+                        },
+                        "RLIMIT_NOFILE": {
+                            "soft": 1024,
+                            "hard": 2048
+                        },
+                        "RLIMIT_STACK": {
+                            "soft": 8388608,
+                            "hard": 16777216
+                        }
+                    },
+                    "affinity_mask": "0x1"
+                }
+            }
+        },
+        "sandbox_options_process_c": {
+            "component_properties": {
+                "binary_name": "sandbox_options_process_c",
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "process_arguments": [
+                    "--uid=0",
+                    "--gid=0",
+                    "--working-dir=/tmp/tests/sandbox_options",
+                    "--affinity=0x2"
+                ],
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "DefaultPG_app2"
+                },
+                "sandbox": {
+                    "affinity_mask": "0x2"
+                }
+            }
+        },
+        "fail_test_component": {
+            "component_properties": {
+                "binary_name": "fail_test",
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "verification_component": {
+            "component_properties": {
+                "binary_name": "verification_process",
+                "depends_on": [
+                    "sandbox_options_process_a",
+                    "sandbox_options_process_b",
+                    "sandbox_options_process_c"
+                ],
+                "process_arguments": [
+                    "test_end"
+                ],
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "verification_component"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "initial_run_target": "Startup",
+    "alive_supervision": {
+        "evaluation_cycle_ms": 50
+    },
+    "fallback_run_target": {
+        "depends_on": [
+            "fail_test_component"
+        ]
+    }
+}

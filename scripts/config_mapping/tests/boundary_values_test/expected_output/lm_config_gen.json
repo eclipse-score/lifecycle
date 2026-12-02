@@ -3,7 +3,6 @@
     "components": [
         {
             "name": "max_values",
-            "description": "",
             "component_properties": {
                 "binary_name": "max_values",
                 "application_profile": {
@@ -40,13 +39,14 @@
                     "scheduling_priority": 99
                 },
                 "recovery_action": {
-                    "run_target": "fallback_run_target"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         },
         {
             "name": "min_values",
-            "description": "",
             "component_properties": {
                 "binary_name": "min_values",
                 "application_profile": {
@@ -81,7 +81,9 @@
                     "scheduling_priority": 0
                 },
                 "recovery_action": {
-                    "run_target": "fallback_run_target"
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
                 }
             }
         }

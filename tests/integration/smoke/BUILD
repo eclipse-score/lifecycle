@@ -20,6 +20,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -38,11 +39,11 @@ cc_binary(
 
 integration_test(
     name = "smoke",
-    srcs = ["smoke.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         ":gtest_process",
         "//score/launch_manager",
     ],
-    config = ":lifecycle_smoketest.json",
+    config = ":config.json",
 )

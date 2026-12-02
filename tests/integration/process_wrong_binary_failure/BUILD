@@ -19,6 +19,7 @@ cc_binary(
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
@@ -26,11 +27,11 @@ cc_binary(
 
 integration_test(
     name = "process_wrong_binary_failure",
-    srcs = ["process_wrong_binary_failure.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//score/launch_manager",
         "//tests/utils/test_helper:verification_process",
     ],
-    config = ":process_wrong_binary_failure.json",
+    config = ":config.json",
 )
