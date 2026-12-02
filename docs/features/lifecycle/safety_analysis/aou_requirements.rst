@@ -32,14 +32,14 @@ Feature AoU
 
 .. aou_req:: External monitor of the Launch Manager
    :id: aou_req__lifecycle__external_monitor
-   :reqtype: Process
+   :reqtype: Functional
    :security: NO
    :safety: ASIL_B
    :status: valid
    :version: 1
 
    The integrator shall provide an external monitor that supervises the alive notifications of the
-   Launch Manager and triggers a reaction when they are missing.
+   :term:`Launch Manager` and triggers a reaction when they are missing.
 
    .. note:: The Launch Manager cannot report its own failure, so its liveliness is supervised from
       outside, see :need:`feat_arc_dyn__lifecycle__watch`. The implementation of the external monitor
@@ -47,21 +47,21 @@ Feature AoU
 
 .. aou_req:: Watchdog Proxy translation
    :id: aou_req__lifecycle__watchdog_proxy
-   :reqtype: Process
+   :reqtype: Functional
    :security: NO
    :safety: ASIL_B
    :status: valid
    :version: 1
 
    The integrator shall provide a Watchdog Proxy that implements the HealthStatus interface and
-   translates the alive events of the Launch Manager into the notifications of the external monitor.
+   translates the alive events of the :term:`Launch Manager` into the notifications of the external monitor.
 
    .. note:: The channel of the notifications (for example GPIO, UART or SPI) is project specific, see
       the external monitor of the feature architecture.
 
 .. aou_req:: Reaction time of the monitoring rules
    :id: aou_req__lifecycle__reaction_time
-   :reqtype: Process
+   :reqtype: Non-Functional
    :security: NO
    :safety: ASIL_B
    :status: valid
@@ -82,13 +82,13 @@ Feature AoU
 
 .. aou_req:: Process isolation of the platform
    :id: aou_req__lifecycle__process_isolation
-   :reqtype: Process
+   :reqtype: Non-Functional
    :security: NO
    :safety: ASIL_B
    :status: valid
    :version: 1
 
-   The integrator shall ensure, through the platform, that the processes supervised by the Launch Manager
+   The integrator shall ensure, through the platform, that the processes supervised by the :term:`Launch Manager`
    are isolated from each other, as assumed by :need:`aou_req__platform__process_isolation`.
 
    .. note:: The isolation keeps other processes from writing into the monitoring data of the Health
