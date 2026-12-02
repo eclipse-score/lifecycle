@@ -41,6 +41,9 @@ class DeadlineMonitor
     /// A call concurrent with the destruction of the handle gets the deadline or `ErrorCode::kAlreadyTaken`.
     virtual score::Result<Taken<Deadline>> GetDeadline(const DeadlineTagView tag) noexcept = 0;
 
+    /// @brief Returns the tag of the monitor, valid as long as the monitor.
+    virtual MonitorTagView GetTag() const noexcept = 0;
+
   protected:
     DeadlineMonitor() = default;
 };

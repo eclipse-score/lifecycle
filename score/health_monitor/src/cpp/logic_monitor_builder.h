@@ -24,7 +24,7 @@ namespace score::health_monitor
 {
 
 /// @brief State graph of one logic monitor, given to `HealthMonitorBuilder::AddLogicMonitor()`.
-/// @pre The text of each tag outlives the call to `HealthMonitorBuilder::Build()`.
+/// @note The builder keeps a copy of each tag.
 class LogicMonitorBuilder final
 {
   public:
@@ -33,10 +33,10 @@ class LogicMonitorBuilder final
     explicit LogicMonitorBuilder(const StateTagView initial_state) noexcept;
 
     /// @brief Adds `state` and the states it can move to.
-    /// @param allowed_states Targets of the transitions from `state`. The builder keeps a copy of the list.
+    /// @param allowed_states Targets of the transitions from `state`.
     /// A state can move to itself only if this list contains it.
-    /// @note `HealthMonitorBuilder::Build()` rejects a second call with the same `state`,
-    /// and a target that no `AddState()` call adds.
+    /// @note `HealthMonitorBuilder::Build()` rejects a second call with the same `state`.
+    /// It also rejects a target that no `AddState()` call adds.
     LogicMonitorBuilder AddState(
         const StateTagView state,
         const score::cpp::span<const StateTagView> allowed_states) && noexcept;
@@ -45,16 +45,16 @@ class LogicMonitorBuilder final
     friend class HealthMonitorBuilder;
 
     /// @brief One state and its transition targets.
-    struct Node
+    struct StateNode
     {
-        StateTagView state;
-        std::vector<StateTagView> allowed_states;
+        StateTag state;
+        std::vector<StateTag> allowed_states;
     };
 
     /// @brief State before the first transition.
-    StateTagView initial_state_;
+    StateTag initial_state_;
     /// @brief States of the graph in the order of the `AddState()` calls.
-    std::vector<Node> states_;
+    std::vector<StateNode> states_;
 };
 
 }  // namespace score::health_monitor

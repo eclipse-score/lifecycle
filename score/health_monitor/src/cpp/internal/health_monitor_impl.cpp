@@ -45,7 +45,7 @@ score::Result<Taken<Monitor>> TakeMonitor(
     const MonitorTagView tag) noexcept
 {
     const auto entry = std::find_if(entries.begin(), entries.end(), [&tag](const MonitorEntry<Monitor>& candidate) {
-        return candidate.tag == tag;
+        return candidate.monitor->GetTag() == tag;
     });
     if (entry == entries.end())
     {
@@ -143,7 +143,7 @@ std::optional<MonitorTagView> FindUntaken(
     {
         if (!entry.taken)
         {
-            return entry.tag;
+            return entry.monitor->GetTag();
         }
     }
 
@@ -197,8 +197,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
         }
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore = deadline_monitors.emplace_back(
-            MonitorEntry<DeadlineMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
+        score::cpp::ignore = deadline_monitors.emplace_back(MonitorEntry<DeadlineMonitor>{*std::move(monitor), false});
     }
 
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>> heartbeat_monitors{
@@ -213,8 +212,8 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
         }
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore = heartbeat_monitors.emplace_back(
-            MonitorEntry<HeartbeatMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
+        score::cpp::ignore =
+            heartbeat_monitors.emplace_back(MonitorEntry<HeartbeatMonitor>{*std::move(monitor), false});
     }
 
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>> logic_monitors{config.logic_monitors.size()};
@@ -227,8 +226,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
         }
 
         score::cpp::ignore = evaluators.emplace_back(monitor->get());
-        score::cpp::ignore =
-            logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{(*monitor)->GetTag(), *std::move(monitor), false});
+        score::cpp::ignore = logic_monitors.emplace_back(MonitorEntry<LogicMonitor>{*std::move(monitor), false});
     }
 
     return std::unique_ptr<HealthMonitorImpl>{new HealthMonitorImpl{

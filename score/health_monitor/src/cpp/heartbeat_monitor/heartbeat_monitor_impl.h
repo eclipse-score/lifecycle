@@ -58,13 +58,12 @@ class HeartbeatMonitorImpl final : public HeartbeatMonitor, public MonitorEvalua
     /// A heartbeat that overlaps an evaluation can count in the next cycle with the earlier time.
     void Heartbeat() noexcept override;
 
+    MonitorTagView GetTag() const noexcept override;
+
     /// @brief Checks the heartbeats since the last call and logs each failure with the monitor tag.
     /// @pre `hmon_start` is not earlier than the creation of the monitor.
     /// @pre Only the worker thread calls it.
     bool Evaluate(const std::chrono::steady_clock::time_point hmon_start) noexcept override;
-
-    /// @brief Returns the tag of the monitor.
-    MonitorTagView GetTag() const noexcept;
 
   private:
     HeartbeatMonitorImpl(const MonitorTagView tag, const TimeRange& range, const score::os::Time& time) noexcept;

@@ -179,12 +179,12 @@ namespace
 using namespace std::chrono_literals;
 
 // Every tag is longer than the small-string buffer, so a copy of a tag after Start would allocate.
-constexpr MonitorTagView kDeadlineMonitor{"deadline monitor with a long tag"};
-constexpr MonitorTagView kHeartbeatMonitor{"heartbeat monitor with a long tag"};
-constexpr MonitorTagView kLogicMonitor{"logic monitor with a long tag"};
-constexpr DeadlineTagView kDeadline{"deadline with a long tag"};
-constexpr StateTagView kStateA{"first state with a long tag"};
-constexpr StateTagView kStateB{"second state with a long tag"};
+const MonitorTag kDeadlineMonitor{"deadline monitor with a long tag"};
+const MonitorTag kHeartbeatMonitor{"heartbeat monitor with a long tag"};
+const MonitorTag kLogicMonitor{"logic monitor with a long tag"};
+const DeadlineTag kDeadline{"deadline with a long tag"};
+const StateTag kStateA{"first state with a long tag"};
+const StateTag kStateB{"second state with a long tag"};
 
 /// @brief Supervisor client that counts alive notifications and allocates nothing, unlike a gmock mock.
 class CountingSupervisorClient final : public SupervisorClient

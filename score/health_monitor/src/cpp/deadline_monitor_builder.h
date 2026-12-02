@@ -23,7 +23,7 @@ namespace score::health_monitor
 {
 
 /// @brief Configuration of one deadline monitor, given to `HealthMonitorBuilder::AddDeadlineMonitor()`.
-/// @pre The text of each tag outlives the call to `HealthMonitorBuilder::Build()`.
+/// @note The builder keeps a copy of each tag.
 class DeadlineMonitorBuilder final
 {
   public:
@@ -38,7 +38,7 @@ class DeadlineMonitorBuilder final
     /// @brief One deadline and its range.
     struct Entry
     {
-        DeadlineTagView tag;
+        DeadlineTag tag;
         TimeRange range;
     };
 

@@ -33,7 +33,7 @@ HealthMonitorBuilder HealthMonitorBuilder::AddDeadlineMonitor(
     const MonitorTagView tag,
     DeadlineMonitorBuilder&& monitor) && noexcept
 {
-    score::cpp::ignore = deadline_monitors_.emplace_back(tag, std::move(monitor));
+    score::cpp::ignore = deadline_monitors_.emplace_back(MonitorTag{tag}, std::move(monitor));
     return std::move(*this);
 }
 
@@ -41,7 +41,7 @@ HealthMonitorBuilder HealthMonitorBuilder::AddHeartbeatMonitor(
     const MonitorTagView tag,
     HeartbeatMonitorBuilder&& monitor) && noexcept
 {
-    score::cpp::ignore = heartbeat_monitors_.emplace_back(tag, std::move(monitor));
+    score::cpp::ignore = heartbeat_monitors_.emplace_back(MonitorTag{tag}, std::move(monitor));
     return std::move(*this);
 }
 
@@ -49,7 +49,7 @@ HealthMonitorBuilder HealthMonitorBuilder::AddLogicMonitor(
     const MonitorTagView tag,
     LogicMonitorBuilder&& monitor) && noexcept
 {
-    score::cpp::ignore = logic_monitors_.emplace_back(tag, std::move(monitor));
+    score::cpp::ignore = logic_monitors_.emplace_back(MonitorTag{tag}, std::move(monitor));
     return std::move(*this);
 }
 
@@ -99,15 +99,16 @@ score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Build() && n
     }
 
     config.logic_monitors.reserve(logic_monitors_.size());
-    for (auto& tag_and_monitor : logic_monitors_)
+    for (const auto& tag_and_monitor : logic_monitors_)
     {
-        LogicMonitorBuilder& monitor{tag_and_monitor.second};
+        const LogicMonitorBuilder& monitor{tag_and_monitor.second};
         std::vector<details::StateNodeConfig> states;
         states.reserve(monitor.states_.size());
-        for (LogicMonitorBuilder::Node& node : monitor.states_)
+        for (const LogicMonitorBuilder::StateNode& node : monitor.states_)
         {
-            score::cpp::ignore =
-                states.emplace_back(details::StateNodeConfig{node.state, std::move(node.allowed_states)});
+            score::cpp::ignore = states.emplace_back(
+                details::StateNodeConfig{
+                    node.state, std::vector<StateTagView>{node.allowed_states.cbegin(), node.allowed_states.cend()}});
         }
 
         score::cpp::ignore = config.logic_monitors.emplace_back(

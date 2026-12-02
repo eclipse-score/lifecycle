@@ -31,7 +31,7 @@ namespace score::health_monitor
 {
 
 /// @brief Collects the monitor configuration and creates the health monitor.
-/// @pre The text of each tag outlives the call to `HealthMonitorBuilder::Build()`.
+/// @note The builder keeps a copy of each tag.
 /// @note Each monitor needs its own tag, also across the deadline, heartbeat and logic kinds.
 class HealthMonitorBuilder final
 {
@@ -67,11 +67,11 @@ class HealthMonitorBuilder final
 
   private:
     /// @brief Deadline monitors in the order of the `AddDeadlineMonitor()` calls.
-    std::vector<std::pair<MonitorTagView, DeadlineMonitorBuilder>> deadline_monitors_;
+    std::vector<std::pair<MonitorTag, DeadlineMonitorBuilder>> deadline_monitors_;
     /// @brief Heartbeat monitors in the order of the `AddHeartbeatMonitor()` calls.
-    std::vector<std::pair<MonitorTagView, HeartbeatMonitorBuilder>> heartbeat_monitors_;
+    std::vector<std::pair<MonitorTag, HeartbeatMonitorBuilder>> heartbeat_monitors_;
     /// @brief Logic monitors in the order of the `AddLogicMonitor()` calls.
-    std::vector<std::pair<MonitorTagView, LogicMonitorBuilder>> logic_monitors_;
+    std::vector<std::pair<MonitorTag, LogicMonitorBuilder>> logic_monitors_;
     /// @brief Time between two alive notifications to the supervisor.
     std::chrono::milliseconds supervisor_api_cycle_{500};
     /// @brief Time between two checks of all monitors.

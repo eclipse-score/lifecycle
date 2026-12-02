@@ -62,15 +62,14 @@ class DeadlineMonitorImpl final : public DeadlineMonitor,
     /// @note The returned deadline shares ownership of this monitor, so the call allocates nothing.
     score::Result<Taken<Deadline>> GetDeadline(const DeadlineTagView tag) noexcept override;
 
+    MonitorTagView GetTag() const noexcept override;
+
     /// @brief Logs each deadline that stopped too early or runs past its maximum, with the monitor tag.
     /// @param hmon_start Not used: a deadline is measured from its own start.
     /// @return `false` if any deadline failed.
     /// @pre Only the worker thread calls it.
     /// @note It reads the clock before each deadline state, so a deadline stopped in time never counts as missed.
     bool Evaluate(const std::chrono::steady_clock::time_point hmon_start) noexcept override;
-
-    /// @brief Returns the tag of the monitor.
-    MonitorTagView GetTag() const noexcept;
 
   private:
     /// @brief State of one deadline, which the worker evaluates and which keeps a failure across takes.
