@@ -348,27 +348,40 @@ TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShut
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 }
 
-TEST(ProcessGroupManagerTest, InitializeFailsWhenRecoveryClientIsNull)
+TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDown)
 {
     RecordProperty(
-        "Description", "Verify that initialize() returns false and fails startup cleanly if recovery_client is null.");
+        "Description",
+        "Verify getActiveRunTarget and setRequestedRunTarget return kShuttingDown after run() has exited.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, disable()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
 
-    auto alive_monitor = std::make_unique<NiceMock<MockAliveMonitor>>();
-    ON_CALL(*alive_monitor, init).WillByDefault(Return(true));
-    auto watchdog = std::make_unique<NiceMock<MockWatchdogIf>>();
-    auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
-    auto config = makeMinimalConfig();
+    std::promise<void> release_running;
+    auto release_future = release_running.get_future().share();
+    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
+        release_future.wait();
+        return osal::OsalReturnType::kSuccess;
+    });
 
-    ProcessGroupManager pgm(
-        config.takeGraph(),
-        std::move(alive_monitor),
-        nullptr,
-        std::move(watchdog),
-        config.takeWatchdog(),
-        std::move(process_interface));
+    ASSERT_TRUE(process_group_manager_->initialize());
 
-    EXPECT_FALSE(pgm.initialize());
-    pgm.deinitialize();
+    std::thread run_thread([this]() {
+        process_group_manager_->run();
+    });
+
+    release_running.set_value();
+    process_group_manager_->cancel();
+    run_thread.join();
+
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
+    EXPECT_FALSE(set_result.has_value());
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+
+    auto active_result = process_group_manager_->getActiveRunTarget();
+    EXPECT_FALSE(active_result.has_value());
+    EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
 }
 
 }  // namespace
