@@ -19,9 +19,7 @@
 #include <string>
 #include <thread>
 
-#include "tests/integration/component_restart/alive_overflow/alive_overflow_files.hpp"
 #include "tests/integration/component_restart/component_restart_files.hpp"
-#include "tests/utils/test_helper/test_helper.hpp"
 #include <score/mw/lifecycle/alive.h>
 #include <score/mw/lifecycle/report_running.h>
 
@@ -83,14 +81,11 @@ void report_alive_until_termination(const score::mw::lifecycle::Alive& alive)
 /// Usage: alive_overflow_process <identifier>
 ///
 /// Every start stores its pid in <identifier>.pid and the number of starts in <identifier>_start_count.
-/// 1st start:   reports running, reports alive normally for a while, then floods the checkpoint ring buffer so
-///              that it overflows. Afterwards it keeps reporting alive normally. It is expected to be killed by
-///              the Launch Manager due to the alive supervision failure.
-/// 2nd start:   reports running, creates <identifier>_silent_start, and never reports alive. With a working
-///              alive supervision this start is killed within one reporting cycle.
-/// Later starts: create <identifier>_restarted, report running and report alive normally until SIGTERM.
-///
-/// No start writes a test report. The control client verifies the behaviour via the files above.
+/// 1st start:    reports running, reports alive normally for a while, then floods the checkpoint ring buffer so
+///               that it overflows. Afterwards it keeps reporting alive normally. It is expected to be killed by
+///               the Launch Manager due to the alive supervision failure.
+/// Later starts: report running and report alive normally until SIGTERM. Their activation is expected to be
+///               refused, as the alive supervision of the component failed permanently.
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -127,30 +122,12 @@ int main(int argc, char** argv)
         {
             alive.ReportAlive();
         }
-
-        // Expected to be killed by the Launch Manager.
-        report_alive_until_termination(alive);
-        return EXIT_FAILURE;
     }
-
-    if (g_start_count == 2)
+    else
     {
-        std::cout << g_identifier << " restarted after the overflow, not reporting alive" << std::endl;
-        static_cast<void>(touch_file(silentStartPath(g_identifier)));
-
-        // Expected to be killed by the Launch Manager due to too few alive notifications.
-        while (g_exit_requested == 0)
-        {
-            std::this_thread::sleep_for(10ms);
-        }
-        return EXIT_FAILURE;
+        std::cout << g_identifier << " start " << g_start_count << ", reporting alive" << std::endl;
     }
 
-    std::cout << g_identifier << " start " << g_start_count << ", reporting alive" << std::endl;
-    static_cast<void>(touch_file(restartedPath(g_identifier)));
-
-    // As long as the checkpoint buffer stays in overflow, this start is killed by the alive supervision as well
-    // and the component is restarted again.
     report_alive_until_termination(alive);
     return EXIT_SUCCESS;
 }

@@ -334,12 +334,6 @@ class Alive : public ISupervision,
     /// @brief Data loss reason
     EDataLossReason data_loss_reason_{EDataLossReason::kNoDataLoss};
 
-    /// @brief True if an activation event was received since the last recovery request was sent
-    ///        (or since construction, if no recovery request was sent yet)
-    /// @details A data loss in state Expired triggers a new recovery request only if the process was (re)activated
-    ///          since the last recovery request. Otherwise the restarted process would run without alive supervision.
-    bool activated_since_recovery_request_{false};
-
     /// @brief status of Alive supervision
     EStatus alive_status_{EStatus::kDeactivated};
 

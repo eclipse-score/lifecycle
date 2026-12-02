@@ -19,6 +19,9 @@
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/ObservableEvent.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 
+#include <atomic>
+#include <memory>
+
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
 
@@ -39,10 +42,15 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
     /// @brief Constructor
     /// @param [in] f_ipcServer_r       IPC interface
     /// @param [in] f_interfaceName_p   Interface name
+    /// @param [in] f_permanentlyFailed Flag set when the interface fails permanently (overflow or corrupted data).
+    ///                                 Shared with the supervision handle, which then refuses further activations.
     /// @throws std::bad_alloc in case of insufficient memory for string allocation
-    /// @warning Please ensure that the pointer argument passed to the constructor is always a valid
-    /// pointer, as the constructor doesn't check for null pointer access!
-    explicit MonitorIfDaemon(CheckpointIpcServer& f_ipcServer_r, const char* f_interfaceName_p) noexcept(false);
+    /// @warning Please ensure that the pointer arguments passed to the constructor are always valid
+    /// pointers, as the constructor doesn't check for null pointer access!
+    explicit MonitorIfDaemon(
+        CheckpointIpcServer& f_ipcServer_r,
+        const char* f_interfaceName_p,
+        std::shared_ptr<std::atomic<bool>> f_permanentlyFailed) noexcept(false);
 
     /// @brief Default Move Constructor
     MonitorIfDaemon(MonitorIfDaemon&&) = default;
@@ -116,6 +124,9 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
 
     /// @brief IPC connection to application
     CheckpointIpcServer& ipcserver_;
+
+    /// @brief Set when the interface fails permanently, shared with the supervision handle
+    std::shared_ptr<std::atomic<bool>> permanently_failed_;
 };
 
 }  // namespace score::mw::lifecycle::internal::saf::ifappl

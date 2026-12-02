@@ -13,6 +13,8 @@
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/supervision_event_queue.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/supervision_handle.hpp"
 #include <gtest/gtest.h>
+
+#include <atomic>
 #include <memory>
 
 using namespace testing;
@@ -25,7 +27,7 @@ class SupervisionControlClient_UT : public ::testing::Test
     {
         RecordProperty("TestType", "interface-test");
         buffer_ = std::make_shared<SupervisionBufferType>();
-        handle_ = std::make_unique<SupervisionHandle>(process_, buffer_);
+        handle_ = std::make_unique<SupervisionHandle>(process_, buffer_, permanently_failed_);
     }
 
     void TearDown() override
@@ -36,8 +38,46 @@ class SupervisionControlClient_UT : public ::testing::Test
 
     const IdentifierHash process_{"Process"};
     std::shared_ptr<SupervisionBufferType> buffer_;
+    std::shared_ptr<std::atomic<bool>> permanently_failed_ = std::make_shared<std::atomic<bool>>(false);
     std::unique_ptr<IAliveSupervisionHandle> handle_;
 };
+
+TEST_F(SupervisionControlClient_UT, SupervisionControlClient_PermanentlyFailed_ActivationRefused)
+{
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "This test verifies that an activation request is refused and no event is queued once the alive interface "
+        "has failed permanently.");
+    timespec time{};
+    clock_gettime(CLOCK_MONOTONIC, &time);
+
+    permanently_failed_->store(true);
+
+    EXPECT_FALSE(handle_->activateSupervision(time));
+
+    SupervisionEvent result;
+    EXPECT_FALSE(buffer_->tryDequeue(result));
+}
+
+TEST_F(SupervisionControlClient_UT, SupervisionControlClient_PermanentlyFailed_DeactivationStillQueued)
+{
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "This test verifies that a deactivation request is still queued after the alive interface has failed "
+        "permanently, so that a running supervision can be deactivated.");
+    timespec time{};
+    clock_gettime(CLOCK_MONOTONIC, &time);
+
+    permanently_failed_->store(true);
+
+    ASSERT_TRUE(handle_->deactivateSupervision(time));
+
+    SupervisionEvent result;
+    ASSERT_TRUE(buffer_->tryDequeue(result));
+    EXPECT_EQ(result.eventType, SupervisionEventType::kDeactivation);
+}
 
 TEST_F(SupervisionControlClient_UT, SupervisionControlClient_QueueOneEvent_Succeeds)
 {

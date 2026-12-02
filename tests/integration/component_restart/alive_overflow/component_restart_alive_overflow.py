@@ -29,23 +29,22 @@ def test_component_restart_alive_overflow(
     target, setup_test, assert_test_results, remote_test_dir
 ):
     """
-    Objective: Verifies that a component restarted after an alive supervision failure caused by a
-    shared memory overflow does not run without alive supervision.
+    Objective: Verifies that a component whose alive supervision failed due to a shared memory
+    overflow is not restarted without alive supervision.
 
     The Run Target Startup contains the component "overflowing", which is alive supervised and
-    configured with the restart recovery action. On its initial start it floods its alive checkpoint
-    buffer in the shared memory until it overflows. On its first restart it reports running but never
-    reports alive. Later restarts report alive normally.
+    configured with the restart recovery action and activation_retry_attempts = 1. On its initial
+    start it floods its alive checkpoint buffer in the shared memory until it overflows. All later
+    starts report running and report alive normally.
 
     Expected Behaviour:
-      - The overflow fails the alive supervision; the component is stopped and restarted.
-      - The restarted process is not left running without alive supervision: it is stopped and the
-        component is restarted again.
-      - Startup stays the active Run Target; the fallback Run Target (fail_test) is not activated.
-
-    The checkpoint buffer currently stays in overflow after the restart, so every restart fails the
-    supervision again and the component keeps being restarted. Hence only the control client writes
-    a report.
+      - The overflow fails the alive supervision; the component is stopped and its restart recovery
+        starts.
+      - The alive supervision of the component failed permanently, so the activation of every restart
+        attempt is refused and the started process is stopped again.
+      - After activation_retry_attempts + 1 restart attempts the recovery fails and the Launch
+        Manager activates the fallback Run Target.
+      - No process of the component is left running without alive supervision.
     """
 
     run_test(

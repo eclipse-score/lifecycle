@@ -20,7 +20,9 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 
+#include <atomic>
 #include <ctime>
+#include <memory>
 
 namespace score
 {
@@ -39,14 +41,29 @@ class SupervisionHandle : public IAliveSupervisionHandle
     /// @brief Construct a new supervision handle.
     /// @param process_id Identifier of the process being supervised.
     /// @param buffer Buffer to push supervision events to.
-    explicit SupervisionHandle(IdentifierHash process_id, std::shared_ptr<SupervisionBufferType> buffer)
-        : process_id_(process_id), buffer_(buffer), ipc_path_(internal::aliveInterfacePath(process_id_))
+    /// @param permanently_failed Flag set by the alive interface when it fails permanently. Must not be null.
+    SupervisionHandle(
+        IdentifierHash process_id,
+        std::shared_ptr<SupervisionBufferType> buffer,
+        std::shared_ptr<const std::atomic<bool>> permanently_failed)
+        : process_id_(process_id),
+          buffer_(buffer),
+          permanently_failed_(std::move(permanently_failed)),
+          ipc_path_(internal::aliveInterfacePath(process_id_))
     {
     }
 
     /// @brief Request that the calling process begins supervision at @param time
+    /// @details Fails if the alive interface has failed permanently (overflow or corrupted data). The supervision
+    /// could not detect a failure of the process, so it must not be started without supervision.
     bool activateSupervision(timespec time) noexcept override
     {
+        if (permanently_failed_->load(std::memory_order_acquire))
+        {
+            LM_LOG_ERROR() << "Alive supervision of" << process_id_
+                           << "failed permanently (checkpoint buffer overflow or corrupted data), refusing activation";
+            return false;
+        }
         return queueSupervisionEvent({process_id_, SupervisionEventType::kActivation, time});
     }
 
@@ -83,6 +100,8 @@ class SupervisionHandle : public IAliveSupervisionHandle
     const IdentifierHash process_id_;
     /// @brief Buffer to push supervision events to
     std::shared_ptr<SupervisionBufferType> buffer_;
+    /// @brief Set by the alive interface when it fails permanently
+    std::shared_ptr<const std::atomic<bool>> permanently_failed_;
     /// @brief IPC path for alive indications
     std::string ipc_path_;
 };

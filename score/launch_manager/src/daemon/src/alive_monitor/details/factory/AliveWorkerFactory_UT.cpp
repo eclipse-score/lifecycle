@@ -14,6 +14,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <memory>
+
 #include "score/mw/launch_manager/alive_monitor/details/factory/AliveWorkerFactory.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/MockObservableEventReader.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
@@ -60,7 +63,8 @@ class AliveWorkerFactoryTest : public ::testing::Test
         config_.reporting_cycle_ms = 100;
 
         ipc_ = std::make_unique<ifappl::CheckpointIpcServer>();
-        interface_ = std::make_unique<ifappl::MonitorIfDaemon>(*ipc_, "/dev/null");
+        interface_ =
+            std::make_unique<ifappl::MonitorIfDaemon>(*ipc_, "/dev/null", std::make_shared<std::atomic<bool>>(false));
         ifappl::g_mock_checkpoint_ipc_server = std::make_unique<ifappl::MockCheckpointIpcServer>();
         ifappl::g_mock_monitor_if_daemon = std::make_unique<ifappl::MockMonitorIfDaemon>();
         supervision::g_mock_alive_supervision = std::make_unique<supervision::MockAlive>();
@@ -201,7 +205,8 @@ TEST_F(AliveWorkerFactoryTest, createAliveIfFails)
         .WillOnce(Throw(FactoryException{"Exception during construction"}));
     EXPECT_CALL(*ifappl::g_mock_checkpoint_ipc_server, getPath).WillOnce(Return("/dev/null"));
 
-    EXPECT_NO_THROW(create_result = factory_.createAliveIf(out, *ipc_, event_));
+    EXPECT_NO_THROW(
+        create_result = factory_.createAliveIf(out, *ipc_, event_, std::make_shared<std::atomic<bool>>(false)));
     EXPECT_FALSE(create_result);
 }
 
@@ -215,7 +220,7 @@ TEST_F(AliveWorkerFactoryTest, createAliveIfSucceeds)
     EXPECT_CALL(*ifappl::g_mock_monitor_if_daemon, ctor);
     EXPECT_CALL(*ifappl::g_mock_checkpoint_ipc_server, getPath).WillOnce(Return("/dev/null"));
 
-    create_result = factory_.createAliveIf(out, *ipc_, event_);
+    create_result = factory_.createAliveIf(out, *ipc_, event_, std::make_shared<std::atomic<bool>>(false));
     EXPECT_TRUE(create_result);
     EXPECT_EQ(out.size(), 1);
 }

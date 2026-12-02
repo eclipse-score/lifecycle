@@ -21,6 +21,8 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 
+#include <atomic>
+#include <memory>
 #include <vector>
 
 namespace score::mw::lifecycle
@@ -86,11 +88,13 @@ class IAliveWorkerFactory
     /// @param [out] interfaces Container to emplace the new interface into
     /// @param [in] ipc_server IPC server for the interface to use
     /// @param [in] event Event to attach observer to
+    /// @param [in] permanently_failed Flag the interface sets when it fails permanently
     /// @return                             Object creation successful (true), otherwise failed (false)
     virtual bool createAliveIf(
         std::vector<ifappl::MonitorIfDaemon>& interfaces,
         ifappl::CheckpointIpcServer& ipc_server,
-        ifexm::ObservableEvent& event) = 0;
+        ifexm::ObservableEvent& event,
+        std::shared_ptr<std::atomic<bool>> permanently_failed) = 0;
 
     /// @brief Create alive supervision worker objects
     /// @param [out] supervisions Container to emplace the new alive supervision into

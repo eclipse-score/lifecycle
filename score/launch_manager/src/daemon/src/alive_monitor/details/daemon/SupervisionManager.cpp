@@ -51,7 +51,8 @@ bool SupervisionManager::constructWorker(
     const ComponentAliveSupervision& component_config,
     const uid_t uid,
     std::shared_ptr<mw::lifecycle::IRecoveryClient> f_recoveryClient_r,
-    ifexm::ObservableEventReader& f_processStateReader_r) noexcept(false)
+    ifexm::ObservableEventReader& f_processStateReader_r,
+    std::shared_ptr<std::atomic<bool>> f_permanentlyFailed) noexcept(false)
 {
     if (!flat_cfg_factory_->createObservableEvent(process_states_, id, f_processStateReader_r))
     {
@@ -61,7 +62,8 @@ bool SupervisionManager::constructWorker(
     {
         return false;
     }
-    if (!flat_cfg_factory_->createAliveIf(alive_interfaces_, alive_if_ipcs_.back(), process_states_.back()))
+    if (!flat_cfg_factory_->createAliveIf(
+            alive_interfaces_, alive_if_ipcs_.back(), process_states_.back(), std::move(f_permanentlyFailed)))
     {
         return false;
     }

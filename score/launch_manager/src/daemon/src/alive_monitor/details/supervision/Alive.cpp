@@ -80,10 +80,6 @@ void Alive::updateData(const ifexm::ObservableEvent& f_observable_r) noexcept(tr
 {
     const std::chrono::nanoseconds timestamp{
         timers::TimeConversion::convertToNanoSec(f_observable_r.event.systemClockTimestamp)};
-    if (f_observable_r.event.eventType == score::mw::lifecycle::SupervisionEventType::kActivation)
-    {
-        activated_since_recovery_request_ = true;
-    }
     SupervisionEventSnapshot snapshot{timestamp, f_observable_r.event.eventType};
     if (!time_sorting_update_event_buffer_.push(snapshot, timestamp))
     {
@@ -201,9 +197,7 @@ void Alive::handleDataLossReaction(const std::chrono::nanoseconds f_syncTimestam
     event_timestamp_ = f_syncTimestamp;
 
     // In case of data loss event, state transition from deactivated to expired is accepted.
-    // In state Expired, a new recovery request is only sent if the process was (re)activated since the last
-    // recovery request, so that a restarted process never runs without alive supervision.
-    if ((EStatus::kExpired != alive_status_) || activated_since_recovery_request_)
+    if (EStatus::kExpired != alive_status_)
     {
         switchToExpired(EReason::kDataLoss);
     }
@@ -482,7 +476,6 @@ void Alive::switchToFailed(void) noexcept(true)
 void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
 {
     alive_status_ = EStatus::kExpired;
-    activated_since_recovery_request_ = false;
 
     switch (reason)
     {

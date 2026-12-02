@@ -58,21 +58,9 @@
                 }
             },
             "deployment_config": {
-                "activation_retry_attempts": 0,
+                "activation_retry_attempts": 1,
                 "recovery_action": {
                     "restart": {}
-                }
-            }
-        },
-        "fail_test_component": {
-            "component_properties": {
-                "binary_name": "fail_test",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
-                "ready_condition": {
-                    "process_state": "Terminated"
                 }
             }
         }
@@ -91,7 +79,7 @@
     },
     "fallback_run_target": {
         "depends_on": [
-            "fail_test_component"
+            "control_client_test_driver"
         ]
     }
 }

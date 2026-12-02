@@ -18,10 +18,10 @@
 #include <csignal>
 #include <fstream>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <thread>
 
-#include "tests/integration/component_restart/alive_overflow/alive_overflow_files.hpp"
 #include "tests/integration/component_restart/component_restart_files.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
@@ -33,51 +33,48 @@ using namespace std::chrono_literals;
 
 namespace
 {
-/// @brief Time until the initial start has flooded its buffer and was restarted.
-constexpr auto kOverflowRestartTimeout = 10s;
+/// @brief Identifier of the component that overflows its alive checkpoint buffer.
+constexpr std::string_view kOverflowing = "overflowing";
 
-/// @brief Time the silent restart is given to be stopped by the alive supervision. The reporting cycle is
-/// 200ms and failed_cycles_tolerance is 0, so a working supervision fails after ~200ms. 2s gives ample margin.
-constexpr auto kSupervisionFailureTimeout = 2s;
+/// @brief Must match activation_retry_attempts of the component in the configuration.
+constexpr long kRetryAttempts = 1;
 
-/// @brief Time until the component has been restarted after the supervision failure of the silent restart.
-/// The component may be restarted repeatedly afterwards, as the checkpoint buffer stays in overflow.
-constexpr auto kSecondRestartTimeout = 5s;
+/// @brief Time until the initial start has flooded its buffer and the recovery has failed.
+constexpr auto kFallbackTimeout = 15s;
 
-constexpr auto kPollInterval = 10ms;
+/// @brief Time a process is given to terminate after the fallback Run Target was activated.
+constexpr auto kProcessExitTimeout = 5s;
 
-/// @return The pid stored by the component `component`, or -1 if it could not be read.
-pid_t read_pid(const std::string_view component)
+/// @return The number stored in `file_path`, or -1 if it could not be read.
+long read_value(const std::string& file_path)
 {
-    std::ifstream file{pidPath(component)};
-    pid_t pid{-1};
-    if (!(file >> pid))
+    std::ifstream file{file_path};
+    long value{-1};
+    if (!(file >> value))
     {
         return -1;
     }
-    return pid;
+    return value;
 }
 
-/// @return True if the process `pid` does no longer exist. The Launch Manager reaps its children, so a
-/// terminated process does not linger as a zombie.
-bool is_terminated(const pid_t pid)
+/// @return True if the process `pid` has terminated within `timeout`.
+bool wait_for_process_exit(const pid_t pid, const std::chrono::milliseconds timeout)
 {
-    return (kill(pid, 0) != 0) && (errno == ESRCH);
-}
-
-/// @brief Fails the test if the active Run Target is not "Startup".
-void expect_startup_active(ILmControl& client)
-{
-    const auto result = client.get_active_run_target();
-    ASSERT_TRUE(result.has_value()) << result.error().Message();
-    ASSERT_EQ(result.value(), "Startup");
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while ((kill(pid, 0) == 0) || (errno != ESRCH))
+    {
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            return false;
+        }
+        std::this_thread::sleep_for(10ms);
+    }
+    return true;
 }
 }  // namespace
 
 TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
 {
-    ASSERT_TRUE(check_clean({kRecoveryVerifiedFile, silentStartPath(kOverflowing), restartedPath(kOverflowing)}));
-
     std::unique_ptr<ILmControl> client;
 
     TEST_STEP("Create client")
@@ -111,46 +108,35 @@ TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
         }
     });
 
-    pid_t silent_pid{-1};
-    TEST_STEP("Verify the component is restarted after the alive checkpoint buffer overflow")
+    pop_event(
+        [](RunTargetActivationSource source, RunTargetName target) {
+            TEST_STEP("Callback for the fallback Run Target, as the restart of the overflowing component fails")
+            {
+                EXPECT_EQ(source, RunTargetActivationSource::kRecoveryAction);
+                EXPECT_EQ(target, "fallback_run_target");
+            }
+        },
+        kFallbackTimeout);
+
+    TEST_STEP("Verify the fallback Run Target is active")
     {
-        ASSERT_TRUE(wait_for_file(silentStartPath(kOverflowing), kOverflowRestartTimeout))
-            << "Component was not restarted after flooding its alive checkpoint buffer";
-        silent_pid = read_pid(kOverflowing);
-        ASSERT_GT(silent_pid, 0) << "Could not read pid of " << kOverflowing;
-        expect_startup_active(*client);
+        const auto result = client->get_active_run_target();
+        ASSERT_TRUE(result.has_value()) << result.error().Message();
+        EXPECT_EQ(result.value(), "fallback_run_target");
     }
 
-    TEST_STEP("Verify the restarted process is not left running without alive supervision")
+    TEST_STEP("Verify the overflowing component was restarted exactly its retry budget")
     {
-        const auto deadline = std::chrono::steady_clock::now() + kSupervisionFailureTimeout;
-        while (!is_terminated(silent_pid) && (std::chrono::steady_clock::now() < deadline))
-        {
-            expect_startup_active(*client);
-            std::this_thread::sleep_for(kPollInterval);
-        }
-
-        ASSERT_TRUE(is_terminated(silent_pid))
-            << "The process restarted after the alive checkpoint buffer overflow was not stopped although it does "
-               "not report alive, i.e. it runs without alive supervision";
-        // Note: the process may be stopped either due to too few alive notifications or because the overflow
-        // is reported again after the restart. Both are acceptable, as long as it is not left unsupervised.
+        // One initial start plus activation_retry_attempts + 1 restart attempts, all of them refused.
+        EXPECT_EQ(read_value(startCountPath(kOverflowing)), 1 + kRetryAttempts + 1);
     }
 
-    TEST_STEP("Verify the component is restarted again after the supervision failure")
+    TEST_STEP("Verify no process of the overflowing component is left running without alive supervision")
     {
-        ASSERT_TRUE(wait_for_file(restartedPath(kOverflowing), kSecondRestartTimeout))
-            << "Component was not restarted after the alive supervision failure";
-        const auto pid = read_pid(kOverflowing);
+        const auto pid = static_cast<pid_t>(read_value(pidPath(kOverflowing)));
         ASSERT_GT(pid, 0) << "Could not read pid of " << kOverflowing;
-        EXPECT_NE(pid, silent_pid);
-        expect_startup_active(*client);
-    }
-
-    // A switch to the fallback Run Target starts fail_test, which fails the test.
-    TEST_STEP("Signal that the recovery has been verified")
-    {
-        ASSERT_TRUE(touch_file(kRecoveryVerifiedFile));
+        EXPECT_TRUE(wait_for_process_exit(pid, kProcessExitTimeout))
+            << "The last started process of the overflowing component is still running";
     }
 }
 
