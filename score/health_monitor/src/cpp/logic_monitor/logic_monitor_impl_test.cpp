@@ -50,9 +50,9 @@ const TimePoint kStart{};
 std::vector<StateNodeConfig> MakeStates()
 {
     std::vector<StateNodeConfig> states;
-    states.push_back(StateNodeConfig{kS1, {kS2}});
-    states.push_back(StateNodeConfig{kS2, {kS3}});
-    states.push_back(StateNodeConfig{kS3, {kS1, kS3}});
+    states.push_back(MakeStateNode(kS1, {kS2}));
+    states.push_back(MakeStateNode(kS2, {kS3}));
+    states.push_back(MakeStateNode(kS3, {kS1, kS3}));
     return states;
 }
 
@@ -114,9 +114,9 @@ TEST(LogicMonitorImplCreateTest, RejectsRepeatedStateWithEqualTargets)
         "Description", "Check that two nodes with the same state and the same targets fail with kInvalidArgument.");
 
     std::vector<StateNodeConfig> states;
-    states.push_back(StateNodeConfig{kS1, {kS2}});
-    states.push_back(StateNodeConfig{kS1, {kS2}});
-    states.push_back(StateNodeConfig{kS2, {kS1}});
+    states.push_back(MakeStateNode(kS1, {kS2}));
+    states.push_back(MakeStateNode(kS1, {kS2}));
+    states.push_back(MakeStateNode(kS2, {kS1}));
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -130,9 +130,9 @@ TEST(LogicMonitorImplCreateTest, RejectsRepeatedStateWithDifferentTargets)
         "Description", "Check that two nodes with the same state and different targets fail with kInvalidArgument.");
 
     std::vector<StateNodeConfig> states;
-    states.push_back(StateNodeConfig{kS1, {kS2}});
-    states.push_back(StateNodeConfig{kS2, {kS1}});
-    states.push_back(StateNodeConfig{kS1, {kS1}});
+    states.push_back(MakeStateNode(kS1, {kS2}));
+    states.push_back(MakeStateNode(kS2, {kS1}));
+    states.push_back(MakeStateNode(kS1, {kS1}));
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -145,7 +145,7 @@ TEST(LogicMonitorImplCreateTest, RejectsUndefinedTarget)
     RecordProperty("Description", "Check that a node that lists a state without a node fails with kInvalidArgument.");
 
     std::vector<StateNodeConfig> states;
-    states.push_back(StateNodeConfig{kS1, {kS2}});
+    states.push_back(MakeStateNode(kS1, {kS2}));
 
     ExpectError(Monitor::Create(kTag, kS1, std::move(states)), ErrorCode::kInvalidArgument);
 }
@@ -462,8 +462,8 @@ TEST(LogicMonitorImplConcurrencyTest, EvaluatePassesBeforeTheInvalidTransitionAn
         "valid transitions, and false after the invalid one.");
 
     std::vector<StateNodeConfig> states;
-    states.push_back(StateNodeConfig{kS1, {kS2}});
-    states.push_back(StateNodeConfig{kS2, {kS1}});
+    states.push_back(MakeStateNode(kS1, {kS2}));
+    states.push_back(MakeStateNode(kS2, {kS1}));
     auto created = Monitor::Create(kTag, kS1, std::move(states));
     ASSERT_TRUE(created.has_value());
     const auto monitor = std::move(created).value();
@@ -517,8 +517,8 @@ TEST(LogicMonitorImplTagTest, KeepsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGo
         std::string first{"first state with a long tag"};
         std::string second{"second state with a long tag"};
         std::vector<StateNodeConfig> states;
-        states.push_back(StateNodeConfig{StateTagView{first}, {StateTagView{second}}});
-        states.push_back(StateNodeConfig{StateTagView{second}, {StateTagView{first}}});
+        states.push_back(MakeStateNode(StateTagView{first}, {StateTagView{second}}));
+        states.push_back(MakeStateNode(StateTagView{second}, {StateTagView{first}}));
         auto result = Monitor::Create(MonitorTagView{tag}, StateTagView{first}, std::move(states));
         ASSERT_TRUE(result.has_value());
         monitor = std::move(result).value();

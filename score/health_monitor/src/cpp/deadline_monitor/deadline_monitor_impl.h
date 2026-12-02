@@ -18,6 +18,7 @@
 #include "score/health_monitor/deadline_monitor.h"
 #include "score/health_monitor/src/cpp/deadline_monitor/deadline_impl.h"
 #include "score/health_monitor/src/cpp/deadline_monitor/deadline_state.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/monitor_evaluator.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/taken.h"
@@ -32,12 +33,6 @@
 
 namespace score::health_monitor::details
 {
-
-struct DeadlineConfig
-{
-    DeadlineTagView tag;
-    TimeRange range;
-};
 
 class DeadlineMonitorImpl final : public DeadlineMonitor,
                                   public MonitorEvaluator,

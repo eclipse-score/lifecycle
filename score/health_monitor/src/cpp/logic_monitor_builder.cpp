@@ -36,7 +36,7 @@ LogicMonitorBuilder LogicMonitorBuilder::AddState(
         score::cpp::ignore = targets.emplace_back(allowed_state);
     }
 
-    score::cpp::ignore = states_.emplace_back(StateNode{StateTag{state}, std::move(targets)});
+    score::cpp::ignore = states_.emplace_back(details::StateNodeConfig{StateTag{state}, std::move(targets)});
     return std::move(*this);
 }
 

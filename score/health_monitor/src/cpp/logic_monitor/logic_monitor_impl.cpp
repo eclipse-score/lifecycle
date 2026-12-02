@@ -151,7 +151,7 @@ score::Result<std::shared_ptr<LogicMonitorImpl>> LogicMonitorImpl::Create(
 }
 
 LogicMonitorImpl::StateNode::StateNode(const StateNodeConfig& node) noexcept
-    : state{node.state}, allowed_states{node.allowed_states.size()}
+    : state{node.state.View()}, allowed_states{node.allowed_states.size()}
 {
     for (const StateTagView allowed_state : node.allowed_states)
     {
