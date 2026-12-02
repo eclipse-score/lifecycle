@@ -505,7 +505,7 @@
                   
   <section id="aou-feature-requirements">
 <h1>AoU Feature Requirements<a class="headerlink" href="#aou-feature-requirements" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-49e6f132">
+<div class="need_container docutils container" id="SNCB-d2b3173e">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_feat_aou">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -525,6 +525,7 @@
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_tags"><span class="needs_label">tags: </span><span class="needs_data_container"><span class="needs_data">lifecycle</span></span></span></div>
+<div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span><div class="line">realizes: <span class="realizes"><span><a class="external_link reference external" href="https://eclipse-score.github.io/process_description//main/process_areas/requirements_engineering/requirements_workproducts.html#wp__requirements_feat_aou">wp__requirements_feat_aou</a></span></span></div>
@@ -554,7 +555,7 @@ stated for the integrator, and each one names the design element it belongs to. 
 from the feature FMEA, <a class="reference internal" href="fmea.html#doc__lifecycle_fmea" title="doc__lifecycle_fmea"><em class="xref need">Lifecycle FMEA (doc__lifecycle_fmea)</em></a>.</p>
 <section id="feature-aou">
 <h2>Feature AoU<a class="headerlink" href="#feature-aou" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-579bbe10">
+<div class="need_container docutils container" id="SNCB-033bfe67">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_aou_req table" id="aou_req__lifecycle__external_monitor">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -574,7 +575,8 @@ from the feature FMEA, <a class="reference internal" href="fmea.html#doc__lifecy
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_tags"><span class="needs_label">tags: </span><span class="needs_data_container"><span class="needs_data">lifecycle</span></span></span></div>
-<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Process</span></span></div>
+<div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Functional</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span></span></div>
@@ -583,7 +585,7 @@ from the feature FMEA, <a class="reference internal" href="fmea.html#doc__lifecy
 <td class="meta" colspan="3"></td>
 </tr>
 <tr class="content row-odd"><td class="content" colspan="6"><p>The integrator shall provide an external monitor that supervises the alive notifications of the
-Launch Manager and triggers a reaction when they are missing.</p>
+<a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch Manager</span></a> and triggers a reaction when they are missing.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The Launch Manager cannot report its own failure, so its liveliness is supervised from
@@ -606,7 +608,7 @@ is out of scope of the feature, as it depends on the ECU and the project.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-94dfa5e7">
+<div class="need_container docutils container" id="SNCB-c9fa47b8">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_aou_req table" id="aou_req__lifecycle__watchdog_proxy">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -626,7 +628,8 @@ is out of scope of the feature, as it depends on the ECU and the project.</p>
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_tags"><span class="needs_label">tags: </span><span class="needs_data_container"><span class="needs_data">lifecycle</span></span></span></div>
-<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Process</span></span></div>
+<div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Functional</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span></span></div>
@@ -635,7 +638,7 @@ is out of scope of the feature, as it depends on the ECU and the project.</p>
 <td class="meta" colspan="3"></td>
 </tr>
 <tr class="content row-odd"><td class="content" colspan="6"><p>The integrator shall provide a Watchdog Proxy that implements the HealthStatus interface and
-translates the alive events of the Launch Manager into the notifications of the external monitor.</p>
+translates the alive events of the <a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch Manager</span></a> into the notifications of the external monitor.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The channel of the notifications (for example GPIO, UART or SPI) is project specific, see
@@ -657,7 +660,7 @@ the external monitor of the feature architecture.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-d3fa0211">
+<div class="need_container docutils container" id="SNCB-6666b39e">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_aou_req table" id="aou_req__lifecycle__reaction_time">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -677,7 +680,8 @@ the external monitor of the feature architecture.</p>
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_tags"><span class="needs_label">tags: </span><span class="needs_data_container"><span class="needs_data">lifecycle</span></span></span></div>
-<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Process</span></span></div>
+<div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Non-Functional</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span></span></div>
@@ -717,7 +721,7 @@ detailed by <a class="reference internal" href="../../../components/health_monit
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-ce069d5c">
+<div class="need_container docutils container" id="SNCB-3911e672">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_aou_req table" id="aou_req__lifecycle__process_isolation">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -737,7 +741,8 @@ detailed by <a class="reference internal" href="../../../components/health_monit
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_tags"><span class="needs_label">tags: </span><span class="needs_data_container"><span class="needs_data">lifecycle</span></span></span></div>
-<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Process</span></span></div>
+<div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_reqtype"><span class="needs_label">reqtype: </span><span class="needs_data">Non-Functional</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span></span></div>
@@ -745,7 +750,7 @@ detailed by <a class="reference internal" href="../../../components/health_monit
 </td>
 <td class="meta" colspan="3"></td>
 </tr>
-<tr class="content row-odd"><td class="content" colspan="6"><p>The integrator shall ensure, through the platform, that the processes supervised by the Launch Manager
+<tr class="content row-odd"><td class="content" colspan="6"><p>The integrator shall ensure, through the platform, that the processes supervised by the <a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch Manager</span></a>
 are isolated from each other, as assumed by <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/requirements/platform_assumptions/index.html#aou_req__platform__process_isolation">aou_req__platform__process_isolation</a>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
