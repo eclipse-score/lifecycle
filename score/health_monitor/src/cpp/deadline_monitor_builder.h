@@ -14,6 +14,7 @@
 #ifndef SCORE_HEALTH_MONITOR_DEADLINE_MONITOR_BUILDER_H
 #define SCORE_HEALTH_MONITOR_DEADLINE_MONITOR_BUILDER_H
 
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/time_range.h"
 
@@ -35,15 +36,8 @@ class DeadlineMonitorBuilder final
   private:
     friend class HealthMonitorBuilder;
 
-    /// @brief One deadline and its range.
-    struct Entry
-    {
-        DeadlineTag tag;
-        TimeRange range;
-    };
-
     /// @brief Deadlines of the monitor, one per `AddDeadline()` call.
-    std::vector<Entry> deadlines_;
+    std::vector<details::DeadlineConfig> deadlines_;
 };
 
 }  // namespace score::health_monitor

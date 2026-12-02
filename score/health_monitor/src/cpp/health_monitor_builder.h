@@ -18,14 +18,13 @@
 #include "score/health_monitor/health_monitor.h"
 #include "score/health_monitor/heartbeat_monitor_builder.h"
 #include "score/health_monitor/logic_monitor_builder.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
 #include "score/result/result.h"
 
 #include <chrono>
 #include <memory>
-#include <utility>
-#include <vector>
 
 namespace score::health_monitor
 {
@@ -66,18 +65,8 @@ class HealthMonitorBuilder final
     score::Result<std::unique_ptr<HealthMonitor>> Build() && noexcept;
 
   private:
-    /// @brief Deadline monitors in the order of the `AddDeadlineMonitor()` calls.
-    std::vector<std::pair<MonitorTag, DeadlineMonitorBuilder>> deadline_monitors_;
-    /// @brief Heartbeat monitors in the order of the `AddHeartbeatMonitor()` calls.
-    std::vector<std::pair<MonitorTag, HeartbeatMonitorBuilder>> heartbeat_monitors_;
-    /// @brief Logic monitors in the order of the `AddLogicMonitor()` calls.
-    std::vector<std::pair<MonitorTag, LogicMonitorBuilder>> logic_monitors_;
-    /// @brief Time between two alive notifications to the supervisor.
-    std::chrono::milliseconds supervisor_api_cycle_{500};
-    /// @brief Time between two checks of all monitors.
-    std::chrono::milliseconds internal_processing_cycle_{100};
-    /// @brief Scheduling, CPU affinity and stack size of the worker thread.
-    ThreadParameters thread_parameters_;
+    /// @brief Configuration collected so far, with the monitors of each kind in the order of their `Add` calls.
+    details::HealthMonitorConfig config_;
 };
 
 }  // namespace score::health_monitor

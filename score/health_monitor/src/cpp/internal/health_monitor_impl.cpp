@@ -14,10 +14,13 @@
 #include "score/health_monitor/src/cpp/internal/health_monitor_impl.h"
 
 #include "score/health_monitor/error.h"
+#include "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl.h"
 #include "score/health_monitor/src/cpp/heartbeat_monitor/heartbeat_monitor_impl.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/log_string.h"
 #include "score/health_monitor/src/cpp/internal/logger.h"
 #include "score/health_monitor/src/cpp/internal/thread_setup.h"
+#include "score/health_monitor/src/cpp/logic_monitor/logic_monitor_impl.h"
 #include "score/health_monitor/taken.h"
 #include "score/mw/log/log_stream.h"
 #include "score/mw/log/log_types.h"
@@ -95,7 +98,7 @@ score::Result<void> CheckCycles(
     return {};
 }
 
-score::Result<void> CheckUniqueTags(const HealthMonitorImpl::Config& config) noexcept
+score::Result<void> CheckUniqueTags(const HealthMonitorConfig& config) noexcept
 {
     score::containers::NonRelocatableVector<MonitorTagView> seen{
         config.deadline_monitors.size() + config.heartbeat_monitors.size() + config.logic_monitors.size()};
@@ -109,21 +112,21 @@ score::Result<void> CheckUniqueTags(const HealthMonitorImpl::Config& config) noe
         return true;
     };
 
-    for (const HealthMonitorImpl::Config::DeadlineMonitorConfig& deadline_monitor : config.deadline_monitors)
+    for (const DeadlineMonitorConfig& deadline_monitor : config.deadline_monitors)
     {
         if (!add(deadline_monitor.tag))
         {
             return score::MakeUnexpected(ErrorCode::kInvalidArgument);
         }
     }
-    for (const HealthMonitorImpl::Config::HeartbeatMonitorConfig& heartbeat_monitor : config.heartbeat_monitors)
+    for (const HeartbeatMonitorConfig& heartbeat_monitor : config.heartbeat_monitors)
     {
         if (!add(heartbeat_monitor.tag))
         {
             return score::MakeUnexpected(ErrorCode::kInvalidArgument);
         }
     }
-    for (const HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : config.logic_monitors)
+    for (const LogicMonitorConfig& logic_monitor : config.logic_monitors)
     {
         if (!add(logic_monitor.tag))
         {
@@ -153,7 +156,7 @@ std::optional<MonitorTagView> FindUntaken(
 }  // namespace
 
 score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
-    Config&& config,
+    const HealthMonitorConfig& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
 {
@@ -188,7 +191,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
 
     score::containers::NonRelocatableVector<MonitorEntry<DeadlineMonitor>> deadline_monitors{
         config.deadline_monitors.size()};
-    for (const HealthMonitorImpl::Config::DeadlineMonitorConfig& deadline_monitor : config.deadline_monitors)
+    for (const DeadlineMonitorConfig& deadline_monitor : config.deadline_monitors)
     {
         auto monitor = DeadlineMonitorImpl::Create(deadline_monitor.tag, deadline_monitor.deadlines, time);
         if (!monitor.has_value())
@@ -202,7 +205,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
 
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>> heartbeat_monitors{
         config.heartbeat_monitors.size()};
-    for (const HealthMonitorImpl::Config::HeartbeatMonitorConfig& heartbeat_monitor : config.heartbeat_monitors)
+    for (const HeartbeatMonitorConfig& heartbeat_monitor : config.heartbeat_monitors)
     {
         auto monitor = HeartbeatMonitorImpl::Create(
             heartbeat_monitor.tag, heartbeat_monitor.range, config.internal_processing_cycle, time);
@@ -217,7 +220,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
     }
 
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>> logic_monitors{config.logic_monitors.size()};
-    for (const HealthMonitorImpl::Config::LogicMonitorConfig& logic_monitor : config.logic_monitors)
+    for (const LogicMonitorConfig& logic_monitor : config.logic_monitors)
     {
         auto monitor = LogicMonitorImpl::Create(logic_monitor.tag, logic_monitor.initial_state, logic_monitor.states);
         if (!monitor.has_value())
@@ -234,7 +237,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
         std::move(heartbeat_monitors),
         std::move(logic_monitors),
         std::move(evaluators),
-        std::move(config),
+        config,
         std::move(client),
         time}};
 }
@@ -245,7 +248,7 @@ HealthMonitorImpl::HealthMonitorImpl(
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
     score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-    Config&& config,
+    const HealthMonitorConfig& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
     : HealthMonitor{},
@@ -255,7 +258,7 @@ HealthMonitorImpl::HealthMonitorImpl(
       evaluators_{std::move(evaluators)},
       supervisor_api_cycle_{config.supervisor_api_cycle},
       internal_processing_cycle_{config.internal_processing_cycle},
-      thread_parameters_{std::move(config.thread_parameters)},
+      thread_parameters_{config.thread_parameters},
       client_{std::move(client)},
       time_{time}
 {

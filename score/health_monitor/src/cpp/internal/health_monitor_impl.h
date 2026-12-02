@@ -19,21 +19,18 @@
 #include "score/health_monitor/health_monitor.h"
 #include "score/health_monitor/heartbeat_monitor.h"
 #include "score/health_monitor/logic_monitor.h"
-#include "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/monitor_evaluator.h"
 #include "score/health_monitor/src/cpp/internal/worker.h"
-#include "score/health_monitor/src/cpp/logic_monitor/logic_monitor_impl.h"
 #include "score/health_monitor/supervisor_client.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
-#include "score/health_monitor/time_range.h"
 #include "score/os/time.h"
 #include "score/result/result.h"
 
 #include <chrono>
 #include <memory>
 #include <optional>
-#include <vector>
 
 namespace score::health_monitor::details
 {
@@ -50,48 +47,17 @@ struct MonitorEntry
 class HealthMonitorImpl final : public HealthMonitor
 {
   public:
-    /// @brief Configuration from `HealthMonitorBuilder`, with views of the tags that the builder keeps.
-    /// @pre The text of each tag outlives the call to `Create()`.
-    /// @note `Create()` copies each tag.
-    struct Config
-    {
-        /// @brief Deadlines of one deadline monitor.
-        struct DeadlineMonitorConfig
-        {
-            MonitorTagView tag;
-            std::vector<DeadlineConfig> deadlines;
-        };
-
-        /// @brief Tag and time range of one heartbeat monitor.
-        struct HeartbeatMonitorConfig
-        {
-            MonitorTagView tag;
-            TimeRange range;
-        };
-
-        /// @brief State graph of one logic monitor.
-        struct LogicMonitorConfig
-        {
-            MonitorTagView tag;
-            StateTagView initial_state;
-            std::vector<StateNodeConfig> states;
-        };
-
-        std::vector<DeadlineMonitorConfig> deadline_monitors;
-        std::vector<HeartbeatMonitorConfig> heartbeat_monitors;
-        std::vector<LogicMonitorConfig> logic_monitors;
-        std::chrono::milliseconds supervisor_api_cycle{500};
-        std::chrono::milliseconds internal_processing_cycle{100};
-        ThreadParameters thread_parameters;
-    };
-
     /// @brief Checks the configuration and creates the health monitor with all its monitors.
     /// @param client Client that `Start()` connects. It must not be null.
     /// @param time OS interface through which the monitors and the worker read `CLOCK_MONOTONIC`.
     /// @return The health monitor, or the error of the first failed check, as `HealthMonitorBuilder::Build()` lists.
     /// @pre `time` outlives the health monitor and every monitor taken from it.
-    static score::Result<std::unique_ptr<HealthMonitorImpl>>
-    Create(Config&& config, std::unique_ptr<SupervisorClient> client, const score::os::Time& time) noexcept;
+    /// @note The health monitor and its monitors copy what they need from `config`.
+    /// The caller can destroy `config` after the call.
+    static score::Result<std::unique_ptr<HealthMonitorImpl>> Create(
+        const HealthMonitorConfig& config,
+        std::unique_ptr<SupervisorClient> client,
+        const score::os::Time& time) noexcept;
 
     HealthMonitorImpl(const HealthMonitorImpl&) = delete;
     HealthMonitorImpl(HealthMonitorImpl&&) = delete;
@@ -111,7 +77,7 @@ class HealthMonitorImpl final : public HealthMonitor
         score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
         score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
         score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-        Config&& config,
+        const HealthMonitorConfig& config,
         std::unique_ptr<SupervisorClient> client,
         const score::os::Time& time) noexcept;
 

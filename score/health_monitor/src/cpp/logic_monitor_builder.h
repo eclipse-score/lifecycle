@@ -14,6 +14,7 @@
 #ifndef SCORE_HEALTH_MONITOR_LOGIC_MONITOR_BUILDER_H
 #define SCORE_HEALTH_MONITOR_LOGIC_MONITOR_BUILDER_H
 
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/tag.h"
 
 #include <score/span.hpp>
@@ -44,17 +45,10 @@ class LogicMonitorBuilder final
   private:
     friend class HealthMonitorBuilder;
 
-    /// @brief One state and its transition targets.
-    struct StateNode
-    {
-        StateTag state;
-        std::vector<StateTag> allowed_states;
-    };
-
     /// @brief State before the first transition.
     StateTag initial_state_;
     /// @brief States of the graph in the order of the `AddState()` calls.
-    std::vector<StateNode> states_;
+    std::vector<details::StateNodeConfig> states_;
 };
 
 }  // namespace score::health_monitor

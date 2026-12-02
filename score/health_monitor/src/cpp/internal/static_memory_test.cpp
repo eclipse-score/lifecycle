@@ -247,21 +247,19 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
         "heartbeats, deadline starts and stops and state transitions with tags longer than the small-string buffer, "
         "reads the current state, and the worker evaluates and notifies alive.");
 
-    HealthMonitorImpl::Config config;
-    config.deadline_monitors.push_back(
-        HealthMonitorImpl::Config::DeadlineMonitorConfig{
-            kDeadlineMonitor, {DeadlineConfig{kDeadline, TimeRange{0ms, 5000ms}}}});
+    HealthMonitorConfig config;
+    config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
+    config.deadline_monitors.back().deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
     config.heartbeat_monitors.push_back(
-        HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeatMonitor, TimeRange{10ms, 5000ms}});
-    config.logic_monitors.push_back(
-        HealthMonitorImpl::Config::LogicMonitorConfig{
-            kLogicMonitor, kStateA, {StateNodeConfig{kStateA, {kStateB}}, StateNodeConfig{kStateB, {kStateA}}}});
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+    config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
     config.internal_processing_cycle = 5ms;
     config.supervisor_api_cycle = 5ms;
 
     std::atomic<std::size_t> notifications{0U};
     auto created = HealthMonitorImpl::Create(
-        std::move(config), std::make_unique<CountingSupervisorClient>(notifications), score::os::Time::instance());
+        config, std::make_unique<CountingSupervisorClient>(notifications), score::os::Time::instance());
     ASSERT_TRUE(created.has_value());
     const auto health_monitor = std::move(created).value();
 

@@ -16,6 +16,7 @@
 
 #include "score/containers/non_relocatable_vector.h"
 #include "score/health_monitor/logic_monitor.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/monitor_evaluator.h"
 #include "score/health_monitor/src/cpp/logic_monitor/logic_state.h"
 #include "score/health_monitor/tag.h"
@@ -28,13 +29,6 @@
 
 namespace score::health_monitor::details
 {
-
-/// @brief One state of a logic monitor and the states it can move to.
-struct StateNodeConfig
-{
-    StateTagView state;
-    std::vector<StateTagView> allowed_states;
-};
 
 /// @brief Logic monitor that checks each transition against its state graph.
 /// @note The first invalid transition latches the monitor: every later `Transition()` and `State()` fails,
