@@ -26,7 +26,7 @@ TEST(ComplexMonitoring, ComponentComplexMonitoring)
     using namespace score::health_monitor;
     using namespace std::chrono_literals;
 
-    constexpr MonitorTagView kMonitorTag{"complex_monitoring_monitor"};
+    const MonitorTag kMonitorTag{"complex_monitoring_monitor"};
 
     auto hm_result = HealthMonitorBuilder{}
                          .AddHeartbeatMonitor(kMonitorTag, HeartbeatMonitorBuilder{TimeRange{50ms, 150ms}})

@@ -40,15 +40,15 @@ using ::testing::StrictMock;
 namespace
 {
 
-const MonitorTagView kHeartbeat{"heartbeat"};
-const MonitorTagView kSecondHeartbeat{"second_heartbeat"};
-const MonitorTagView kLogic{"logic"};
-const MonitorTagView kDeadlineMonitor{"deadline"};
-const DeadlineTagView kDeadlineA{"deadline_a"};
-const MonitorTagView kUnknown{"unknown"};
-const StateTagView kStateA{"a"};
-const StateTagView kStateB{"b"};
-const StateTagView kStateOther{"other"};
+const MonitorTag kHeartbeat{"heartbeat"};
+const MonitorTag kSecondHeartbeat{"second_heartbeat"};
+const MonitorTag kLogic{"logic"};
+const MonitorTag kDeadlineMonitor{"deadline"};
+const DeadlineTag kDeadlineA{"deadline_a"};
+const MonitorTag kUnknown{"unknown"};
+const StateTag kStateA{"a"};
+const StateTag kStateB{"b"};
+const StateTag kStateOther{"other"};
 score::Result<void> Success()
 {
     return {};

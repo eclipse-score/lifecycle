@@ -42,7 +42,6 @@ namespace score::health_monitor::details
 template <typename Monitor>
 struct MonitorEntry
 {
-    MonitorTagView tag;
     std::shared_ptr<Monitor> monitor;
     bool taken{false};
 };
@@ -51,7 +50,9 @@ struct MonitorEntry
 class HealthMonitorImpl final : public HealthMonitor
 {
   public:
-    /// @brief Configuration copied from `HealthMonitorBuilder`.
+    /// @brief Configuration from `HealthMonitorBuilder`, with views of the tags that the builder keeps.
+    /// @pre The text of each tag outlives the call to `Create()`.
+    /// @note `Create()` copies each tag.
     struct Config
     {
         /// @brief Deadlines of one deadline monitor.

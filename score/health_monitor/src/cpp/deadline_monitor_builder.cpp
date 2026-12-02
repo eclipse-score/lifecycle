@@ -24,7 +24,7 @@ DeadlineMonitorBuilder DeadlineMonitorBuilder::AddDeadline(
     const DeadlineTagView tag,
     const TimeRange& range) && noexcept
 {
-    score::cpp::ignore = deadlines_.emplace_back(Entry{tag, range});
+    score::cpp::ignore = deadlines_.emplace_back(Entry{DeadlineTag{tag}, range});
     return std::move(*this);
 }
 

@@ -43,6 +43,9 @@ class LogicMonitor
     /// @return The current state, valid as long as the monitor, or `ErrorCode::kInvalidState` if the monitor is failed.
     virtual score::Result<StateTagView> State() const noexcept = 0;
 
+    /// @brief Returns the tag of the monitor, valid as long as the monitor.
+    virtual MonitorTagView GetTag() const noexcept = 0;
+
   protected:
     LogicMonitor() = default;
 };

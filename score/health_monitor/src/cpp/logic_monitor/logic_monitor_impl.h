@@ -62,14 +62,13 @@ class LogicMonitorImpl final : public LogicMonitor, public MonitorEvaluator
 
     score::Result<StateTagView> State() const noexcept override;
 
+    MonitorTagView GetTag() const noexcept override;
+
     /// @brief Logs the latched failure with the monitor tag, if the monitor failed.
     /// @param hmon_start Not used: a logic failure does not depend on time.
     /// @return `false` if the monitor failed.
     /// @pre Only the worker thread calls it.
     bool Evaluate(const std::chrono::steady_clock::time_point hmon_start) noexcept override;
-
-    /// @brief Returns the tag of the monitor.
-    MonitorTagView GetTag() const noexcept;
 
   private:
     /// @brief One state of the graph and the states it can move to.

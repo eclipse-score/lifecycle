@@ -141,7 +141,7 @@ TEST_F(AliveSupervisorClientTest, StartThroughThePublicApiFailsWithoutIdentifier
         "Check that Start returns kSupervisorUnavailable when Build creates the alive client and "
         "IDENTIFIER is not set.");
 
-    const MonitorTagView heartbeat{"heartbeat"};
+    const MonitorTag heartbeat{"heartbeat"};
     auto built =
         HealthMonitorBuilder{}.AddHeartbeatMonitor(heartbeat, HeartbeatMonitorBuilder{TimeRange{100ms, 200ms}}).Build();
     ASSERT_TRUE(built.has_value());

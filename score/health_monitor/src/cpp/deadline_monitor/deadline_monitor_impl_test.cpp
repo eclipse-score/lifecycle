@@ -44,11 +44,11 @@ namespace
 using Monitor = DeadlineMonitorImpl;
 using TimePoint = std::chrono::steady_clock::time_point;
 
-const MonitorTagView kTag{"deadlines"};
-const DeadlineTagView kA{"a"};
-const DeadlineTagView kB{"b"};
-const DeadlineTagView kC{"c"};
-const DeadlineTagView kUnknown{"unknown"};
+const MonitorTag kTag{"deadlines"};
+const DeadlineTag kA{"a"};
+const DeadlineTag kB{"b"};
+const DeadlineTag kC{"c"};
+const DeadlineTag kUnknown{"unknown"};
 // Starts at 100 s so that a time before creation is still a non-negative timespec.
 const TimePoint kCreation{100s};
 // Largest deadline timestamp and largest range maximum.
@@ -90,7 +90,7 @@ class DeadlineMonitorImplTest : public ::testing::Test
     }
 
     /// @brief Returns the taken deadline, or `nullptr` if the monitor is missing or refuses it.
-    Deadline* Take(const DeadlineTagView tag)
+    Deadline* Take(const DeadlineTag& tag)
     {
         if (monitor_ == nullptr)
         {
@@ -1069,7 +1069,7 @@ TEST_F(DeadlineMonitorImplTest, LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsG
         monitor_text.assign(monitor_text.size(), 'x');
         deadline_text.assign(deadline_text.size(), 'x');
     }
-    Deadline* const deadline{Take(DeadlineTagView{"deadline with a long tag"})};
+    Deadline* const deadline{Take(DeadlineTag{"deadline with a long tag"})};
     ASSERT_NE(deadline, nullptr);
     auto handle = StartAt(*deadline, 10ms);
     ::testing::NiceMock<score::mw::log::RecorderMock> recorder;
