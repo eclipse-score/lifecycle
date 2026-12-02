@@ -150,3 +150,18 @@ alias(
     actual = "//score/health_monitor/configuration:health_monitor_config_schema.json",
     visibility = ["//visibility:public"],
 )
+
+filegroup(
+    name = "config_schemas_files",
+    srcs = [
+        ":health_monitor_config_schema.json",
+        ":launch_manager.schema.json",
+    ],
+    visibility = ["//visibility:private"],
+)
+
+alias(
+    name = "config_schemas",
+    actual = ":config_schemas_files",
+    visibility = ["//visibility:public"],
+)
