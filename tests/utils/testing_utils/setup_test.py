@@ -19,12 +19,6 @@ logger = logging.getLogger(__name__)
 
 
 def deploy_test_binaries(config, target):
-    """Uploads the test binaries tar to the target and extracts it.
-
-    @param config The pytest config, providing the binary path and the remote directory options.
-    @param target The ITF target to deploy to.
-    """
-
     # silence logs coming from docker which uses urllib3
     logging.getLogger("urllib3").setLevel(logging.WARNING)
 

@@ -10,13 +10,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Feature integration tests of the self health check of the Launch Manager.
-
-The Launch Manager runs with a fake watchdog device: `libfake_watchdog.so`, loaded
-with LD_PRELOAD into the Launch Manager only, emulates the device configured in
-`config.json` and logs every call to it with a monotonic timestamp in ms, see
-`fake_watchdog.c`. The tests read that log.
-"""
+"""The fake watchdog (fake_watchdog.c) runs inside the Launch Manager and logs each call; the tests read that log."""
 
 import logging
 from dataclasses import dataclass
@@ -31,30 +25,10 @@ from tests.utils.testing_utils.target_utils import remove_file, send_signal, wai
 
 logger = logging.getLogger(__name__)
 
-_REQUIREMENT = "feat_req__lifecycle__lm_self_health_check"
-
-# `watchdog.max_timeout_ms` in config.json: an external watchdog expires if it gets no
-# notification for this long. The positive test tolerates a stall of the Launch Manager
-# of up to about 4.9 s.
-_CONFIGURED_TIMEOUT_MS = 5000
-# Same as `watchdog.device_file_path` in config.json, relative to the test directory.
-_DEVICE = "fake_watchdog"
-_LOG = "fake_watchdog.log"
-_SHIM = "libfake_watchdog.so"
-
-_LM_START_TIMEOUT_S = 10.0
-_LM_STOP_TIMEOUT_S = 15.0
-# The notifications of a healthy Launch Manager must cover more than one configured timeout.
-_OBSERVATION_MS = 6000
-_OBSERVATION_TIMEOUT_S = 20.0
-# Longer than the configured timeout plus a margin of 1 s, measured on the target.
-_STOP_S = 6
-_RESUME_TIMEOUT_S = 10.0
-
 
 @dataclass
 class WatchdogLog:
-    """Events of the fake watchdog device as (monotonic ms, event) pairs."""
+    """Events of the fake watchdog log as (monotonic ms, event)."""
 
     events: List[Tuple[int, str]]
 
@@ -82,65 +56,62 @@ class WatchdogLog:
 
 
 class LaunchManagerWithFakeWatchdog:
-    """A Launch Manager that uses the fake watchdog device."""
+    # `watchdog.max_timeout_ms` in config.json.
+    WATCHDOG_TIMEOUT_MS = 5000
 
-    def __init__(self, target, remote_dir: Path):
+    def __init__(self, target, remote_directory: Path):
         self._target = target
-        self._remote_dir = remote_dir
-        self._log = remote_dir / _LOG
+        self._remote_directory = remote_directory
+        self._log = remote_directory / "fake_watchdog.log"
         self._process = None
         self.pid = None
 
     def start(self):
         remove_file(self._target, self._log)
+        # FAKE_WATCHDOG_DEVICE must equal `watchdog.device_file_path` in config.json.
         environment = (
-            f"LD_PRELOAD={self._remote_dir / _SHIM} "
-            f"FAKE_WATCHDOG_DEVICE={self._remote_dir / _DEVICE} "
+            f"LD_PRELOAD={self._remote_directory / 'libfake_watchdog.so'} "
+            f"FAKE_WATCHDOG_DEVICE={self._remote_directory / 'fake_watchdog'} "
             f"FAKE_WATCHDOG_LOG={self._log}"
         )
-        # Both target types run the command through a shell, so the variables are set
-        # for the Launch Manager only.
+        # The targets run this through a shell, so the variables apply to the Launch Manager only.
         self._process = self._target.execute_async(
-            f"{environment} {self._remote_dir / 'launch_manager'}",
-            args=["-c", str(self._remote_dir / "etc/config.bin")],
-            cwd=str(self._remote_dir),
+            f"{environment} {self._remote_directory / 'launch_manager'}",
+            args=["-c", str(self._remote_directory / "etc/config.bin")],
+            cwd=str(self._remote_directory),
         )
         wait_until(
             lambda: len(self.read_log().keepalives()) > 0,
-            _LM_START_TIMEOUT_S,
-            "The Launch Manager did not notify the fake watchdog",
+            timeout_s=10.0,
+            message="The Launch Manager did not notify the fake watchdog",
         )
         self.pid = int(self.read_log().values("open")[0].removeprefix("pid="))
 
     def stop(self):
-        """End the Launch Manager with SIGTERM and wait until it has ended."""
         if self._process is None:
             return
         if self.pid is not None and self._process.is_running():
             send_signal(self._target, self.pid, "CONT")
             send_signal(self._target, self.pid, "TERM")
-        exit_code = self._process.wait(_LM_STOP_TIMEOUT_S)
+        exit_code = self._process.wait(timeout_s=15.0)
         assert exit_code == 0, f"The Launch Manager exited with {exit_code}"
 
     def count_keepalives_while_stopped(self, duration_s: int) -> Tuple[int, int]:
-        """Stop the Launch Manager for `duration_s` and count the keepalives before and after.
-
-        One shell command on the target does it all, so `duration_s` is target time: a stall
-        of the whole target stops the command together with the Launch Manager.
-        """
+        # One shell command on the target, so `duration_s` is target time.
+        # A stall of the target then pauses the sleep too.
         count = f"grep -c keepalive {self._log}"
-        res, output = self._target.execute(
+        exit_code, output = self._target.execute(
             f"kill -STOP {self.pid} && before=$({count}); sleep {duration_s}; "
             f"after=$({count}); kill -CONT {self.pid}; echo $before $after"
         )
         text = output.decode() if isinstance(output, bytes) else str(output)
-        assert res == 0, f"Couldn't stop the Launch Manager {self.pid}: {text}"
+        assert exit_code == 0, f"Couldn't stop the Launch Manager {self.pid}: {text}"
         before, after = text.split()[-2:]
         return int(before), int(after)
 
     def read_log(self) -> WatchdogLog:
-        res, output = self._target.execute(f"cat {self._log}")
-        if res != 0:
+        exit_code, output = self._target.execute(f"cat {self._log}")
+        if exit_code != 0:
             return WatchdogLog([])
         text = output.decode() if isinstance(output, bytes) else str(output)
         events = []
@@ -153,7 +124,6 @@ class LaunchManagerWithFakeWatchdog:
 
 @pytest.fixture
 def launch_manager(target, remote_test_dir):
-    """A Launch Manager with the fake watchdog, started and notifying it."""
     launch_manager = LaunchManagerWithFakeWatchdog(target, remote_test_dir)
     try:
         launch_manager.start()
@@ -163,65 +133,65 @@ def launch_manager(target, remote_test_dir):
 
 
 @add_test_properties(
-    partially_verifies=[_REQUIREMENT],
+    partially_verifies=["feat_req__lifecycle__lm_self_health_check"],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )
 def test_launch_manager_notifies_watchdog_cyclically(launch_manager):
     """
-    Objective: Verifies that the Launch Manager sets up the external watchdog from
-    its configuration and notifies it cyclically, often enough for the configured
-    timeout.
+    Objective: Verifies that the Launch Manager sets up the external watchdog and notifies it often enough.
 
     Test steps:
-    1. Start the Launch Manager with a watchdog timeout of 5 s in its configuration.
-    2. Wait until its notifications cover 6 s.
+    1. Start the Launch Manager with a watchdog timeout in its configuration.
+    2. Wait until its notifications span more than one timeout.
 
-    Expected Behaviour: The Launch Manager set the watchdog timeout to 5 s and
-    enabled the watchdog. The time between two notifications stayed below 5 s.
+    Expected Behaviour: The Launch Manager sets the configured timeout and enables the watchdog.
+    No gap between two notifications reaches the timeout.
     """
+    # Longer than WATCHDOG_TIMEOUT_MS.
+    observation_ms = 6000
+
     wait_until(
-        lambda: _keepalive_span_ms(launch_manager.read_log()) >= _OBSERVATION_MS,
-        _OBSERVATION_TIMEOUT_S,
-        f"The notifications of the Launch Manager did not cover {_OBSERVATION_MS} ms",
+        lambda: _keepalive_span_ms(launch_manager.read_log()) >= observation_ms,
+        timeout_s=20.0,
+        message=f"The notifications of the Launch Manager did not cover {observation_ms} ms",
     )
 
     log = launch_manager.read_log()
     logger.info("Fake watchdog: %s", log.summary())
-    assert log.values("settimeout_ms") == [str(_CONFIGURED_TIMEOUT_MS)], (
-        f"The Launch Manager did not set the watchdog timeout to {_CONFIGURED_TIMEOUT_MS} ms: "
+    assert log.values("settimeout_ms") == [str(launch_manager.WATCHDOG_TIMEOUT_MS)], (
+        f"The Launch Manager did not set the watchdog timeout to {launch_manager.WATCHDOG_TIMEOUT_MS} ms: "
         f"{log.values('settimeout_ms')}"
     )
     assert log.values("setoptions") == ["0x2"], (
         f"The Launch Manager did not enable the watchdog once: {log.values('setoptions')}"
     )
-    assert log.largest_keepalive_gap_ms() < _CONFIGURED_TIMEOUT_MS, (
+    assert log.largest_keepalive_gap_ms() < launch_manager.WATCHDOG_TIMEOUT_MS, (
         f"The Launch Manager did not notify the watchdog for {log.largest_keepalive_gap_ms()} ms, "
-        f"not within the timeout of {_CONFIGURED_TIMEOUT_MS} ms"
+        f"not within the timeout of {launch_manager.WATCHDOG_TIMEOUT_MS} ms"
     )
 
 
 @add_test_properties(
-    partially_verifies=[_REQUIREMENT],
+    partially_verifies=["feat_req__lifecycle__lm_self_health_check"],
     test_type="fault-injection",
     derivation_technique="requirements-analysis",
 )
 def test_stopped_launch_manager_stops_watchdog_notifications(launch_manager):
     """
-    Objective: Verifies that the notifications of the external watchdog come from
-    the running Launch Manager itself, so the watchdog expires when it stops.
+    Objective: Verifies that the running Launch Manager itself notifies the watchdog, so the watchdog expires when it stops.
 
     Test steps:
-    1. Start the Launch Manager with a watchdog timeout of 5 s in its configuration.
-    2. Stop the Launch Manager with SIGSTOP for 6 s and continue it with SIGCONT.
+    1. Start the Launch Manager with a watchdog timeout in its configuration.
+    2. Stop it with SIGSTOP for longer than the timeout, then continue it with SIGCONT.
     3. Wait until the notifications resume.
 
-    Expected Behaviour: No notification arrived while the Launch Manager was
-    stopped, and the gap between two notifications was longer than the timeout of
-    5 s.
+    Expected Behaviour: No notification arrives while the Launch Manager is stopped.
+    The gap between two notifications is longer than the timeout.
     """
+    # Longer than WATCHDOG_TIMEOUT_MS, in whole seconds for `sleep` on the target.
     count_when_stopped, count_before_continue = (
-        launch_manager.count_keepalives_while_stopped(_STOP_S)
+        launch_manager.count_keepalives_while_stopped(duration_s=6)
     )
     assert count_before_continue == count_when_stopped, (
         f"The watchdog was notified {count_before_continue - count_when_stopped} times while "
@@ -230,16 +200,16 @@ def test_stopped_launch_manager_stops_watchdog_notifications(launch_manager):
 
     wait_until(
         lambda: len(launch_manager.read_log().keepalives()) > count_when_stopped,
-        _RESUME_TIMEOUT_S,
-        "The Launch Manager did not notify the watchdog again after SIGCONT",
+        timeout_s=10.0,
+        message="The Launch Manager did not notify the watchdog again after SIGCONT",
     )
 
     log = launch_manager.read_log()
     logger.info("Fake watchdog: %s", log.summary())
     gap_ms = log.largest_keepalive_gap_ms()
-    assert gap_ms > _CONFIGURED_TIMEOUT_MS, (
+    assert gap_ms > launch_manager.WATCHDOG_TIMEOUT_MS, (
         f"The largest gap between notifications was {gap_ms} ms, not longer than the "
-        f"timeout of {_CONFIGURED_TIMEOUT_MS} ms"
+        f"timeout of {launch_manager.WATCHDOG_TIMEOUT_MS} ms"
     )
 
 

@@ -14,7 +14,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
 
-# Fake watchdog device, loaded into the Launch Manager with LD_PRELOAD, see fake_watchdog.c.
 cc_binary(
     name = "libfake_watchdog.so",
     srcs = ["fake_watchdog.c"],

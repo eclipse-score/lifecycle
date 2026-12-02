@@ -11,25 +11,21 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-/// @file  fake_watchdog.c
-/// @brief Test-only watchdog device for the Launch Manager, loaded with LD_PRELOAD.
-///
-/// The library intercepts open(), ioctl(), write() and close(). open() of the path
-/// in FAKE_WATCHDOG_DEVICE returns a descriptor of /dev/null, and the watchdog
-/// ioctl() requests on that descriptor are emulated. Every call on the device is
-/// appended to the file in FAKE_WATCHDOG_LOG as `<monotonic ms> <event>`:
-///
-///   open pid=<pid>            the device was opened by process <pid>
-///   gettimeout_ms <ms>        WDIOC_GETTIMEOUT
-///   gettimeleft_ms <ms>       WDIOC_GETTIMELEFT
-///   settimeout_ms <ms>        WDIOC_SETTIMEOUT
-///   setoptions <hex>          WDIOC_SETOPTIONS (0x2 enable, 0x1 disable)
-///   keepalive                 WDIOC_KEEPALIVE
-///   write <n>                 write() of n bytes (magic close)
-///   close                     close()
-///
-/// Timeouts are logged in milliseconds on both platforms; Linux passes seconds.
-/// All other calls are passed to the next definition of the symbol (libc).
+// Fake watchdog device for the Launch Manager, loaded with LD_PRELOAD.
+// open() of the path in FAKE_WATCHDOG_DEVICE returns a descriptor of /dev/null.
+// ioctl() and write() on it are emulated, and close() is logged.
+// Each call on the device is appended to the file in FAKE_WATCHDOG_LOG as `<monotonic ms> <event>`:
+//
+//   open pid=<pid>
+//   gettimeout_ms <ms>
+//   gettimeleft_ms <ms>
+//   settimeout_ms <ms>
+//   setoptions <hex>     0x2 enables, 0x1 disables
+//   keepalive
+//   write <n>
+//   close
+//
+// Timeouts are in milliseconds on Linux and QNX.
 
 // RTLD_NEXT, clock_gettime() and getpid() need the platform extensions.
 #ifdef __QNXNTO__
@@ -59,91 +55,82 @@
 #define WDIOC_SETTIMEOUT    _IOWR(WATCHDOG_IOCTL_BASE, 6, int32_t)
 #define WDIOC_GETTIMEOUT    _IOR(WATCHDOG_IOCTL_BASE, 7, int32_t)
 #define WDIOC_GETTIMELEFT   _IOR(WATCHDOG_IOCTL_BASE, 10, int32_t)
-// QNX passes timeouts in milliseconds.
 #define TIMEOUT_UNIT_MS 1
 typedef int ioctl_request_t;
 #else
 #include <linux/watchdog.h>
-// Linux passes timeouts in seconds.
 #define TIMEOUT_UNIT_MS 1000
 typedef unsigned long ioctl_request_t;
 #endif
 
-// Timeout reported before the Launch Manager sets its own, different from any tested value.
-#define INITIAL_TIMEOUT_MS 60000
+typedef int (*open_function)(const char*, int, ...);
+typedef int (*ioctl_function)(int, ioctl_request_t, ...);
+typedef ssize_t (*write_function)(int, const void*, size_t);
+typedef int (*close_function)(int);
 
-typedef int (*open_fn)(const char*, int, ...);
-typedef int (*ioctl_fn)(int, ioctl_request_t, ...);
-typedef ssize_t (*write_fn)(int, const void*, size_t);
-typedef int (*close_fn)(int);
-
-// Taken only for calls on the device. Calls on any other descriptor never touch it, so
-// they are not serialized and stay safe in signal handlers and after fork().
+// Only device calls take it, so other calls stay safe in signal handlers and after fork().
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-// Descriptor of the fake device, or -1. Read without the lock to recognize device calls.
+// -1 when closed; atomic, because other calls read it without the lock.
 static atomic_int g_device_fd = -1;
 static int g_log_fd = -1;
-static int32_t g_timeout_ms = INITIAL_TIMEOUT_MS;
+static int32_t g_timeout_ms = 0;
 static int64_t g_last_keepalive_ms = 0;
 
 static int64_t now_ms(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
-// Returns the next definition of `name` after this library, i.e. the one of libc.
-// memcpy converts the object pointer of dlsym() to a function pointer, a conversion
-// that ISO C does not define for a cast.
+// memcpy(), because ISO C does not define casting an object pointer to a function pointer.
 static void next_symbol(const char* name, void* function_pointer, size_t size)
 {
     void* address = dlsym(RTLD_NEXT, name);
     memcpy(function_pointer, &address, size);
 }
 
-static open_fn real_open(void)
+static open_function real_open(void)
 {
-    static open_fn fn = NULL;
-    if (fn == NULL)
+    static open_function function = NULL;
+    if (function == NULL)
     {
-        next_symbol("open", &fn, sizeof(fn));
+        next_symbol("open", &function, sizeof(function));
     }
-    return fn;
+    return function;
 }
 
-static ioctl_fn real_ioctl(void)
+static ioctl_function real_ioctl(void)
 {
-    static ioctl_fn fn = NULL;
-    if (fn == NULL)
+    static ioctl_function function = NULL;
+    if (function == NULL)
     {
-        next_symbol("ioctl", &fn, sizeof(fn));
+        next_symbol("ioctl", &function, sizeof(function));
     }
-    return fn;
+    return function;
 }
 
-static write_fn real_write(void)
+static write_function real_write(void)
 {
-    static write_fn fn = NULL;
-    if (fn == NULL)
+    static write_function function = NULL;
+    if (function == NULL)
     {
-        next_symbol("write", &fn, sizeof(fn));
+        next_symbol("write", &function, sizeof(function));
     }
-    return fn;
+    return function;
 }
 
-static close_fn real_close(void)
+static close_function real_close(void)
 {
-    static close_fn fn = NULL;
-    if (fn == NULL)
+    static close_function function = NULL;
+    if (function == NULL)
     {
-        next_symbol("close", &fn, sizeof(fn));
+        next_symbol("close", &function, sizeof(function));
     }
-    return fn;
+    return function;
 }
 
-// Resolves the libc functions when the library is loaded, so that the pass-through path
-// does not call dlsym() later, e.g. in a signal handler.
+// Resolve on load, so the pass-through path never calls dlsym(), e.g. in a signal handler.
 static void resolve_libc_functions(void) __attribute__((constructor));
 
 static void resolve_libc_functions(void)
@@ -154,13 +141,12 @@ static void resolve_libc_functions(void)
     (void)real_close();
 }
 
-// Returns whether `fd` is the descriptor of the fake device, without taking g_lock.
 static int is_device_fd(int fd)
 {
     return (fd >= 0) && (fd == atomic_load(&g_device_fd));
 }
 
-// Appends one event line to the log. The caller holds g_lock.
+// The caller holds g_lock.
 static void log_event(const char* format, ...) __attribute__((format(printf, 1, 2)));
 
 static void log_event(const char* format, ...)
@@ -214,7 +200,8 @@ int open(const char* path, int flags, ...)
     }
     const int fd = real_open()("/dev/null", (flags & O_CLOEXEC) | O_WRONLY);
     pthread_mutex_lock(&g_lock);
-    g_timeout_ms = INITIAL_TIMEOUT_MS;
+    // Until the Launch Manager sets its own; differs from every tested value.
+    g_timeout_ms = 60000;
     g_last_keepalive_ms = now_ms();
     log_event("open pid=%d", (int)getpid());
     atomic_store(&g_device_fd, fd);

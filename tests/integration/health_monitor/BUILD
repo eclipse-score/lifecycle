@@ -17,11 +17,13 @@ load("@rules_rust//rust:defs.bzl", "rust_binary")
 load("@score_itf//bazel:py_itf_plugin.bzl", "py_itf_plugin")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
 
-# Test applications. Both implement the same command line and behavior, see hm_app.cpp.
-# hm_app_cpp uses the native C++ Health Monitor, hm_app_rust the Rust one.
 cc_binary(
     name = "hm_app_cpp",
-    srcs = ["hm_app.cpp"],
+    srcs = [
+        "hm_app.cpp",
+        "scenarios.cpp",
+        "scenarios.h",
+    ],
     linkopts = select({
         "@platforms//os:qnx": ["-lsocket"],
         "@platforms//os:linux": [
@@ -37,7 +39,11 @@ cc_binary(
 
 rust_binary(
     name = "hm_app_rust",
-    srcs = ["hm_app.rs"],
+    srcs = [
+        "hm_app.rs",
+        "scenarios.rs",
+    ],
+    crate_root = "hm_app.rs",
     rustc_flags = [
         "-C",
         "link-arg=-lm",
@@ -66,8 +72,6 @@ rust_binary(
     ],
 )
 
-# pytest plugin shared by all test modules: one target and one Launch Manager for the
-# whole session, see hm_fixtures.py. `--keep-target` keeps the ITF target for the session.
 py_library(
     name = "hm_fixtures",
     srcs = ["hm_fixtures.py"],
@@ -83,7 +87,6 @@ py_itf_plugin(
 
 integration_test(
     name = "hm_feature",
-    # About 3.5 min of tests plus the start of the container or QEMU and the deployment.
     timeout = "long",
     srcs = [
         "test_checkpoint.py",

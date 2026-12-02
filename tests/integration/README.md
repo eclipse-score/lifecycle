@@ -61,16 +61,19 @@ Using `config=host`, `--sandbox_add_mount_pair=/tmp`, and `--compilation_mode=db
 
 ## Health Monitor feature tests
 
-`health_monitor/` tests the supervision chain end to end: a heartbeat, deadline or logic monitor in the application detects a supervision failure, the Health Monitor stops the alive notifications, and the Launch Manager detects the loss of liveliness, kills the application and executes the recovery action, which activates `fallback_run_target`.
+`health_monitor/` tests the supervision chain end to end.
+A monitor in the application detects a supervision failure, and the Health Monitor stops the alive notifications.
+The Launch Manager detects the loss of liveliness, kills the application and activates `fallback_run_target`.
 Every test runs for both Health Monitor implementations, parametrized with `LANGUAGES`: `cpp` (native C++, `hm_app_cpp`) and `rust` (`hm_app_rust`).
 
 | File | Content |
 |:-----|:--------|
 | `test_checkpoint.py`, `test_deadline.py`, `test_logical.py` | Per monitor: correct reporting does not trigger the recovery action, each kind of violation does |
 | `test_liveliness.py` | An application stopped as a whole with SIGSTOP triggers the recovery action |
-| `test_recovery_action.py` | The recovery action configured for a component; a strict `xfail` while the Launch Manager ignores it, see `score/launch_manager/docs/product_documentation/known_limitations.rst`; once the Launch Manager supports it, the test fails as `XPASS(strict)` and the marker is to be removed |
-| `hm_fixtures.py` | pytest plugin: the Launch Manager session, the `hm_app` fixture, the timeouts and the requirement lists |
-| `hm_app.cpp`, `hm_app.rs` | Test applications with the same command line and behavior, see the usage comment at the top of each |
+| `test_recovery_action.py` | The recovery action configured for a component; a strict `xfail` while the Launch Manager ignores it, see `score/launch_manager/docs/product_documentation/known_limitations.rst`; remove the marker once it fails as `XPASS(strict)` |
+| `hm_fixtures.py` | pytest plugin: the Launch Manager session and the `hm_app` fixture |
+| `hm_app.cpp`, `hm_app.rs` | Harness of the test applications: command line, signals and PID files, see the header of each |
+| `scenarios.h`, `scenarios.cpp`, `scenarios.rs` | Health Monitor scenarios of the test applications |
 | `config.json` | Launch Manager configuration: one component and one Run Target per language and scenario |
 
 All test modules form the one target `hm_feature` (`hm_feature_qemu`), so that one container or VM and one Launch Manager serve the whole session:
@@ -78,17 +81,18 @@ All test modules form the one target `hm_feature` (`hm_feature_qemu`), so that o
 - `hm_plugin` in `BUILD` loads `hm_fixtures.py` and passes `--keep-target`, see [Test-specific plugins](../utils/plugins/README.md#test-specific-plugins).
   The session fixture `launch_manager` deploys the binaries once and starts the Launch Manager.
   At the end it activates the Run Target `TestEnd`, whose `verification_process test_end` ends the Launch Manager, and expects the exit code 0.
-- `hm_app(lang, scenario)` returns the application of the component `hm_<lang>_<scenario>` in the Run Target `rt_hm_<lang>_<scenario>`:
+- `hm_app(language, scenario)` returns the application of the component `hm_<language>_<scenario>` in the Run Target `rt_hm_<language>_<scenario>`:
   - `start()` activates that Run Target with `lmcontrol` and waits for the PID file `<component>.pid`;
   - `inject_fault()` sends SIGUSR1, on which the application violates its supervision once, as selected by `--fault`;
   - `assert_no_recovery()` checks for a time window that the fallback Run Target is not activated and the application keeps running;
-  - `assert_recovery()` waits for the file `fallback_reached`, written by `fallback_marker` in the fallback Run Target, and checks that the application was killed: it did not write `<component>.exited`, which it does when it ends gracefully.
+  - `assert_recovery()` waits for the file `fallback_reached`, written by `fallback_marker` in the fallback Run Target.
+    It also checks that the application was killed: it did not write `<component>.exited`, which it does only when it ends gracefully.
 - After each test, the fixture activates `Startup` again and waits until the applications of the test have ended.
 
 A negative test has this shape, so a misconfigured application cannot make it pass:
 
 ```python
-app = hm_app(lang, "heartbeat_missing")
+app = hm_app(language, "heartbeat_missing")
 app.start()
 app.assert_no_recovery()
 app.inject_fault()
@@ -105,17 +109,19 @@ The test applications take `--monitor=<monitor> [--fault=<fault>]`:
 
 To add a scenario:
 
-1. A new monitor or fault goes into `hm_app.cpp` and `hm_app.rs` in the same change, including the usage comment.
-   After the fault the application keeps running, and every sleep stays short (see `kMaxSleepSlice` and `MAX_SLEEP_SLICE`), so that SIGTERM ends it within `shutdown_timeout_ms` and the `.exited` check can tell a kill from a graceful stop.
-2. Add to `config.json`, for each language, a component `hm_<lang>_<scenario>` with its `binary_name` (`hm_app_cpp` or `hm_app_rust`) and `process_arguments`, and `PROCESSIDENTIFIER` and `IDENTIFIER` set to the component name, plus a Run Target `rt_hm_<lang>_<scenario>` that depends on `control_daemon` and the component.
-3. Write one test function per behavior, parametrized with `LANGUAGES` and decorated with `@add_test_properties`, with `partially_verifies` taken from the requirement lists in `hm_fixtures.py`; a new test module goes into `srcs` of `hm_feature`.
+1. Add a new monitor or fault to the scenarios and the harness of both languages in the same change, including the usage in the header of `hm_app.cpp` and `hm_app.rs`.
+   After the fault the application keeps running.
+   It must notice SIGTERM well within `shutdown_timeout_ms`, so that the `.exited` check can tell a kill from a graceful stop.
+2. Add to `config.json`, for each language, a component `hm_<language>_<scenario>` and a Run Target `rt_hm_<language>_<scenario>` that depends on `control_daemon` and the component.
+   The component sets `binary_name` (`hm_app_cpp` or `hm_app_rust`), `process_arguments`, and `PROCESSIDENTIFIER` and `IDENTIFIER` to the component name.
+3. Write one test function per behavior, parametrized with `LANGUAGES` and decorated with `@add_test_properties`, which lists the requirement IDs as strings.
+   A new test module goes into `srcs` of `hm_feature`.
    Do not import `setup_test`: it would deploy the binaries again before every test, under the running Launch Manager.
 4. Wait with `wait_until` and observe a time window with `assert_stays_false` from `tests/utils/testing_utils/target_utils.py`, never with fixed sleeps.
-   The timing of the scenarios (the ranges in the test applications, `alive_supervision` in `config.json`, the timeouts in `hm_fixtures.py`) is tuned together to tolerate stalls of the whole target of up to about 1 s, which occur on QEMU; the comments at these constants explain how.
+   The ranges in the scenarios, `alive_supervision` in `config.json` and the timeouts in `hm_fixtures.py` are tuned together to tolerate stalls of the whole target of up to about 1 s, which occur on QEMU.
 
 Debugging: `--test_arg=-k --test_arg="deadline and rust"` selects the tests of one monitor and language.
 `test.log` contains the output of the Launch Manager and of the applications it starts (lines with `[launch_manager]`); `--test_output=all` prints it.
-The failure messages name the component.
 Since all tests share one Launch Manager, a test that ends it makes every later test fail with `Launch Manager ended in an earlier test`; look at the first failure.
 
 ## Launch Manager self health check
@@ -124,10 +130,11 @@ Since all tests share one Launch Manager, a test that ends it makes every later 
 Neither the Docker container nor the QEMU image has a watchdog device, so the test emulates one:
 
 - `libfake_watchdog.so` (`fake_watchdog.c`) is loaded with `LD_PRELOAD` into the Launch Manager only.
-  It intercepts `open()` of the path in `FAKE_WATCHDOG_DEVICE`, which equals `watchdog.device_file_path` in `config.json`, and emulates `ioctl()` with the `WDIOC_*` requests, `write()` and `close()` on the returned descriptor; all other calls go on to libc.
-- It appends every call on the device to the file in `FAKE_WATCHDOG_LOG` (`fake_watchdog.log` in the test directory) as `<monotonic ms> <event>`, for example `keepalive`; timeouts are logged in milliseconds on Linux and QNX.
-  The events are listed at the top of `fake_watchdog.c`.
-- The tests read that log. They check that the Launch Manager sets the configured timeout, enables the watchdog and notifies it with gaps shorter than the timeout, and that no notification arrives while the Launch Manager is stopped with SIGSTOP for longer than the timeout.
+  It emulates the device at the path in `FAKE_WATCHDOG_DEVICE`, which equals `watchdog.device_file_path` in `config.json`.
+- It appends every call on the device to the file in `FAKE_WATCHDOG_LOG` as `<monotonic ms> <event>`; the events are listed at the top of `fake_watchdog.c`.
+- The tests read that log.
+  They check that the Launch Manager sets the configured timeout, enables the watchdog and notifies it within the timeout.
+  They also check that no notification arrives while the Launch Manager is stopped with SIGSTOP for longer than the timeout.
 
 Each test deploys the binaries with `setup_test`, starts its own Launch Manager and ends it with SIGTERM.
 `test.log` contains a summary of the fake watchdog log for each test.
