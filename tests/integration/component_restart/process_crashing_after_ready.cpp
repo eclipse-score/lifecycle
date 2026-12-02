@@ -13,12 +13,14 @@
 #include <gtest/gtest.h>
 
 #include <unistd.h>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "tests/integration/component_restart/component_restart_files.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
@@ -49,6 +51,26 @@ void write_to_file(const std::string& file_path, const long value)
     std::ofstream file{file_path};
     file << value;
 }
+
+void append_start_time(const std::string& file_path)
+{
+    const auto now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
+    std::ofstream file{file_path, std::ios::app};
+    file << now.count() << '\n';
+}
+
+std::vector<long long> read_start_times(const std::string& file_path)
+{
+    std::ifstream file{file_path};
+    std::vector<long long> start_times;
+    long long start_time = 0;
+    while (file >> start_time)
+    {
+        start_times.push_back(start_time);
+    }
+    return start_times;
+}
 }  // namespace
 
 TEST(ComponentRestart, ProcessCrashingAfterReady)
@@ -58,11 +80,31 @@ TEST(ComponentRestart, ProcessCrashingAfterReady)
         // One initial start, the failed restart attempts, and this successful restart.
         EXPECT_EQ(g_start_count, 2 + g_failed_restart_attempts);
     }
+
+    // Only checked if the component is configured with activation_retry_delay_ms.
+    const char* const retry_delay_env = std::getenv("EXPECTED_ACTIVATION_RETRY_DELAY_MS");
+    if (retry_delay_env != nullptr)
+    {
+        TEST_STEP("Verify the retries of the restart are delayed by activation_retry_delay_ms")
+        {
+            const long long retry_delay_ms = std::atoll(retry_delay_env);
+            const std::vector<long long> start_times = read_start_times(startTimesPath(g_identifier));
+            ASSERT_EQ(start_times.size(), static_cast<std::size_t>(g_start_count));
+
+            // The first restart follows the unexpected termination without delay. Every later start is a retry.
+            for (std::size_t i = 2U; i < start_times.size(); ++i)
+            {
+                EXPECT_GE(start_times[i] - start_times[i - 1U], retry_delay_ms) << "Retry " << (i - 1U);
+            }
+        }
+    }
 }
 
 /// Usage: process_crashing_after_ready <identifier> [failed_restart_attempts] [hang]
 ///
-/// Every start stores its pid in <identifier>.pid, so the control client can kill it.
+/// Every start stores its pid in <identifier>.pid, so the control client can kill it, and appends its start
+/// time to <identifier>_start_times. If EXPECTED_ACTIVATION_RETRY_DELAY_MS is set, the successful restart
+/// verifies that its retries were started at least this many milliseconds apart.
 /// 1st start:  reports running and stays running until the control client kills it.
 /// Next `failed_restart_attempts` starts: terminate before reporting running.
 /// Next start: reports running and stays running until SIGTERM. Only this start writes the
@@ -84,6 +126,7 @@ int main(int argc, char** argv)
     g_start_count = read_start_count(start_count_path) + 1;
     write_to_file(start_count_path, g_start_count);
     write_to_file(pidPath(g_identifier), static_cast<long>(getpid()));
+    append_start_time(startTimesPath(g_identifier));
 
     // First start: reports running and stays running until killed by the control client.
     if (g_start_count == 1)

@@ -284,7 +284,7 @@ activation_attempts (integer, optional)
     Default: 1
 
 activation_retry_delay_ms (integer, optional)
-    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry. This value is currently not evaluated by the **Launch Manager**.
+    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry.
     Constraint: Must be between 0 and 4294967295 inclusive.
     Default: 0
 
