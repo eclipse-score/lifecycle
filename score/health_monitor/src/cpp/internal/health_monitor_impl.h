@@ -52,10 +52,8 @@ class HealthMonitorImpl final : public HealthMonitor
     /// @param time OS interface through which the monitors and the worker read `CLOCK_MONOTONIC`.
     /// @return The health monitor, or the error of the first failed check, as `HealthMonitorBuilder::Build()` lists.
     /// @pre `time` outlives the health monitor and every monitor taken from it.
-    /// @note The health monitor and its monitors copy what they need from `config`.
-    /// The caller can destroy `config` after the call.
     static score::Result<std::unique_ptr<HealthMonitorImpl>> Create(
-        const HealthMonitorConfig& config,
+        HealthMonitorConfig&& config,
         std::unique_ptr<SupervisorClient> client,
         const score::os::Time& time) noexcept;
 
@@ -77,7 +75,7 @@ class HealthMonitorImpl final : public HealthMonitor
         score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
         score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
         score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-        const HealthMonitorConfig& config,
+        HealthMonitorConfig&& config,
         std::unique_ptr<SupervisorClient> client,
         const score::os::Time& time) noexcept;
 
