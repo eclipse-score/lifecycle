@@ -388,6 +388,7 @@ void ProcessGroupManager::allProcessGroupsOff()
 
 void ProcessGroupManager::processGroupHandler(Graph& pg)
 {
+    static const IdentifierHash fallback_run_target_id{Graph::recovery_state_name};
     // check to see if there is a state change request to process
     // If current pg not in transition and there is a pending request state
     // start the transition, produce immediate response if that fails.
@@ -395,6 +396,20 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
     if (GraphState::kSuccess == graph_state || GraphState::kUndefinedState == graph_state)
     {
+        // Check for a failed fallback_run_target transition before draining the state manager
+        // queue. A queued request would otherwise start a new transition that moves the graph
+        // out of kUndefinedState, silently bypassing the watchdog reset.
+        //
+        // getRequestedRunTarget() is not reset on transition failure, so finding
+        // fallback_run_target in kUndefinedState unambiguously means the fallback itself failed.
+        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == fallback_run_target_id)
+        {
+            LM_LOG_FATAL() << "Transition to recovery state " << Graph::recovery_state_name
+                           << " failed. Triggering watchdog reset.";
+            watchdog_->fireWatchdogReaction();
+            return;
+        }
+
         RunTargetActivationSource last_source = pg.getPendingTransition().source;
         const bool busy = isActivationBusy();
         IdentifierHash last_state = pg.setPendingState(IdentifierHash(""));
@@ -434,21 +449,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // In short, graph is in an error state (kUndefinedState)
             // and there is no valid request from outside, to change this situation...
             //
-            // We will attempt the recovery action, or trigger a watchdog reset if recovery itself already failed
-
-            // If the graph is already targeting fallback_run_target but still ends up
-            // in kUndefinedState, it means a previous fallback transition was attempted but failed.
-            // requested_state_ is never reset on failure (only written by startTransition), so
-            // this condition unambiguously identifies a failed fallback rather than the initial entry.
-            // There is nothing left to try at the software level: trigger a watchdog reset so
-            // the system is brought back to a defined state by the supervising entity.
-            if (pg.getRequestedRunTarget() == IdentifierHash{Graph::recovery_state_name})
-            {
-                LM_LOG_FATAL() << "Transition to recovery state " << Graph::recovery_state_name
-                               << " failed. Triggering watchdog reset.";
-                watchdog_->fireWatchdogReaction();
-                return;
-            }
+            // We will try to perform recovery action
 
             // req-id: comp_req__launch_man__ra_log
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
@@ -457,8 +458,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // to communicate an error. If the transition fails, the graph will re-enter kUndefinedState
             // and the watchdog reaction will be triggered on the next iteration.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(
-                IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+            const bool started = pg.startTransition(fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
     }
