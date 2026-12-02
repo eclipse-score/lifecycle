@@ -85,7 +85,7 @@ class HealthMonitorImplTest : public ::testing::Test
 
         auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
         client_ = client.get();
-        auto result = HealthMonitorImpl::Create(config, std::move(client), score::os::Time::instance());
+        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
         ASSERT_TRUE(result.has_value());
         monitor_ = std::move(result).value();
     }
@@ -101,7 +101,7 @@ class HealthMonitorImplTest : public ::testing::Test
 
         auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
         client_ = client.get();
-        auto result = HealthMonitorImpl::Create(config, std::move(client), score::os::Time::instance());
+        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
         ASSERT_TRUE(result.has_value());
         monitor_ = std::move(result).value();
     }
@@ -129,7 +129,7 @@ class HealthMonitorImplTest : public ::testing::Test
 
         auto client = std::make_unique<StrictMock<SupervisorClientMock>>();
         client_ = client.get();
-        auto result = HealthMonitorImpl::Create(config, std::move(client), score::os::Time::instance());
+        auto result = HealthMonitorImpl::Create(std::move(config), std::move(client), score::os::Time::instance());
         ASSERT_TRUE(result.has_value());
         monitor_ = std::move(result).value();
     }

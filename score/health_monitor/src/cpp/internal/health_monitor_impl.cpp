@@ -156,7 +156,7 @@ std::optional<MonitorTagView> FindUntaken(
 }  // namespace
 
 score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
-    const HealthMonitorConfig& config,
+    HealthMonitorConfig&& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
 {
@@ -237,7 +237,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> HealthMonitorImpl::Create(
         std::move(heartbeat_monitors),
         std::move(logic_monitors),
         std::move(evaluators),
-        config,
+        std::move(config),
         std::move(client),
         time}};
 }
@@ -248,7 +248,7 @@ HealthMonitorImpl::HealthMonitorImpl(
     score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
     score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
     score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-    const HealthMonitorConfig& config,
+    HealthMonitorConfig&& config,
     std::unique_ptr<SupervisorClient> client,
     const score::os::Time& time) noexcept
     : HealthMonitor{},
@@ -258,7 +258,7 @@ HealthMonitorImpl::HealthMonitorImpl(
       evaluators_{std::move(evaluators)},
       supervisor_api_cycle_{config.supervisor_api_cycle},
       internal_processing_cycle_{config.internal_processing_cycle},
-      thread_parameters_{config.thread_parameters},
+      thread_parameters_{std::move(config.thread_parameters)},
       client_{std::move(client)},
       time_{time}
 {

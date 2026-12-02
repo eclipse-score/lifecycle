@@ -78,7 +78,7 @@ HealthMonitorBuilder HealthMonitorBuilder::WithThreadParameters(ThreadParameters
 score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Build() && noexcept
 {
     auto health_monitor =
-        details::HealthMonitorImpl::Create(config_, SupervisorClient::Create(), score::os::Time::instance());
+        details::HealthMonitorImpl::Create(std::move(config_), SupervisorClient::Create(), score::os::Time::instance());
     if (!health_monitor.has_value())
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(health_monitor.error());
