@@ -138,7 +138,7 @@ is named; the assumptions of use of the feature are in :need:`doc__lifecycle_fea
       - detection and mitigation
       - sufficient
     * - FEAT_FMEA_001
-      - MF_01_01, MF_01_06, EX_01_06 (alive notifications missing or not sent)
+      - MF_01_01, MF_01_06 (alive notifications missing or not sent)
       - The Launch Manager sees no alive notification of a process and does not know its state.
       - | **Detection:** the Launch Manager's alive supervision of the process, started at the Running
           state, see :need:`feat_arc_dyn__lifecycle__alive_monitor_start`.
@@ -217,8 +217,12 @@ is named; the assumptions of use of the feature are in :need:`doc__lifecycle_fea
     * - FEAT_FMEA_007
       - EX_01_05 (a process other than the configured binary is started)
       - An unintended program runs with the rights of the process.
-      - | **Detection and mitigation:** the start of the configured binary is checked, and the integration
-          test ``//tests/integration/process_wrong_binary_failure:process_wrong_binary_failure`` reports
-          the failure. The sandbox options of the configuration apply to the started process, see
+      - | **Detection and mitigation:** a missing binary fails the start and triggers the recovery action,
+          see the integration test
+          ``//tests/integration/process_wrong_binary_failure:process_wrong_binary_failure``. The sandbox
+          options of the configuration apply to the started process, see
           :need:`feat_req__lifecycle__sandbox_options`.
-      - yes
+        | **Open point:** a different binary at the configured path is not detected. Whether the integrity
+          of the binaries is an assumption of use of the integrator or a platform measure is to be decided.
+          Owner: Janis, trigger: review of this document by the Safety Manager.
+      - no
