@@ -92,7 +92,7 @@ std::vector<uint8_t> finishBuffer(
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -233,7 +233,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponent)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -293,7 +293,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -437,10 +437,9 @@ TEST_F(FlatbufferConfigLoaderTest, LoadWatchdog)
     EXPECT_THAT(wd.require_magic_close, IsFalse());
 }
 
-TEST_F(FlatbufferConfigLoaderTest, LoadActivationRetryAttempts)
+TEST_F(FlatbufferConfigLoaderTest, LoadActivationAttempts)
 {
-    RecordProperty(
-        "Description", "activation_retry_attempts is carried through to the deployment config of a component.");
+    RecordProperty("Description", "activation_attempts is carried through to the deployment config of a component.");
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
@@ -454,7 +453,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadActivationRetryAttempts)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        3 /*activation_retry_attempts*/,
+        3 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -466,7 +465,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadActivationRetryAttempts)
 
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->graph().components_.size(), Eq(1U));
-    EXPECT_THAT(result->graph().components_[0].deployment_config.activation_retry_attempts, Eq(3U));
+    EXPECT_THAT(result->graph().components_[0].deployment_config.activation_attempts, Eq(3U));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadSwitchRunTargetAction)
@@ -519,7 +518,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -568,7 +567,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandboxWithoutAffinityMaskHasNoValue)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -640,7 +639,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadEnvironmentalVariables)
         env_vars,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -812,7 +811,8 @@ struct NumberOfAttemptsParameterizedTestParams
     // Using uint_16_t to we can represent values > 255,
     // so we can test overflow of uint8_t
     std::uint16_t input;
-    std::uint16_t expected;
+    // Whether loading succeeds. 0 (also reached by overflow of 256) is rejected, as at least one attempt is required.
+    bool valid;
 };
 
 class NumberOfAttemptsParameterizedTest : public FlatbufferConfigLoaderTest,
@@ -827,11 +827,11 @@ TEST_P(
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty(
         "Description",
-        "Given upper and lower boundary values for number_of_attempts: [0, 1, 254, 255, 256]. "
-        "And a valid boundary of 0 to 255 inclusive. "
+        "Given upper and lower boundary values for activation_attempts: [0, 1, 2, 254, 255, 256]. "
+        "And a valid boundary of 1 to 255 inclusive. "
         "When the flatbuffer is loaded. "
         "Then values within the boundary are preserved. "
-        "And values outside the boundary overflow. ");
+        "And 0, as well as 256 which overflows to 0, is rejected. ");
 
     // Given
     ::flatbuffers::FlatBufferBuilder fbb;
@@ -846,7 +846,7 @@ TEST_P(
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        NUMBER_OF_ATTEMPTS /*activation_retry_attempts*/,
+        NUMBER_OF_ATTEMPTS /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -858,20 +858,27 @@ TEST_P(
     auto result = loadBuffer(buildConfigWithComponents(fbb, comps));
 
     // Then
+    if (!GetParam().valid)
+    {
+        ASSERT_THAT(result.has_value(), IsFalse());
+        EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+        return;
+    }
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->graph().components_.size(), Eq(1U));
-    EXPECT_THAT(result->graph().components_[0].deployment_config.activation_retry_attempts, Eq(GetParam().expected));
+    EXPECT_THAT(result->graph().components_[0].deployment_config.activation_attempts, Eq(GetParam().input));
 }
 
 INSTANTIATE_TEST_SUITE_P(
     NumberOfAttemptsBoundaryValues,
     NumberOfAttemptsParameterizedTest,
     ::testing::Values(
-        NumberOfAttemptsParameterizedTestParams{0U, 0U},
-        NumberOfAttemptsParameterizedTestParams{1U, 1U},
-        NumberOfAttemptsParameterizedTestParams{254U, 254U},
-        NumberOfAttemptsParameterizedTestParams{255U, 255U},
-        NumberOfAttemptsParameterizedTestParams{256U, 0U}));
+        NumberOfAttemptsParameterizedTestParams{0U, false},
+        NumberOfAttemptsParameterizedTestParams{1U, true},
+        NumberOfAttemptsParameterizedTestParams{2U, true},
+        NumberOfAttemptsParameterizedTestParams{254U, true},
+        NumberOfAttemptsParameterizedTestParams{255U, true},
+        NumberOfAttemptsParameterizedTestParams{256U, false}));
 
 }  // namespace
 }  // namespace score::mw::lifecycle::internal::configuration

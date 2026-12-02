@@ -9,7 +9,7 @@
             },
             "bin_dir": "/opt",
             "working_dir": "/tmp",
-            "activation_retry_attempts": 0,
+            "activation_attempts": 1,
             "activation_retry_delay_ms": 0,
             "recovery_action": {
                 "switch_run_target": {

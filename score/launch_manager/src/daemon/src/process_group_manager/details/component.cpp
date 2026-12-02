@@ -140,7 +140,7 @@ Component::Component(
 
 IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
 {
-    const std::uint32_t attempts = 1U + config_->deployment_config.activation_retry_attempts;
+    const std::uint32_t attempts = config_->deployment_config.activation_attempts;
     const std::chrono::steady_clock::time_point activation_start = std::chrono::steady_clock::now();
 
     RequestResult result{RequestResult::kFailure};

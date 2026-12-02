@@ -49,7 +49,7 @@
                 "process_arguments": ["crashing_hanging", "0", "hang"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 0,
+                "activation_attempts": 1,
                 "recovery_action": {
                     "restart": {}
                 }
@@ -61,7 +61,7 @@
                 "process_arguments": ["crashing_exhausted", "2"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 1,
+                "activation_attempts": 2,
                 "recovery_action": {
                     "restart": {}
                 }

@@ -103,7 +103,8 @@ struct DeploymentConfig
     Environment environmental_variables;
     ProcessCommand process_command;
     std::string working_dir;
-    std::uint8_t activation_retry_attempts{};
+    // Total number of activation attempts, including the first one. At least 1.
+    std::uint8_t activation_attempts{1U};
     // Currently not evaluated by the Launch Manager
     std::uint32_t activation_retry_delay_ms{};
     std::optional<RecoveryAction> recovery_action;

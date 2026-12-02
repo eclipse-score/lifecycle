@@ -14,7 +14,7 @@
                 }
             },
             "deployment_config": {
-                "activation_retry_attempts": -1
+                "activation_attempts": 0
             }
         }
     },

@@ -27,7 +27,7 @@ Component
   set to ``fallback_run_target``.
 * There is no limit on the number of ``restart`` recovery actions over time. Each
   unexpected termination outside of a Run Target activation triggers a new recovery with
-  the full ``activation_retry_attempts`` budget, so a component that reliably reaches
+  the full ``activation_attempts`` budget, so a component that reliably reaches
   the Ready State and then terminates is restarted indefinitely.
 
 Run Target

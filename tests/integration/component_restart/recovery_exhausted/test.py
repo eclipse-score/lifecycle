@@ -35,14 +35,14 @@ def test_component_restart_recovery_exhausted(
     The Run Target Startup contains two components configured with the restart recovery action:
       - crashing_hanging: its restart never reports running, so its
         recovery is still in progress when the other recovery fails.
-      - crashing_exhausted: activation_retry_attempts = 1, but it fails 2 restart attempts, so
+      - crashing_exhausted: activation_attempts = 2, and it fails both restart attempts, so
         its recovery fails.
     The control client kills crashing_hanging, waits until its restart has started, and then
     kills crashing_exhausted.
 
     Expected Behaviour:
       - Run Target "Startup" stays active while the recoveries are in progress.
-      - crashing_exhausted is started exactly activation_retry_attempts + 1 = 2 times during its
+      - crashing_exhausted is started exactly activation_attempts = 2 times during its
         recovery, then the Launch Manager activates the fallback Run Target.
       - The restart of crashing_hanging is stopped and not retried.
 

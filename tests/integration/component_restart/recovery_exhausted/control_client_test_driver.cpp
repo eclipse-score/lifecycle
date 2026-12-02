@@ -33,8 +33,8 @@ namespace
 constexpr std::string_view kHanging = "crashing_hanging";
 constexpr std::string_view kExhausted = "crashing_exhausted";
 
-/// @brief Must match activation_retry_attempts of crashing_exhausted in the configuration.
-constexpr int kExhaustedRetryAttempts = 1;
+/// @brief Must match activation_attempts of crashing_exhausted in the configuration.
+constexpr int kExhaustedAttempts = 2;
 
 /// @brief Covers the ready_timeout_ms of crashing_hanging (5 s) with margin. The in-progress restart of
 /// crashing_hanging is not interrupted by the stop request, because waiting for a Reporting process to report
@@ -147,10 +147,10 @@ TEST(ComponentRestartRecoveryExhausted, ControlClientTestDriver)
         EXPECT_EQ(result.value(), "fallback_run_target");
     }
 
-    TEST_STEP("Verify crashing_exhausted used exactly its retry budget")
+    TEST_STEP("Verify crashing_exhausted used exactly its attempt budget")
     {
-        // One initial start plus activation_retry_attempts + 1 restart attempts.
-        EXPECT_EQ(read_value(startCountPath(kExhausted)), 1 + kExhaustedRetryAttempts + 1);
+        // One initial start plus activation_attempts restart attempts.
+        EXPECT_EQ(read_value(startCountPath(kExhausted)), 1 + kExhaustedAttempts);
     }
 
     TEST_STEP("Verify the in-progress restart of crashing_hanging was stopped and not retried")

@@ -73,8 +73,8 @@ class Component final : public IComponent
 
     /// @brief Start the resource and set the component to active.
     /// @details If an attempt fails, the resource is stopped and its termination is waited for, so that
-    ///          nothing is left running. A failed attempt is retried up to `activation_retry_attempts`
-    ///          times, each with the full ready timeout. Retrying ends early if the stop token was stopped
+    ///          nothing is left running. The resource is started up to `activation_attempts` times in
+    ///          total, each attempt with the full ready timeout. Retrying ends early if the stop token was stopped
     ///          meanwhile, or if the resource could not be cleaned up, since another attempt could then
     ///          start a second instance of it. The component is inactive after a failed activation.
     /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
