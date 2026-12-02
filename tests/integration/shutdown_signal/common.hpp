@@ -26,11 +26,7 @@ struct ModeFiles
 };
 
 /// @brief Shut down by SIGTERM & cooperated.
-constexpr ModeFiles kGraceful{
-    "graceful",
-    "graceful_pid",
-    "graceful_sigterm_received",
-    "graceful_exited_gracefully"};
+constexpr ModeFiles kGraceful{"graceful", "graceful_pid", "graceful_sigterm_received", "graceful_exited_gracefully"};
 
 /// @brief Shut down by SIGTERM & ignored it.
 constexpr ModeFiles kStubborn{"stubborn", "stubborn_pid", "stubborn_sigterm_received", "stubborn_exited_gracefully"};
