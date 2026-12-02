@@ -108,7 +108,10 @@ void CreateDependencyGraph(
     for (auto& run_target : config.run_targets_)
     {
         const auto index = graph.try_emplace(
-            IdentifierHash{run_target.name}, std::in_place_type<RunTarget>, IdentifierHash{run_target.name});
+            IdentifierHash{run_target.name},
+            std::in_place_type<RunTarget>,
+            IdentifierHash{run_target.name},
+            std::chrono::milliseconds{run_target.transition_timeout_ms});
         LM_LOG_DEBUG() << "Creating Run Target node:" << run_target.name << "at index" << index;
 
         if (run_target.name == Graph::off_state_name)
@@ -125,7 +128,8 @@ void CreateDependencyGraph(
         graph.try_emplace(
             IdentifierHash{Graph::off_state_name},
             std::in_place_type<RunTarget>,
-            IdentifierHash{Graph::off_state_name});
+            IdentifierHash{Graph::off_state_name},
+            internal::kDefaultOffStateTransitionTimeout);
         off_state_transition_timeout = internal::kDefaultOffStateTransitionTimeout;
     }
 
@@ -133,7 +137,8 @@ void CreateDependencyGraph(
     const auto fallback_index = graph.try_emplace(
         IdentifierHash{Graph::recovery_state_name},
         std::in_place_type<RunTarget>,
-        IdentifierHash{Graph::recovery_state_name});
+        IdentifierHash{Graph::recovery_state_name},
+        std::chrono::milliseconds{config.fallback_run_target_.transition_timeout_ms});
     pending_dependencies.emplace_back(fallback_index, config.fallback_run_target_.depends_on);
 
     // wire up deps
@@ -263,6 +268,12 @@ void Graph::queueReadyNodes()
 
 void Graph::finalizeTransitionSuccess()
 {
+    // Also checked here; the main loop only samples every kMainLoopCycleTimeMs.
+    if (cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
+    {
+        return;
+    }
+
     if (active_run_target_callback_.has_value())
     {
         const IdentifierHash state = getRequestedRunTarget();
@@ -343,6 +354,9 @@ bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource s
         LM_LOG_ERROR() << "Invalid Run Target" << pg_state;
         return false;
     }
+
+    // Not request_start_time_, which also covers cancelling a transition that was still in flight.
+    transition_start_time_ = std::chrono::steady_clock::now();
 
     bool reached_transition = setState(GraphState::kInTransition);
     static_cast<void>(reached_transition);
@@ -528,6 +542,11 @@ void Graph::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
     if (current_state == GraphState::kInTransition)
     {
         current_transition_->onNodeFinished(node);
+        // Checked before queueing successors, so no further components start after the deadline.
+        if (cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
+        {
+            return;
+        }
         queueReadyNodes();
         if (current_transition_->isFinished())
         {
@@ -639,6 +658,43 @@ void Graph::setRequestStartTime()
 std::chrono::time_point<std::chrono::steady_clock> Graph::getRequestStartTime()
 {
     return request_start_time_;
+}
+
+std::chrono::milliseconds Graph::getRequestedRunTargetTransitionTimeout()
+{
+    auto it = nodes_.find(getRequestedRunTarget());
+    if ((it == nodes_.end()) || !std::holds_alternative<RunTarget>((*it).second))
+    {
+        return std::chrono::milliseconds::zero();
+    }
+    return std::get<RunTarget>((*it).second).getTransitionTimeout();
+}
+
+// req-id: comp_req__launch_man__rt_activate_tout
+bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono::steady_clock> now)
+{
+    if (getState() != GraphState::kInTransition)
+    {
+        return false;
+    }
+
+    const std::chrono::milliseconds timeout = getRequestedRunTargetTransitionTimeout();
+    if (timeout == std::chrono::milliseconds::zero())
+    {
+        // No transition timeout configured, so the activation is not time limited.
+        return false;
+    }
+
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - transition_start_time_);
+    if (elapsed < timeout)
+    {
+        return false;
+    }
+
+    LM_LOG_WARN() << "Activation of Run Target" << getRequestedRunTarget()
+                  << "exceeded its configured transition timeout; failing the transition";
+    cancel();
+    return true;
 }
 
 std::chrono::milliseconds Graph::getOffStateTransitionTimeout() const

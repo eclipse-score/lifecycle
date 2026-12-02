@@ -41,7 +41,6 @@
 #include "score/result/result.h"
 #include <score/assert.hpp>
 #include <stdint.h>
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -311,54 +310,33 @@ void ProcessGroupManager::allProcessGroupsOff()
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
 
-    // Wait for process group state to change while actively draining shutdown events.
+    // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
     // fight the forced transition to Off.
-    // Returns the time waited, or std::nullopt if the state did not complete within max_wait_ms.
-    auto waitForStateCompletion = [this](
-                                      GraphState state_to_be_completed,
-                                      std::chrono::milliseconds max_wait) -> std::optional<std::chrono::milliseconds> {
-        constexpr int32_t kMaxSleepIntervalMs = 10;
+    auto drainShutdownEvents = [this]() {
+        constexpr std::chrono::milliseconds kMaxSleepInterval{10};
 
-        auto has_state = [this, state_to_be_completed]() {
-            return graph_->getState() == state_to_be_completed;
-        };
-
-        // We cannot rely on the kMaxSleepIntervalMs delay actually elapsing, so we check the clock each iteration
-        const auto start = std::chrono::steady_clock::now();
-        const auto deadline = start + max_wait;
-        while (has_state() && (std::chrono::steady_clock::now() < deadline))
+        static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
+        while (auto event = event_queue_->getNextEvent())
         {
-            static_cast<void>(event_queue_->waitForEvents(std::chrono::milliseconds(kMaxSleepIntervalMs)));
-            while (auto event = event_queue_->getNextEvent())
+            if (std::holds_alternative<SupervisionFailure>(*event))
             {
-                if (std::holds_alternative<SupervisionFailure>(*event))
-                {
-                    continue;
-                }
-                // We need to complete any slots here to prevent them causing a hang
-                else if (unblockRequests(*event, ExecErrc::kShuttingDown))
-                {
-                }
-                else
-                {
-                    graph_->handleComponentEvent(*event);
-                }
+                continue;
+            }
+            // We need to complete any slots here to prevent them causing a hang
+            else if (unblockRequests(*event, ExecErrc::kShuttingDown))
+            {
+            }
+            else
+            {
+                graph_->handleComponentEvent(*event);
             }
         }
-
-        if (has_state())
-        {
-            return std::nullopt;
-        }
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
     };
 
     clearQueuedActivations("shutdown");
 
     bool off_fails{false};
-    auto remaining_off_transition_timeout = std::chrono::duration_cast<std::chrono::milliseconds>(
-        graph_->getOffStateTransitionTimeout() + kMaxSigKillDelay);
 
     // First, check if we're already transitioning to Off - if so, no need to cancel
     if (!graph_->isTransitioningToOff())
@@ -367,13 +345,10 @@ void ProcessGroupManager::allProcessGroupsOff()
         graph_->cancel();
 
         LM_LOG_DEBUG() << "Wait for transition cancellation";
-        const auto cancel_wait = waitForStateCompletion(GraphState::kAborting, remaining_off_transition_timeout);
-        if (!cancel_wait.has_value())
+        while (graph_->getState() == GraphState::kAborting)
         {
-            LM_LOG_ERROR() << "NOTE: Cancellation timed out";
+            drainShutdownEvents();
         }
-        remaining_off_transition_timeout = std::max(
-            std::chrono::milliseconds{0}, remaining_off_transition_timeout - cancel_wait.value_or(kMaxSigKillDelay));
 
         LM_LOG_DEBUG() << "Start transitioning to Off Run Target";
         off_fails = !graph_->startTransitionToOffState();
@@ -384,12 +359,18 @@ void ProcessGroupManager::allProcessGroupsOff()
     }
 
     LM_LOG_DEBUG() << "Wait for transition completion";
-
-    if (off_fails || !waitForStateCompletion(GraphState::kInTransition, remaining_off_transition_timeout).has_value())
+    // The transition to Off is bounded by its own transition timeout, like any other Run Target.
+    while (!off_fails && (graph_->getState() == GraphState::kInTransition))
     {
-        // Last resort: a process ignored even SIGKILL within its budget. Force-kill
-        // whatever is left and tear down the worker pool so shutdown can still proceed.
-        LM_LOG_ERROR() << "NOTE: Transition to Off Run Target timed out";
+        drainShutdownEvents();
+        static_cast<void>(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    }
+
+    if (off_fails || (graph_->getState() != GraphState::kSuccess))
+    {
+        // Last resort: force-kill whatever is left and tear down the worker pool
+        // so shutdown can still proceed.
+        LM_LOG_ERROR() << "NOTE: Transition to Off Run Target did not complete";
         thread_pool_->stop();
         graph_->forceKillProcesses();
         thread_pool_.reset();
@@ -466,6 +447,10 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
                 IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
+    }
+    else if (GraphState::kInTransition == graph_state)
+    {
+        static_cast<void>(pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
     }
 }
 
