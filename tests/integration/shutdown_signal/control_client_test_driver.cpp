@@ -126,7 +126,7 @@ TEST_F(ShutdownSignal, Daemon)
         VerifyPidGone(kImmediate, "immediate process");
 
         // note this doesn't 100% prove that SIGTERM wasn't sent as it could
-        // have been fast. component_CT is used for this.
+        // have been fast. component_UT is used for this.
         EXPECT_FALSE(std::filesystem::exists(kImmediate.sigterm_received))
             << "The process was sent a SIGTERM although its shutdown timeout is zero";
         EXPECT_FALSE(std::filesystem::exists(kImmediate.exited_gracefully));

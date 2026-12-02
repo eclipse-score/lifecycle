@@ -3270,6 +3270,141 @@ INSTANTIATE_TEST_SUITE_P(
     Values(
         std::optional<configuration::RecoveryAction>{},
         std::optional<configuration::RecoveryAction>{configuration::SwitchRunTargetAction{"fallback"}}));
+/// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.
+class ComponentShutdownTest : public Test
+{
+  protected:
+    void SetUp() override
+    {
+        RecordProperty("TestType", "component-test");
+        RecordProperty("DerivationTechnique", "equivalence-classes");
+        RecordProperty(
+            "FullyVerifies", "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd");
+        RecordProperty("PartiallyVerifies", "feat_req__lifecycle__process_termination");
+    }
+
+    /// @brief Creates and activates the component with strict stop and force stop mocks.
+    /// @return void and sets `component_`, `stop_action_` and `force_stop_action_`.
+    void createComponent(std::chrono::milliseconds shutdown_timeout)
+    {
+        auto start_action = std::make_unique<MockStartAction>();
+        EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+        auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
+        stop_action_ = stop_action.get();
+
+        auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+        force_stop_action_ = force_stop_action.get();
+
+        component_ = std::make_unique<Component>(
+            std::move(start_action),
+            std::move(stop_action),
+            std::move(force_stop_action),
+            std::make_unique<NiceMock<MockReadyCondition>>(),
+            factory_,
+            configWithShutdownTimeout(shutdown_timeout));
+
+        ASSERT_EQ(component_->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    }
+
+    /// @brief An action which succeeds, and reports the termination of the resource from another thread.
+    auto succeedsAndTerminates()
+    {
+        return reportTerminationLater(*component_, termination_thread_);
+    }
+
+    /// @brief An action which succeeds but has no effect on the resource, like SIGTERM for a process
+    ///        which ignores it. The time of the call is recorded.
+    auto succeedsButIsIgnored(std::chrono::steady_clock::time_point& called_at)
+    {
+        return [&called_at](cpp::stop_token, const Handle&) {
+            called_at = std::chrono::steady_clock::now();
+            return Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess};
+        };
+    }
+
+    NiceMock<MockSupervisionFactory> factory_;
+    MockStopAction* stop_action_{nullptr};
+    MockForceStopAction* force_stop_action_{nullptr};
+    std::unique_ptr<Component> component_;
+
+    /// @brief Declared after component_, so that it is joined before the component is destroyed.
+    cpp::jthread termination_thread_;
+};
+
+TEST_F(ComponentShutdownTest, GracefulShutdown_ForceStopOnlyAfterShutdownTimeout)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component configured with shutdown_timeout_ms > 0 "
+        "which ignores the stop request, when it is deactivated, then the stop "
+        "action is called first, the force stop action is called only after at "
+        "least shutdown_timeout_ms.");
+
+    constexpr std::chrono::milliseconds kShutdownTimeout{5};
+    createComponent(kShutdownTimeout);
+
+    std::chrono::steady_clock::time_point stop_called_at;
+    std::chrono::steady_clock::time_point force_stop_called_at;
+
+    {
+        // check that first the normal stop happens
+        const InSequence sequence;
+        EXPECT_CALL(*stop_action_, stop(_, _)).WillOnce(succeedsButIsIgnored(stop_called_at));
+
+        // then we force stop
+        EXPECT_CALL(*force_stop_action_, forceStop(_, _))
+            .WillOnce(DoAll(
+                InvokeWithoutArgs([&force_stop_called_at] {
+                    force_stop_called_at = std::chrono::steady_clock::now();
+                }),
+                Invoke(succeedsAndTerminates())));
+    }
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+
+    // check we waited *at least* the kShutdownTimeout
+    EXPECT_GE(force_stop_called_at - stop_called_at, kShutdownTimeout);
+    EXPECT_FALSE(component_->active());
+}
+
+TEST_F(ComponentShutdownTest, GracefulShutdown_ResourceTerminatesInTime_NoForceStop)
+{
+    RecordProperty(
+        "Description",
+        "Given a component with shutdown_timeout_ms > 0 if the stop request "
+        "succeeds, then the force stop is not called.");
+
+    createComponent(kNeverExpires);
+
+    EXPECT_CALL(*stop_action_, stop(_, _)).WillOnce(Invoke(succeedsAndTerminates()));
+    EXPECT_CALL(*force_stop_action_, forceStop(_, _)).Times(0);
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component_->active());
+}
+
+TEST_F(ComponentShutdownTest, ImmediateShutdown_ForceStopWithoutWaitingForShutdownTimeout)
+{
+    RecordProperty(
+        "Description",
+        "Given a component with shutdown_timeout_ms == 0, it does not call the "
+        "stop action and only calls the force stop action.");
+
+    createComponent(std::chrono::milliseconds{0});
+
+    EXPECT_CALL(*stop_action_, stop(_, _)).Times(0);
+    EXPECT_CALL(*force_stop_action_, forceStop(_, _)).WillOnce(Invoke(succeedsAndTerminates()));
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component_->active());
+}
 
 }  // namespace
 }  // namespace score::mw::lifecycle::internal
