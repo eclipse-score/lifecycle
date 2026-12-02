@@ -15,10 +15,12 @@
 #define SCORE_LCM_ICOMPONENT_HPP_INCLUDED
 
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include <score/stop_token.hpp>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
 namespace score::mw::lifecycle::internal
 {
@@ -33,6 +35,7 @@ namespace score::mw::lifecycle::internal
 class IComponent
 {
   public:
+    /// @brief Outcome of an activation or deactivation request.
     enum class [[nodiscard]] RequestResult : std::uint8_t
     {
         /// @brief The operation succeeded.
@@ -45,6 +48,7 @@ class IComponent
         kFailure
     };
 
+    /// @brief Effect of a reported process termination on the component.
     enum class [[nodiscard]] TerminationResult : std::uint8_t
     {
         /// @brief The termination does not affect the state of the component.
@@ -74,7 +78,25 @@ class IComponent
     {
     }
 
-    /// @returns the index of the component in the graph.
+    /// @returns The recovery action to execute after the component failed unexpectedly, or std::nullopt if none is
+    ///          configured. Actions with scope configuration::RecoveryActionScope::kLocal are executed by
+    ///          @c recover(), all others by the caller.
+    [[nodiscard]] virtual const std::optional<configuration::RecoveryAction>& getRecoveryAction() const
+    {
+        static const std::optional<configuration::RecoveryAction> no_recovery_action{};
+        return no_recovery_action;
+    }
+
+    /// @brief Execute the component-local recovery action after the component failed unexpectedly.
+    /// @pre The component has been deactivated after the failure.
+    /// @pre @c getRecoveryAction() returns an action with scope configuration::RecoveryActionScope::kLocal.
+    /// @p stop_token Token that can be stopped to exit the recovery early.
+    virtual RequestResult recover(score::cpp::stop_token /* stop_token */)
+    {
+        return RequestResult::kFailure;
+    }
+
+    /// @returns The identifier of the component in the graph.
     [[nodiscard]] virtual IdentifierHash getIdentifier() const = 0;
 
     /// @returns True if the component is active in the active Run Target.

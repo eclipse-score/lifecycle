@@ -62,7 +62,9 @@ int main()
 
             std::string runTargetName{info.runTargetName};
             std::cerr << "Requesting Run Target: " << runTargetName << std::endl;
-            const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{runTargetName}, true);
+
+            // The activation will be queued, and processed when any other activations are complete
+            const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{runTargetName}, false);
             if (result.has_value())
             {
                 std::cerr << "Successfully requested Run Target " << runTargetName << std::endl;

@@ -22,12 +22,15 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Kind of work a ComponentTask performs on its component.
 enum class ComponentTaskType : std::uint_least8_t
 {
     /// @brief This task is to start activation of the component
     kActivate = 0U,
     /// @brief This task is to deactivate the component
     kDeactivate = 1U,
+    /// @brief This task is to execute the component-local recovery action of a failed component
+    kRecover = 2U,
 };
 
 /// @brief Work to perform on a component that can be sent to the job queue to be executed in parallel.

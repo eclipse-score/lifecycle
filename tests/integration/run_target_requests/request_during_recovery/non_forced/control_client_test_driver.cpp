@@ -17,13 +17,8 @@ using namespace score::mw::lifecycle;
 
 TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecovery_ThenNonForcedRequestIsQueued)
 {
-    ASSERT_TRUE(check_clean(
-        {gatedStartedPath("failing_component"),
-         gatedReleasePath("failing_component"),
-         gatedExitingPath("failing_component"),
-         gatedStartedPath("fallback_gated"),
-         gatedReleasePath("fallback_gated"),
-         gatedExitingPath("fallback_gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("fallback_gated"));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("failing_component"));
 
     std::unique_ptr<ILmControl> client;
 

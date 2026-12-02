@@ -11,6 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
     name = "run",
@@ -40,6 +41,16 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
         "@score_baselibs//score/result:error",
+    ],
+)
+
+lm_cc_test(
+    name = "run_UT",
+    srcs = ["src/run_UT.cpp"],
+    deps = [
+        ":run",
+        "//score/launch_manager/src/daemon/src/osal:ipc_comms",
+        "@googletest//:gtest_main",
     ],
 )
 

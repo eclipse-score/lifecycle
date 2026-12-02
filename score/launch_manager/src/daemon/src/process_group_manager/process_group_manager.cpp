@@ -56,8 +56,10 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Set by SIGTERM or cancel() to end the main loop in run().
 static std::atomic_bool em_cancelled{false};
 
+/// @brief SIGTERM handler that ends the main loop.
 static void my_signal_handler(int)
 {
     em_cancelled.store(true);
@@ -87,10 +89,10 @@ ProcessGroupManager::ProcessGroupManager(
       recovery_client_(recovery_client),
       watchdog_(std::move(watchdog))
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(alive_monitor_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(recovery_client_ != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog != nullptr);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog_ != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
 }
 
 bool ProcessGroupManager::initialize()
@@ -468,6 +470,8 @@ void ProcessGroupManager::handleGetActiveRunTarget(GetActiveRunTarget* event) co
     switch (graph_->getState())
     {
         case GraphState::kSuccess:
+        case GraphState::kComponentRecovery:
+            // The Run Target stays active while one of its components is being recovered.
             result = graph_->getRequestedRunTarget();
             break;
         case GraphState::kAborting:
@@ -550,7 +554,7 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
             clearQueuedActivations("forced activation");
         }
 
-        if (GraphState::kInTransition == graph_state)
+        if (graph_state == GraphState::kInTransition)
         {
             if (old_state != event->run_target)
             {
@@ -564,7 +568,21 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
                 response = score::MakeUnexpected(ExecErrc::kInTransitionToSameState);
             }
         }
-        else if (GraphState::kSuccess == graph_state && old_state == event->run_target)
+        else if (graph_state == GraphState::kComponentRecovery)
+        {
+            if (old_state != event->run_target)
+            {
+                // Stop the ongoing component recoveries; the pending Run Target is started once they have finished.
+                (void)graph_->setPendingState(event->run_target);
+                graph_->setRequestStartTime();
+                graph_->cancel();
+            }
+            else
+            {
+                response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
+            }
+        }
+        else if (graph_state == GraphState::kSuccess && old_state == event->run_target)
         {
             response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
         }
