@@ -144,3 +144,9 @@ alias(
     actual = "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
     visibility = ["//visibility:public"],
 )
+
+alias(
+    name = "health_monitor_config_schema.json",
+    actual = "//score/health_monitor/configuration:health_monitor_config_schema.json",
+    visibility = ["//visibility:public"],
+)
