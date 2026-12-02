@@ -16,6 +16,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -29,7 +31,7 @@ namespace score::mw::lifecycle::internal
 /// @brief Delay duration between successive iterations of the OsHandler's main loop when no processes are terminating.
 /// This constant prevents the OsHandler from consuming excessive CPU resources by sleeping for a specified duration
 /// if no processes are detected to be terminating.
-constexpr std::chrono::milliseconds OS_HANDLER_LOOP_DELAY{100};  // TODO - Define actual delay value
+constexpr std::chrono::milliseconds OS_HANDLER_LOOP_DELAY{50};
 
 /// @brief The OsHandler class notifies a Component when a child process terminates.
 /// The Component object is responsible for handling process termination.
@@ -44,17 +46,29 @@ class OsHandler final
     /// @param map A reference to a SafeProcessMap that stores the mapping of processes to be managed.
     /// @param sys_wait A reference to a score::os::SysWait instance used to wait for child process termination.
     ///        Defaults to the production singleton. A mock can be injected for testing.
-    OsHandler(SafeProcessMap& map, score::os::SysWait& sys_wait = score::os::SysWait::instance())
-        : safe_process_map_(map), sys_wait_(sys_wait)
+    /// @param loop_delay Duration to sleep between iterations when no process has terminated.
+    ///        Defaults to OS_HANDLER_LOOP_DELAY. Tests may inject a different value.
+    OsHandler(
+        SafeProcessMap& map,
+        score::os::SysWait& sys_wait = score::os::SysWait::instance(),
+        std::chrono::milliseconds loop_delay = OS_HANDLER_LOOP_DELAY)
+        : safe_process_map_(map), sys_wait_(sys_wait), loop_delay_(loop_delay)
     {
         score::os::set_thread_name(os_handler_, "os_handler");
     }
 
     /// @brief Stops and and destroy the execution of the OsHandler's thread by setting the is_running_ flag to false,
-    /// allowing the thread to exit its main loop and then joining the thread to ensure proper termination.
+    /// waking the thread if it is sleeping between iterations, and then joining the thread to ensure proper
+    /// termination.
     ~OsHandler()
     {
-        is_running_ = false;
+        {
+            // The flag is set under the mutex so the wakeup cannot be lost between the thread's predicate check
+            // and it starting to wait.
+            const std::lock_guard<std::mutex> lock{mutex_};
+            is_running_ = false;
+        }
+        stop_requested_.notify_one();
         os_handler_.join();
     }
 
@@ -76,7 +90,8 @@ class OsHandler final
     /// This method continuously checks for terminated processes using the OSAL waitForProcessTermination method
     /// If a terminated process is found, it passes the exit status to the findTerminated method of SafeProcessMap,
     /// which matches it with the corresponding Component and notifies the termination handler. If no
-    /// processes are terminating, it sleeps for a short duration to prevent CPU hogging.
+    /// processes are terminating, it sleeps for a short duration to prevent CPU hogging. The sleep ends early when
+    /// the OsHandler is destroyed.
     void run();
 
     /// @brief A reference to a SafeProcessMap that stores the mapping of processes to be managed.
@@ -85,8 +100,17 @@ class OsHandler final
     /// @brief Indicates whether the os handler's thread is currently running.
     std::atomic_bool is_running_{true};
 
+    /// @brief Protects the shutdown handshake between the destructor and the sleep in run().
+    std::mutex mutex_;
+
+    /// @brief Wakes the os handler's thread from its sleep between iterations when shutdown is requested.
+    std::condition_variable stop_requested_;
+
     /// @brief Interface to wait for child process termination.
     score::os::SysWait& sys_wait_;
+
+    /// @brief Duration to sleep between iterations when no process has terminated.
+    const std::chrono::milliseconds loop_delay_;
 
     /// @brief Thread object to manage execution of the run method.
     std::thread os_handler_{&score::mw::lifecycle::internal::OsHandler::run, this};
