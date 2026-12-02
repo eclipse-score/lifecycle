@@ -3543,7 +3543,7 @@
     "@@score_bazel_cpp_toolchains+//extensions:gcc.bzl%gcc": {
       "general": {
         "bzlTransitiveDigest": "B8q0vqoyCF73c604BGTN8TCFKF0Ep76GQiW3O313m10=",
-        "usagesDigest": "1E7T6Ys4zb7E65UJoDbReFqAPBMrLSDlZNe3/cvS0IA=",
+        "usagesDigest": "/iPwKVvyaQIkfqs8T3J0ZIBYt2++eod793NDO/DumWo=",
         "recordedInputs": [
           "REPO_MAPPING:,score_cpp_policies score_cpp_policies+",
           "REPO_MAPPING:bazel_tools,rules_cc rules_cc+",
@@ -3720,7 +3720,9 @@
           "score_gcc_aarch64_toolchain": {
             "repoRuleId": "@@score_bazel_cpp_toolchains+//rules:gcc.bzl%gcc_toolchain",
             "attributes": {
-              "extra_compile_flags": [],
+              "extra_compile_flags": [
+                "-mno-outline-atomics"
+              ],
               "extra_c_compile_flags": [],
               "extra_cxx_compile_flags": [],
               "extra_known_features": [
@@ -3737,7 +3739,9 @@
                 "@@score_cpp_policies+//warnings/gcc/features:all_wall_warnings",
                 "@@score_cpp_policies+//warnings/gcc/features:warnings_as_errors"
               ],
-              "extra_link_flags": [],
+              "extra_link_flags": [
+                "-latomic"
+              ],
               "license_info_variable": "",
               "license_info_value": "",
               "license_path": "/opt/score_qnx/license/licenses",
