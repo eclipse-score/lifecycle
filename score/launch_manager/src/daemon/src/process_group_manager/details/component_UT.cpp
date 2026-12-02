@@ -1715,6 +1715,11 @@ TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
         "When its activation is cancelled while waiting for the retry. "
         "Then the wait ends early, no further attempt is made and the component is inactive.");
 
+    // Best effort: the cancellation is meant to arrive while activate() waits for the retry delay. There is no
+    // observable point between the cancellation check after a failed attempt and the start of the delay.
+    static constexpr std::chrono::milliseconds kCancelAfter{500};
+    static constexpr std::chrono::milliseconds kLongRetryDelay{std::chrono::seconds{30}};
+
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
@@ -1732,18 +1737,20 @@ TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithAttempts(2U, kNeverExpires));
+        configWithAttempts(2U, kLongRetryDelay));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
 
     cpp::stop_source stop_source;
     const cpp::jthread cancel_thread{[&stop_source] {
-        std::this_thread::sleep_for(std::chrono::milliseconds{50});
+        std::this_thread::sleep_for(kCancelAfter);
         static_cast<void>(stop_source.request_stop());
     }};
 
+    const auto start = std::chrono::steady_clock::now();
     EXPECT_EQ(component.activate(stop_source.get_token()), IComponent::RequestResult::kTimeout);
+    EXPECT_LT(std::chrono::steady_clock::now() - start, kLongRetryDelay);
     EXPECT_FALSE(component.active());
 }
 
