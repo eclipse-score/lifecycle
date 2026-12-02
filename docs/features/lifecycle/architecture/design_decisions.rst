@@ -348,15 +348,15 @@ so the rest of the Launch Manager is not affected.
 
 
 
-Forced activation can override ongoing recovery
+Forced activation can cancel ongoing recovery
 ===============================================
 
-.. dec_rec:: Forced activation can override ongoing recovery
-   :id: dec_rec__lifecycle__forced_activation_can_override_recovery
+.. dec_rec:: Forced activation can cancel ongoing recovery
+   :id: dec_rec__lifecycle__force_can_cancel_recovery
    :status: accepted
    :version: 1
    :context: Architecture
-   :decision: A forced Run Target activation requested by the State Manager can override any ongoing recovery
+   :decision: A forced Run Target activation requested by the State Manager can cancel any ongoing recovery
    :consequences: The State Manager stays in control of the Launch Manager at all times and can use a forced activation as a recovery method, at the cost of potentially interrupting a recovery that would have succeeded
    :affects: comp__lifecycle_launch_manager
 
@@ -394,7 +394,7 @@ Cons:
 * If the recovery does not lead to a usable state, the State Manager cannot
   intervene.
 
-Option B: A forced activation overrides an ongoing recovery
+Option B: A forced activation cancels an ongoing recovery
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Pros:
@@ -409,7 +409,7 @@ Cons:
 Decision
 --------
 
-Option B: A forced activation overrides any ongoing recovery.
+Option B: A forced activation cancels any ongoing recovery.
 
 The State Manager is responsible for the state of the system and must be able to
 control the behavior of the Launch Manager at all times, even while a recovery is
