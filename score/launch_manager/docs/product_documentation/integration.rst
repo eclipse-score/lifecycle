@@ -179,12 +179,12 @@ Two instances of ``LmControlService`` are required, one used by the
   ``.serviceInstances[].instances[].events[]`` - 
   Per-method settings, for each method ``methodName``.
 
-  ``.serviceInstances[].instances[].numberOfSampleSlots`` - 
+  ``.serviceInstances[].instances[].events[].numberOfSampleSlots`` - 
   Number of sample slots allocated for the event.
   **This is only configured on the server instance** i.e.
   ``LaunchManager/StateManager/Instance``.
 
-  ``.serviceInstances[].instances[].maxSubscribers`` - 
+  ``.serviceInstances[].instances[].events[].maxSubscribers`` - 
   Maximum number of simultaneous subscribers.
   **This is only configured on the server instance** i.e.
   ``LaunchManager/StateManager/Instance``.
@@ -192,8 +192,10 @@ Two instances of ``LmControlService`` are required, one used by the
   ``.serviceInstances[].instances[].methods[]`` - 
   Per-method settings, for each method ``methodName``.
 
-  ``.serviceInstances[].instances[].queueSize`` - 
-  Number of calls that can be queued for the method.
+  ``.serviceInstances[].instances[].methods[].queueSize`` - 
+  Number of calls that can be queued by ``mw::com`` for the method.
+  The example configures 1 for both ``ActivateRunTarget`` and
+  ``GetActiveRunTarget``.
 
   .. code-block:: json
 
@@ -211,6 +213,10 @@ Two instances of ``LmControlService`` are required, one used by the
       "methods": [
         {
           "methodName": "ActivateRunTarget",
+          "queueSize": 1
+        },
+        {
+          "methodName": "GetActiveRunTarget",
           "queueSize": 1
         }
       ]
