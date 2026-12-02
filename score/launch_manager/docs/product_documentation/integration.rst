@@ -228,6 +228,20 @@ Two instances of ``LmControlService`` are required, one used by the
 
   This is the default safety integrity level for the whole configuration.
 
+  ``.global.applicationID: <id>`` -
+  Numeric identifier of the application that uses this ``mw::com`` configuration.
+  The property is optional. If it is not set, ``mw::com`` falls back to the UID
+  of the process and logs a message.
+
+  **Each State Manager must use a unique** ``applicationID``.
+  See the `mw::com configuration tutorial <https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer>`_ for an explanation of this.
+
+  .. code-block:: json
+
+    "global": {
+      "asil-level": "QM",
+      "applicationID": 1000
+    }
 Implementation
 ==============
 
