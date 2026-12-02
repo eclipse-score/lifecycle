@@ -1111,5 +1111,24 @@ TEST(RunTargetActivationSourceUT, StreamInsertionRendersUnknownSourceAsNumericVa
     EXPECT_EQ(oss.str(), "99");
 }
 
+// ---------------------------------------------------------------------------
+// ActivationType stringification
+// ---------------------------------------------------------------------------
+
+TEST(ActivationTypeUT, ToStringReturnsTheNameOfEachActivationType)
+{
+    RecordProperty("Description", "to_string returns the enumerator name of every ActivationType value.");
+
+    EXPECT_EQ(to_string(ActivationType::Queued), "Queued");
+    EXPECT_EQ(to_string(ActivationType::Forced), "Forced");
+}
+
+TEST(ActivationTypeUT, ToStringReturnsUnknownForAnOutOfRangeValue)
+{
+    RecordProperty("Description", "to_string returns \"Unknown\" for an out-of-range ActivationType value.");
+
+    EXPECT_EQ(to_string(static_cast<ActivationType>(99U)), "Unknown");
+}
+
 }  // namespace
 }  // namespace score::mw::lifecycle::internal

@@ -53,7 +53,11 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- ``ILmControl::activate_run_target()`` takes an ``ActivationType`` instead of ``bool force``:
+  ``ActivationType::Queued`` (default) or ``ActivationType::Forced``.
+  The ``bool`` overload is deprecated and forwards to the new one: ``false`` maps to ``ActivationType::Queued``
+  and ``true`` to ``ActivationType::Forced``. Classes that implement or mock ``ILmControl`` must change their
+  override of ``activate_run_target()`` to take ``ActivationType``.
 
 Bug Fixes
 ~~~~~~~~~

@@ -15,6 +15,7 @@
 #define SCORE_MW_LIFECYCLE_ACTIVATION_TYPE_HPP
 
 #include <cstdint>
+#include <string_view>
 
 namespace score::mw::lifecycle
 {
@@ -32,25 +33,20 @@ enum class ActivationType : std::uint8_t
     Forced = 1,
 };
 
-/// @brief Stream insertion operator for ActivationType.
+/// @brief Returns the name of @p activation_type, e.g. for logging.
 ///
-/// Templated on the stream type so it works with any ostream-compatible stream
-/// (for example, `std::ostream` or mw::log streams) without introducing
-/// additional dependencies in this header.
-template <typename Stream>
-Stream& operator<<(Stream& os, const ActivationType activation_type)
+/// A function instead of a stream insertion operator, because a templated operator<< is ambiguous with the
+/// templated operator<< of the console logger (--//config:use_cout_log=True).
+constexpr std::string_view to_string(const ActivationType activation_type) noexcept
 {
     switch (activation_type)
     {
         case ActivationType::Queued:
-            os << "Queued";
-            return os;
+            return "Queued";
         case ActivationType::Forced:
-            os << "Forced";
-            return os;
+            return "Forced";
     }
-    os << static_cast<std::uint32_t>(activation_type);
-    return os;
+    return "Unknown";
 }
 
 }  // namespace score::mw::lifecycle

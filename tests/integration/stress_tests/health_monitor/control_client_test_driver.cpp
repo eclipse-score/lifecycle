@@ -69,7 +69,7 @@ TEST(StressHealthMonitor, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target Stress")
     {
-        const auto result = client->activate_run_target("Stress", true);
+        const auto result = client->activate_run_target("Stress", score::mw::lifecycle::ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << result.error().Message();
     }
 

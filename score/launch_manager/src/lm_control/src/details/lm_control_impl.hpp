@@ -182,7 +182,8 @@ class BasicLmControlImpl final : public ILmControl
             return score::MakeUnexpected(ExecErrc::kCommunicationError);
         }
 
-        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName << " activation_type=" << activation_type;
+        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName
+                       << " activation_type=" << to_string(activation_type);
 
         const ActivateRunTargetRequest request{runTargetName, activation_type};
 

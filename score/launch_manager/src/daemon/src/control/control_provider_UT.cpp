@@ -512,7 +512,7 @@ TEST_F(ControlProviderUT, ActivateRunTarget_ShuttingDown_Rejected)
     EXPECT_CALL(graph_, setRequestedRunTarget(_, true)).WillOnce(Return(MakeUnexpected(ExecErrc::kShuttingDown)));
 
     ActivateRunTargetResponse response{};
-    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationMode::kForced};
+    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationType::Forced};
     on_activate_(response, request);
 
     EXPECT_EQ(response.status, RequestStatus::kRejected);
