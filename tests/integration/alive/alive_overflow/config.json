@@ -2,7 +2,7 @@
     "schema_version": 2,
     "defaults": {
         "deployment_config": {
-            "bin_dir": "/tmp/tests/component_restart_alive_overflow",
+            "bin_dir": "/tmp/tests/alive_overflow",
             "ready_timeout_ms": 5000,
             "shutdown_timeout_ms": 5000,
             "recovery_action": {

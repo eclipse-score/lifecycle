@@ -19,7 +19,7 @@
 #include <string>
 #include <thread>
 
-#include "tests/integration/component_restart/component_restart_files.hpp"
+#include "tests/integration/alive/alive_overflow/alive_overflow_files.hpp"
 #include <score/mw/lifecycle/alive.h>
 #include <score/mw/lifecycle/report_running.h>
 

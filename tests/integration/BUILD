@@ -15,11 +15,11 @@ test_suite(
     name = "integration",
     tests = [
         "//tests/integration/activation_queue",
+        "//tests/integration/alive/alive_overflow",
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
         "//tests/integration/complex_monitoring",
         "//tests/integration/component_order",
-        "//tests/integration/component_restart/alive_overflow:component_restart_alive_overflow",
         "//tests/integration/component_restart/recovery_exhausted:component_restart_recovery_exhausted",
         "//tests/integration/component_restart/recovery_succeeds:component_restart_recovery_succeeds",
         "//tests/integration/crash_ignores_dependents",

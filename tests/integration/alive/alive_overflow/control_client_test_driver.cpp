@@ -22,7 +22,8 @@
 #include <string_view>
 #include <thread>
 
-#include "tests/integration/component_restart/component_restart_files.hpp"
+#include "tests/integration/alive/alive_overflow/alive_overflow_files.hpp"
+#include "tests/utils/fixtures/activation.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
@@ -38,9 +39,6 @@ constexpr std::string_view kOverflowing = "overflowing";
 
 /// @brief Must match activation_retry_attempts of the component in the configuration.
 constexpr long kRetryAttempts = 1;
-
-/// @brief Time until the initial start has flooded its buffer and the recovery has failed.
-constexpr auto kFallbackTimeout = 15s;
 
 /// @brief Time a process is given to terminate after the fallback Run Target was activated.
 constexpr auto kProcessExitTimeout = 5s;
@@ -73,26 +71,17 @@ bool wait_for_process_exit(const pid_t pid, const std::chrono::milliseconds time
 }
 }  // namespace
 
-TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
+using AliveOverflow = ActivationFixture;
+
+TEST_F(AliveOverflow, ControlClientTestDriver)
 {
     std::unique_ptr<ILmControl> client;
 
-    TEST_STEP("Create client")
+    TEST_STEP("Initialize client")
     {
-        auto client_result = ILmControl::Create("StateManager/LaunchManager/Instance");
-        ASSERT_TRUE(client_result.has_value()) << client_result.error().Message();
-        client = std::move(client_result).value();
-    }
-
-    TEST_STEP("Register callback")
-    {
-        const auto result = client->register_run_target_activation_callback(push_event);
-        ASSERT_TRUE(result.has_value());
-    }
-
-    TEST_STEP("Wait for client connection")
-    {
-        ASSERT_TRUE(client->wait_for_connection().has_value());
+        auto maybe_client = InitializeClient();
+        ASSERT_TRUE(maybe_client.has_value()) << maybe_client.error().Message();
+        client = std::move(maybe_client).value();
     }
 
     TEST_STEP("Report running")
@@ -100,23 +89,15 @@ TEST(ComponentRestart, AliveOverflowControlClientTestDriver)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
-        TEST_STEP("Callback for Run Target Startup")
-        {
-            EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);
-            EXPECT_EQ(target, "Startup");
-        }
-    });
+    TEST_STEP("Callback for Run Target Startup")
+    {
+        WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
+    }
 
-    pop_event(
-        [](RunTargetActivationSource source, RunTargetName target) {
-            TEST_STEP("Callback for the fallback Run Target, as the restart of the overflowing component fails")
-            {
-                EXPECT_EQ(source, RunTargetActivationSource::kRecoveryAction);
-                EXPECT_EQ(target, "fallback_run_target");
-            }
-        },
-        kFallbackTimeout);
+    TEST_STEP("Callback for the fallback Run Target, as the restart of the overflowing component fails")
+    {
+        WaitForActivation(RunTargetActivationSource::kRecoveryAction, "fallback_run_target");
+    }
 
     TEST_STEP("Verify the fallback Run Target is active")
     {

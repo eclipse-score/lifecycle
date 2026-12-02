@@ -25,9 +25,7 @@ from attribute_plugin import add_test_properties
     test_type="interface-test",
     derivation_technique="design-analysis",
 )
-def test_component_restart_alive_overflow(
-    target, setup_test, assert_test_results, remote_test_dir
-):
+def test_alive_overflow(target, setup_test, assert_test_results, remote_test_dir):
     """
     Objective: Verifies that a component whose alive supervision failed due to a shared memory
     overflow is not restarted without alive supervision.
@@ -52,7 +50,7 @@ def test_component_restart_alive_overflow(
         binary_path=str(remote_test_dir / "launch_manager"),
         args=[
             "-c",
-            str(remote_test_dir / "etc/component_restart_alive_overflow.bin"),
+            str(remote_test_dir / "etc/config.bin"),
         ],
         cwd=str(remote_test_dir),
     )
