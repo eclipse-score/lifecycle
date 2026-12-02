@@ -14,10 +14,13 @@
 test_suite(
     name = "integration",
     tests = [
+        "//tests/integration/activation_queue",
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
         "//tests/integration/complex_monitoring",
         "//tests/integration/component_order",
+        "//tests/integration/component_restart/recovery_exhausted:component_restart_recovery_exhausted",
+        "//tests/integration/component_restart/recovery_succeeds:component_restart_recovery_succeeds",
         "//tests/integration/crash_ignores_dependents",
         "//tests/integration/crash_on_startup",
         "//tests/integration/explicit_fallback_request",
@@ -29,6 +32,7 @@ test_suite(
         "//tests/integration/lm_shutdown_during_switch_to_off",
         "//tests/integration/logs/activations:component_activation_log",
         "//tests/integration/logs/recovery:component_recovery_log",
+        "//tests/integration/multi_start",
         "//tests/integration/parallel_launch",
         "//tests/integration/process_complex_rep_failure",
         "//tests/integration/process_crash_monitoring",
@@ -51,6 +55,8 @@ test_suite(
         "//tests/integration/shared_dependency_shutdown",
         "//tests/integration/shutdown_signal",
         "//tests/integration/smoke",
+        "//tests/integration/stress_tests/health_monitor",
+        "//tests/integration/stress_tests/launch_manager",
         "//tests/integration/switch_run_target",
     ],
 )

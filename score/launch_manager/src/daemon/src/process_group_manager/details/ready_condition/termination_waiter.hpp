@@ -60,10 +60,13 @@ class TerminationWaiter
     void reset() noexcept(false);
 
     /// @brief Wait for termination of the process, timeout, or stop via stop_token.
+    /// @param stop_token Token which can be used to interrupt the wait.
+    /// @param rel_timeout_ms The maximum duration to wait.
     /// @return True if terminated, false otherwise.
     bool wait_with_timeout(const score::cpp::stop_token& stop_token, const std::chrono::milliseconds& rel_timeout_ms);
 
     /// @brief Wait for termination of the process or timeout.
+    /// @param rel_timeout_ms The maximum duration to wait.
     /// @return True if terminated, false otherwise.
     bool wait_with_timeout(const std::chrono::milliseconds& rel_timeout_ms);
 

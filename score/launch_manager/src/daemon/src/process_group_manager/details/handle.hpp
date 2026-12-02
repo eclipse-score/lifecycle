@@ -34,7 +34,9 @@ struct EmptyHandle
 /// @brief Represents a POSIX process that we are managing.
 struct ProcessHandle
 {
+    /// @brief POSIX process identifier, or -1 if the handle has been invalidated.
     pid_t pid;
+    /// @brief IPC synchronization object used to wait for the process to report running.
     osal::IpcCommsP sync;
 };
 

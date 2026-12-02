@@ -68,7 +68,7 @@ class SafeProcessMapInserter
     ///        inserted exit status, remove them both and return the exit status.
     /// @note On \c kMatched, the termination handler is not invoked: the caller is
     ///       responsible for handling the termination of the component.
-    /// @param key The key to insert under.
+    /// @param key Process ID under which to track the component.
     /// @param component The component to insert.
     /// @return The outcome of the insertion, and the exit status on \c kMatched.
     virtual SafeProcessMapInsertResult insertIfNotTerminated(osal::ProcessID key, IComponent* component) = 0;
@@ -109,7 +109,9 @@ class SafeProcessMap final : public SafeProcessMapInserter
     template <typename MatchType>
     struct TryInsertResult
     {
+        /// @brief Outcome of the attempted insertion.
         SafeProcessMapReturnType type;
+        /// @brief Previously stored value removed from the map when a match is found.
         std::optional<MatchType> match;
     };
 
@@ -176,7 +178,7 @@ class SafeProcessMap final : public SafeProcessMapInserter
     /// @brief Map of process IDs to components or exit statuses.
     std::pmr::unordered_map<osal::ProcessID, std::variant<int32_t, std::reference_wrapper<IComponent>>> process_map_;
 
-    /// @brief Handler to notify about process terminations.
+    /// @brief Controller notified when a termination is matched with an already tracked component.
     IComponentController& termination_handler_;
 };
 

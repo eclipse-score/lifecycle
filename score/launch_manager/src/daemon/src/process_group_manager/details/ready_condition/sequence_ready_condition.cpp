@@ -27,10 +27,12 @@ namespace
 class ResetStageOnExit final
 {
   public:
+    /// @param current_stage Stage index to reset when the wait ends.
     explicit ResetStageOnExit(std::atomic<std::size_t>& current_stage) : current_stage_(current_stage)
     {
     }
 
+    /// @brief Resets the stage index to 0.
     ~ResetStageOnExit()
     {
         current_stage_.store(0U);
@@ -42,6 +44,7 @@ class ResetStageOnExit final
     ResetStageOnExit& operator=(ResetStageOnExit&&) = delete;
 
   private:
+    /// @brief Stage index to reset when the wait exits.
     std::atomic<std::size_t>& current_stage_;
 };
 

@@ -48,7 +48,9 @@ enum class Action : std::uint8_t
 template <typename Key>
 struct ReadyNode
 {
+    /// @brief Key of the graph node ready for processing.
     Key node;
+    /// @brief Activation or deactivation to perform on the node.
     Action action;
 };
 
@@ -144,44 +146,56 @@ class Transition
         using iterator_category = std::input_iterator_tag;
         using pointer = void;
 
-        Iterator() = default;  // end sentinel: owner_ == nullptr
+        /// @brief Construct an end sentinel without an associated transition.
+        Iterator() = default;
+        /// @brief Construct an iterator and consume the first available ready node.
+        /// @param owner Transition supplying ready nodes, or nullptr for an end sentinel.
         explicit Iterator(Transition* owner) : owner_(owner)
         {
             advance();
         }
 
+        /// @brief Returns the current ready node.
         ReadyNode<Key> operator*() const
         {
             return *current_;
         }
+        /// @brief Consumes the next ready node.
         Iterator& operator++()
         {
             advance();
             return *this;
         }
+        /// @brief Equal if both iterators hold a ready node or both are exhausted.
         bool operator==(const Iterator& other) const
         {
             return current_.has_value() == other.current_.has_value();
         }
+        /// @brief Negation of operator==().
         bool operator!=(const Iterator& other) const
         {
             return !(*this == other);
         }
 
       private:
+        /// @brief Consume the next ready node, or clear the current value when none is available.
         void advance()
         {
             current_ = owner_ ? owner_->nextReady() : std::nullopt;
         }
 
+        /// @brief Transition supplying ready nodes, or nullptr for the end sentinel.
         Transition* owner_ = nullptr;
+        /// @brief Current ready node, or no value when iteration is exhausted.
         std::optional<ReadyNode<Key>> current_;
     };
 
+    /// @brief Begin consuming ready nodes from the current frontier.
     Iterator begin()
     {
         return Iterator{this};
     }
+    /// @brief Return the sentinel marking the end of the available ready nodes.
     Iterator end()
     {
         return Iterator{};
@@ -241,7 +255,7 @@ class Transition
     }
 
   private:
-    /// @brief True iff @p node is a valid index into the underlying graph, i.e. in [0, size()).
+    /// @brief True iff @p node is a node of the underlying graph.
     bool isValidNode(Key node) const
     {
         return graph_.find(node) != graph_.end();
@@ -286,6 +300,7 @@ class Transition
         }
     }
 
+    /// @brief Phase of the transition in progress.
     enum class Phase : std::uint8_t
     {
         /// @brief Deactivating nodes exclusive to the `source` state
@@ -298,6 +313,7 @@ class Transition
         Done,
     };
 
+    /// @brief Information about a graph node for the current transition.
     struct NodeInfo
     {
         /// @brief True if the node is in the subgraph of nodes we wish to process
@@ -322,6 +338,7 @@ class Transition
         bool stopped_{true};
     };
 
+    /// @brief Scheduling state of the current transition.
     struct State
     {
         /// @brief The destination subgraph's root (the `target` endpoint)
@@ -330,12 +347,16 @@ class Transition
         /// @brief The nodes that are ready to be activated/deactivated in the current phase, in the order they were
         /// discovered.
         internal::FixedSizeQueue<Key> next_nodes;
-        std::size_t pending = 0;    // nodes still to reach terminal state in this phase
-        Phase phase = Phase::Done;  // active vs deactivation vs finished
+        /// @brief Number of nodes still to reach their terminal state in this phase.
+        std::size_t pending = 0;
+        /// @brief Current stopping, starting or completed phase of the transition.
+        Phase phase = Phase::Done;
 
         /// @brief Information we need to maintain about graph nodes for the current transition
         std::unordered_map<Key, NodeInfo> node_information;
 
+        /// @brief Initialize storage for transition scheduling and per-node information.
+        /// @param nodes Number of graph nodes for which storage is reserved.
         explicit State(std::size_t nodes) : next_nodes(nodes)
         {
             node_information.reserve(nodes);
@@ -369,7 +390,9 @@ class Transition
         });
     }
 
+    /// @brief Progress and scheduling information for the current transition.
     State state_;
+    /// @brief Graph supplying component states and dependency relationships.
     DependencyGraph<Key, T>& graph_;
 
     /// @brief The action based on whether the transition is in the Stopping or Starting phase
@@ -387,6 +410,7 @@ class Transition
                       allDependentsStopped(s));
     }
 
+    /// @brief Discard all queued ready nodes without changing the pending completion count.
     void clearNextNodes()
     {
         while (!state_.next_nodes.empty())
@@ -476,6 +500,8 @@ template <typename Key, typename T>
 class TransitionBuilder final
 {
   public:
+    /// @brief Initialize the reusable transition for the supplied dependency graph.
+    /// @param graph Graph supplying components and their dependency relationships.
     explicit TransitionBuilder(DependencyGraph<Key, T>& graph) : transition_(graph)
     {
     }

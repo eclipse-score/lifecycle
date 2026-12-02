@@ -45,6 +45,7 @@
 namespace score::mw::lifecycle::internal
 {
 
+/// @brief Queue through which component tasks are passed to the worker threads.
 using WorkerQueue =
     MPMCConcurrentQueue<std::optional<ComponentTask>, static_cast<std::size_t>(ProcessLimits::kMaxProcesses)>;
 
@@ -55,23 +56,32 @@ using WorkerQueue =
 /// between states. Invalid transitions are replaced by a valid new state.
 /// The state transition logic is implemented in the setState method.
 /// @verbatim
-///    Old state    .  Requested State  .  New state
-/// ----------------+-------------------+----------------
-/// kSuccess        | kInTransition     | kInTransition
-/// kSuccess        | kAborting         | kUndefinedState
-/// kSuccess        | kUndefinedState   | kUndefinedState
-/// ----------------+-------------------+----------------
-/// kInTransition   | kSuccess          | kSuccess
-/// kInTransition   | kAborting         | kAborting
-/// kInTransition   | kUndefinedState   | kAborting
-/// ----------------+-------------------+----------------
-/// kAborting       | kSuccess          | kUndefinedState
-/// kAborting       | kInTransition     | kAborting
-/// kAborting       | kUndefinedState   | kUndefinedState
-/// ----------------+-------------------+----------------
-/// kUndefinedState | kSuccess          | kUndefinedState
-/// kUndefinedState | kInTransition     | kInTransition
-/// kUndefinedState | kAborting         | kUndefinedState
+///    Old state       .  Requested State     .  New state
+/// -------------------+----------------------+--------------------
+/// kSuccess           | kInTransition        | kInTransition
+/// kSuccess           | kAborting            | kUndefinedState
+/// kSuccess           | kUndefinedState      | kUndefinedState
+/// kSuccess           | kComponentRecovery   | kComponentRecovery
+/// -------------------+----------------------+--------------------
+/// kInTransition      | kSuccess             | kSuccess
+/// kInTransition      | kAborting            | kAborting
+/// kInTransition      | kUndefinedState      | kAborting
+/// kInTransition      | kComponentRecovery   | kInTransition
+/// -------------------+----------------------+--------------------
+/// kAborting          | kSuccess             | kUndefinedState
+/// kAborting          | kInTransition        | kAborting
+/// kAborting          | kUndefinedState      | kUndefinedState
+/// kAborting          | kComponentRecovery   | kAborting
+/// -------------------+----------------------+--------------------
+/// kUndefinedState    | kSuccess             | kUndefinedState
+/// kUndefinedState    | kInTransition        | kInTransition
+/// kUndefinedState    | kAborting            | kUndefinedState
+/// kUndefinedState    | kComponentRecovery   | kUndefinedState
+/// -------------------+----------------------+--------------------
+/// kComponentRecovery | kSuccess             | kSuccess
+/// kComponentRecovery | kInTransition        | kAborting
+/// kComponentRecovery | kAborting            | kAborting
+/// kComponentRecovery | kUndefinedState      | kAborting
 /// @endverbatim
 enum class GraphState : std::uint_least8_t
 {
@@ -86,41 +96,55 @@ enum class GraphState : std::uint_least8_t
     kAborting = 2U,
 
     ///@brief Graph is not running but process group state is not known
-    kUndefinedState = 3U
+    kUndefinedState = 3U,
+
+    ///@brief At least one component-local recovery action is being executed. The requested Run Target is still
+    /// considered active.
+    kComponentRecovery = 4U
 };
 
 /// @details Allowed transitions:
 /// -------------------
-/// kSuccess        -> kInTransition
-/// kInTransition   -> kSuccess
-/// kInTransition   -> kAborting
-/// kInTransition   -> kUndefinedState
-/// kAborting       -> kUndefinedState
-/// kSuccess        -> kUndefinedState
-/// kUndefinedState -> kInTransition
+/// kSuccess           -> kInTransition
+/// kSuccess           -> kUndefinedState
+/// kSuccess           -> kComponentRecovery
+/// kInTransition      -> kSuccess
+/// kInTransition      -> kAborting
+/// kAborting          -> kUndefinedState
+/// kUndefinedState    -> kInTransition
+/// kComponentRecovery -> kSuccess
+/// kComponentRecovery -> kAborting
 ///
-/// Disallowed transitions:             Replaced by
-/// ------------------------------------------------
-/// kSuccess        -> kAborting        kUndefinedState
-/// kInTransition   -> kUndefinedState  kAborting
-/// kAborting       -> kSuccess         kUndefinedState
-/// kAborting       -> kInTransition    kAborting
-/// kUndefinedState -> kSuccess         kUndefinedState
-/// kUndefinedState -> kAborting        kUndefinedState
+/// Disallowed transitions:                   Replaced by
+/// --------------------------------------------------------
+/// kSuccess           -> kAborting          kUndefinedState
+/// kInTransition      -> kUndefinedState    kAborting
+/// kInTransition      -> kComponentRecovery kInTransition
+/// kAborting          -> kSuccess           kUndefinedState
+/// kAborting          -> kInTransition      kAborting
+/// kAborting          -> kComponentRecovery kAborting
+/// kUndefinedState    -> kSuccess           kUndefinedState
+/// kUndefinedState    -> kAborting          kUndefinedState
+/// kUndefinedState    -> kComponentRecovery kUndefinedState
+/// kComponentRecovery -> kInTransition      kAborting
+/// kComponentRecovery -> kUndefinedState    kAborting
 // clang-format off
-static constexpr GraphState state_results[][static_cast<uint>(GraphState::kUndefinedState) + 1U] = {
-    //from kSuccess                     kInTransition               kAborting                    kUndefinedState              to new_state
-    {GraphState::kSuccess, GraphState::kSuccess, GraphState::kUndefinedState, GraphState::kUndefinedState},  // kSuccess
-    {GraphState::kInTransition, GraphState::kInTransition, GraphState::kAborting, GraphState::kInTransition},  // kInTransition
-    {GraphState::kUndefinedState, GraphState::kAborting, GraphState::kAborting, GraphState::kUndefinedState},  // kAborting
-    {GraphState::kUndefinedState, GraphState::kAborting, GraphState::kUndefinedState, GraphState::kUndefinedState}  // kUndefinedState
+static constexpr GraphState state_results[][static_cast<uint>(GraphState::kComponentRecovery) + 1U] = {
+    //from kSuccess                    kInTransition               kAborting                    kUndefinedState               kComponentRecovery              to new_state
+    {GraphState::kSuccess,            GraphState::kSuccess,       GraphState::kUndefinedState, GraphState::kUndefinedState, GraphState::kSuccess},            // kSuccess
+    {GraphState::kInTransition,       GraphState::kInTransition,  GraphState::kAborting,       GraphState::kInTransition,   GraphState::kAborting},           // kInTransition
+    {GraphState::kUndefinedState,     GraphState::kAborting,      GraphState::kAborting,       GraphState::kUndefinedState, GraphState::kAborting},           // kAborting
+    {GraphState::kUndefinedState,     GraphState::kAborting,      GraphState::kUndefinedState, GraphState::kUndefinedState, GraphState::kAborting},           // kUndefinedState
+    {GraphState::kComponentRecovery,  GraphState::kInTransition,  GraphState::kAborting,       GraphState::kUndefinedState, GraphState::kComponentRecovery}  // kComponentRecovery
 };
 // clang-format on
 
 /// @brief A Run Target waiting to be activated, and why it was requested.
 struct PendingTransition
 {
+    /// @brief Run Target to activate, or an empty identifier if no transition is pending.
     IdentifierHash run_target{""};
+    /// @brief Reason for requesting the pending activation.
     RunTargetActivationSource source{RunTargetActivationSource::kStateManagerRequest};
 };
 
@@ -138,7 +162,9 @@ class Graph final
     /// @details A Component cannot be moved, so it is held by pointer.
     using Node = std::variant<std::unique_ptr<Component>, RunTarget>;
 
+    /// @brief Name of the Run Target used for shutdown.
     static constexpr std::string_view off_state_name{"Off"};
+    /// @brief Name of the fallback Run Target used for recovery.
     static constexpr std::string_view recovery_state_name{"fallback_run_target"};
 
     /// @brief Constructor to initialize a Graph object.
@@ -146,7 +172,6 @@ class Graph final
     /// @param configuration Configuration containing Run Target and component information.
     /// @param job_queue Queue to push component jobs to for multithreaded processing.
     /// @param process_handling The interfaces used to start, stop and report on the OS processes.
-    /// @param transition_result_receiver Object to notify when the initial transition is complete.
     Graph(
         uint32_t max_num_nodes,
         configuration::GraphConfig& configuration,
@@ -178,9 +203,10 @@ class Graph final
     /// @param reason The error code containing the reason for ignoring the request.
     void unblockComponentEvent(const ComponentEvent& event, const ExecErrc reason);
 
-    /// @brief Cancel the current transition because a new state has been requested.
-    /// Sets the graph state to kAborting.
-    /// If no jobs are in progress, transitions immediately to kUndefinedState.
+    /// @brief Cancel the ongoing transition or component recovery, because a new state has been requested or because
+    /// of a failure. Stops ongoing jobs and sets the graph state to kAborting.
+    /// If no jobs are in progress, transitions immediately to kUndefinedState; otherwise the last finishing job does
+    /// so in nodeExecuted().
     void cancel();
 
     /// @brief Begin transitioning this process group to the given state.
@@ -215,7 +241,7 @@ class Graph final
     GraphState getState() const;
 
     /// @return The currently requested Run Target.
-    /// @note Only meaningful when getState() returns GraphState::kSuccess.
+    /// @note Only meaningful when getState() returns GraphState::kSuccess or GraphState::kComponentRecovery.
     IdentifierHash getRequestedRunTarget();
 
     /// @brief Replaces the pending state with new_state and returns the previous pending state.
@@ -262,10 +288,13 @@ class Graph final
     /// @returns False if the requested state was not set
     bool setState(GraphState new_state);
 
-    /// @brief Pushes the given task onto the worker queue while the graph is in transition.
+    /// @brief Pushes the given task onto the worker queue while the graph is in transition or component recovery.
     /// Retries on timeout.
     /// @param task The task to enqueue.
     void tryQueueNode(ComponentTask task);
+
+    /// @brief Enters kComponentRecovery and queues the recovery action of @p component.
+    void startComponentRecovery(IComponent& component);
 
     /// @brief Every node that is ready to execute is either executed in place (RunTarget) or queued for execution
     /// (Component).
@@ -281,11 +310,7 @@ class Graph final
     /// was the initial transition.
     void finalizeTransitionSuccess();
 
-    /// @brief Finalizes an aborted transition (error or cancellation) after the last in-flight job
-    /// completes. Moves the graph state to kUndefinedState and posts the appropriate event.
-    void handleNonTransitionExecution();
-
-    /// @brief Number of jobs that have been queued but are not yet executed
+    /// @brief Number of queued component jobs whose completion has not yet been processed.
     int32_t jobs_in_progress_{0};
 
     /// @brief Nodes for all unique processes in this process group, plus a virtual RunTarget node
@@ -307,7 +332,7 @@ class Graph final
     /// @brief Mutex protecting concurrent access to requested_state_.
     mutable std::mutex requested_state_mutex_{};
 
-    /// @brief Config pointer to set up graph nodes
+    /// @brief Configuration used to construct graph nodes and Run Targets.
     configuration::GraphConfig& configuration_;
 
     /// @brief Queue to push component tasks to
@@ -316,7 +341,7 @@ class Graph final
     /// @brief The interfaces passed to the process nodes to control their OS processes
     ProcessHandling process_handling_;
 
-    /// @brief Set the true if this is the initial state transition
+    /// @brief True while the initial Run Target transition is being handled.
     bool is_initial_state_transition_{false};
 
     /// @brief Why the current transition was started
@@ -328,15 +353,16 @@ class Graph final
     /// @brief Constant for Off state.
     const IdentifierHash off_state_{"Off"};
 
-    /// @brief Stores the timestamp based on the system clock when starting a request
+    /// @brief Monotonic timestamp recorded at the start of a transition request.
     std::chrono::time_point<std::chrono::steady_clock> request_start_time_{};
 
-    /// @brief Stop token generator for transitions.
+    /// @brief Stop token generator for transitions and component recoveries.
     score::cpp::stop_source stop_source_;
 
     /// @brief Transition timeout for Off state
     std::chrono::milliseconds off_state_transition_timeout_{0};
 
+    /// @brief Optional callback reporting successful Run Target activation and its source.
     std::optional<ActivationCallbackT> active_run_target_callback_;
 };
 

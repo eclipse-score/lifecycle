@@ -42,10 +42,13 @@ using score::mw::lifecycle::internal::configuration::ApplicationType;
 /// @brief Identifies a component in logs as "Component: <name>", followed by its handle if it has one.
 struct ComponentId
 {
+    /// @brief Component name included in log messages.
     std::string_view name;
+    /// @brief Optional resource handle included in log messages.
     const Handle* handle{nullptr};
 };
 
+/// @brief Writes the ComponentId to a log stream.
 template <class Stream>
 Stream& operator<<(Stream& stream, const ComponentId& component_id)
 {
@@ -71,6 +74,7 @@ std::ostream& operator<<(std::ostream& stream, const ComponentId& component_id)
 }
 #endif  // LC_LOG_SCORE_MW_LOG
 
+/// @brief Whether a component of the given application type is under alive supervision.
 bool isSupervised(const ApplicationType& application_type) noexcept
 {
     switch (application_type)
@@ -567,6 +571,24 @@ bool Component::active() const
 {
     const std::lock_guard<std::mutex> lock{state_mutex_};
     return std::holds_alternative<ReadyState>(state_);
+}
+
+const std::optional<configuration::RecoveryAction>& Component::getRecoveryAction() const
+{
+    return config_->deployment_config.recovery_action;
+}
+
+IComponent::RequestResult Component::recover(cpp::stop_token stop_token)
+{
+    const std::optional<configuration::RecoveryAction>& recovery_action = config_->deployment_config.recovery_action;
+    if (!recovery_action.has_value() || !std::holds_alternative<configuration::RestartAction>(*recovery_action))
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name} << "cannot be recovered, no restart recovery action is configured";
+        return RequestResult::kFailure;
+    }
+
+    LM_LOG_INFO() << ComponentId{config_->name} << "restarting after unexpected termination";
+    return activate(stop_token);
 }
 
 std::optional<std::chrono::nanoseconds> Component::activateSupervision() const

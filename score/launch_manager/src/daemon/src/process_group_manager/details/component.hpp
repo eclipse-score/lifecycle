@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/alive_monitor/ialive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
+#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
@@ -125,6 +126,20 @@ class Component final : public IComponent
     /// @return Whether the component is active.
     [[nodiscard]] bool active() const override;
 
+    /// @brief Return the configured recovery action.
+    /// @return The recovery action of the component configuration, or std::nullopt if none is configured.
+    [[nodiscard]] const std::optional<configuration::RecoveryAction>& getRecoveryAction() const override;
+
+    /// @brief Restart the resource after it terminated unexpectedly.
+    /// @details The component is activated the same way as by activate(), including the activation retries.
+    ///          Only a configuration::RestartAction can be executed by the component, any other or no
+    ///          recovery action fails without starting the resource.
+    /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
+    /// @pre The component is inactive after the unexpected termination of its resource.
+    /// @param stop_token Token which can be used to interrupt the wait for the ready condition.
+    /// @return The result of activate(), or kFailure if no restart recovery action is configured.
+    RequestResult recover(cpp::stop_token stop_token) override;
+
   private:
     /// @brief How to start the resource.
     const std::unique_ptr<const IStartAction> start_action_;
@@ -152,6 +167,7 @@ class Component final : public IComponent
     /// @brief The resource was started, activate() waits for its ready condition.
     struct StartingState final
     {
+        /// @brief Handle of the resource awaiting its ready condition.
         Handle handle_;
 
         /// @brief Whether the resource terminated in a way which fails the activation.
@@ -161,6 +177,7 @@ class Component final : public IComponent
     /// @brief The resource has finished its startup.
     struct ReadyState final
     {
+        /// @brief Handle of the resource that has completed startup.
         Handle handle_;
 
         /// @brief Monotonic time at which supervision was activated, 0 if unsupervised or if the
@@ -171,9 +188,11 @@ class Component final : public IComponent
     /// @brief The resource was asked to stop, stopAndWait() waits for its termination.
     struct TerminatingState final
     {
+        /// @brief Handle of the resource whose termination is being awaited.
         Handle handle_;
     };
 
+    /// @brief The stage the resource is in, one of the states above.
     using State = std::variant<TerminatedState, StartingState, ReadyState, TerminatingState>;
 
     /// @brief Protects the state from concurrent modifications.
