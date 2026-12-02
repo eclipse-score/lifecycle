@@ -158,7 +158,7 @@ docs_bundle(
         ":lifecycle_cc",
         ":lifecycle_rust",
     ],
-    data = ["//score/launch_manager/src/daemon/src/configuration/config_schema:config_schema_files"],
+    data = [":launch_manager_schema"],
     primary_need_id = "comp__lifecycle_launch_manager",
     source_dir = "docs",
     visibility = ["//visibility:public"],
@@ -166,9 +166,7 @@ docs_bundle(
 
 docs_bundle(
     name = "product_documentation",
-    data = [
-        "//score/launch_manager/src/daemon/src/configuration/config_schema:config_schema_files",
-    ],
+    data = [":launch_manager_schema"],
     source_dir = "docs/product_documentation",
     tags = ["manual"],
     visibility = ["//visibility:public"],
