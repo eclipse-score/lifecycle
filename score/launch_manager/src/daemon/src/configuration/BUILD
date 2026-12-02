@@ -110,8 +110,8 @@ lm_cc_test(
 )
 
 cc_library(
-    name = "config_loader",
-    hdrs = ["config_loader.hpp"],
+    name = "iconfig_loader",
+    hdrs = ["iconfig_loader.hpp"],
     include_prefix = "score/mw/launch_manager/configuration",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/configuration",
     visibility = ["//score:__subpackages__"],
@@ -133,8 +133,8 @@ cc_library(
     deps = [
         ":component_config",
         ":config",
-        ":config_loader",
         ":environment_config",
+        ":iconfig_loader",
         ":process_command",
         ":recovery_action_config",
         ":watchdog_config",
@@ -157,8 +157,8 @@ cc_library(
     deps = [
         ":component_config",
         ":config",
-        ":config_loader",
         ":flatbuffer_type_converters",
+        ":iconfig_loader",
         ":watchdog_config",
         "//score/launch_manager/src/daemon/src/common:log",
         "@score_baselibs//score/filesystem",

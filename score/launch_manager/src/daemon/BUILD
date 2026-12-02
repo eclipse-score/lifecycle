@@ -11,6 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
     name = "run",
@@ -43,6 +44,16 @@ cc_library(
     ],
 )
 
+lm_cc_test(
+    name = "run_UT",
+    srcs = ["src/run_UT.cpp"],
+    deps = [
+        ":run",
+        "//score/launch_manager/src/daemon/src/osal:ipc_comms",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_binary(
     name = "launch_manager",
     srcs = ["src/main.cpp"],
@@ -61,6 +72,9 @@ cc_binary(
     ] + select({
         "//config:lm_use_cout_log": [],
         # Enables logMode kRemote: DLT through the datarouter.
-        "//conditions:default": ["@score_logging//score/mw/log/backend:remote"],
+        "//conditions:default": [
+            "@score_logging//score/mw/log/backend:file",
+            "@score_logging//score/mw/log/backend:remote",
+        ],
     }),
 )

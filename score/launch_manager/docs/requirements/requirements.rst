@@ -99,8 +99,8 @@ Deactivating Components
         **Use case:** This is relevant when the system needs to restart quickly, 
         so it shuts down the launch manager in an ordinary manner, but ignores the child processes.
 
-.. comp_req:: Normal shutdown
-    :id: comp_req__launch_man__launch_manager_shutdown
+.. comp_req:: Shutdown of components
+    :id: comp_req__launch_man__component_shutdown
     :reqtype: Functional
     :security: NO
     :safety: ASIL_B
@@ -110,8 +110,9 @@ Deactivating Components
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall support normal shutdown by terminating all
-    processes in the dependency order.
+    When switching from one :term:`Run Target` to another, the :term:`Launch Manager`
+    shall stop the :term:`Components <Component>` of the previous Run Target that the
+    new :term:`Run Target` does not depend on, in the dependency order.
 
 .. comp_req:: Launch Manager shutdown
     :id: comp_req__launch_man__launcher_exit_shutdown
@@ -125,7 +126,7 @@ Deactivating Components
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall exit after performing shutdown operation by
-    stopping all the :term:`Processes <Process>` it owns in the dependency order when requested.
+    stopping all the :term:`Components <Component>` as per :need:`comp_req__launch_man__component_shutdown`.
 
 .. comp_req:: Dropping process responsibility
     :id: comp_req__launch_man__drop_supervsion
@@ -322,13 +323,14 @@ Launching Processes
     :security: NO
     :safety: ASIL_B
     :derived_from: feat_req__lifecycle__running_processes[version==1]
-    :status: invalid
-    :tags: unclear
-    :version: 1
-    :valid_from: v2.0.0
+    :status: valid
+    :version: 2
+    :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall permit an executable to be launched more than once.
+    The :term:`Launch Manager` shall allow multiple :term:`Components <Component>`
+    to reference the same executable, and shall be able to launch them
+    concurrently.
 
 
 Process Configuration
@@ -739,8 +741,8 @@ Run Targets
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall provide support for queueing a
-    :term:`run target selection <Run target>` via the :term:`Control Interface`.
+    The :term:`Launch Manager` shall provide support queuing a :term:`run target selection <Run target>`
+    via the :term:`Control Interface`, to be executed in a First-In-First-Out order.
 
     .. note::
         **Use case:** Queueing a run target selection allows an ongoing transition and all previously queued and 
@@ -1171,8 +1173,22 @@ Watchdog
 Logging
 =======
 
-.. comp_req:: Logging state transitions
-    :id: comp_req__launch_man__process_logging_support
+.. comp_req:: Logging Component State
+    :id: comp_req__launch_man__process_log
+    :reqtype: Functional
+    :security: NO
+    :safety: ASIL_B
+    :derived_from: feat_req__lifecycle__logging_support[version==1]
+    :status: valid
+    :version: 2
+    :satisfied_by: comp__lifecycle_launch_manager
+
+    The :term:`Launch Manager` shall log all :term:`Component` activations and
+    deactivations.
+    
+
+.. comp_req:: Logging Recovery Action
+    :id: comp_req__launch_man__ra_log
     :reqtype: Functional
     :security: NO
     :safety: ASIL_B
@@ -1182,8 +1198,9 @@ Logging
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall provide support for logging process launches,
-    :term:`Processes <Process>` exit/recovery, internal tasks, and interaction with an external monitor.
+    The :term:`Launch Manager` shall log all executions of :term:`Recovery
+    Actions <Recovery Action>`.
+
 
 .. comp_req:: Logging DAG
     :id: comp_req__launch_man__dag_logging_controlif

@@ -125,15 +125,10 @@ recovery_action (object)
 **Properties:**
 
 restart (object, optional)
-    Description: Defines a recovery action that restarts the POSIX process associated with this component. This option is reserved: it is currently not referenced by any property.
-
-restart.number_of_attempts (integer, optional)
-    Description: Specifies the maximum number of restart attempts before the **Launch Manager** concludes that recovery cannot succeed for the component.
-    Constraint: Must be between 0 and 255 inclusive.
-
-restart.delay_before_restart_ms (integer, optional)
-    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before initiating a restart attempt.
-    Constraint: Must be 0 or greater.
+    Description: Defines a recovery action that attempts to reactivate the failed component.
+    Only the affected component is reactivated, while dependent components continue running and the active **Run Target** remains active.
+    The action takes no parameters and must be specified as an empty object (``"restart": {}``). If reactivation fails, the **Launch Manager** activates the ``fallback_run_target``.
+    Only supported for components (``deployment_config.recovery_action``), not for **Run Targets**.
 
 switch_run_target (object, optional)
     Description: Defines a recovery action that switches to a different **Run Target**. This can be a new **Run Target** or the current one to retry its activation.
@@ -235,6 +230,8 @@ ready_condition.process_state (string, optional)
 
 ready_condition.file_state (object, optional)
     Description: Specifies a ready condition based on the existence of a file at a given path.
+    If the component's process terminates before the file has reached the required state, the file state is checked once more and the component fails to become ready if it is not met.
+    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps checking the file state until it is met or the ``ready_timeout_ms`` expires.
 
 ready_condition.file_state.file_path (string, required)
     Description: Specifies the absolute path to the file being watched.
@@ -282,7 +279,7 @@ working_dir (string, optional)
     Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary's directory (``bin_dir``) is used as the working directory by default.
 
 activation_retry_attempts (integer, optional)
-    Description: Specifies the number of additional attempts the **Launch Manager** makes to activate the component when it fails to reach its **Ready State** during a **Run Target** transition. A value of 0 means the component is started once and a failure is treated as a **Run Target** transition failure.
+    Description: Specifies the number of additional attempts the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 0 means the component is started once. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
     Constraint: Must be between 0 and 255 inclusive.
     Default: 0
 
@@ -292,8 +289,8 @@ activation_retry_delay_ms (integer, optional)
     Default: 0
 
 recovery_action (object, optional)
-    Description: Specifies the recovery action to execute when the component malfunctions after successfully reaching its **Ready State**. This action is limited to ``switch_run_target`` operations.
-    Reference: This property refers to the ``recovery_action`` reusable type defined in this schema, specifically enforcing the ``switch_run_target`` option.
+    Description: Specifies the recovery action to execute when the component malfunctions outside of a **Run Target** activation. Either ``restart`` to reactivate only this component, or ``switch_run_target`` to switch to another **Run Target**.
+    Reference: This property refers to the ``recovery_action`` reusable type defined in this schema.
 
 sandbox (object, optional)
     Description: Defines the sandbox configuration parameters that isolate and constrain the component's runtime execution, enhancing system security and stability.

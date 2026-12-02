@@ -10,8 +10,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-#ifndef CONFIG_LOADER_HPP
-#define CONFIG_LOADER_HPP
+#ifndef ICONFIG_LOADER_HPP
+#define ICONFIG_LOADER_HPP
 
 #include "score/mw/launch_manager/configuration/config.hpp"
 
@@ -55,4 +55,4 @@ class IConfigLoader
 
 }  // namespace score::mw::lifecycle::internal::configuration
 
-#endif  // CONFIG_LOADER_HPP
+#endif  // ICONFIG_LOADER_HPP
