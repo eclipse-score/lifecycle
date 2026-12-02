@@ -12082,7 +12082,7 @@
     "FullyVerifies": null
   },
   {
-    "name": "ComponentTest__SupervisionDeactivatedBeforeStopAction",
+    "name": "ComponentTest__SupervisionDeactivatedOnSuccessfulSelfTermination",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
     "line": "2183",
     "result": "passed",
@@ -12096,9 +12096,23 @@
     "FullyVerifies": null
   },
   {
+    "name": "ComponentTest__SupervisionDeactivatedBeforeStopAction",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
+    "line": "2217",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
     "name": "ComponentTest__SupervisionDeactivationFailureIsIgnoredOnDeactivate",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2223",
+    "line": "2257",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12112,7 +12126,7 @@
   {
     "name": "ComponentTest__SupervisionDeactivationFailureIsIgnoredOnTermination",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2262",
+    "line": "2296",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12126,7 +12140,7 @@
   {
     "name": "ComponentTest__SupervisionFailureWhileReadyStopsProcessForcefully",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2297",
+    "line": "2331",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12140,7 +12154,7 @@
   {
     "name": "ComponentTest__SupervisionFailureFromBeforeActivationIsIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2330",
+    "line": "2364",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12154,7 +12168,7 @@
   {
     "name": "ComponentTest__SupervisionFailureWhileNotReadyIsIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2359",
+    "line": "2393",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12168,7 +12182,7 @@
   {
     "name": "ComponentTest__SupervisionFailureAfterTerminationIsIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2396",
+    "line": "2430",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12182,7 +12196,7 @@
   {
     "name": "ComponentTest__ForceStopStopsRunningProcess",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2432",
+    "line": "2466",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12196,7 +12210,7 @@
   {
     "name": "ComponentTest__ForceStopStopsStartingProcess",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2461",
+    "line": "2495",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12210,7 +12224,7 @@
   {
     "name": "ComponentTest__ForceStopDoesNothingWithoutRunningProcess",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2497",
+    "line": "2531",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12224,7 +12238,7 @@
   {
     "name": "ComponentTest__SelfTerminatingExitWhileStartingDoesNotBlockReactivation",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2597",
+    "line": "2631",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12238,7 +12252,7 @@
   {
     "name": "ComponentTest__SelfTerminatingExitWhileReadyDoesNotBlockReactivation",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2640",
+    "line": "2674",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12252,7 +12266,7 @@
   {
     "name": "ComponentTest__LateTerminationOfPreviousInstanceIsIgnoredWhileReady",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2678",
+    "line": "2712",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12266,7 +12280,7 @@
   {
     "name": "ComponentTest__LateTerminationOfPreviousInstanceDoesNotCompleteDeactivation",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2718",
+    "line": "2752",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12280,7 +12294,7 @@
   {
     "name": "ComponentTest__LateTerminationOfPreviousInstanceIsIgnoredWhileStarting",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2774",
+    "line": "2808",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12294,7 +12308,7 @@
   {
     "name": "ComponentTest__RecoveryActionIsTakenFromConfiguration",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2816",
+    "line": "2850",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12308,7 +12322,7 @@
   {
     "name": "ComponentTest__RecoveryActionIsEmptyIfNotConfigured",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2841",
+    "line": "2875",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12322,7 +12336,7 @@
   {
     "name": "ComponentTest__RecoverRestartsComponentWithActivationRetries",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2870",
+    "line": "2904",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12334,9 +12348,51 @@
     "FullyVerifies": null
   },
   {
+    "name": "ComponentShutdownTest__GracefulShutdown_ForceStopOnlyAfterShutdownTimeout",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
+    "line": "3046",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "component-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
+    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
+  },
+  {
+    "name": "ComponentShutdownTest__GracefulShutdown_ResourceTerminatesInTime_NoForceStop",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
+    "line": "3084",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "component-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
+    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
+  },
+  {
+    "name": "ComponentShutdownTest__ImmediateShutdown_ForceStopWithoutWaitingForShutdownTimeout",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
+    "line": "3102",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "component-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
+    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
+  },
+  {
     "name": "ComponentTest/ComponentProcessTerminatedReadyConditionTest__TerminationDuringActivationDecidesActivation/SucceedsOnExitZero",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2538",
+    "line": "2572",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12350,7 +12406,7 @@
   {
     "name": "ComponentTest/ComponentProcessTerminatedReadyConditionTest__TerminationDuringActivationDecidesActivation/FailsOnNonZeroExit",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2538",
+    "line": "2572",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12364,7 +12420,7 @@
   {
     "name": "ComponentTest/ComponentProcessTerminatedReadyConditionTest__TerminationDuringActivationDecidesActivation/FailsWhenNotSelfTerminating",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2538",
+    "line": "2572",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12378,7 +12434,7 @@
   {
     "name": "RecoveryActions/ComponentRecoverWithoutRestartActionTest__RecoverFailsWithoutStarting/0",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2920",
+    "line": "2954",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -12392,7 +12448,7 @@
   {
     "name": "RecoveryActions/ComponentRecoverWithoutRestartActionTest__RecoverFailsWithoutStarting/1",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_UT.cpp",
-    "line": "2920",
+    "line": "2954",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -13886,48 +13942,6 @@
     "result_text": "",
     "PartiallyVerifies": null,
     "FullyVerifies": null
-  },
-  {
-    "name": "ComponentShutdownTest__GracefulShutdown_ForceStopOnlyAfterShutdownTimeout",
-    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_CT.cpp",
-    "line": "121",
-    "result": "passed",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": "",
-    "TestType": "component-test",
-    "DerivationTechnique": "equivalence-classes",
-    "result_text": "",
-    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
-    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
-  },
-  {
-    "name": "ComponentShutdownTest__GracefulShutdown_ResourceTerminatesInTime_NoForceStop",
-    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_CT.cpp",
-    "line": "159",
-    "result": "passed",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": "",
-    "TestType": "component-test",
-    "DerivationTechnique": "equivalence-classes",
-    "result_text": "",
-    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
-    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
-  },
-  {
-    "name": "ComponentShutdownTest__ImmediateShutdown_ForceStopWithoutWaitingForShutdownTimeout",
-    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/component_CT.cpp",
-    "line": "177",
-    "result": "passed",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": "",
-    "TestType": "component-test",
-    "DerivationTechnique": "equivalence-classes",
-    "result_text": "",
-    "PartiallyVerifies": "feat_req__lifecycle__process_termination",
-    "FullyVerifies": "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd"
   },
   {
     "name": "ProcessStopActionTest__StopCallsRequestTerminationWithPid",
