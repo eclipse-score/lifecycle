@@ -346,3 +346,84 @@ The difference is hidden behind a common interface in the OSAL layer of the Laun
 so the rest of the Launch Manager is not affected.
 
 
+
+
+Forced activation overrides ongoing recovery
+============================================
+
+.. dec_rec:: Forced activation overrides ongoing recovery
+   :id: dec_rec__lifecycle__forced_activation_overrides_recovery
+   :status: accepted
+   :version: 1
+   :context: Architecture
+   :decision: A forced Run Target activation requested by the State Manager overrides any ongoing recovery
+   :consequences: The State Manager stays in control of the Launch Manager at all times and can use a forced activation as a recovery method, at the cost of potentially interrupting a recovery that would have succeeded
+   :affects: comp__lifecycle_launch_manager
+
+A Run Target activation requested with ``force = true`` cancels any ongoing recovery
+and starts immediately.
+
+Context
+-------
+
+The Launch Manager can start a recovery action on its own, for example when a
+component fails or its supervision fails. A recovery action activates a Run
+Target without a request from the State Manager.
+
+A State Manager requests activations using ``activate_run_target(name, force)``.
+A request with ``force = false`` is queued behind the in-progress activation.
+A request with ``force = true`` cancels the in-progress activation, discards the
+queued requests and starts immediately.
+It had to be decided whether a forced activation also applies when the
+in-progress activation is a recovery action.
+
+Options Considered
+------------------
+
+Option A: A recovery action cannot be overridden
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Pros:
+
+* A recovery action always runs to completion.
+
+Cons:
+
+* The State Manager has no way to influence the Launch Manager while a recovery
+  is ongoing.
+* If the recovery does not lead to a usable state, the State Manager cannot
+  intervene.
+
+Option B: A forced activation overrides an ongoing recovery
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Pros:
+
+* The State Manager can control the Launch Manager at all times.
+* The State Manager can use a forced activation as its own recovery method.
+
+Cons:
+
+* A recovery that would have succeeded may be interrupted by the State Manager.
+
+Decision
+--------
+
+Option B: A forced activation overrides any ongoing recovery.
+
+The State Manager is responsible for the state of the system and must be able to
+control the behavior of the Launch Manager at all times, even while a recovery is
+in progress.
+
+Consequences
+------------
+
+A State Manager that requests a forced activation during a recovery cancels that
+recovery and the requested Run Target is activated instead.
+The activation callback then reports the activation with the source
+``kStateManagerRequest``.
+A State Manager can use this to implement its own recovery strategy.
+A State Manager must be aware that a forced activation can interrupt a recovery
+that would otherwise have succeeded.
+
+The decision was discussed in https://github.com/orgs/eclipse-score/discussions/2386.
