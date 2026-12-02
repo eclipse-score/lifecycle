@@ -530,7 +530,7 @@ The Launch Manager main thread runs a cyclic loop and the state of the graph
 state machine defines how events are processed.</p>
 <figure class="align-center">
 <p class="plantuml">
-<object data="../../../_images/plantuml-d506c335bb3448573775170d90879f2658129dea.svg" type="image/svg+xml" style="width:1367px;height:1080px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-8e5ef470223c4fd7eca66e3e15fe81287ec32932.svg" type="image/svg+xml" style="width:2210px;height:1324px;background:#FFFFFF;"></object></p>
 </figure>
 </section>
 <section id="component-activation">
@@ -578,9 +578,22 @@ so a component can always be activated again.</p></li>
 <li><p><strong>Terminating</strong>: the resource has been asked to stop and the component waits for its termination,
 first gracefully up to the shutdown timeout, then forcefully terminating it.</p></li>
 </ul>
+<p class="plantuml">
+<object data="../../../_images/plantuml-d1b1ebfad644ea1c86b581a6413099bff84242ba.svg" type="image/svg+xml" style="width:1666px;height:1089px;background:#FFFFFF;"></object></p>
+</section>
+<section id="component-recovery">
+<h3>Component Recovery<a class="headerlink" href="#component-recovery" title="Link to this heading">#</a></h3>
+<p>A component can be configured with a restart recovery action. If it terminates unexpectedly outside
+Run Target activation, the graph moves to kComponentRecovery and restarts only this component on the
+thread pool; its dependents keep running and the Run Target stays active. When the last recovery
+succeeds, the graph returns to kSuccess.</p>
+<p>If a restart fails, a component without a restart recovery action fails, a different Run Target is
+requested or the Launch Manager shuts down, the ongoing recoveries are stopped and the graph continues
+via kAborting to the pending or fallback Run Target. A switch Run Target recovery action currently
+always activates the fallback Run Target.</p>
 <figure class="align-center">
 <p class="plantuml">
-<object data="../../../_images/plantuml-46bab72833ce3f03dd520eebb2755742e2f7c37d.svg" type="image/svg+xml" style="width:1666px;height:1089px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-f854f43a7e2d8111f872fbc5ac7262a90995ee52.svg" type="image/svg+xml" style="width:1830px;height:1796px;background:#FFFFFF;"></object></p>
 </figure>
 </section>
 <section id="process-termination">
@@ -725,6 +738,7 @@ This detailed design focuses on the central dependency graph logic and its inter
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component-activation">Component Activation</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component-deactivation">Component Deactivation</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component-state-machine">Component State Machine</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component-recovery">Component Recovery</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#process-termination">Process Termination</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#supervision-failure">Supervision Failure</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target-transition">Run Target transition</a></li>

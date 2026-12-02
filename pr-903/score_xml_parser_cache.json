@@ -84,6 +84,90 @@
     "url": ""
   },
   {
+    "name": "test_stress_launch_manager",
+    "file": "tests/integration/stress_tests/launch_manager/test.py",
+    "line": 25,
+    "need": "feat_req__lifecycle__launch_support",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_launch_manager",
+    "file": "tests/integration/stress_tests/launch_manager/test.py",
+    "line": 25,
+    "need": "comp_req__launch_man__launch_parallel",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_health_monitor",
+    "file": "tests/integration/stress_tests/health_monitor/test.py",
+    "line": 22,
+    "need": "comp_req__health_monitor__concurrency",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_health_monitor",
+    "file": "tests/integration/stress_tests/health_monitor/test.py",
+    "line": 22,
+    "need": "comp_req__health_monitor__cyclic_eval",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_health_monitor",
+    "file": "tests/integration/stress_tests/health_monitor/test.py",
+    "line": 22,
+    "need": "comp_req__health_monitor__alive_notify",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_health_monitor",
+    "file": "tests/integration/stress_tests/health_monitor/test.py",
+    "line": 22,
+    "need": "comp_req__health_monitor__hb_too_late",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_stress_health_monitor",
+    "file": "tests/integration/stress_tests/health_monitor/test.py",
+    "line": 22,
+    "need": "comp_req__health_monitor__alive_withhold",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_ready_condition_process_state",
     "file": "tests/integration/ready_conditions/process_state/kterminated/test.py",
     "line": 19,
@@ -651,7 +735,7 @@
     "name": "test_switch_run_target",
     "file": "tests/integration/switch_run_target/test.py",
     "line": 19,
-    "need": "comp_req__launch_man__launch_manager_shutdown",
+    "need": "comp_req__launch_man__component_shutdown",
     "verify_type": "fully",
     "result": "passed",
     "result_text": "",
@@ -1032,6 +1116,54 @@
     "url": ""
   },
   {
+    "name": "test_component_restart_recovery_exhausted",
+    "file": "tests/integration/component_restart/recovery_exhausted/component_restart_recovery_exhausted.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__monitor_processes",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_component_restart_recovery_exhausted",
+    "file": "tests/integration/component_restart/recovery_exhausted/component_restart_recovery_exhausted.py",
+    "line": 19,
+    "need": "comp_req__launch_man__failure_detect",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_component_restart_recovery_succeeds",
+    "file": "tests/integration/component_restart/recovery_succeeds/component_restart_recovery_succeeds.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__monitor_processes",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_component_restart_recovery_succeeds",
+    "file": "tests/integration/component_restart/recovery_succeeds/component_restart_recovery_succeeds.py",
+    "line": 19,
+    "need": "comp_req__launch_man__failure_detect",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_smoke",
     "file": "tests/integration/smoke/test.py",
     "line": 19,
@@ -1296,6 +1428,42 @@
     "url": ""
   },
   {
+    "name": "test_multi_start",
+    "file": "tests/integration/multi_start/test.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__running_processes",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_multi_start",
+    "file": "tests/integration/multi_start/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__multi_start_support",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_activation_queue",
+    "file": "tests/integration/activation_queue/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__queue_rt_selection",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_lifecycle_lang_support",
     "file": "tests/integration/lifecycle_lang_support/test.py",
     "line": 18,
@@ -1334,7 +1502,7 @@
   {
     "name": "test_cyclic_dependencies_direct_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 543,
+    "line": 532,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1346,7 +1514,7 @@
   {
     "name": "test_cyclic_dependencies_indirect_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 565,
+    "line": 554,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1358,7 +1526,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 588,
+    "line": 577,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1370,7 +1538,7 @@
   {
     "name": "test_cyclic_dependencies_component_depends_on_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 623,
+    "line": 612,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1382,7 +1550,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_depends_on_unknown",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 642,
+    "line": 631,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1394,7 +1562,7 @@
   {
     "name": "test_cyclic_dependencies_self_referencing_component",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 661,
+    "line": 650,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1406,7 +1574,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 780,
+    "line": 793,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",

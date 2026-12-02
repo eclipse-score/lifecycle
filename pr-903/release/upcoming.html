@@ -500,7 +500,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-a4fc66ec">
+  <div class="need_container docutils container" id="SNCB-29b81869">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -561,15 +561,31 @@ being a non-profit and open source organization, can not take over any liability
 <h2>Changes to the Module<a class="headerlink" href="#changes-to-the-module" title="Link to this heading">#</a></h2>
 <section id="new-features">
 <h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Component recovery action <code class="docutils literal notranslate"><span class="pre">deployment_config.recovery_action.restart</span></code> is now supported.
+If a component terminates unexpectedly after successful Run Target activation, only the affected component
+is restarted while the Run Target remains active. The restart uses the component’s
+<code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> (and <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code>) settings. If the restart
+fails, the Launch Manager switches to the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
+</ul>
 </section>
 <section id="improvements">
 <h3>Improvements<a class="headerlink" href="#improvements" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>None</p></li>
+</ul>
 </section>
 <section id="bug-fixes">
 <h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>None</p></li>
+</ul>
 </section>
 <section id="other-changes-by-label">
 <h3>Other Changes by Label<a class="headerlink" href="#other-changes-by-label" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>None</p></li>
+</ul>
 </section>
 <section id="compatibility">
 <h3>Compatibility<a class="headerlink" href="#compatibility" title="Link to this heading">#</a></h3>
@@ -606,7 +622,10 @@ being a non-profit and open source organization, can not take over any liability
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action no longer accepts the parameters <code class="docutils literal notranslate"><span class="pre">number_of_attempts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">delay_before_restart_ms</span></code>; it must be configured as an empty object (<code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;:</span> <span class="pre">{}</span></code>).
+Configure <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_attempts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_delay_ms</span></code> instead.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
