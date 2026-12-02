@@ -74,7 +74,7 @@ This is a single config that includes both **Launch Manager** and the
 
 For more information about the ``mw::com`` configuration please refer
 to their documentation and tutorial at documentation
-https://eclipse-score.github.io/communication/v0.5.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer
+https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer
 
 LmControlService service type
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
