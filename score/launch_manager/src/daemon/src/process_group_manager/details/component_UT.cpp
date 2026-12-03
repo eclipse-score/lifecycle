@@ -1500,7 +1500,9 @@ std::shared_ptr<configuration::ComponentConfig> configWithAttempts(std::uint8_t 
 }
 
 /// @brief Configuration which makes up to @p attempts activation attempts in total, waiting @p delay before each retry.
-std::shared_ptr<configuration::ComponentConfig> configWithAttempts(std::uint8_t attempts, std::chrono::milliseconds delay)
+std::shared_ptr<configuration::ComponentConfig> configWithAttempts(
+    std::uint8_t attempts,
+    std::chrono::milliseconds delay)
 {
     auto config = configWithAttempts(attempts);
     config->deployment_config.activation_retry_delay_ms = static_cast<std::uint32_t>(delay.count());
