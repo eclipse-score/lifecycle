@@ -142,7 +142,7 @@ impl Deadline {
     ///  - Err(DeadlineError::DeadlineAlreadyFailed) - if the deadline was already missed before
     ///
     pub fn start(&mut self) -> Result<DeadlineHandle<'_>, DeadlineError> {
-        // Safety: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
+        // SAFETY: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
 

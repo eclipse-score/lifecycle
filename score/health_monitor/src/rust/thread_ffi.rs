@@ -61,7 +61,9 @@ pub extern "C" fn scheduler_policy_priority_min(scheduler_policy: SchedulerPolic
         return FFICode::NullParameter;
     }
 
-    // SAFETY: validity of the pointer is ensured.
+    // SAFETY:
+    // `priority_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `i32`.
     unsafe {
         *priority_out = scheduler_policy.priority_min();
     }
@@ -74,7 +76,9 @@ pub extern "C" fn scheduler_policy_priority_max(scheduler_policy: SchedulerPolic
         return FFICode::NullParameter;
     }
 
-    // SAFETY: validity of the pointer is ensured.
+    // SAFETY:
+    // `priority_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `i32`.
     unsafe {
         *priority_out = scheduler_policy.priority_max();
     }
@@ -88,6 +92,9 @@ pub extern "C" fn thread_parameters_create(thread_parameters_handle_out: *mut FF
     }
 
     let thread_parameters = ThreadParametersCpp::new();
+    // SAFETY:
+    // `thread_parameters_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *thread_parameters_handle_out = Box::into_raw(Box::new(thread_parameters)).cast();
     }
@@ -155,11 +162,11 @@ pub extern "C" fn thread_parameters_affinity(
         return FFICode::NullParameter;
     }
 
-    // SAFETY:
-    // `affinity` must contain a valid continuous array.
-    // Number of elements must match `num_affinity`.
     // Null is allowed when `num_affinity` equals 0.
     let affinity = if num_affinity > 0 {
+        // SAFETY:
+        // `affinity` was checked for null above.
+        // The caller guarantees that it points to `num_affinity` initialized `usize` values.
         unsafe { core::slice::from_raw_parts(affinity, num_affinity) }
     } else {
         &[]
@@ -215,6 +222,7 @@ mod tests {
         let mut priority = MaybeUninit::uninit();
         let scheduler_policy_priority_min_result = scheduler_policy_priority_min(policy, priority.as_mut_ptr());
         assert_eq!(scheduler_policy_priority_min_result, FFICode::Success);
+        // SAFETY: `scheduler_policy_priority_min` initializes `priority` when it returns `Success`.
         assert_eq!(unsafe { priority.assume_init() }, 1);
     }
 
@@ -233,6 +241,7 @@ mod tests {
         let mut priority = MaybeUninit::uninit();
         let scheduler_policy_priority_max_result = scheduler_policy_priority_max(policy, priority.as_mut_ptr());
         assert_eq!(scheduler_policy_priority_max_result, FFICode::Success);
+        // SAFETY: `scheduler_policy_priority_max` initializes `priority` when it returns `Success`.
         assert_eq!(unsafe { priority.assume_init() }, 99);
     }
 
