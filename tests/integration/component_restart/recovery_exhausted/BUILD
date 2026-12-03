@@ -27,11 +27,11 @@ cc_binary(
 
 integration_test(
     name = "component_restart_recovery_exhausted",
-    srcs = ["component_restart_recovery_exhausted.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//score/launch_manager",
         "//tests/integration/component_restart:process_crashing_after_ready",
     ],
-    config = ":component_restart_recovery_exhausted.json",
+    config = ":config.json",
 )

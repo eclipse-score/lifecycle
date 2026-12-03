@@ -27,7 +27,7 @@ cc_binary(
 
 integration_test(
     name = "component_restart_recovery_succeeds",
-    srcs = ["component_restart_recovery_succeeds.py"],
+    srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         "//score/launch_manager",
@@ -35,5 +35,5 @@ integration_test(
         "//tests/integration/component_restart:process_crashing_after_ready",
         "//tests/utils/test_helper:fail_test",
     ],
-    config = ":component_restart_recovery_succeeds.json",
+    config = ":config.json",
 )

@@ -50,6 +50,7 @@ test_suite(
         "//tests/integration/run_target_requests/request_during_recovery/non_forced:non_forced_request_during_recovery",
         "//tests/integration/run_target_requests/same_run_target_in_transition",
         "//tests/integration/run_target_requests/unknown_run_target",
+        "//tests/integration/run_target_transition_timeout",
         "//tests/integration/sandbox_options/non_root:sandbox_options_non_root",
         "//tests/integration/sandbox_options/root:sandbox_options",
         "//tests/integration/shared_dependency_shutdown",

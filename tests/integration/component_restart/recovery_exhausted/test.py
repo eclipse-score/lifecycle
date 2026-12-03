@@ -25,24 +25,28 @@ from attribute_plugin import add_test_properties
     test_type="interface-test",
     derivation_technique="design-analysis",
 )
-def test_component_restart_recovery_succeeds(
+def test_component_restart_recovery_exhausted(
     target, setup_test, assert_test_results, remote_test_dir
 ):
     """
-    Objective: Verifies the component restart recovery action when several components
-    terminate unexpectedly at the same time.
+    Objective: Verifies that the Launch Manager switches to the fallback Run Target when a
+    component restart recovery action exceeds its retry budget.
 
-    The Run Target Startup contains three components configured with the restart recovery
-    action (crashing_a, crashing_b, crashing_c) and a component (dependent) that depends on
-    crashing_a and crashing_b. Once Startup is active, the control client kills all three
-    crashing components with SIGKILL at the same time. The crashing components are configured
-    with activation_retry_attempts = 0, 1 and 2 respectively, and each fails as many restart
-    attempts as it has retries, so every recovery needs its full retry budget to succeed.
+    The Run Target Startup contains two components configured with the restart recovery action:
+      - crashing_hanging: its restart never reports running, so its
+        recovery is still in progress when the other recovery fails.
+      - crashing_exhausted: activation_retry_attempts = 1, but it fails 2 restart attempts, so
+        its recovery fails.
+    The control client kills crashing_hanging, waits until its restart has started, and then
+    kills crashing_exhausted.
 
     Expected Behaviour:
-      - Each crashing component is restarted and reaches its Ready State again.
-      - The dependent component is neither stopped nor restarted.
-      - Startup stays the active Run Target; the fallback Run Target (fail_test) is not activated.
+      - Run Target "Startup" stays active while the recoveries are in progress.
+      - crashing_exhausted is started exactly activation_retry_attempts + 1 = 2 times during its
+        recovery, then the Launch Manager activates the fallback Run Target.
+      - The restart of crashing_hanging is stopped and not retried.
+
+    Neither crashing component ever restarts successfully, so only the control client writes a report.
     """
 
     run_test(
@@ -50,17 +54,9 @@ def test_component_restart_recovery_succeeds(
         binary_path=str(remote_test_dir / "launch_manager"),
         args=[
             "-c",
-            str(remote_test_dir / "etc/component_restart_recovery_succeeds.bin"),
+            str(remote_test_dir / "etc/config.bin"),
         ],
         cwd=str(remote_test_dir),
     )
 
-    assert_test_results(
-        {
-            "control_client_test_driver.xml",
-            "dependent_process.xml",
-            "crashing_a.xml",
-            "crashing_b.xml",
-            "crashing_c.xml",
-        }
-    )
+    assert_test_results({"control_client_test_driver.xml"})
