@@ -43,6 +43,10 @@ TEST(ErrorCodeTest, IntegerValuesAreStable)
     EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidTransition), 9);
     EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidState), 10);
     EXPECT_EQ(static_cast<int>(ErrorCode::kSupervisorUnavailable), 11);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFileNotFound), 12);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFilePermissionDenied), 13);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidConfiguration), 14);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kUnsupportedConfigurationVersion), 15);
 }
 
 TEST(ErrorDomainTest, MessageForEveryCode)
@@ -72,6 +76,10 @@ TEST(ErrorDomainTest, MessageForEveryCode)
     EXPECT_EQ(message(ErrorCode::kInvalidTransition), "Invalid transition");
     EXPECT_EQ(message(ErrorCode::kInvalidState), "Invalid state");
     EXPECT_EQ(message(ErrorCode::kSupervisorUnavailable), "Supervisor unavailable");
+    EXPECT_EQ(message(ErrorCode::kConfigFileNotFound), "Configuration file not found");
+    EXPECT_EQ(message(ErrorCode::kConfigFilePermissionDenied), "Configuration file permission denied");
+    EXPECT_EQ(message(ErrorCode::kInvalidConfiguration), "Invalid configuration");
+    EXPECT_EQ(message(ErrorCode::kUnsupportedConfigurationVersion), "Unsupported configuration version");
 }
 
 TEST(ErrorDomainTest, UnmappedValuesGiveUnknownError)
@@ -88,7 +96,7 @@ TEST(ErrorDomainTest, UnmappedValuesGiveUnknownError)
     const ErrorDomain domain{};
 
     EXPECT_EQ(domain.MessageFor(0), "Unknown error");
-    EXPECT_EQ(domain.MessageFor(12), "Unknown error");
+    EXPECT_EQ(domain.MessageFor(16), "Unknown error");
     EXPECT_EQ(domain.MessageFor(-1), "Unknown error");
 }
 
