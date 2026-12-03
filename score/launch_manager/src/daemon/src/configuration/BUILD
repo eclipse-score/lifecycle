@@ -87,7 +87,6 @@ cc_library(
     deps = [
         ":component_config",
         ":recovery_action_config",
-        "@score_baselibs//score/language/futurecpp",
     ],
 )
 

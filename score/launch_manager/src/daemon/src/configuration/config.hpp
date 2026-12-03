@@ -14,7 +14,6 @@
 #define CONFIG_HPP
 
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
