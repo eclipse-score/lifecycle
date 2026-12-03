@@ -20,7 +20,7 @@ _DEMO_APPS = (
     "cpp_alive_supervised_app",
     "rust_supervised_app",
     "cpp_lifecycle_app",
-    "c_supervised_app",
+    "c_alive_supervised_app",
 )
 
 

@@ -16,7 +16,7 @@ integration_test(
     name = "examples",
     srcs = ["test_examples.py"],
     binaries = [
-        "//examples/c_supervised_app",
+        "//examples/c_alive_supervised_app",
         "//examples/control_application:control_daemon",
         "//examples/control_application:lmcontrol",
         "//examples/cpp_lifecycle_app",
