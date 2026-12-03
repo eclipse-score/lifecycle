@@ -47,7 +47,9 @@ using namespace configuration;
 using namespace watchdog;
 using saf::daemon::MockAliveMonitor;
 
-Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
+Config makeMinimalConfig(
+    ApplicationType application_type = ApplicationType::Native,
+    std::vector<std::string> fallback_depends_on = {})
 {
     ComponentConfig component;
     component.name = "comp_a";
@@ -71,6 +73,7 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 
     FallbackRunTargetConfig fallback;
     fallback.transition_timeout_ms = 1500U;
+    fallback.depends_on = std::move(fallback_depends_on);
 
     AliveSupervisionConfig alive;
     alive.evaluation_cycle_ms = 500U;
@@ -113,6 +116,14 @@ class ProcessGroupManagerWatchdogTest : public Test
     virtual ApplicationType applicationType() const
     {
         return ApplicationType::Native;
+    }
+
+    /// @brief Components the fallback_run_target depends on.
+    /// @details Empty by default (fallback activates nothing). Overridden by tests that need the
+    ///          fallback transition to activate - and potentially fail on - a component.
+    virtual std::vector<std::string> fallbackDependsOn() const
+    {
+        return {};
     }
 
     void expectNormalStartup()
@@ -162,7 +173,7 @@ class ProcessGroupManagerWatchdogTest : public Test
         ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
         ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
 
-        auto config = makeMinimalConfig(applicationType());
+        auto config = makeMinimalConfig(applicationType(), fallbackDependsOn());
 
         process_group_manager_ = std::make_unique<ProcessGroupManager>(
             config.takeGraph(),
@@ -261,6 +272,43 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogFired_W
     }
 
     auto run_result = process_group_manager_->run();
+
+    // Then
+    EXPECT_TRUE(run_result);
+}
+
+/// @brief Fixture whose fallback_run_target depends on the single component, so the recovery
+///        transition to the fallback actually activates it and can therefore fail.
+class ProcessGroupManagerUnrecoverableTest : public ProcessGroupManagerWatchdogTest
+{
+  protected:
+    std::vector<std::string> fallbackDependsOn() const override
+    {
+        return {"comp_a"};
+    }
+};
+
+TEST_F(ProcessGroupManagerUnrecoverableTest, GivenFallbackActivationFails_ExpectWatchdogFired_WhenRunCalled)
+{
+    // Given
+    // Every process activation fails, so the initial Startup transition fails, the recovery
+    // transition to fallback_run_target is attempted, and that fails as well. With no pending
+    // external request, the process group manager has no way left to reach a defined state.
+    ON_CALL(*process_interface_, startProcess).WillByDefault(Return(osal::OsalReturnType::kFail));
+
+    // Expected
+    expectNormalStartup();
+    // The failed fallback activation must trigger a watchdog reset. Cancel the loop once it fires.
+    EXPECT_CALL(*watchdog_, fireWatchdogReaction()).Times(AtLeast(1)).WillRepeatedly([this]() {
+        process_group_manager_->cancel();
+    });
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1));
+    EXPECT_CALL(*watchdog_, disable()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    // When
+    ASSERT_TRUE(process_group_manager_->initialize());
+    const auto run_result = process_group_manager_->run();
 
     // Then
     EXPECT_TRUE(run_result);
