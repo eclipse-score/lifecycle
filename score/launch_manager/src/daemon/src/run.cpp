@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -125,16 +126,15 @@ void reserveFD(int fd)
 int run(int argc, const char* argv[])
 {
     constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
-    const char* config_path = "etc/launch_manager_config.bin";
-    // Only -c and -h are handled here. All other arguments are ignored, they may belong to the watchdog
-    // implementation, which receives the whole command line (see watchdog_factory.hpp). Parsing stops at "--", so
-    // that watchdog options after it cannot collide with Launch Manager options. getopt() is not used, because it
-    // would read unknown options like -w/dev/watchdog as a cluster of flags including -c.
+    std::string_view config_path{"etc/launch_manager_config.bin"};
+    // Arguments after "--" are ignored and passed to the watchdog implementation instead.
+    std::vector<const char*> watchdog_args{argv[0]};
     for (int i = 1; i < argc; ++i)
     {
         const std::string_view arg{argv[i]};
         if (arg == "--")
         {
+            watchdog_args.insert(watchdog_args.end(), std::next(argv, i + 1), std::next(argv, argc));
             break;
         }
         if (arg == "-h")
@@ -159,9 +159,16 @@ int run(int argc, const char* argv[])
         }
         else if (arg.substr(0, 2) == "-c")
         {
-            config_path = argv[i] + 2;
+            config_path = arg.substr(2);
+        }
+        else
+        {
+            std::cerr << "Unknown argument: " << arg << "\n" << kUsage;
+            return EXIT_FAILURE;
         }
     }
+    const int watchdog_argc = static_cast<int>(watchdog_args.size());
+    watchdog_args.push_back(nullptr);
 
     // reserve file descriptor osal::IpcCommsSync::sync_fd
     // in child processes it is replaced by dup2() in handleComms(); here it is closed before returning.
@@ -171,7 +178,7 @@ int run(int argc, const char* argv[])
 
     try
     {
-        auto watchdog = watchdog::createWatchdog(argc, argv);
+        auto watchdog = watchdog::createWatchdog(watchdog_argc, watchdog_args.data());
         if (!watchdog)
         {
             LM_LOG_FATAL() << "Failed to create watchdog";
@@ -182,7 +189,7 @@ int run(int argc, const char* argv[])
         auto config_result = config_loader.load(config_path);
         if (!config_result.has_value())
         {
-            LM_LOG_FATAL() << "Failed to load config from:" << std::string_view(config_path);
+            LM_LOG_FATAL() << "Failed to load config from:" << config_path;
             return EXIT_FAILURE;
         }
         LM_LOG_DEBUG() << "Launch Manager Started !!!!";

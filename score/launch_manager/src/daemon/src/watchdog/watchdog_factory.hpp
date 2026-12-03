@@ -23,12 +23,11 @@ namespace score::mw::lifecycle::watchdog
 
 /// @brief Creates the watchdog used by the Launch Manager.
 /// @details Defined by the implementation library selected with the `//config:watchdog_impl` label flag.
-/// The command-line arguments are passed to the implementation to allow configuration via command-line options.
-/// The Launch Manager stops interpreting arguments at "--". Watchdog options should be placed after it, so that they
-/// cannot collide with Launch Manager options (e.g. `launch_manager -c config.bin -- -channel=1`).
+/// The implementation can be configured via command-line options, which are placed after "--" on the Launch Manager
+/// command line.
 ///
-/// @param argc Number of command-line arguments.
-/// @param argv Command-line arguments.
+/// @param argc Number of arguments in argv, including the program name.
+/// @param argv Program name followed by the watchdog arguments, terminated by nullptr.
 /// @return The watchdog, or nullptr on failure, in which case the Launch Manager exits with a failure.
 std::unique_ptr<IWatchdog> createWatchdog(int argc, const char* argv[]);
 
