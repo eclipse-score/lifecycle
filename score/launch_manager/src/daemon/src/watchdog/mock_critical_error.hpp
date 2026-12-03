@@ -17,11 +17,12 @@
 #include "score/mw/launch_manager/watchdog/critical_error.hpp"
 
 #include <gmock/gmock.h>
+#include <gtest/gtest.h>
 
 #include <atomic>
 #include <string_view>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Reusable gmock mock for onCriticalError(), for use by tests of units that report critical errors.
@@ -50,6 +51,6 @@ class MockCriticalError
     static std::atomic<MockCriticalError*> instance_;
 };
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_MOCK_CRITICAL_ERROR_HPP_INCLUDED

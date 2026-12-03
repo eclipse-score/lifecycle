@@ -73,7 +73,7 @@ ProcessGroupManager::ProcessGroupManager(
     configuration::GraphConfig&& config,
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
     std::shared_ptr<IRecoveryClient> recovery_client,
-    std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdog> watchdog,
+    std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
     std::unique_ptr<osal::IProcess> process_interface)
     : configuration_(std::move(config)),
       process_interface_(std::move(process_interface)),

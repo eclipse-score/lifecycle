@@ -14,7 +14,7 @@
 #ifndef SCORE_MW_LAUNCH_MANAGER_WATCHDOG_IWATCHDOG_HPP_INCLUDED
 #define SCORE_MW_LAUNCH_MANAGER_WATCHDOG_IWATCHDOG_HPP_INCLUDED
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Interface between the Launch Manager and a watchdog.
@@ -67,6 +67,6 @@ class IWatchdog
     IWatchdog& operator=(IWatchdog&&) = delete;
 };
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_IWATCHDOG_HPP_INCLUDED

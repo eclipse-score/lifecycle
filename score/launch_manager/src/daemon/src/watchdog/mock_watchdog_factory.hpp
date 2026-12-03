@@ -15,14 +15,14 @@
 #define SCORE_MW_LAUNCH_MANAGER_WATCHDOG_MOCK_WATCHDOG_FACTORY_HPP_INCLUDED
 
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
-#include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 
 #include <gmock/gmock.h>
+#include <gtest/gtest.h>
 
 #include <atomic>
 #include <memory>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Reusable gmock mock for createWatchdog(), for use by tests of units that create the watchdog.
@@ -46,6 +46,6 @@ class MockWatchdogFactory
     static std::atomic<MockWatchdogFactory*> instance_;
 };
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_MOCK_WATCHDOG_FACTORY_HPP_INCLUDED

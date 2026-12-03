@@ -15,7 +15,7 @@
 
 #include <gtest/gtest.h>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 namespace
 {
@@ -34,4 +34,4 @@ TEST(CriticalErrorTest, ToString_ReturnsUnknownForOutOfRangeValue)
 }
 
 }  // namespace
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

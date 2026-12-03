@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <iostream>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 std::atomic<MockCriticalError*> MockCriticalError::instance_{nullptr};
@@ -62,4 +62,4 @@ MockCriticalError* MockCriticalError::instance() noexcept
     std::abort();
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

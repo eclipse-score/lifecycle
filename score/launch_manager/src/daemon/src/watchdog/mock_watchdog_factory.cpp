@@ -12,10 +12,11 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/watchdog/mock_watchdog_factory.hpp"
+#include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 
 #include <gtest/gtest.h>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 std::atomic<MockWatchdogFactory*> MockWatchdogFactory::instance_{nullptr};
@@ -51,4 +52,4 @@ std::unique_ptr<IWatchdog> createWatchdog(int argc, const char* argv[])
     return mock->createWatchdog(argc, argv);
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Type of a critical error of the Launch Manager.
@@ -56,6 +56,6 @@ constexpr std::string_view toString(CriticalErrorType type) noexcept
 /// @param msg Human readable description of the error.
 [[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept;
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_CRITICAL_ERROR_HPP_INCLUDED

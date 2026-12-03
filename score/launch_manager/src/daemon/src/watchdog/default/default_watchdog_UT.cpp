@@ -19,7 +19,7 @@
 
 #include <csignal>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 namespace
 {
@@ -54,4 +54,4 @@ TEST(DefaultCriticalErrorTest, OnCriticalError_Aborts)
 }
 
 }  // namespace
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

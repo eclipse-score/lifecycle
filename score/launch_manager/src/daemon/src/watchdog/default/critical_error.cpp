@@ -17,7 +17,7 @@
 
 #include <cstdlib>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 [[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
@@ -26,4 +26,4 @@ namespace score::mw::lifecycle::internal::watchdog
     std::abort();
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

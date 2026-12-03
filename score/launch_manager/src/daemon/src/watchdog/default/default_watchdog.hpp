@@ -16,7 +16,7 @@
 
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Default watchdog implementation.
@@ -38,6 +38,6 @@ class DefaultWatchdog final : public IWatchdog
     void deinit() noexcept override;
 };
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_DEFAULT_DEFAULT_WATCHDOG_HPP_INCLUDED

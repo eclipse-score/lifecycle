@@ -17,7 +17,7 @@
 
 #include <memory>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 bool DefaultWatchdog::init() noexcept
@@ -38,4 +38,4 @@ std::unique_ptr<IWatchdog> createWatchdog(int /*argc*/, const char* /*argv*/[])
     return std::make_unique<DefaultWatchdog>();
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

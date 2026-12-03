@@ -18,7 +18,7 @@
 
 #include <gmock/gmock.h>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Reusable gmock mock for IWatchdog, for use by tests of components that service the watchdog.
@@ -30,6 +30,6 @@ class MockWatchdog : public IWatchdog
     MOCK_METHOD(void, deinit, (), (noexcept, override));
 };
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_MOCK_IWATCHDOG_HPP_INCLUDED

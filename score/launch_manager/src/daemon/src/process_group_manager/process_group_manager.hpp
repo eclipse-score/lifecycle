@@ -80,7 +80,7 @@ class ProcessGroupManager final : public IRunTargetControl
         configuration::GraphConfig&& config,
         std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
         std::shared_ptr<IRecoveryClient> recovery_client,
-        std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdog> watchdog,
+        std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
         std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
 
     /// @brief Initializes the process group manager.
@@ -226,7 +226,7 @@ class ProcessGroupManager final : public IRunTargetControl
     std::shared_ptr<score::mw::lifecycle::IRecoveryClient> recovery_client_{};
 
     /// @brief The watchdog serviced during the main loop.
-    std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdog> watchdog_;
+    std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
 };
 
 }  // namespace score::mw::lifecycle::internal

@@ -18,7 +18,7 @@
 
 #include <memory>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Creates the watchdog used by the Launch Manager.
@@ -32,6 +32,6 @@ namespace score::mw::lifecycle::internal::watchdog
 /// @return The watchdog, or nullptr on failure, in which case the Launch Manager exits with a failure.
 std::unique_ptr<IWatchdog> createWatchdog(int argc, const char* argv[]);
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
 
 #endif  // SCORE_MW_LAUNCH_MANAGER_WATCHDOG_WATCHDOG_FACTORY_HPP_INCLUDED

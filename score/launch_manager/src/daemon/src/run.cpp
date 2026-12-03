@@ -38,6 +38,7 @@
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
+#include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"

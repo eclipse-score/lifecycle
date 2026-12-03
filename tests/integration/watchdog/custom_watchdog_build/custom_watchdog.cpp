@@ -19,7 +19,7 @@
 #include <memory>
 #include <string_view>
 
-namespace score::mw::lifecycle::internal::watchdog
+namespace score::mw::lifecycle::watchdog
 {
 namespace
 {
@@ -57,4 +57,4 @@ void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
     std::abort();
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog
