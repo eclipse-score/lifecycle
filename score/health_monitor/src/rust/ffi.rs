@@ -83,6 +83,9 @@ pub extern "C" fn health_monitor_builder_create(health_monitor_builder_handle_ou
     }
 
     let health_monitor_builder = HealthMonitorBuilder::new();
+    // SAFETY:
+    // `health_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *health_monitor_builder_handle_out = Box::into_raw(Box::new(health_monitor_builder)).cast();
     }
@@ -126,23 +129,28 @@ pub extern "C" fn health_monitor_builder_build(
     let mut health_monitor_builder =
         unsafe { Box::from_raw(health_monitor_builder_handle as *mut HealthMonitorBuilder) };
 
-    // SAFETY:
-    // `supervisor_cycle_ms` and `internal_cycle_ms` must be a valid pointer when non-null.
-    // Values are considered unset on null.
+    // `supervisor_cycle_ms` and `internal_cycle_ms` are optional: a null pointer leaves the value unset.
     if !internal_cycle_ms.is_null() {
+        // SAFETY:
+        // `internal_cycle_ms` is not null (checked by the condition).
+        // The caller passes a pointer to an initialized `u64` that stays valid for the duration of this call.
         let internal_cycle_ms = Duration::from_millis(unsafe { *internal_cycle_ms });
         health_monitor_builder.with_internal_processing_cycle_internal(internal_cycle_ms);
     }
     if !supervisor_cycle_ms.is_null() {
+        // SAFETY:
+        // `supervisor_cycle_ms` is not null (checked by the condition).
+        // The caller passes a pointer to an initialized `u64` that stays valid for the duration of this call.
         let supervisor_cycle_ms = Duration::from_millis(unsafe { *supervisor_cycle_ms });
         health_monitor_builder.with_supervisor_api_cycle_internal(supervisor_cycle_ms);
     }
 
-    // SAFETY:
-    // Validity of the pointer is ensured.
-    // It is assumed that the pointer was created by a call to `thread_parameters_create`.
-    // It is assumed that the pointer was not consumed by a call to `thread_parameters_destroy`.
     if !thread_parameters_handle.is_null() {
+        // SAFETY:
+        // `thread_parameters_handle` is not null (checked by the condition).
+        // It is assumed that the pointer was created by a call to `thread_parameters_create`.
+        // It is assumed that the pointer was not consumed by a call to `thread_parameters_destroy`.
+        // Ownership moves here: the handle is consumed by this call.
         let thread_parameters = unsafe { Box::from_raw(thread_parameters_handle as *mut ThreadParametersCpp) };
         health_monitor_builder.thread_parameters_internal(thread_parameters.build());
     }
@@ -150,6 +158,9 @@ pub extern "C" fn health_monitor_builder_build(
     // Build instance.
     match health_monitor_builder.build() {
         Ok(health_monitor) => {
+            // SAFETY:
+            // `health_monitor_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
             unsafe {
                 *health_monitor_handle_out = Box::into_raw(Box::new(health_monitor)).cast();
             }
@@ -282,6 +293,9 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
     if let Some(deadline_monitor) = health_monitor.get_deadline_monitor(monitor_tag) {
+        // SAFETY:
+        // `deadline_monitor_handle_out` was checked for null above.
+        // The caller guarantees that it points to writable storage for one `FFIHandle`.
         unsafe {
             *deadline_monitor_handle_out = Box::into_raw(Box::new(DeadlineMonitorCpp::new(deadline_monitor))).cast();
         }
@@ -313,6 +327,9 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
     if let Some(heartbeat_monitor) = health_monitor.get_heartbeat_monitor(monitor_tag) {
+        // SAFETY:
+        // `heartbeat_monitor_handle_out` was checked for null above.
+        // The caller guarantees that it points to writable storage for one `FFIHandle`.
         unsafe {
             *heartbeat_monitor_handle_out = Box::into_raw(Box::new(heartbeat_monitor)).cast();
         }
@@ -344,6 +361,9 @@ pub extern "C" fn health_monitor_get_logic_monitor(
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
     if let Some(logic_monitor) = health_monitor.get_logic_monitor(monitor_tag) {
+        // SAFETY:
+        // `logic_monitor_handle_out` was checked for null above.
+        // The caller guarantees that it points to writable storage for one `FFIHandle`.
         unsafe {
             *logic_monitor_handle_out = Box::into_raw(Box::new(logic_monitor)).cast();
         }

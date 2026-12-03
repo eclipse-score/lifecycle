@@ -30,6 +30,9 @@ pub extern "C" fn logic_monitor_builder_create(
     let initial_state = unsafe { *initial_state };
 
     let logic_monitor_builder = LogicMonitorBuilder::new(initial_state);
+    // SAFETY:
+    // `logic_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *logic_monitor_builder_handle_out = Box::into_raw(Box::new(logic_monitor_builder)).cast();
     }
@@ -73,11 +76,11 @@ pub extern "C" fn logic_monitor_builder_add_state(
     // `StateTag` type must be compatible between C++ and Rust.
     let state = unsafe { *state };
 
-    // SAFETY:
-    // `allowed_states` must contain a valid continuous array.
-    // Number of elements must match `num_allowed_states`.
     // Null is allowed when `num_allowed_states` equals 0.
     let allowed_states = if num_allowed_states > 0 {
+        // SAFETY:
+        // `allowed_states` was checked for null above.
+        // The caller guarantees that it points to `num_allowed_states` initialized `StateTag` values.
         unsafe { core::slice::from_raw_parts(allowed_states, num_allowed_states) }
     } else {
         &[]
@@ -150,6 +153,9 @@ pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out
 
     match monitor.state() {
         Ok(state) => {
+            // SAFETY:
+            // `state_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `StateTag`.
             unsafe {
                 *state_out = state;
             }
@@ -519,6 +525,7 @@ mod tests {
         let mut current_state = MaybeUninit::uninit();
         let result = logic_monitor_state(logic_monitor_handle, current_state.as_mut_ptr());
         assert_eq!(result, FFICode::Success);
+        // SAFETY: `logic_monitor_state` initializes `current_state` when it returns `Success`.
         assert_eq!(unsafe { current_state.assume_init() }, state1);
 
         // Clean-up.

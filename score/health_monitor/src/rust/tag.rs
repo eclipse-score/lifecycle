@@ -24,6 +24,7 @@ struct Tag {
 }
 
 impl Tag {
+    /// `value` must be a `'static` string, because the tag keeps its pointer without a copy.
     const fn new(value: &str) -> Self {
         Self {
             data: value.as_ptr(),
@@ -32,13 +33,16 @@ impl Tag {
     }
 }
 
+// SAFETY: `Tag` only reads through `data` and never writes through it.
 unsafe impl Send for Tag {}
+// SAFETY: `Tag` has no interior mutability.
 unsafe impl Sync for Tag {}
 
 impl fmt::Debug for Tag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "Tag({})", s)
     }
@@ -46,8 +50,9 @@ impl fmt::Debug for Tag {
 
 impl log::ScoreDebug for Tag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "Tag({})", s)
     }
@@ -55,7 +60,7 @@ impl log::ScoreDebug for Tag {
 
 impl Hash for Tag {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
         bytes.hash(state);
     }
@@ -63,8 +68,9 @@ impl Hash for Tag {
 
 impl PartialEq for Tag {
     fn eq(&self, other: &Self) -> bool {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let self_bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
+        // SAFETY: the same holds for `other`.
         let other_bytes = unsafe { core::slice::from_raw_parts(other.data, other.length) };
         self_bytes == other_bytes
     }
@@ -104,8 +110,9 @@ impl MonitorTag {
 
 impl fmt::Debug for MonitorTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "MonitorTag({})", s)
     }
@@ -113,8 +120,9 @@ impl fmt::Debug for MonitorTag {
 
 impl log::ScoreDebug for MonitorTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "MonitorTag({})", s)
     }
@@ -146,8 +154,9 @@ impl DeadlineTag {
 
 impl fmt::Debug for DeadlineTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "DeadlineTag({})", s)
     }
@@ -155,8 +164,9 @@ impl fmt::Debug for DeadlineTag {
 
 impl log::ScoreDebug for DeadlineTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "DeadlineTag({})", s)
     }
@@ -188,8 +198,9 @@ impl StateTag {
 
 impl fmt::Debug for StateTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "StateTag({})", s)
     }
@@ -197,8 +208,9 @@ impl fmt::Debug for StateTag {
 
 impl log::ScoreDebug for StateTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
+        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
+        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "StateTag({})", s)
     }
@@ -290,7 +302,9 @@ mod tests {
     }
 
     fn compare_tag(tag: Tag, expected: &str) {
+        // SAFETY: each test tag comes from a string literal or a leaked `String`.
         let tag_as_bytes = unsafe { core::slice::from_raw_parts(tag.data, tag.length) };
+        // SAFETY: the tag bytes come from a `&str`, so they are valid UTF-8.
         let tag_as_str = unsafe { core::str::from_utf8_unchecked(tag_as_bytes) };
         assert_eq!(tag_as_str, expected);
     }
