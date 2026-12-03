@@ -1404,7 +1404,9 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashDuringFallbackInvokesUnrecov
     completeTransition(IdentifierHash{Graph::recovery_state_name});
 
     bool callback_called = false;
-    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept { callback_called = true; });
+    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept {
+        callback_called = true;
+    });
 
     crash(0);
 
@@ -1424,7 +1426,9 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotInvoke
     completeTransition(active_run_target_);
 
     bool callback_called = false;
-    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept { callback_called = true; });
+    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept {
+        callback_called = true;
+    });
 
     crash(0);
 
