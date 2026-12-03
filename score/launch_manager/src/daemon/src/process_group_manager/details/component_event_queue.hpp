@@ -31,9 +31,33 @@ namespace score::mw::lifecycle::internal
 class ComponentEventQueue final : public IComponentEventPublisherConsumer
 {
   public:
-    /// @brief Creates a queue with capacity for three events per component.
+    /// @brief Capacity of a queue for the given number of components.
+    /// @details Overflowing the queue is a critical error, so the capacity covers the worst case of events that can
+    /// be queued before the main thread drains the queue.
+    static constexpr std::size_t capacityFor(std::size_t components) noexcept
+    {
+        /// @brief Maximum number of control requests (GetActiveRunTarget, SetRequestedRunTarget) queued at the same
+        /// time.
+        constexpr std::size_t kMaxConcurrentControlRequests = 2U;
+        // One result per job (activate, deactivate or recover) for each component
+        constexpr std::size_t kJobResultsPerComponent = 1U;
+        // UnexpectedTermination events, at most one per component
+        constexpr std::size_t kTerminationsPerComponent = 1U;
+        // SupervisionFailure events, at most one per component
+        constexpr std::size_t kSupervisionFailuresPerComponent = 1U;
+        // Generic buffer, one spare slot per component
+        constexpr std::size_t kBufferEventsPerComponent = 1U;
+
+        constexpr std::size_t kEventsPerComponent = kJobResultsPerComponent + kTerminationsPerComponent +
+                                                    kSupervisionFailuresPerComponent + kBufferEventsPerComponent;
+
+        return (components * kEventsPerComponent) + kMaxConcurrentControlRequests;
+    }
+
+    /// @brief Creates a queue that holds the worst case number of events for the given number of components.
     /// @param components Number of components the queue serves.
-    explicit ComponentEventQueue(std::size_t components) : queue_(components * 3U), capacity_(components * 3U)
+    explicit ComponentEventQueue(std::size_t components)
+        : queue_(capacityFor(components)), capacity_(capacityFor(components))
     {
     }
 

@@ -35,3 +35,13 @@ Run Target
 
 * The ``recovery_action`` only supports ``switch_run_target`` with the
   ``run_target`` set to ``fallback_run_target``.
+
+
+.. _lm_known_limitations_watchdog:
+
+Watchdog
+--------
+
+* The default watchdog implementation is a placeholder that does not service any watchdog. A proper default implementation will be provided later.
+* Not all required health checks are implemented. A serviced watchdog merely means that the main loop of the Launch Manager works.
+* The minimum watchdog servicing interval is not yet configurable, but hardcoded in `score/launch_manager/src/daemon/src/common/constants.hpp` with constant `kMainLoopCycleTimeMs`.

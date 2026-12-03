@@ -27,7 +27,7 @@ High level functionality provided by Lifecycle:
     * **Run Target Management**: Determining which components are active at any given time by activating and deactivating named Run Targets in response to requests from a StateManager.
     * **Dependency Resolution**: Ensuring components start and stop in the correct order based on declared startup and shutdown dependencies.
     * **Failure Recovery**: Detecting unexpected process termination and executing configured recovery actions such as restarting a component or switching to a recovery Run Target.
-    * **External Watchdog Integration**: Compatible with external watchdogs through a configurable watchdog device file.
+    * **External Watchdog Integration**: Integrate custom watchdog connection via bazel label flag.
 * **Health Monitor**
     * **Supervision Types**: Supports Heartbeat, Deadline, and Logical supervision to verify the timing and control flow of process execution.
     * **Alive Notifications**: Supervision results are translated into alive notifications sent to the Launch Manager to communicate supervision status and report failures.
