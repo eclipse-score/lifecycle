@@ -15,6 +15,7 @@
 #define IDENTIFIER_HASH_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -92,7 +93,7 @@ class IdentifierHash final
     /// @brief Returns the data associated with the IdentifierHash.
     /// This function returns the data stored in the IdentifierHash object.
     /// @return A constant reference to the data stored in the IdentifierHash object.
-    std::size_t data() const;
+    std::uint32_t data() const;
 
     /// @brief Returns the registry mapping hash values to their corresponding string representations.
     ///
@@ -104,7 +105,7 @@ class IdentifierHash final
     /// the access.
     ///
     /// @return A reference to the static unordered_map that serves as the registry.
-    static std::unordered_map<std::size_t, std::string>& get_registry();
+    static std::unordered_map<std::uint32_t, std::string>& get_registry();
 
     /// @brief Returns the mutex protecting the static registry from concurrent access.
     /// @return A reference to the static mutex guarding get_registry().
@@ -116,10 +117,10 @@ class IdentifierHash final
   private:
     /// @brief Constructs an IdentifierHash object with the given ID.
     /// @param A raw ID.
-    explicit IdentifierHash(std::size_t hash_id);
+    explicit IdentifierHash(std::uint32_t hash_id);
 
     /// @brief internal representation of the ID, that was passed in constructor
-    std::size_t hash_id_ = 0;
+    std::uint32_t hash_id_ = 0U;
 };
 
 /// @brief Overloaded stream insertion operator for IdentifierHash.
@@ -162,7 +163,7 @@ struct hash<score::mw::lifecycle::IdentifierHash>
 {
     std::size_t operator()(const score::mw::lifecycle::IdentifierHash& id_hash) const noexcept
     {
-        return id_hash.data();
+        return static_cast<std::size_t>(id_hash.data());
     }
 };
 

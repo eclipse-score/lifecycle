@@ -1,0 +1,30 @@
+{
+    "schema_version": 2,
+    "defaults": {},
+    "components": {
+        "costarring": {
+            "description": "Component whose identifier collides with RunTarget liquid under 32-bit FNV-1a",
+            "component_properties": {
+                "binary_name": "costarring"
+            },
+            "deployment_config": {
+                "bin_dir": "/opt/apps/costarring"
+            }
+        }
+    },
+    "run_targets": {
+        "liquid": {
+            "description": "RunTarget whose identifier collides with Component costarring under 32-bit FNV-1a",
+            "depends_on": ["costarring"],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "initial_run_target": "liquid",
+    "fallback_run_target": {
+        "depends_on": []
+    }
+}
