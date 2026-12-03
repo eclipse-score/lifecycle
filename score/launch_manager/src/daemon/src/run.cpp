@@ -33,14 +33,11 @@
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/flatbuffer_config_loader.hpp"
-#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/control/control_provider.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
-#include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
-#include "score/mw/launch_manager/watchdog/WatchdogFactory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
 #include "score/result/result.h"
@@ -176,13 +173,8 @@ int run(int argc, const char* argv[])
         std::unique_ptr<saf::daemon::IAliveMonitor> healthMonitor{std::make_unique<saf::daemon::AliveMonitorImpl>(
             recoveryClient, config_result.value().takeAliveSupervision(), supervised_components)};
 
-        auto watchdog = watchdog::createWatchdog();
         auto process_group_manager = std::make_unique<ProcessGroupManager>(
-            config_result.value().takeGraph(),
-            std::move(healthMonitor),
-            recoveryClient,
-            std::move(watchdog),
-            config_result.value().takeWatchdog());
+            config_result.value().takeGraph(), std::move(healthMonitor), recoveryClient);
 
         std::unique_ptr<ControlProvider> control_provider;
 
