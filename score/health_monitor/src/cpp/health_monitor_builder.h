@@ -25,6 +25,7 @@
 
 #include <chrono>
 #include <memory>
+#include <string_view>
 
 namespace score::health_monitor
 {
@@ -36,6 +37,22 @@ namespace score::health_monitor
 class HealthMonitorBuilder final
 {
   public:
+    /// @brief Creates the health monitor from the file `./etc/hmon_config.json` in the working directory.
+    /// @return The health monitor, or one of the errors of `Load(std::string_view)`.
+    static score::Result<std::unique_ptr<HealthMonitor>> Load() noexcept;
+
+    /// @brief Creates the health monitor from the JSON configuration file `file_name`.
+    /// The file follows the schema `score/health_monitor/configuration/health_monitor_config_schema.json`.
+    /// A key that the file does not set takes the default of the builder.
+    /// @param file_name Path of the file, absolute or relative to the working directory.
+    /// @return The health monitor, an error of `Build()`, or one of these errors:
+    /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`.
+    /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
+    /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not supported.
+    /// `ErrorCode::kInvalidConfiguration` if the file is not valid JSON, breaks the schema, or cannot be read.
+    /// `ErrorCode::kInvalidConfiguration` also if a range has `min_ms` above `max_ms`.
+    static score::Result<std::unique_ptr<HealthMonitor>> Load(const std::string_view file_name) noexcept;
+
     /// @brief Adds a deadline monitor under `tag`.
     HealthMonitorBuilder AddDeadlineMonitor(const MonitorTagView tag, DeadlineMonitorBuilder&& monitor) && noexcept;
 
