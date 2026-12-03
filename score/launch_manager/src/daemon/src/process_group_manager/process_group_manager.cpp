@@ -186,8 +186,16 @@ bool ProcessGroupManager::initializeProcessGroups()
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
 
+    graph_->registerUnrecoverableFailureCallback([this]() noexcept { enterUnrecoverableState(); });
+
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;
+}
+
+void ProcessGroupManager::enterUnrecoverableState() noexcept
+{
+    LM_LOG_FATAL() << "Launch Manager encountered unrecoverable problem, triggering watchdog reset.";
+    watchdog_->fireWatchdogReaction();
 }
 
 void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_processes)
@@ -391,9 +399,8 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
         // fallback_run_target in kUndefinedState unambiguously means the fallback itself failed.
         if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == fallback_run_target_id)
         {
-            LM_LOG_FATAL() << "Transition to recovery state " << Graph::recovery_state_name
-                           << " failed. Triggering watchdog reset.";
-            watchdog_->fireWatchdogReaction();
+            LM_LOG_FATAL() << "Unable to activate " << Graph::recovery_state_name << ".";
+            enterUnrecoverableState();
             return;
         }
 
