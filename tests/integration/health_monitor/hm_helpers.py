@@ -10,15 +10,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""pytest plugin of the Health Monitor feature tests."""
+"""Launch Manager session and test applications of the Health Monitor feature tests."""
 
 import logging
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import Optional
 
 import pytest
 
-from tests.utils.testing_utils.setup_test import deploy_test_binaries
 from tests.utils.testing_utils.target_utils import (
     assert_stays_false,
     file_exists,
@@ -32,6 +31,10 @@ from tests.utils.testing_utils.target_utils import (
 logger = logging.getLogger(__name__)
 
 LANGUAGES = ["cpp", "rust"]
+
+
+class WrongRecoveryActionError(AssertionError):
+    """The Launch Manager activated the fallback Run Target instead of the configured recovery action."""
 
 
 class LaunchManagerSession:
@@ -82,6 +85,12 @@ class LaunchManagerSession:
     def fallback_reached(self) -> bool:
         return file_exists(self.target, self.fallback_file)
 
+    def output_length(self) -> int:
+        return len(self._process.get_output())
+
+    def output_since(self, position: int) -> str:
+        return self._process.get_output()[position:]
+
     def _request_run_target(self, name: str) -> bool:
         exit_code, output = self.target.execute(
             f"{self.remote_directory / 'lmcontrol'} {name}"
@@ -107,6 +116,7 @@ class HmApp:
         self._pid_file = session.remote_directory / f"{self.name}.pid"
         self._exited_file = session.remote_directory / f"{self.name}.exited"
         self._pid: Optional[int] = None
+        self._output_position = session.output_length()
         remove_file(session.target, self._pid_file)
         remove_file(session.target, self._exited_file)
 
@@ -127,9 +137,11 @@ class HmApp:
         wait_until(lambda: not self.is_running(), timeout_s=5.0, message=message)
 
     def inject_fault(self):
+        self._output_position = self._session.output_length()
         send_signal(self._session.target, self._pid, "USR1")
 
     def suspend(self):
+        self._output_position = self._session.output_length()
         send_signal(self._session.target, self._pid, "STOP")
 
     def assert_no_recovery(self):
@@ -146,6 +158,7 @@ class HmApp:
             self._RECOVERY_TIMEOUT_S,
             f"Fallback Run Target was not activated after the fault of {self.name}",
         )
+        self._assert_alive_supervision_expired()
         self._assert_killed()
 
     def assert_recovery_to(self, recovery_app: "HmApp"):
@@ -155,10 +168,12 @@ class HmApp:
             self._RECOVERY_TIMEOUT_S,
             f"No recovery action was executed after the fault of {self.name}",
         )
-        assert not session.fallback_reached(), (
-            f"Fallback Run Target was activated instead of {recovery_app.run_target}, "
-            f"the recovery action configured for {self.name}"
-        )
+        self._assert_alive_supervision_expired()
+        if session.fallback_reached():
+            raise WrongRecoveryActionError(
+                f"Fallback Run Target was activated instead of {recovery_app.run_target}, "
+                f"the recovery action configured for {self.name}"
+            )
         self._assert_killed()
         assert_stays_false(
             session.fallback_reached,
@@ -171,46 +186,23 @@ class HmApp:
             f"the recovery action configured for {self.name}"
         )
 
+    def _assert_alive_supervision_expired(self):
+        expected = f"AliveSupervision({self.name})switchedtoEXPIRED"
+        wait_until(
+            lambda: expected in self._output_since_fault_without_whitespace(),
+            timeout_s=2.0,
+            message=f"The Launch Manager did not report that the alive supervision of {self.name} expired "
+            "after the fault",
+        )
+
+    def _output_since_fault_without_whitespace(self) -> str:
+        # The output arrives in chunks, which can split a line.
+        return "".join(self._session.output_since(self._output_position).split())
+
     def _assert_killed(self):
         self.wait_until_ended(f"{self.name} still runs after the recovery action")
         # A Run Target switch also stops the application, but gracefully.
         assert not file_exists(self._session.target, self._exited_file), (
             f"{self.name} was terminated gracefully, not killed by the Launch Manager "
             "after its supervision failure"
-        )
-
-
-@pytest.fixture(scope="session")
-def launch_manager(request, target):
-    deploy_test_binaries(request.config, target)
-    session = LaunchManagerSession(
-        target, Path(request.config.getoption("--score-test-remote-directory"))
-    )
-    session.start()
-    yield session
-    session.stop()
-
-
-@pytest.fixture(autouse=True)
-def isolate_test(launch_manager):
-    assert launch_manager.is_running(), "Launch Manager ended in an earlier test"
-    launch_manager.remove_fallback_marker()
-
-
-@pytest.fixture
-def hm_app(launch_manager) -> Iterator:
-    apps: List[HmApp] = []
-
-    def _create(language: str, scenario: str) -> HmApp:
-        app = HmApp(launch_manager, language, scenario)
-        apps.append(app)
-        return app
-
-    yield _create
-
-    launch_manager.activate_run_target(launch_manager.STARTUP_RUN_TARGET)
-    # An application that does not stop fails this test, not a later one.
-    for app in apps:
-        app.wait_until_ended(
-            f"{app.name} still runs after activating {launch_manager.STARTUP_RUN_TARGET}"
         )

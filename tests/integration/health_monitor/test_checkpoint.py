@@ -13,7 +13,7 @@
 import pytest
 from attribute_plugin import add_test_properties
 
-from tests.integration.health_monitor.hm_fixtures import LANGUAGES
+from tests.integration.health_monitor.hm_helpers import LANGUAGES
 
 
 @add_test_properties(
@@ -74,7 +74,8 @@ def test_heartbeat_outside_range_triggers_recovery(language, scenario, hm_app):
        `too_frequent`: an extra heartbeat comes before the range minimum.
     4. Wait for the recovery action.
 
-    Expected Behaviour: The Launch Manager activates the fallback Run Target.
+    Expected Behaviour: The alive supervision of the application in the Launch Manager expires.
+    The Launch Manager activates the fallback Run Target.
     The application was killed, not shut down gracefully.
     """
     app = hm_app(language, scenario)

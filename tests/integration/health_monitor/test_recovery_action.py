@@ -13,7 +13,10 @@
 import pytest
 from attribute_plugin import add_test_properties
 
-from tests.integration.health_monitor.hm_fixtures import LANGUAGES
+from tests.integration.health_monitor.hm_helpers import (
+    LANGUAGES,
+    WrongRecoveryActionError,
+)
 
 
 @add_test_properties(
@@ -29,6 +32,7 @@ from tests.integration.health_monitor.hm_fixtures import LANGUAGES
 )
 @pytest.mark.xfail(
     strict=True,
+    raises=WrongRecoveryActionError,
     reason="Launch Manager ignores a component recovery_action other than fallback_run_target "
     "(known limitation, score/launch_manager/docs/product_documentation/known_limitations.rst)",
 )
@@ -43,7 +47,8 @@ def test_supervision_failure_switches_to_configured_run_target(language, hm_app)
     3. Inject the fault once: the heartbeats pause for longer than the range maximum plus the alive timeout.
     4. Wait for the switch to the configured Run Target.
 
-    Expected Behaviour: The Launch Manager activates the configured Run Target.
+    Expected Behaviour: The alive supervision of the application in the Launch Manager expires.
+    The Launch Manager activates the configured Run Target.
     The application of that Run Target keeps running.
     The Launch Manager does not activate the fallback Run Target.
     The application was killed, not shut down gracefully.

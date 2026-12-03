@@ -32,6 +32,8 @@ integration_test(
     srcs = ["test_lm_self_health_check.py"],
     binaries = [
         ":libfake_watchdog.so",
+        "//examples/control_application:control_daemon",
+        "//examples/control_application:lmcontrol",
         "//score/launch_manager",
     ],
     config = ":config.json",

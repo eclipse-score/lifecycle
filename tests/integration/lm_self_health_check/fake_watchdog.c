@@ -14,20 +14,25 @@
 // Fake watchdog device for the Launch Manager, loaded with LD_PRELOAD.
 // open() of the path in FAKE_WATCHDOG_DEVICE returns a descriptor of /dev/null.
 // ioctl() and write() on it are emulated, and close() is logged.
-// Each call on the device is appended to the file in FAKE_WATCHDOG_LOG as `<monotonic ms> <event>`:
+// While the file in FAKE_WATCHDOG_BLOCK_OUTPUT exists, write() to stdout or stderr blocks the main thread.
+// Other threads that log stall too, because mw::log writes its output under one mutex.
+// Each event is appended to the file in FAKE_WATCHDOG_LOG as `<monotonic ms> <event>`:
 //
 //   open pid=<pid>
 //   gettimeout_ms <ms>
 //   gettimeleft_ms <ms>
 //   settimeout_ms <ms>
-//   setoptions <hex>     0x2 enables, 0x1 disables
+//   setoptions <hex>       0x2 enables, 0x1 disables
 //   keepalive
 //   write <n>
 //   close
+//   output_blocked fd=<fd>
+//   output_still_blocked   every 100 ms from the blocked main thread
+//   output_released
 //
 // Timeouts are in milliseconds on Linux and QNX.
 
-// RTLD_NEXT, clock_gettime() and getpid() need the platform extensions.
+// RTLD_NEXT, clock_gettime(), nanosleep() and getpid() need the platform extensions.
 #ifdef __QNXNTO__
 #define _QNX_SOURCE
 #else
@@ -68,11 +73,12 @@ typedef int (*ioctl_function)(int, ioctl_request_t, ...);
 typedef ssize_t (*write_function)(int, const void*, size_t);
 typedef int (*close_function)(int);
 
-// Only device calls take it, so other calls stay safe in signal handlers and after fork().
+// Only device calls and blocked output take it, so other calls stay safe in signal handlers and after fork().
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 // -1 when closed; atomic, because other calls read it without the lock.
 static atomic_int g_device_fd = -1;
 static int g_log_fd = -1;
+static pthread_t g_main_thread;
 static int32_t g_timeout_ms = 0;
 static int64_t g_last_keepalive_ms = 0;
 
@@ -131,10 +137,12 @@ static close_function real_close(void)
 }
 
 // Resolve on load, so the pass-through path never calls dlsym(), e.g. in a signal handler.
+// Runs in the main thread, which runs the control loop of the Launch Manager.
 static void resolve_libc_functions(void) __attribute__((constructor));
 
 static void resolve_libc_functions(void)
 {
+    g_main_thread = pthread_self();
     (void)real_open();
     (void)real_ioctl();
     (void)real_write();
@@ -182,6 +190,36 @@ static int is_device_path(const char* path)
 {
     const char* device = getenv("FAKE_WATCHDOG_DEVICE");
     return (path != NULL) && (device != NULL) && (strcmp(path, device) == 0);
+}
+
+static int is_output_blocked(void)
+{
+    const char* path = getenv("FAKE_WATCHDOG_BLOCK_OUTPUT");
+    return (path != NULL) && (access(path, F_OK) == 0);
+}
+
+// Only the main thread, so that other threads cannot block first and keep a Run Target request from it.
+// Logs under the lock but sleeps without it, so the device calls of other threads go on.
+static void wait_while_output_blocked(int fd)
+{
+    if (!pthread_equal(pthread_self(), g_main_thread) || !is_output_blocked())
+    {
+        return;
+    }
+    pthread_mutex_lock(&g_lock);
+    log_event("output_blocked fd=%d", fd);
+    pthread_mutex_unlock(&g_lock);
+    const struct timespec poll_interval = {0, 100L * 1000000L};
+    while (is_output_blocked())
+    {
+        (void)nanosleep(&poll_interval, NULL);
+        pthread_mutex_lock(&g_lock);
+        log_event("output_still_blocked");
+        pthread_mutex_unlock(&g_lock);
+    }
+    pthread_mutex_lock(&g_lock);
+    log_event("output_released");
+    pthread_mutex_unlock(&g_lock);
 }
 
 int open(const char* path, int flags, ...)
@@ -269,6 +307,10 @@ ssize_t write(int fd, const void* buffer, size_t count)
 {
     if (!is_device_fd(fd))
     {
+        if ((fd == STDOUT_FILENO) || (fd == STDERR_FILENO))
+        {
+            wait_while_output_blocked(fd);
+        }
         return real_write()(fd, buffer, count);
     }
     pthread_mutex_lock(&g_lock);

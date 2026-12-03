@@ -70,15 +70,17 @@ Every test runs for both Health Monitor implementations, parametrized with `LANG
 |:-----|:--------|
 | `test_checkpoint.py`, `test_deadline.py`, `test_logical.py` | Per monitor: correct reporting does not trigger the recovery action, each kind of violation does |
 | `test_liveliness.py` | An application stopped as a whole with SIGSTOP triggers the recovery action |
-| `test_recovery_action.py` | The recovery action configured for a component; a strict `xfail` while the Launch Manager ignores it, see `score/launch_manager/docs/product_documentation/known_limitations.rst`; remove the marker once it fails as `XPASS(strict)` |
-| `hm_fixtures.py` | pytest plugin: the Launch Manager session and the `hm_app` fixture |
+| `test_recovery_action.py` | The recovery action configured for a component; a strict `xfail` for `WrongRecoveryActionError`, the fallback Run Target instead of the configured one, while the Launch Manager ignores it, see `score/launch_manager/docs/product_documentation/known_limitations.rst`; remove the marker once it fails as `XPASS(strict)` |
+| `conftest.py` | Fixtures: the Launch Manager session, the isolation of each test and `hm_app` |
+| `hm_helpers.py` | `LANGUAGES`, the Launch Manager session and the test application with their assertions; test modules import from here, never from `conftest.py` |
 | `hm_app.cpp`, `hm_app.rs` | Harness of the test applications: command line, signals and PID files, see the header of each |
 | `scenarios.h`, `scenarios.cpp`, `scenarios.rs` | Health Monitor scenarios of the test applications |
 | `config.json` | Launch Manager configuration: one component and one Run Target per language and scenario |
 
 All test modules form the one target `hm_feature` (`hm_feature_qemu`), so that one container or VM and one Launch Manager serve the whole session:
 
-- `hm_plugin` in `BUILD` loads `hm_fixtures.py` and passes `--keep-target`, see [Test-specific plugins](../utils/plugins/README.md#test-specific-plugins).
+- pytest loads `conftest.py`, which is in `data` of `hm_feature`, for the test modules of this directory.
+  `args` of `hm_feature` passes `--keep-target`, so that the ITF `target` fixture lives for the whole session.
   The session fixture `launch_manager` deploys the binaries once and starts the Launch Manager.
   At the end it activates the Run Target `TestEnd`, whose `verification_process test_end` ends the Launch Manager, and expects the exit code 0.
 - `hm_app(language, scenario)` returns the application of the component `hm_<language>_<scenario>` in the Run Target `rt_hm_<language>_<scenario>`:
@@ -86,6 +88,7 @@ All test modules form the one target `hm_feature` (`hm_feature_qemu`), so that o
   - `inject_fault()` sends SIGUSR1, on which the application violates its supervision once, as selected by `--fault`;
   - `assert_no_recovery()` checks for a time window that the fallback Run Target is not activated and the application keeps running;
   - `assert_recovery()` waits for the file `fallback_reached`, written by `fallback_marker` in the fallback Run Target.
+    It checks the cause: after the fault, the Launch Manager logged `Alive Supervision ( <component> ) switched to EXPIRED`.
     It also checks that the application was killed: it did not write `<component>.exited`, which it does only when it ends gracefully.
 - After each test, the fixture activates `Startup` again and waits until the applications of the test have ended.
 
@@ -118,7 +121,7 @@ To add a scenario:
    A new test module goes into `srcs` of `hm_feature`.
    Do not import `setup_test`: it would deploy the binaries again before every test, under the running Launch Manager.
 4. Wait with `wait_until` and observe a time window with `assert_stays_false` from `tests/utils/testing_utils/target_utils.py`, never with fixed sleeps.
-   The ranges in the scenarios, `alive_supervision` in `config.json` and the timeouts in `hm_fixtures.py` are tuned together to tolerate stalls of the whole target of up to about 1 s, which occur on QEMU.
+   The ranges in the scenarios, `alive_supervision` in `config.json` and the timeouts in `hm_helpers.py` are tuned together to tolerate stalls of the whole target of up to about 1 s, which occur on QEMU.
 
 Debugging: `--test_arg=-k --test_arg="deadline and rust"` selects the tests of one monitor and language.
 `test.log` contains the output of the Launch Manager and of the applications it starts (lines with `[launch_manager]`); `--test_output=all` prints it.
@@ -126,15 +129,19 @@ Since all tests share one Launch Manager, a test that ends it makes every later 
 
 ## Launch Manager self health check
 
-`lm_self_health_check/` tests that the Launch Manager notifies the external watchdog device configured under `watchdog` in its configuration.
+`lm_self_health_check/` tests that the Launch Manager notifies the external watchdog device configured under `watchdog` in its configuration, and only while its control loop runs.
 Neither the Docker container nor the QEMU image has a watchdog device, so the test emulates one:
 
 - `libfake_watchdog.so` (`fake_watchdog.c`) is loaded with `LD_PRELOAD` into the Launch Manager only.
   It emulates the device at the path in `FAKE_WATCHDOG_DEVICE`, which equals `watchdog.device_file_path` in `config.json`.
 - It appends every call on the device to the file in `FAKE_WATCHDOG_LOG` as `<monotonic ms> <event>`; the events are listed at the top of `fake_watchdog.c`.
+- While the file in `FAKE_WATCHDOG_BLOCK_OUTPUT` exists, it blocks every write of the main thread of the Launch Manager, which runs its control loop, to stdout or stderr.
+  The blocked thread logs a poll every 100 ms, which shows that the process still runs.
 - The tests read that log.
   They check that the Launch Manager sets the configured timeout, enables the watchdog and notifies it within the timeout.
-  They also check that no notification arrives while the Launch Manager is stopped with SIGSTOP for longer than the timeout.
+  They also block the output, request a Run Target with `lmcontrol` so that the control loop logs and hangs, and check that the notifications stop for longer than the timeout before the block is released.
+  Writes of other Launch Manager threads also stall while the block holds, because `mw::log` writes its output under one mutex.
+  So a notifier independent of the control loop fails this test only if it does not log.
 
 Each test deploys the binaries with `setup_test`, starts its own Launch Manager and ends it with SIGTERM.
 `test.log` contains a summary of the fake watchdog log for each test.

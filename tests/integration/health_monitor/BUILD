@@ -14,7 +14,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_python//python:defs.bzl", "py_library")
 load("@rules_rust//rust:defs.bzl", "rust_binary")
-load("@score_itf//bazel:py_itf_plugin.bzl", "py_itf_plugin")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
 
 cc_binary(
@@ -73,16 +72,9 @@ rust_binary(
 )
 
 py_library(
-    name = "hm_fixtures",
-    srcs = ["hm_fixtures.py"],
+    name = "hm_helpers",
+    srcs = ["hm_helpers.py"],
     deps = ["//tests/utils/testing_utils"],
-)
-
-py_itf_plugin(
-    name = "hm_plugin",
-    enabled_plugins = ["tests.integration.health_monitor.hm_fixtures"],
-    plugin_args = ["--keep-target"],
-    py_library = ":hm_fixtures",
 )
 
 integration_test(
@@ -95,6 +87,8 @@ integration_test(
         "test_logical.py",
         "test_recovery_action.py",
     ],
+    # One container or VM and one Launch Manager serve all tests.
+    args = ["--keep-target"],
     binaries = [
         ":hm_app_cpp",
         ":hm_app_rust",
@@ -104,6 +98,7 @@ integration_test(
         "//tests/utils/test_helper:verification_process",
     ],
     config = ":config.json",
-    plugins = [":hm_plugin"],
+    data = ["conftest.py"],
     target_compatible_with = ["@score_cpp_policies//sanitizers/constraints:no_tsan"],
+    deps = [":hm_helpers"],
 )

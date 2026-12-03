@@ -22,38 +22,32 @@ user can write to those directories.
 Note that bazel mounts the `/tmp` directory inside of the sandbox so you will
 not see the files inside the `/tmp` directory unless you use `--sandbox_add_mount_pair=/tmp`.
 
-# Test-specific plugins
+# Fixtures shared by test modules
 
-A test can bring its own pytest plugin, for example for fixtures that several test modules share or that live for the whole session.
-Put the plugin module into a `py_library`, wrap it in a `py_itf_plugin` and pass that to `plugins` of `integration_test`, as `tests/integration/health_monitor/BUILD` does:
+A test target does not need its own plugin for fixtures that several test modules share or that live for the whole session.
+Put them into a `conftest.py` next to the test modules and pass it in `data` of `integration_test`; pytest loads it for the test modules of that directory.
+Put classes and constants that the test modules import into a separate module in `deps`, since test modules must not import `conftest.py`.
+Register such modules with `pytest.register_assert_rewrite` in `conftest.py` before importing them, so that pytest explains their failed asserts.
+`integration_plugin` already registers `setup_test` and `target_utils` from `tests/utils/testing_utils` for every integration test.
+`tests/integration/health_monitor` does this:
 
 ```starlark
-load("@rules_python//python:defs.bzl", "py_library")
-load("@score_itf//bazel:py_itf_plugin.bzl", "py_itf_plugin")
-load("//tests/utils/bazel:integration.bzl", "integration_test")
-
 py_library(
-    name = "hm_fixtures",
-    srcs = ["hm_fixtures.py"],
+    name = "hm_helpers",
+    srcs = ["hm_helpers.py"],
     deps = ["//tests/utils/testing_utils"],
-)
-
-py_itf_plugin(
-    name = "hm_plugin",
-    enabled_plugins = ["tests.integration.health_monitor.hm_fixtures"],
-    plugin_args = ["--keep-target"],
-    py_library = ":hm_fixtures",
 )
 
 integration_test(
     name = "hm_feature",
+    args = ["--keep-target"],
     ...
-    plugins = [":hm_plugin"],
+    data = ["conftest.py"],
+    deps = [":hm_helpers"],
 )
 ```
 
-- `enabled_plugins` lists the modules that pytest loads with `-p <module>`.
-- `plugin_args` are added to the pytest arguments of every run of the test.
+- `args` are added to the pytest arguments of every run of the test.
   `--keep-target` makes the ITF `target` fixture session-scoped, so one container or QEMU VM serves all tests of the target.
 - `integration_test` adds `integration_plugin` from this directory and the plugin of the target type (Docker, QEMU or `localhost_plugin`) itself.
 
