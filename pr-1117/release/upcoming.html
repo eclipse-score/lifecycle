@@ -72,7 +72,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="v0.10.1" href="release_note_v_0_10_1.html" />
+    <link rel="next" title="Release Note v0.11.0" href="release_note_v_0_11_0.html" />
     <link rel="prev" title="Release notes" href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -428,7 +428,8 @@
   <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Content</span></p>
 <ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">UPCOMING</a></li>
-<li class="toctree-l1"><a class="reference internal" href="release_note_v_0_10_1.html">v0.10.1</a></li>
+<li class="toctree-l1"><a class="reference internal" href="release_note_v_0_11_0.html">Release Note v0.11.0</a></li>
+<li class="toctree-l1"><a class="reference internal" href="release_note_v_0_10_1.html">Release Note v0.10.1</a></li>
 <li class="toctree-l1"><a class="reference internal" href="release_note_v_0_10_0.html">Release Note v0.10.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="release_note_v_0_9_0.html">Release Note v0.9.0</a></li>
 <li class="toctree-l1"><a class="reference internal" href="release_note_v_0_8_0.html">Release Note v0.8.0</a></li>
@@ -499,7 +500,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-485a91a6">
+  <div class="need_container docutils container" id="SNCB-7f47f11f">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -518,7 +519,8 @@
 </td>
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
-<div class="line"><span><span><div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
+<div class="line"><span><span><div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span><div class="line">realizes: <span class="realizes"><span><a class="external_link reference external" href="https://eclipse-score.github.io/process_description//main/process_areas/release_management/release_workproducts.html#wp__module_sw_release_note">wp__module_sw_release_note</a></span></span></div>
 </span></div>
@@ -560,7 +562,11 @@ being a non-profit and open source organization, can not take over any liability
 <section id="new-features">
 <h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>Component recovery action <code class="docutils literal notranslate"><span class="pre">deployment_config.recovery_action.restart</span></code> is now supported.
+If a component terminates unexpectedly after successful Run Target activation, only the affected component
+is restarted while the Run Target remains active. The restart uses the component’s
+<code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> (and <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code>) settings. If the restart
+fails, the Launch Manager switches to the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
 </ul>
 </section>
 <section id="improvements">
@@ -616,7 +622,10 @@ being a non-profit and open source organization, can not take over any liability
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery action no longer accepts the parameters <code class="docutils literal notranslate"><span class="pre">number_of_attempts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">delay_before_restart_ms</span></code>; it must be configured as an empty object (<code class="docutils literal notranslate"><span class="pre">&quot;restart&quot;:</span> <span class="pre">{}</span></code>).
+Configure <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_attempts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_delay_ms</span></code> instead.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
@@ -643,11 +652,11 @@ being a non-profit and open source organization, can not take over any liability
       </div>
     </a>
     <a class="right-next"
-       href="release_note_v_0_10_1.html"
+       href="release_note_v_0_11_0.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">v0.10.1</p>
+        <p class="prev-next-title">Release Note v0.11.0</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
