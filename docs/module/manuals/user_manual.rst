@@ -84,11 +84,11 @@ is described in :ref:`lm_config`.
 Configuration Effects
 ---------------------
 
-The Launch Manager is fully driven by its configuration: the configured processes, their dependencies and the
+The Launch Manager is fully driven by its configuration.  The configured processes, their dependencies and the
 defined run targets determine which processes are started, in which order, and which state the system can
-transition to. Changes to the configuration therefore change the runtime behavior of the system without any code changes.
+transition to. Changes to the configuration therefore change the runtime behaviour of the system without any code changes.
 
-A configuration is only taken into account after it has been generated and integrated into the image, as described in
+A configuration is only taken into account after it has been generated and integrated, as described in
 :ref:`lm_integration`. Typical configurations and their outcomes are shown in :ref:`lm_config_examples`.
 
 Examples
