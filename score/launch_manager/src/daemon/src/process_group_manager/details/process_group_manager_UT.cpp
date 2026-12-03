@@ -131,8 +131,6 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 class ProcessGroupManagerTest : public Test
 {
   protected:
-    static constexpr osal::ProcessID kMockPid = 100;
-
     /// @brief Application type of the single component
     /// @details can be overriden by inherted test classes.
     virtual ApplicationType applicationType() const
@@ -182,18 +180,8 @@ class ProcessGroupManagerTest : public Test
         auto watchdog = makeWatchdog();
         watchdog_ = watchdog.get();
 
-        // A reporting component waits on and posts to the semaphore, so it must be initialised.
-        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
-
         // Mock the proc launcher calls
         auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
-        process_interface_ = process_interface.get();
-        ON_CALL(*process_interface_, startProcess)
-            .WillByDefault(
-                DoAll(SetArgReferee<0>(kMockPid), SetArgReferee<1>(sync_), Return(osal::OsalReturnType::kSuccess)));
-        ON_CALL(*process_interface_, waitForkRunning).WillByDefault(Return(osal::OsalReturnType::kSuccess));
-        ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
-        ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
 
         auto config = makeConfig();
 
@@ -391,22 +379,10 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     EXPECT_CALL(*watchdog_, disable()).Times(1);
     EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
 
-    std::promise<void> release_running;
-    auto release_future = release_running.get_future().share();
-    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
-        release_future.wait();
-        return osal::OsalReturnType::kSuccess;
-    });
-
     ASSERT_TRUE(process_group_manager_->initialize());
 
-    std::thread run_thread([this]() {
-        process_group_manager_->run();
-    });
-
-    release_running.set_value();
     process_group_manager_->cancel();
-    run_thread.join();
+    process_group_manager_->run();
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
     EXPECT_FALSE(set_result.has_value());
@@ -582,7 +558,11 @@ TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
 
     ASSERT_FALSE(g_mock_process_monitor->event_queue_->getOverflow());
 
-    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kAborting));
+    GraphState graph_state = GraphState::kAborting;
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
     // Graph needs to unblock request events
     EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<GetActiveRunTarget>(_), ExecErrc::kShuttingDown));
     EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SetRequestedRunTarget>(_), ExecErrc::kShuttingDown));
@@ -590,7 +570,9 @@ TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
     EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SupervisionFailure>(_), _)).Times(0);
     EXPECT_CALL(*g_mock_graph, handleComponentEvent(VariantWith<SupervisionFailure>(_))).Times(0);
     // Graph should handle the rest of the events to get out of its transition
-    EXPECT_CALL(*g_mock_graph, handleComponentEvent(_)).Times(AtLeast(1));
+    EXPECT_CALL(*g_mock_graph, handleComponentEvent(_)).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
+    });
 
     process_group_manager_->run();
 }
@@ -611,50 +593,27 @@ TEST_F(AllProcessGroupsOffTest, GraphAlreadyTransitioningToOff)
     process_group_manager_->run();
 }
 
-TEST_F(AllProcessGroupsOffTest, CancellationTimesOut)
+TEST_F(AllProcessGroupsOffTest, TransitionToOffTimesOut)
 {
     RecordProperty("Description", "Verify that if cancelling a transition times out, shutdown is forced");
 
-    std::chrono::time_point<std::chrono::steady_clock> transition_to_off_start, force_kill_time;
+    GraphState graph_state = GraphState::kSuccess;
 
-    EXPECT_CALL(*g_mock_graph, isTransitioningToOff).WillOnce([&transition_to_off_start]() {
-        transition_to_off_start = std::chrono::steady_clock::now();
-        return false;
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
+        return graph_state;
     });
-
-    // Given: a stuck transition
-    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kAborting));
-    // Then: after the timeout, processes are force killed
-    EXPECT_CALL(*g_mock_graph, forceKillProcesses).WillOnce([&force_kill_time]() {
-        force_kill_time = std::chrono::steady_clock::now();
+    EXPECT_CALL(*g_mock_graph, startTransitionToOffState).WillOnce([&graph_state]() {
+        graph_state = GraphState::kInTransition;
+        return true;
     });
-
-    process_group_manager_->run();
-
-    EXPECT_GT(force_kill_time - transition_to_off_start, off_state_transition_timeout_);
-}
-
-TEST_F(AllProcessGroupsOffTest, TransitionToOffTimesOut)
-{
-    RecordProperty("Description", "Verify that if transitioning to off times out, shutdown is forced");
-
-    std::chrono::time_point<std::chrono::steady_clock> transition_to_off_start, force_kill_time;
-
-    EXPECT_CALL(*g_mock_graph, isTransitioningToOff).WillOnce([&transition_to_off_start]() {
-        transition_to_off_start = std::chrono::steady_clock::now();
+    EXPECT_CALL(*g_mock_graph, cancelTransitionIfTimedOut).WillOnce([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
         return true;
     });
 
-    // Given: a stuck off transition
-    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kInTransition));
-    // Then: after the timeout, processes are force killed
-    EXPECT_CALL(*g_mock_graph, forceKillProcesses).WillOnce([&force_kill_time]() {
-        force_kill_time = std::chrono::steady_clock::now();
-    });
+    EXPECT_CALL(*g_mock_graph, forceKillProcesses);
 
     process_group_manager_->run();
-
-    EXPECT_GT(force_kill_time - transition_to_off_start, off_state_transition_timeout_);
 }
 
 class ProcessGroupHandlerTest : public ProcessGroupManagerTest

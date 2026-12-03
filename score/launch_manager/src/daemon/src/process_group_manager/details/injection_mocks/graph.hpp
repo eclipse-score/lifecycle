@@ -23,12 +23,12 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/osal/semaphore.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process_handling.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_info_node.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/run_target.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
 #include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
@@ -50,26 +50,36 @@ enum class GraphState : std::uint_least8_t
     kSuccess = 0U,
     kInTransition = 1U,
     kAborting = 2U,
-    kUndefinedState = 3U
+    kUndefinedState = 3U,
+    kComponentRecovery = 4U
 };
 
-static constexpr GraphState state_results[][static_cast<uint>(GraphState::kUndefinedState) + 1U] = {
-    // from kSuccess                     kInTransition               kAborting                    kUndefinedState to
-    // new_state
-    {GraphState::kSuccess, GraphState::kSuccess, GraphState::kUndefinedState, GraphState::kUndefinedState},  // kSuccess
+static constexpr GraphState state_results[][static_cast<uint>(GraphState::kComponentRecovery) + 1U] = {
+    {GraphState::kSuccess,
+     GraphState::kSuccess,
+     GraphState::kUndefinedState,
+     GraphState::kUndefinedState,
+     GraphState::kSuccess},
     {GraphState::kInTransition,
      GraphState::kInTransition,
      GraphState::kAborting,
-     GraphState::kInTransition},  // kInTransition
+     GraphState::kInTransition,
+     GraphState::kAborting},
     {GraphState::kUndefinedState,
      GraphState::kAborting,
      GraphState::kAborting,
-     GraphState::kUndefinedState},  // kAborting
+     GraphState::kUndefinedState,
+     GraphState::kAborting},
     {GraphState::kUndefinedState,
      GraphState::kAborting,
      GraphState::kUndefinedState,
-     GraphState::kUndefinedState}  // kUndefinedState
-};
+     GraphState::kUndefinedState,
+     GraphState::kAborting},
+    {GraphState::kComponentRecovery,
+     GraphState::kInTransition,
+     GraphState::kAborting,
+     GraphState::kUndefinedState,
+     GraphState::kComponentRecovery}};
 
 struct PendingTransition
 {
@@ -104,6 +114,7 @@ class MockGraph
     MOCK_METHOD(std::string_view, toString, (GraphState state), ());
     MOCK_METHOD(void, setRequestStartTime, (), ());
     MOCK_METHOD(std::chrono::time_point<std::chrono::steady_clock>, getRequestStartTime, (), ());
+    MOCK_METHOD(bool, cancelTransitionIfTimedOut, (std::chrono::time_point<std::chrono::steady_clock> now), ());
     MOCK_METHOD(void, forceKillProcesses, (), ());
     MOCK_METHOD(std::chrono::milliseconds, getOffStateTransitionTimeout, (), (const));
     MOCK_METHOD(void, registerActiveRunTargetCallback, (ActivationCallbackT callback), (noexcept));
@@ -115,7 +126,7 @@ extern std::unique_ptr<MockGraph> g_mock_graph;
 class Graph
 {
   public:
-    using Component = std::variant<ProcessInfoNode, RunTarget>;
+    using Node = std::variant<std::unique_ptr<Component>, RunTarget>;
 
     static constexpr std::string_view off_state_name{"Off"};
     static constexpr std::string_view recovery_state_name{"fallback_run_target"};
@@ -214,6 +225,11 @@ class Graph
     std::chrono::time_point<std::chrono::steady_clock> getRequestStartTime()
     {
         return g_mock_graph->getRequestStartTime();
+    }
+
+    bool cancelTransitionIfTimedOut(std::chrono::time_point<std::chrono::steady_clock> now)
+    {
+        return g_mock_graph->cancelTransitionIfTimedOut(now);
     }
 
     void forceKillProcesses()
