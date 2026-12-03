@@ -15,7 +15,7 @@ use crate::log;
 use core::fmt;
 use core::hash::{Hash, Hasher};
 
-/// Common string-based tag.
+/// Common string-based tag, built from a `&'static str` only.
 #[derive(Clone, Copy, Eq)]
 #[repr(C)]
 struct Tag {
@@ -24,8 +24,7 @@ struct Tag {
 }
 
 impl Tag {
-    /// `value` must be a `'static` string, because the tag keeps its pointer without a copy.
-    const fn new(value: &str) -> Self {
+    const fn new(value: &'static str) -> Self {
         Self {
             data: value.as_ptr(),
             length: value.len(),
@@ -33,16 +32,16 @@ impl Tag {
     }
 }
 
-// SAFETY: `Tag` only reads through `data` and never writes through it.
+// SAFETY: `Tag` only reads through `data`, and the text lives for the program run.
 unsafe impl Send for Tag {}
 // SAFETY: `Tag` has no interior mutability.
 unsafe impl Sync for Tag {}
 
 impl fmt::Debug for Tag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "Tag({})", s)
     }
@@ -50,9 +49,9 @@ impl fmt::Debug for Tag {
 
 impl log::ScoreDebug for Tag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "Tag({})", s)
     }
@@ -60,7 +59,7 @@ impl log::ScoreDebug for Tag {
 
 impl Hash for Tag {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
         bytes.hash(state);
     }
@@ -68,7 +67,7 @@ impl Hash for Tag {
 
 impl PartialEq for Tag {
     fn eq(&self, other: &Self) -> bool {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let self_bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
         // SAFETY: the same holds for `other`.
         let other_bytes = unsafe { core::slice::from_raw_parts(other.data, other.length) };
@@ -76,23 +75,9 @@ impl PartialEq for Tag {
     }
 }
 
-impl From<String> for Tag {
-    fn from(value: String) -> Self {
-        let leaked = value.leak();
-        Self {
-            data: leaked.as_ptr(),
-            length: leaked.len(),
-        }
-    }
-}
-
-impl From<&str> for Tag {
-    fn from(value: &str) -> Self {
-        let leaked = value.to_string().leak();
-        Self {
-            data: leaked.as_ptr(),
-            length: leaked.len(),
-        }
+impl From<&'static str> for Tag {
+    fn from(value: &'static str) -> Self {
+        Self::new(value)
     }
 }
 
@@ -102,17 +87,17 @@ impl From<&str> for Tag {
 pub struct MonitorTag(Tag);
 
 impl MonitorTag {
-    /// Create a new monitor tag using provided string.
-    pub const fn new(value: &str) -> Self {
+    /// Create a new monitor tag from a static string.
+    pub const fn new(value: &'static str) -> Self {
         MonitorTag(Tag::new(value))
     }
 }
 
 impl fmt::Debug for MonitorTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "MonitorTag({})", s)
     }
@@ -120,22 +105,16 @@ impl fmt::Debug for MonitorTag {
 
 impl log::ScoreDebug for MonitorTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "MonitorTag({})", s)
     }
 }
 
-impl From<String> for MonitorTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for MonitorTag {
-    fn from(value: &str) -> Self {
+impl From<&'static str> for MonitorTag {
+    fn from(value: &'static str) -> Self {
         Self(Tag::from(value))
     }
 }
@@ -146,17 +125,17 @@ impl From<&str> for MonitorTag {
 pub struct DeadlineTag(Tag);
 
 impl DeadlineTag {
-    /// Create a new deadline tag using provided string.
-    pub const fn new(value: &str) -> Self {
+    /// Create a new deadline tag from a static string.
+    pub const fn new(value: &'static str) -> Self {
         DeadlineTag(Tag::new(value))
     }
 }
 
 impl fmt::Debug for DeadlineTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "DeadlineTag({})", s)
     }
@@ -164,22 +143,16 @@ impl fmt::Debug for DeadlineTag {
 
 impl log::ScoreDebug for DeadlineTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "DeadlineTag({})", s)
     }
 }
 
-impl From<String> for DeadlineTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for DeadlineTag {
-    fn from(value: &str) -> Self {
+impl From<&'static str> for DeadlineTag {
+    fn from(value: &'static str) -> Self {
         Self(Tag::from(value))
     }
 }
@@ -190,17 +163,17 @@ impl From<&str> for DeadlineTag {
 pub struct StateTag(Tag);
 
 impl StateTag {
-    /// Create a new state tag using provided string.
-    pub const fn new(value: &str) -> Self {
+    /// Create a new state tag from a static string.
+    pub const fn new(value: &'static str) -> Self {
         StateTag(Tag::new(value))
     }
 }
 
 impl fmt::Debug for StateTag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         write!(f, "StateTag({})", s)
     }
@@ -208,22 +181,16 @@ impl fmt::Debug for StateTag {
 
 impl log::ScoreDebug for StateTag {
     fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: `data` and `length` come from a `'static` string, a leaked `String` or a C++ string literal.
+        // SAFETY: `data` and `length` come from a `&'static str` or from C text with static storage duration.
         let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        // SAFETY: the tag bytes are UTF-8 text from a `&str` or a C++ string literal.
+        // SAFETY: the tag bytes are UTF-8 text from a `&'static str`, or C text that the caller keeps UTF-8.
         let s = unsafe { core::str::from_utf8_unchecked(bytes) };
         log::score_write!(f, "StateTag({})", s)
     }
 }
 
-impl From<String> for StateTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for StateTag {
-    fn from(value: &str) -> Self {
+impl From<&'static str> for StateTag {
+    fn from(value: &'static str) -> Self {
         Self(Tag::from(value))
     }
 }
@@ -302,9 +269,9 @@ mod tests {
     }
 
     fn compare_tag(tag: Tag, expected: &str) {
-        // SAFETY: each test tag comes from a string literal or a leaked `String`.
+        // SAFETY: each test tag comes from a string literal.
         let tag_as_bytes = unsafe { core::slice::from_raw_parts(tag.data, tag.length) };
-        // SAFETY: the tag bytes come from a `&str`, so they are valid UTF-8.
+        // SAFETY: the tag bytes come from a string literal, so they are valid UTF-8.
         let tag_as_str = unsafe { core::str::from_utf8_unchecked(tag_as_bytes) };
         assert_eq!(tag_as_str, expected);
     }
@@ -329,7 +296,7 @@ mod tests {
     #[test]
     fn tag_debug() {
         let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
+        let tag = Tag::from(example_str);
         assert_eq!(format!("{:?}", tag), "Tag(EXAMPLE)");
     }
 
@@ -341,7 +308,7 @@ mod tests {
     #[test]
     fn tag_score_debug() {
         let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
+        let tag = Tag::from(example_str);
         let mut writer = StringWriter::new();
         assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
         assert_eq!(writer.get(), "Tag(EXAMPLE)");
@@ -420,13 +387,6 @@ mod tests {
     }
 
     #[test]
-    fn test_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
-        compare_tag(tag, example_str);
-    }
-
-    #[test]
     fn test_from_str() {
         let example_str = "EXAMPLE";
         let tag = Tag::from(example_str);
@@ -453,7 +413,7 @@ mod tests {
     #[test]
     fn monitor_tag_debug() {
         let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
+        let tag = MonitorTag::from(example_str);
         assert_eq!(format!("{:?}", tag), "MonitorTag(EXAMPLE)");
     }
 
@@ -465,17 +425,10 @@ mod tests {
     #[test]
     fn monitor_tag_score_debug() {
         let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
+        let tag = MonitorTag::from(example_str);
         let mut writer = StringWriter::new();
         assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
         assert_eq!(writer.get(), "MonitorTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn monitor_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
     }
 
     #[test]
@@ -505,7 +458,7 @@ mod tests {
     #[test]
     fn deadline_tag_debug() {
         let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
+        let tag = DeadlineTag::from(example_str);
         assert_eq!(format!("{:?}", tag), "DeadlineTag(EXAMPLE)");
     }
 
@@ -517,17 +470,10 @@ mod tests {
     #[test]
     fn deadline_tag_score_debug() {
         let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
+        let tag = DeadlineTag::from(example_str);
         let mut writer = StringWriter::new();
         assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
         assert_eq!(writer.get(), "DeadlineTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn deadline_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
     }
 
     #[test]
@@ -557,7 +503,7 @@ mod tests {
     #[test]
     fn state_tag_debug() {
         let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
+        let tag = StateTag::from(example_str);
         assert_eq!(format!("{:?}", tag), "StateTag(EXAMPLE)");
     }
 
@@ -569,17 +515,10 @@ mod tests {
     #[test]
     fn state_tag_score_debug() {
         let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
+        let tag = StateTag::from(example_str);
         let mut writer = StringWriter::new();
         assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
         assert_eq!(writer.get(), "StateTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn state_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
     }
 
     #[test]

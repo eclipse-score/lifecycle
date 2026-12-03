@@ -183,6 +183,7 @@ pub extern "C" fn health_monitor_builder_add_deadline_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -217,6 +218,7 @@ pub extern "C" fn health_monitor_builder_add_heartbeat_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -251,6 +253,7 @@ pub extern "C" fn health_monitor_builder_add_logic_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -284,6 +287,7 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -318,6 +322,7 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -352,6 +357,7 @@ pub extern "C" fn health_monitor_get_logic_monitor(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `MonitorTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:

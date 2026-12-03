@@ -87,6 +87,7 @@ pub extern "C" fn deadline_monitor_builder_add_deadline(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `DeadlineTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let deadline_tag = unsafe { *deadline_tag };
 
     // SAFETY:
@@ -121,6 +122,7 @@ pub extern "C" fn deadline_monitor_get_deadline(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `DeadlineTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let deadline_tag = unsafe { *deadline_tag };
 
     // SAFETY:
