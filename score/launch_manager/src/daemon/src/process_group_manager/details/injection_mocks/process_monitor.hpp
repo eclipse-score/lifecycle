@@ -14,6 +14,7 @@
 #ifndef PROCESS_MONITOR_HPP_INCLUDED
 #define PROCESS_MONITOR_HPP_INCLUDED
 
+#include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent_controller.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent_event_publisher_consumer.hpp"
 #include <stdint.h>
@@ -29,7 +30,7 @@ class MockProcessMonitor : IComponentController
     MOCK_METHOD(void, ctor, (IComponentEventPublisher & event_queue), ());
     MOCK_METHOD(void, dtor, (), ());
     MOCK_METHOD(void, doWork, (ComponentTask && task), (override));
-    MOCK_METHOD(void, terminated, (IComponent & component, int32_t status), (override));
+    MOCK_METHOD(void, terminated, (IComponent & component, const Handle& terminated, int32_t status), (override));
     // Capture the event queue so we can push to it during tests.
     IComponentEventPublisher* event_queue_;
 };
@@ -58,9 +59,9 @@ class ProcessMonitor final : public IComponentController
         g_mock_process_monitor->doWork(std::move(task));
     }
 
-    void terminated(IComponent& component, int32_t status) override
+    void terminated(IComponent& component, const Handle& terminated, int32_t status) override
     {
-        g_mock_process_monitor->terminated(component, status);
+        g_mock_process_monitor->terminated(component, terminated, status);
     }
 };
 
