@@ -11,9 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::common::{
-    duration_to_int, time_offset, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange,
-};
+use crate::common::{duration_to_int, time_offset, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
 use crate::health_monitor::HealthMonitorError;
 use crate::heartbeat::heartbeat_state::HeartbeatState;
 use crate::log::{error, warn};
@@ -24,17 +22,6 @@ use core::time::Duration;
 use score_log::ScoreDebug;
 use std::sync::Arc;
 use std::time::Instant;
-
-/// Heartbeat evaluation errors.
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
-pub(crate) enum HeartbeatEvaluationError {
-    /// Finished too early.
-    TooEarly,
-    /// Finished too late.
-    TooLate,
-    /// Multiple heartbeats observed.
-    MultipleHeartbeats,
-}
 
 /// Builder for [`HeartbeatMonitor`].
 #[derive(Debug)]
@@ -102,7 +89,7 @@ impl Monitor for HeartbeatMonitor {
 }
 
 impl MonitorEvaluator for HeartbeatMonitorInner {
-    fn evaluate(&self, hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError)) {
+    fn evaluate(&self, hmon_starting_point: Instant) -> bool {
         // Get cycle start timestamp.
         let start_timestamp = self.start_timestamp.load(Ordering::Acquire);
 
@@ -129,9 +116,8 @@ impl MonitorEvaluator for HeartbeatMonitorInner {
         let counter = snapshot.counter();
         // Disallow multiple heartbeats in same heartbeat cycle.
         if counter > 1 {
-            warn!("Multiple heartbeats detected");
-            on_error(&self.monitor_tag, HeartbeatEvaluationError::MultipleHeartbeats.into());
-            return;
+            warn!("Heartbeat monitor {:?} Multiple heartbeats detected", self.monitor_tag);
+            return false;
         }
         // Handle no heartbeats.
         else if counter == 0 {
@@ -139,31 +125,40 @@ impl MonitorEvaluator for HeartbeatMonitorInner {
             // Otherwise it's accepted, but function should not continue.
             if monitor_now > range.max {
                 let offset = monitor_now - range.max;
-                warn!("No heartbeat detected, observed after range: {}", offset);
-                on_error(&self.monitor_tag, HeartbeatEvaluationError::TooLate.into());
+                warn!(
+                    "Heartbeat monitor {:?} No heartbeat detected, observed after range: {}",
+                    self.monitor_tag, offset
+                );
+                return false;
             }
             // Either way - execution is stopped here.
-            return;
+            return true;
         }
 
         // Check current heartbeat state.
         // Heartbeat before allowed range.
         if heartbeat_timestamp < range.min {
             let offset = range.min - heartbeat_timestamp;
-            warn!("Heartbeat occurred too early, offset to range: {}", offset);
-            on_error(&self.monitor_tag, HeartbeatEvaluationError::TooEarly.into());
+            warn!(
+                "Heartbeat monitor {:?} Heartbeat occurred too early, offset to range: {}",
+                self.monitor_tag, offset
+            );
+            return false;
         }
         // Heartbeat after allowed range.
-        else if heartbeat_timestamp > range.max {
+        if heartbeat_timestamp > range.max {
             let offset = heartbeat_timestamp - range.max;
-            warn!("Heartbeat occurred too late, offset to range: {}", offset);
-            on_error(&self.monitor_tag, HeartbeatEvaluationError::TooLate.into());
+            warn!(
+                "Heartbeat monitor {:?} Heartbeat occurred too late, offset to range: {}",
+                self.monitor_tag, offset
+            );
+            return false;
         }
+
         // Heartbeat in allowed state.
-        else {
-            // Update heartbeat monitor state with a current heartbeat as a beginning of a new cycle.
-            self.start_timestamp.store(heartbeat_timestamp, Ordering::Release);
-        }
+        // Update heartbeat monitor state with a current heartbeat as a beginning of a new cycle.
+        self.start_timestamp.store(heartbeat_timestamp, Ordering::Release);
+        true
     }
 }
 
@@ -274,10 +269,10 @@ mod test_common {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, MonitorEvaluationError, MonitorEvaluator, TimeRange};
+    use crate::common::{Monitor, MonitorEvaluator, TimeRange};
     use crate::health_monitor::HealthMonitorError;
     use crate::heartbeat::heartbeat_monitor::test_common::{range_from_ms, sleep_until, TAG};
-    use crate::heartbeat::{HeartbeatEvaluationError, HeartbeatMonitor, HeartbeatMonitorBuilder};
+    use crate::heartbeat::{HeartbeatMonitor, HeartbeatMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::MonitorTag;
     use core::sync::atomic::{AtomicBool, Ordering};
@@ -337,11 +332,7 @@ mod tests {
         let hmon_starting_point = Instant::now();
 
         // No beat happened, no error is expected.
-        monitor
-            .get_eval_handle()
-            .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-            });
+        assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
     }
 
     // TODO: enable once test_properties is available.
@@ -360,18 +351,14 @@ mod tests {
         sleep_until(Duration::from_millis(100), hmon_starting_point);
 
         // No beat happened, no error is expected.
-        monitor
-            .get_eval_handle()
-            .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-            });
+        assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
     }
 
     // TODO: enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__detect_latency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation after the range without a heartbeat reports no error other than too late.")]
+    // #[record_property("Description", "Check that an evaluation after the range without a heartbeat fails.")]
     #[test]
     fn heartbeat_monitor_no_beat_evaluate_late() {
         let range = range_from_ms(80, 120);
@@ -382,19 +369,10 @@ mod tests {
         sleep_until(Duration::from_millis(150), hmon_starting_point);
 
         // No beat happened, too late error is expected.
-        monitor
-            .get_eval_handle()
-            .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
-            });
+        assert!(!monitor.get_eval_handle().evaluate(hmon_starting_point));
     }
 
-    fn beat_eval_test(
-        beat_time: Duration,
-        eval_time: Duration,
-        on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError),
-    ) {
+    fn beat_eval_test(beat_time: Duration, eval_time: Duration) -> bool {
         let range = range_from_ms(80, 120);
         let monitor = create_monitor_single_cycle(range);
         let hmon_starting_point = Instant::now();
@@ -405,21 +383,18 @@ mod tests {
 
         // Wait and evaluate.
         sleep_until(eval_time, hmon_starting_point);
-        monitor.get_eval_handle().evaluate(hmon_starting_point, on_error);
+        monitor.get_eval_handle().evaluate(hmon_starting_point)
     }
 
     fn beat_early_test(eval_time: Duration) {
-        beat_eval_test(Duration::from_millis(25), eval_time, &mut |monitor_tag, error| {
-            assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-            assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
-        });
+        assert!(!beat_eval_test(Duration::from_millis(25), eval_time));
     }
 
     // TODO: enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation before the range of a heartbeat before the range reports no error other than too early.")]
+    // #[record_property("Description", "Check that an evaluation before the range of a heartbeat before the range fails.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_early() {
         beat_early_test(Duration::from_millis(50));
@@ -429,7 +404,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation inside the range of a heartbeat before the range reports no error other than too early.")]
+    // #[record_property("Description", "Check that an evaluation inside the range of a heartbeat before the range fails.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_in_range() {
         beat_early_test(Duration::from_millis(100));
@@ -439,16 +414,14 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
-    // #[record_property("Description", "Check that an evaluation after the range of a heartbeat before the range reports no error other than too early.")]
+    // #[record_property("Description", "Check that an evaluation after the range of a heartbeat before the range fails.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_late() {
         beat_early_test(Duration::from_millis(150));
     }
 
     fn beat_in_range_test(eval_time: Duration) {
-        beat_eval_test(Duration::from_millis(90), eval_time, &mut |monitor_tag, error| {
-            panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-        });
+        assert!(beat_eval_test(Duration::from_millis(90), eval_time));
     }
 
     // TODO: enable once test_properties is available.
@@ -475,17 +448,10 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation of a heartbeat after the range reports no error other than too late.")]
+    // #[record_property("Description", "Check that an evaluation of a heartbeat after the range fails.")]
     #[test]
     fn heartbeat_monitor_beat_late_evaluate_late() {
-        beat_eval_test(
-            Duration::from_millis(150),
-            Duration::from_millis(200),
-            &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
-            },
-        )
+        assert!(!beat_eval_test(Duration::from_millis(150), Duration::from_millis(200)));
     }
 
     fn multiple_beats_eval_test(beat_time: Duration, eval_time: Duration) {
@@ -502,19 +468,14 @@ mod tests {
 
         // Wait and evaluate.
         sleep_until(eval_time, hmon_starting_point);
-        monitor
-            .get_eval_handle()
-            .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::MultipleHeartbeats.into());
-            });
+        assert!(!monitor.get_eval_handle().evaluate(hmon_starting_point));
     }
 
     // TODO: enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation before the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation before the range of ten heartbeats before the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_early() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(50))
@@ -524,7 +485,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats before the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_in_range() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(100))
@@ -534,7 +495,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats before the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(150))
@@ -544,7 +505,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats inside the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats inside the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_in_range_evaluate_in_range() {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(100))
@@ -554,7 +515,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats inside the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats inside the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_in_range_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(150))
@@ -564,7 +525,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
-    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats after the range in one cycle reports no error other than multiple heartbeats.")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats after the range in one cycle fails.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_late_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(150), Duration::from_millis(200))
@@ -584,7 +545,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
-    // #[record_property("Description", "Check that the evaluations around a heartbeat 60 ms after the last accepted one report no error other than too early.")]
+    // #[record_property("Description", "Check that a heartbeat 60 ms after the last accepted one fails an evaluation.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_early() {
@@ -616,16 +577,17 @@ mod tests {
 
         // Run evaluation thread.
         let eval_handle = monitor.get_eval_handle();
+        let mut failed = false;
         while !heartbeat_finished.load(Ordering::Acquire) {
             sleep(cycle);
-            // Too early error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
-            });
+            failed |= !eval_handle.evaluate(hmon_starting_point);
         }
 
         heartbeat_thread.join().unwrap();
+        // The last heartbeat can come after the last evaluation of the loop.
+        failed |= !eval_handle.evaluate(hmon_starting_point);
+        // Too early error is expected.
+        assert!(failed);
     }
 
     // TODO: enable once test_properties is available.
@@ -659,9 +621,7 @@ mod tests {
         while !heartbeat_finished.load(Ordering::Acquire) {
             sleep(cycle);
             // No error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-            });
+            assert!(eval_handle.evaluate(hmon_starting_point));
         }
 
         heartbeat_thread.join().unwrap();
@@ -671,7 +631,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
-    // #[record_property("Description", "Check that the evaluations around a heartbeat 140 ms after the last accepted one report no error other than too late.")]
+    // #[record_property("Description", "Check that a heartbeat 140 ms after the last accepted one fails an evaluation.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_late() {
@@ -703,16 +663,17 @@ mod tests {
 
         // Run evaluation thread.
         let eval_handle = monitor.get_eval_handle();
+        let mut failed = false;
         while !heartbeat_finished.load(Ordering::Acquire) {
             sleep(cycle);
-            // No heartbeat or too late error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
-            });
+            failed |= !eval_handle.evaluate(hmon_starting_point);
         }
 
         heartbeat_thread.join().unwrap();
+        // The last heartbeat can come after the last evaluation of the loop.
+        failed |= !eval_handle.evaluate(hmon_starting_point);
+        // No heartbeat or too late error is expected.
+        assert!(failed);
     }
 
     // TODO: enable once test_properties is available.
@@ -746,11 +707,7 @@ mod tests {
             sleep(cycle);
             // NOTE: this is not an expected use of `get_eval_handle`.
             // It is normally used once before evaluation cycle starts.
-            monitor
-                .get_eval_handle()
-                .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-                });
+            assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
         }
 
         heartbeat_thread.join().unwrap();
@@ -776,11 +733,7 @@ mod tests {
 
         // Wait and evaluate.
         sleep_until(Duration::from_millis(100), hmon_starting_point);
-        monitor
-            .get_eval_handle()
-            .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-            });
+        assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
     }
 }
 
@@ -788,7 +741,7 @@ mod tests {
 mod loom_tests {
     use crate::common::{Monitor, MonitorEvaluator, TimeRange};
     use crate::heartbeat::heartbeat_monitor::test_common::{range_from_ms, sleep_until, TAG};
-    use crate::heartbeat::{HeartbeatEvaluationError, HeartbeatMonitor, HeartbeatMonitorBuilder};
+    use crate::heartbeat::{HeartbeatMonitor, HeartbeatMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::MonitorTag;
     use core::time::Duration;
@@ -810,7 +763,7 @@ mod loom_tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
-    // #[record_property("Description", "Check that a heartbeat on another thread before the range is reported only as too early, in every interleaving with the evaluation.")]
+    // #[record_property("Description", "Check that a heartbeat on another thread before the range fails one of two evaluations, in every interleaving.")]
     #[test]
     fn heartbeat_monitor_heartbeat_evaluate_too_early() {
         loom::model(|| {
@@ -823,14 +776,14 @@ mod loom_tests {
             let heartbeat_thread = spawn(move || monitor_clone.heartbeat());
 
             // Evaluate.
-            monitor
-                .get_eval_handle()
-                .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                    assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
-                });
+            // The heartbeat can come after this evaluation.
+            let first_passed = monitor.get_eval_handle().evaluate(hmon_starting_point);
 
             heartbeat_thread.join().unwrap();
+
+            // One of the two evaluations sees the heartbeat, which is too early.
+            let second_passed = monitor.get_eval_handle().evaluate(hmon_starting_point);
+            assert!(!first_passed || !second_passed);
         });
     }
 
@@ -854,11 +807,7 @@ mod loom_tests {
             let heartbeat_thread = spawn(move || monitor_clone.heartbeat());
 
             // Evaluate.
-            monitor
-                .get_eval_handle()
-                .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    panic!("error happened, tag: {monitor_tag:?}, error: {error:?}");
-                });
+            assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
 
             heartbeat_thread.join().unwrap();
         });
@@ -868,7 +817,7 @@ mod loom_tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
-    // #[record_property("Description", "Check that an evaluation after the range reports too late in every interleaving with a heartbeat on another thread.")]
+    // #[record_property("Description", "Check that an evaluation after the range fails in every interleaving with a heartbeat on another thread.")]
     #[test]
     fn heartbeat_monitor_heartbeat_evaluate_too_late() {
         loom::model(|| {
@@ -884,17 +833,10 @@ mod loom_tests {
             let heartbeat_thread = spawn(move || monitor_clone.heartbeat());
 
             // Evaluate.
-            let mut error_detected = false;
-            monitor
-                .get_eval_handle()
-                .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    assert_eq!(*monitor_tag, MonitorTag::from(TAG));
-                    assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
-                    error_detected = true;
-                });
+            let passed = monitor.get_eval_handle().evaluate(hmon_starting_point);
 
             heartbeat_thread.join().unwrap();
-            assert!(error_detected);
+            assert!(!passed);
         });
     }
 }
