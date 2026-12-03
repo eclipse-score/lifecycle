@@ -47,6 +47,14 @@ std::string_view ErrorDomain::MessageFor(const score::result::ErrorCode& code) c
             return "Invalid state";
         case ErrorCode::kSupervisorUnavailable:
             return "Supervisor unavailable";
+        case ErrorCode::kConfigFileNotFound:
+            return "Configuration file not found";
+        case ErrorCode::kConfigFilePermissionDenied:
+            return "Configuration file permission denied";
+        case ErrorCode::kInvalidConfiguration:
+            return "Invalid configuration";
+        case ErrorCode::kUnsupportedConfigurationVersion:
+            return "Unsupported configuration version";
         default:
             return "Unknown error";
     }

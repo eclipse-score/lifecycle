@@ -19,14 +19,17 @@
 #include <gtest/gtest.h>
 
 #include <pthread.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <array>
 #include <chrono>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <ratio>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -781,4 +784,104 @@ TEST(HealthMonitorBuilderTest, CopiesEachTagAtItsAddCall)
     ASSERT_TRUE(state.has_value());
     EXPECT_TRUE(state.value() == StateTagView{"first state with a long tag"});
     EXPECT_TRUE(taken_logic_monitor.value()->Transition(StateTagView{"second state with a long tag"}).has_value());
+}
+
+namespace
+{
+
+/// @brief Minimal configuration file content with one heartbeat monitor "hb".
+constexpr std::string_view kMinimalConfiguration{
+    R"({"schema_version":1,"heartbeat_monitors":[{"tag":"hb","range":{"min_ms":100,"max_ms":200}}]})"};
+
+/// @brief Records the test properties of a test of the configuration file API, which no requirement covers.
+void RecordLoadTest(const std::string& description)
+{
+    ::testing::Test::RecordProperty("TestType", "interface-test");
+    ::testing::Test::RecordProperty("DerivationTechnique", "equivalence-classes");
+    ::testing::Test::RecordProperty("Description", description);
+}
+
+/// @brief Creates the empty directory `name` in the test temporary directory and returns its path.
+std::string MakeTemporaryDirectory(const std::string& name)
+{
+    const std::string path{::testing::TempDir() + name};
+    EXPECT_EQ(::mkdir(path.c_str(), 0700), 0);
+    return path;
+}
+
+/// @brief Makes `directory` the working directory until destroyed, then restores the previous one.
+class ScopedWorkingDirectory final
+{
+  public:
+    explicit ScopedWorkingDirectory(const std::string& directory)
+    {
+        std::array<char, PATH_MAX> previous{};
+        EXPECT_NE(::getcwd(previous.data(), previous.size()), nullptr);
+        previous_ = previous.data();
+        EXPECT_EQ(::chdir(directory.c_str()), 0);
+    }
+    ScopedWorkingDirectory(const ScopedWorkingDirectory&) = delete;
+    ScopedWorkingDirectory(ScopedWorkingDirectory&&) = delete;
+    ScopedWorkingDirectory& operator=(const ScopedWorkingDirectory&) = delete;
+    ScopedWorkingDirectory& operator=(ScopedWorkingDirectory&&) = delete;
+    ~ScopedWorkingDirectory()
+    {
+        EXPECT_EQ(::chdir(previous_.c_str()), 0);
+    }
+
+  private:
+    std::string previous_;
+};
+
+}  // namespace
+
+TEST(HealthMonitorBuilderTest, LoadReadsGivenFile)
+{
+    RecordLoadTest("Check that Load(file_name) creates the health monitor from that file.");
+    const std::string path{::testing::TempDir() + "given_hmon_config.json"};
+    std::ofstream{path, std::ios::trunc} << kMinimalConfiguration;
+
+    auto health_monitor = HealthMonitorBuilder::Load(path);
+
+    ASSERT_TRUE(health_monitor.has_value());
+    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"hb"}).has_value());
+}
+
+TEST(HealthMonitorBuilderTest, LoadReadsDefaultFile)
+{
+    RecordLoadTest("Check that Load() creates the health monitor from ./etc/hmon_config.json.");
+    const std::string directory{MakeTemporaryDirectory("with_default_file")};
+    ASSERT_EQ(::mkdir((directory + "/etc").c_str(), 0700), 0);
+    std::ofstream{directory + "/etc/hmon_config.json", std::ios::trunc} << kMinimalConfiguration;
+    const ScopedWorkingDirectory working_directory{directory};
+
+    auto health_monitor = HealthMonitorBuilder::Load();
+
+    ASSERT_TRUE(health_monitor.has_value());
+    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"hb"}).has_value());
+}
+
+TEST(HealthMonitorBuilderTest, LoadWithoutDefaultFile)
+{
+    RecordLoadTest("Check that Load() without ./etc/hmon_config.json gives configuration file not found.");
+    const ScopedWorkingDirectory working_directory{MakeTemporaryDirectory("without_default_file")};
+
+    ExpectError(HealthMonitorBuilder::Load(), ErrorCode::kConfigFileNotFound);
+}
+
+TEST(HealthMonitorBuilderTest, LoadReportsCreateErrors)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__monitor_id");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Check that Load() of a file that the schema accepts but that repeats a monitor tag gives an invalid "
+        "argument, as Build() does.");
+    const std::string path{::testing::TempDir() + "repeated_tag_hmon_config.json"};
+    std::ofstream{path, std::ios::trunc}
+        << R"({"schema_version":1,"heartbeat_monitors":[)"
+           R"({"tag":"hb","range":{"min_ms":100,"max_ms":200}},{"tag":"hb","range":{"min_ms":100,"max_ms":200}}]})";
+
+    ExpectError(HealthMonitorBuilder::Load(path), ErrorCode::kInvalidArgument);
 }

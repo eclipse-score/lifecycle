@@ -13,6 +13,7 @@
 
 #include "score/health_monitor/health_monitor_builder.h"
 
+#include "score/health_monitor/src/cpp/internal/configuration_file.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_impl.h"
 #include "score/health_monitor/supervisor_client.h"
@@ -28,6 +29,29 @@
 
 namespace score::health_monitor
 {
+
+score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Load() noexcept
+{
+    return Load(details::kDefaultConfigurationFile);
+}
+
+score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Load(const std::string_view file_name) noexcept
+{
+    score::Result<details::HealthMonitorConfig> config{details::LoadConfigurationFile(file_name)};
+    if (!config.has_value())
+    {
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(config.error());
+    }
+
+    auto health_monitor =
+        details::HealthMonitorImpl::Create(*std::move(config), SupervisorClient::Create(), score::os::Time::instance());
+    if (!health_monitor.has_value())
+    {
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(health_monitor.error());
+    }
+
+    return std::unique_ptr<HealthMonitor>{*std::move(health_monitor)};
+}
 
 HealthMonitorBuilder HealthMonitorBuilder::AddDeadlineMonitor(
     const MonitorTagView tag,

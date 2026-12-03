@@ -58,6 +58,18 @@ enum class ErrorCode : score::result::ErrorCode
 
     /// @brief The health monitor cannot connect to its supervisor.
     kSupervisorUnavailable = 11,
+
+    /// @brief No configuration file exists at the given path.
+    kConfigFileNotFound = 12,
+
+    /// @brief The process may not read the configuration file.
+    kConfigFilePermissionDenied = 13,
+
+    /// @brief The configuration file is not valid JSON, breaks the configuration schema, or cannot be read.
+    kInvalidConfiguration = 14,
+
+    /// @brief The configuration file has a `schema_version` that this health monitor does not support.
+    kUnsupportedConfigurationVersion = 15,
 };
 
 /// @brief Translates `ErrorCode` values to messages.
