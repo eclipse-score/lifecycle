@@ -40,6 +40,7 @@ test_suite(
         "//tests/integration/process_launch_args",
         "//tests/integration/process_simple_rep_failure",
         "//tests/integration/process_wrong_binary_failure",
+        "//tests/integration/ready_conditions/delay:ready_condition_delay",
         "//tests/integration/ready_conditions/file_state/exists:ready_condition_file",
         "//tests/integration/ready_conditions/file_state/not_existing:ready_condition_file_not_exists",
         "//tests/integration/rt_running_when_process_exits",

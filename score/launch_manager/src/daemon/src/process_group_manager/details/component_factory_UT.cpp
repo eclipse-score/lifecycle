@@ -407,6 +407,29 @@ TEST_P(ComponentFactoryReportingTest, FileStateComponentFailsWithoutWaitingForFi
     EXPECT_FALSE(component->active());
 }
 
+TEST_P(ComponentFactoryReportingTest, DelayComponentWaitsForkRunningAndThenForDelay)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a reporting configuration with a Delay ready condition. "
+        "When the component is activated and its process reports kRunning. "
+        "Then kRunning is waited for with the complete ready timeout, afterwards the delay, and activation "
+        "succeeds.");
+
+    const configuration::Delay delay{10ms};
+    const auto component = createComponent(makeReportingConfig(delay));
+    ASSERT_NE(component, nullptr);
+
+    expectProcessStarted(sync_);
+    EXPECT_CALL(launcher_, waitForkRunning(sync_, std::chrono::milliseconds{kReadyTimeoutMs}))
+        .WillOnce(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_TRUE(component->active());
+}
+
 TEST_P(ComponentFactoryReportingTest, TerminatedComponentWaitsForkRunningAndThenForTermination)
 {
     RecordProperty("TestType", "interface-test");
@@ -524,6 +547,78 @@ TEST_F(ComponentFactoryTest, SelfTerminatingFileStateComponentKeepsWaitingAfterE
         waitForFile(
             _, _, std::chrono::milliseconds{kReadyTimeoutMs}, _, Property(&cpp::stop_token::stop_requested, false)))
         .WillOnce(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+TEST_F(ComponentFactoryTest, NativeDelayComponentIsReadyAfterDelay)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a native configuration with a Delay ready condition. "
+        "When the component is activated. "
+        "Then neither kRunning nor a file is waited for, and activation succeeds once the delay has expired.");
+
+    const configuration::Delay delay{10ms};
+    auto config = makeConfig(configuration::ApplicationType::Native, delay);
+    const auto component = createComponent(config);
+    ASSERT_NE(component, nullptr);
+
+    // The strict mocks fail the test if kRunning or a file is waited for.
+    expectProcessStarted(nullptr);
+
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_GE(std::chrono::steady_clock::now() - start, delay.delay);
+    EXPECT_TRUE(component->active());
+}
+
+TEST_F(ComponentFactoryTest, NativeDelayComponentFailsWhenProcessTerminatesDuringDelay)
+{
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "Given a component created from a native configuration with a Delay ready condition. "
+        "When its process terminates before the delay has expired. "
+        "Then activation fails.");
+
+    const configuration::Delay delay{1000ms};
+    auto config = makeConfig(configuration::ApplicationType::Native, delay);
+    const auto component = createComponent(config);
+    ASSERT_NE(component, nullptr);
+
+    // The process has already terminated when it is tracked, so the termination is handled during start.
+    expectProcessStarted(nullptr);
+    EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, component.get()))
+        .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kMatched, 1}));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component->active());
+}
+
+TEST_F(ComponentFactoryTest, SelfTerminatingDelayComponentKeepsWaitingAfterExitWithZero)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a native self-terminating configuration with a Delay ready condition. "
+        "When its process exits with status 0 before the delay has expired. "
+        "Then activation succeeds once the delay has expired.");
+
+    const configuration::Delay delay{10ms};
+    auto config = makeConfig(configuration::ApplicationType::Native, delay);
+    config->component_properties.application_profile.is_self_terminating = true;
+    const auto component = createComponent(config);
+    ASSERT_NE(component, nullptr);
+
+    // The process has already exited with 0 when it is tracked.
+    expectProcessStarted(nullptr);
+    EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, component.get()))
+        .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kMatched, 0}));
 
     EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }

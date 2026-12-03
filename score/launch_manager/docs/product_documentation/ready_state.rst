@@ -102,3 +102,31 @@ Both share the ``ready_timeout_ms``.
 
 The Launch Manager polls for the existence or deletion of the file with the
 configured ``polling_interval``.
+
+.. _lm_ready_condition_delay:
+
+Delay
+=====
+
+**Configuration:**
+
+.. code-block:: json
+
+   {
+      "delay_ms": 500
+   }
+
+The component is considered ready once the configured ``delay_ms`` has expired
+after its process has been started.
+For a component whose process reports via the lifecycle API (application types
+``Reporting``, ``Reporting_And_Supervised`` and ``State_Manager``), the process
+must first report ``kRunning``; only then does the delay start.
+If the process terminates during the delay, the component fails to become
+ready, unless it is self-terminating and exits with status 0.
+
+``delay_ms`` must be less than ``ready_timeout_ms``, since the ready timeout is
+measured from process creation and includes the delay.
+
+Use this condition only for components which have no observable ready state,
+i.e. which neither report ``kRunning`` nor create a file that could be waited
+for.

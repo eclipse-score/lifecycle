@@ -588,12 +588,33 @@ def custom_validations(config):
         ready_condition = component_properties.get("ready_condition", {})
         process_state = ready_condition.get("process_state")
         file_state = ready_condition.get("file_state")
+        delay_ms = ready_condition.get("delay_ms")
 
-        # Validate that we don't have both conditions configured
-        if process_state and file_state:
+        # Validate that only one condition is configured
+        configured_conditions = [
+            condition
+            for condition in (process_state, file_state, delay_ms)
+            if condition is not None
+        ]
+        if len(configured_conditions) > 1:
             report_error(
-                f"Component '{component_name}': ready_condition must configure either "
-                '"process_state" or "file_state", but not both.'
+                f"Component '{component_name}': ready_condition must configure only one of "
+                '"process_state", "file_state" or "delay_ms".'
+            )
+            success = False
+
+        # Validate that the delay ends before the ready timeout, which also counts from process creation
+        ready_timeout_ms = component_config.get("deployment_config", {}).get(
+            "ready_timeout_ms"
+        )
+        if (
+            delay_ms is not None
+            and ready_timeout_ms is not None
+            and delay_ms >= ready_timeout_ms
+        ):
+            report_error(
+                f"Component '{component_name}': ready_condition delay_ms ({delay_ms}) must be less than "
+                f"ready_timeout_ms ({ready_timeout_ms})."
             )
             success = False
 

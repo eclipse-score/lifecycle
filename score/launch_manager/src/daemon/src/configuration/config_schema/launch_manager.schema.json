@@ -160,6 +160,12 @@
                 "file_path"
               ],
               "additionalProperties": false
+            },
+            "delay_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies a fixed time, in milliseconds, after the component process is created until the component is considered ready. Intended for components without an observable ready state. Must be less than 'deployment_config.ready_timeout_ms'."
             }
           },
           "oneOf": [
@@ -171,6 +177,11 @@
             {
               "required": [
                 "file_state"
+              ]
+            },
+            {
+              "required": [
+                "delay_ms"
               ]
             }
           ],
