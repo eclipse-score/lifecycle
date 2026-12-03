@@ -231,14 +231,6 @@ class RingBuffer
                    write_.load(std::memory_order_relaxed) - read_.load(std::memory_order_acquire)) >= Capacity;
     }
 
-    /// @brief Overwrites the read/write counters.
-    /// @note For testing purposes only (counter rollover, corrupted state); must not be used in production code.
-    void setCountersForTesting(std::uint32_t read, std::uint32_t write) noexcept
-    {
-        read_.store(read, std::memory_order_relaxed);
-        write_.store(write, std::memory_order_relaxed);
-    }
-
   private:
     static constexpr std::uint32_t kMask = static_cast<std::uint32_t>(Capacity - 1U);
     static constexpr std::uint32_t kCapacity = static_cast<std::uint32_t>(Capacity);

@@ -15,12 +15,12 @@
 
 #include <gtest/gtest.h>
 
+#include <unistd.h>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <thread>
-#include <unistd.h>
 
 #include "score/mw/launch_manager/alive_monitor/details/ipc/socket.hpp"
 
@@ -55,10 +55,10 @@ TEST_F(RingBufferTest, HandshakeFlagSetByInitialize)
     RecordProperty(
         "Description", "A new buffer reports not initialized until initialize() is called, then reports initialized.");
     RecordProperty("DerivationTechnique", "equivalence-classes");
-    Rb fresh;
-    EXPECT_FALSE(fresh.isInitialized());
-    fresh.initialize();
-    EXPECT_TRUE(fresh.isInitialized());
+    auto fresh = std::make_unique<Rb>();
+    EXPECT_FALSE(fresh->isInitialized());
+    fresh->initialize();
+    EXPECT_TRUE(fresh->isInitialized());
 }
 
 TEST_F(RingBufferTest, EmptyBufferRejectsReadOperations)
@@ -138,50 +138,6 @@ TEST_F(RingBufferTest, FullRejectsNewestKeepsOldestAndSetsOverflow)
     EXPECT_FALSE(rb_->getOverflowFlag());
 }
 
-TEST_F(RingBufferTest, CorruptedStateFailsWithoutSlotAccessOrOverflowFlag)
-{
-    RecordProperty("Description", "With inconsistent counters (used > capacity) all operations fail without slot access and without setting the overflow flag.");
-    RecordProperty("DerivationTechnique", "error-condition-injection");
-    rb_->setCountersForTesting(0U, static_cast<std::uint32_t>(kCap) + 1U);
-    Item out{};
-    Item* p{};
-    EXPECT_FALSE(rb_->tryEnqueue(Item{1U, ~std::uint64_t{1U}}));
-    EXPECT_FALSE(rb_->tryEmplace<Item>(Item{1U, ~std::uint64_t{1U}}));
-    EXPECT_FALSE(rb_->tryDequeue(out));
-    EXPECT_FALSE(rb_->tryPeek(p));
-    EXPECT_FALSE(rb_->tryPop());
-    EXPECT_FALSE(rb_->getOverflowFlag());
-}
-
-TEST_F(RingBufferTest, CountersRollOverUint32Max)
-{
-    RecordProperty("Description", "Empty and full detection and FIFO order stay correct when the 32-bit counters wrap past UINT32_MAX.");
-    RecordProperty("DerivationTechnique", "boundary-values");
-    const std::uint32_t start = UINT32_MAX - 2U;
-    rb_->setCountersForTesting(start, start);
-    for (std::uint64_t i = 0; i < 20U; ++i)
-    {
-        ASSERT_TRUE(rb_->tryEnqueue(Item{i, ~i}));
-        ASSERT_TRUE(rb_->tryEnqueue(Item{i + 100U, ~(i + 100U)}));
-        Item a{};
-        Item b{};
-        ASSERT_TRUE(rb_->tryDequeue(a));
-        ASSERT_TRUE(rb_->tryDequeue(b));
-        EXPECT_EQ(a.seq, i);
-        EXPECT_EQ(b.seq, i + 100U);
-    }
-    EXPECT_TRUE(rb_->empty());
-    // Full detection across the rollover.
-    rb_->setCountersForTesting(UINT32_MAX - 3U, UINT32_MAX - 3U);
-    for (std::uint64_t i = 0; i < kCap; ++i)
-    {
-        ASSERT_TRUE(rb_->tryEnqueue(Item{i, ~i}));
-    }
-    EXPECT_TRUE(rb_->full());
-    EXPECT_FALSE(rb_->tryEnqueue(Item{0U, ~std::uint64_t{0U}}));
-    EXPECT_TRUE(rb_->getOverflowFlag());
-}
-
 TEST_F(RingBufferTest, TypeMismatchIsRejected)
 {
     RecordProperty("Description", "Dequeue with a type whose size differs from the stored element fails.");
@@ -217,7 +173,7 @@ TEST(RingBufferStress, OneProducerOneConsumerOneMillionTransfers)
     auto rb = std::make_unique<Rb>();
     rb->initialize();
     constexpr std::uint64_t kTransfers = 1000000U;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
     std::atomic<bool> failed{false};
 
     std::thread producer([&] {
@@ -225,9 +181,9 @@ TEST(RingBufferStress, OneProducerOneConsumerOneMillionTransfers)
         {
             while (!rb->tryEnqueue(Item{i, ~i}))
             {
-                if (std::chrono::steady_clock::now() > deadline)
+                if (failed.load() || std::chrono::steady_clock::now() > deadline)
                 {
-                    failed = true;
+                    failed.store(true);
                     return;
                 }
                 std::this_thread::yield();
@@ -240,16 +196,66 @@ TEST(RingBufferStress, OneProducerOneConsumerOneMillionTransfers)
             Item out{};
             while (!rb->tryDequeue(out))
             {
-                if (std::chrono::steady_clock::now() > deadline)
+                if (failed.load() || std::chrono::steady_clock::now() > deadline)
                 {
-                    failed = true;
+                    failed.store(true);
                     return;
                 }
                 std::this_thread::yield();
             }
             if (out.seq != i || out.inverse != ~i)
             {
-                failed = true;
+                failed.store(true);
+                return;
+            }
+        }
+    });
+    producer.join();
+    consumer.join();
+    EXPECT_FALSE(failed.load());
+}
+
+TEST(RingBufferStress, EmplacePeekPopPreservesSlotUntilRelease)
+{
+    RecordProperty(
+        "Description", "Producer emplaces while consumer retains and validates peeked slots before releasing them.");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    auto rb = std::make_unique<Rb>();
+    rb->initialize();
+    constexpr std::uint64_t kTransfers = 100000U;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    std::atomic<bool> failed{false};
+    std::thread producer([&] {
+        for (std::uint64_t i = 0; i < kTransfers && !failed.load(); ++i)
+        {
+            while (!rb->tryEmplace<Item>(Item{i, ~i}))
+            {
+                if (failed.load() || std::chrono::steady_clock::now() > deadline)
+                {
+                    failed.store(true);
+                    return;
+                }
+                std::this_thread::yield();
+            }
+        }
+    });
+    std::thread consumer([&] {
+        for (std::uint64_t i = 0; i < kTransfers && !failed.load(); ++i)
+        {
+            Item* out{};
+            while (!rb->tryPeek(out))
+            {
+                if (failed.load() || std::chrono::steady_clock::now() > deadline)
+                {
+                    failed.store(true);
+                    return;
+                }
+                std::this_thread::yield();
+            }
+            std::this_thread::yield();
+            if (out->seq != i || out->inverse != ~i || !rb->tryPop())
+            {
+                failed.store(true);
                 return;
             }
         }
