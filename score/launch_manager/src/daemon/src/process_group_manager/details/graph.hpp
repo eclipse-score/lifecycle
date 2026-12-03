@@ -284,6 +284,14 @@ class Graph final
     /// @brief Register a callback to be fired when the active Run Target changes.
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept;
 
+    /// @brief Callback type invoked when the graph enters an unrecoverable state.
+    using UnrecoverableFailureCallbackT = std::function<void()>;
+
+    /// @brief Register a callback invoked when the graph enters an unrecoverable state.
+    /// @details Intended to trigger an immediate watchdog reset. Called before cancel() so the
+    ///          reaction is not deferred to the next processGroupHandler iteration.
+    void registerUnrecoverableFailureCallback(UnrecoverableFailureCallbackT callback) noexcept;
+
   private:
     /// @brief Reports that a node has finished executing, enqueuing successors or updating the graph state if a
     /// transition has finished.
@@ -378,6 +386,9 @@ class Graph final
 
     /// @brief Optional callback reporting successful Run Target activation and its source.
     std::optional<ActivationCallbackT> active_run_target_callback_;
+
+    /// @brief Optional callback invoked when the graph enters an unrecoverable state.
+    std::optional<UnrecoverableFailureCallbackT> unrecoverable_failure_callback_;
 };
 
 }  // namespace score::mw::lifecycle::internal

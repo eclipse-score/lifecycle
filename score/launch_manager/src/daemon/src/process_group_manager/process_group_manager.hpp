@@ -187,6 +187,11 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Whether a new request has to wait for the current activation to finish.
     [[nodiscard]] bool isActivationBusy() const noexcept;
 
+    /// @brief Non-returning method invoked when software-level recovery is no longer possible.
+    /// @details The specific reason for invoking this method
+    ///          must be logged by the caller before invoking this method.
+    void enterUnrecoverableState() noexcept;
+
     /// @brief Component and Run Target configuration used to construct the graph.
     configuration::GraphConfig configuration_;
 
