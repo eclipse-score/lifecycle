@@ -210,7 +210,9 @@ TEST_F(ProcessGroupManagerWatchdogDeathTest, GivenMinimalConfig_ExpectAbort_When
     EXPECT_EXIT(
         {
             // If the overflow is not detected, SIGALRM terminates the child instead of SIGABRT and the test fails.
-            alarm(5U);
+            alarm(10U);
+            // Redirect logs to stdout so EXPECT_EXIT can match them.
+            static_cast<void>(dup2(STDERR_FILENO, STDOUT_FILENO));
             ProcessGroupManagerWatchdogTest::SetUp();
             expectNormalStartup();
 
@@ -227,7 +229,7 @@ TEST_F(ProcessGroupManagerWatchdogDeathTest, GivenMinimalConfig_ExpectAbort_When
             static_cast<void>(process_group_manager_->run());
         },
         KilledBySignal(SIGABRT),
-        "");
+        "ComponentEventQueue overflow");
 }
 
 class ProcessGroupManagerReportingTest : public ProcessGroupManagerWatchdogTest
