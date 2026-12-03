@@ -49,6 +49,8 @@ New Features
   is restarted while the Run Target remains active. The restart uses the component's
   ``activation_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
   fails, the Launch Manager switches to the ``fallback_run_target``.
+- Configuration option ``deployment_config.activation_retry_delay_ms`` is now evaluated.
+  The Launch Manager waits the configured time before each activation retry of a component.
 
 Improvements
 ~~~~~~~~~~~~
