@@ -316,6 +316,49 @@ mod tests {
         deadline_monitor_builder_destroy(deadline_monitor_builder_handle);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a deadline tag added twice is accepted by add and fails the build with InvalidArgument.")]
+    #[test]
+    fn deadline_monitor_builder_repeated_deadline_tag_fails_build() {
+        let mut health_monitor_builder_handle: FFIHandle = null_mut();
+        let mut health_monitor_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
+
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_tag = DeadlineTag::from("deadline_1");
+        let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
+        let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        for _ in 0..2 {
+            let result = deadline_monitor_builder_add_deadline(
+                deadline_monitor_builder_handle,
+                &deadline_tag as *const DeadlineTag,
+                100,
+                200,
+            );
+            assert_eq!(result, FFICode::Success);
+        }
+        let _ = health_monitor_builder_add_deadline_monitor(
+            health_monitor_builder_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            deadline_monitor_builder_handle,
+        );
+
+        let health_monitor_builder_build_result = health_monitor_builder_build(
+            health_monitor_builder_handle,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut health_monitor_handle as *mut FFIHandle,
+        );
+        assert!(health_monitor_handle.is_null());
+        assert_eq!(health_monitor_builder_build_result, FFICode::InvalidArgument);
+
+        // Clean-up not needed - health monitor builder was already consumed by the `build`.
+    }
+
     #[test]
     fn deadline_monitor_get_deadline_succeeds() {
         let mut health_monitor_builder_handle: FFIHandle = null_mut();
@@ -441,23 +484,32 @@ mod tests {
         let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        let deadline_tag = DeadlineTag::from("deadline_1");
+        let _ = deadline_monitor_builder_add_deadline(
+            deadline_monitor_builder_handle,
+            &deadline_tag as *const DeadlineTag,
+            100,
+            200,
+        );
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
             &deadline_monitor_tag as *const MonitorTag,
             deadline_monitor_builder_handle,
         );
-        let _ = health_monitor_builder_build(
+        let health_monitor_builder_build_result = health_monitor_builder_build(
             health_monitor_builder_handle,
             null_mut(),
             null_mut(),
             null_mut(),
             &mut health_monitor_handle as *mut FFIHandle,
         );
-        let _ = health_monitor_get_deadline_monitor(
+        assert_eq!(health_monitor_builder_build_result, FFICode::Success);
+        let health_monitor_get_deadline_monitor_result = health_monitor_get_deadline_monitor(
             health_monitor_handle,
             &deadline_monitor_tag as *const MonitorTag,
             &mut deadline_monitor_handle as *mut FFIHandle,
         );
+        assert_eq!(health_monitor_get_deadline_monitor_result, FFICode::Success);
 
         let deadline_monitor_get_deadline_result = deadline_monitor_get_deadline(
             deadline_monitor_handle,
