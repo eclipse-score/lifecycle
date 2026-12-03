@@ -12,8 +12,12 @@
  ********************************************************************************/
 
 #include <score/assert.hpp>
+#include <atomic>
+#include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
+#include <utility>
 
 #include "score/mw/launch_manager/alive_monitor/details/AliveImpl.h"
 #include "score/mw/lifecycle/alive.h"
@@ -21,15 +25,53 @@
 namespace score::mw::lifecycle
 {
 
-Alive::Alive(const std::string_view& instance) noexcept(false) : alive_impl_ptr_(std::make_unique<AliveImpl>(instance))
+namespace
 {
+
+/// @brief Number of Alive instances in this process
+std::atomic<std::uint32_t> alive_instance_count{0U};
+
+}  // namespace
+
+Alive::Alive(const std::string_view& instance) noexcept(false)
+{
+    if (alive_instance_count.fetch_add(1U) != 0U)
+    {
+        alive_instance_count.fetch_sub(1U);
+        throw std::runtime_error("Only a single Alive instance is allowed per process");
+    }
+
+    try
+    {
+        alive_impl_ptr_ = std::make_unique<AliveImpl>(instance);
+    }
+    catch (...)
+    {
+        alive_instance_count.fetch_sub(1U);
+        throw;
+    }
 }
 
 Alive::Alive(Alive&& se) noexcept = default;
 
-Alive& Alive::operator=(Alive&& se) noexcept = default;
+Alive& Alive::operator=(Alive&& se) noexcept
+{
+    if ((this != &se) && (alive_impl_ptr_ != nullptr))
+    {
+        // The currently owned implementation is destroyed by the assignment below.
+        alive_instance_count.fetch_sub(1U);
+    }
+    alive_impl_ptr_ = std::move(se.alive_impl_ptr_);
+    return *this;
+}
 
-Alive::~Alive() noexcept = default;
+Alive::~Alive() noexcept
+{
+    if (alive_impl_ptr_ != nullptr)
+    {
+        alive_instance_count.fetch_sub(1U);
+    }
+}
 
 void Alive::ReportAlive() const noexcept
 {
