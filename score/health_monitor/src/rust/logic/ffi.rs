@@ -27,6 +27,7 @@ pub extern "C" fn logic_monitor_builder_create(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `StateTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let initial_state = unsafe { *initial_state };
 
     let logic_monitor_builder = LogicMonitorBuilder::new(initial_state);
@@ -74,6 +75,7 @@ pub extern "C" fn logic_monitor_builder_add_state(
     // SAFETY:
     // Validity of the pointer is ensured.
     // `StateTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let state = unsafe { *state };
 
     // Null is allowed when `num_allowed_states` equals 0.
@@ -81,6 +83,7 @@ pub extern "C" fn logic_monitor_builder_add_state(
         // SAFETY:
         // `allowed_states` was checked for null above.
         // The caller guarantees that it points to `num_allowed_states` initialized `StateTag` values.
+        // Each tag text is valid UTF-8 and lives for the program run.
         unsafe { core::slice::from_raw_parts(allowed_states, num_allowed_states) }
     } else {
         &[]
@@ -123,6 +126,7 @@ pub extern "C" fn logic_monitor_transition(logic_monitor_handle: FFIHandle, targ
     // SAFETY:
     // Validity of the pointer is ensured.
     // `StateTag` type must be compatible between C++ and Rust.
+    // The tag text is valid UTF-8 and lives for the program run.
     let target_state = unsafe { *target_state };
 
     // SAFETY:
