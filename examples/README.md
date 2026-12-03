@@ -34,11 +34,13 @@ The test verifies the following scenarios end-to-end:
 
 | Application | Description |
 |---|---|
-| `cpp_health_monitor_supervised_app` | C++ app with alive supervision and crash recovery |
-| `cpp_alive_supervised_app` | C++ app demonstrating the Alive API |
-| `rust_supervised_app` | Rust app with alive supervision and crash recovery |
-| `cpp_lifecycle_app` | C++ app demonstrating basic lifecycle management |
-| `control_daemon` | State Manager app for requesting RunTarget transitions |
+| `cpp_health_monitor_supervised_app` | C++ app with deadline monitoring (Health Monitor) and crash recovery |
+| `cpp_alive_supervised_app` | C++ app demonstrating the C++ Alive API |
+| `c_supervised_app` | C app demonstrating the C Alive API |
+| `rust_supervised_app` | Rust app with deadline monitoring (Health Monitor) and crash recovery |
+| `cpp_lifecycle_app` | C++ app demonstrating basic lifecycle management via `run_application`, with options to simulate a crash (`-c`) or a start-up failure (`-s`) |
+| `control_daemon` | State Manager app for requesting Run Target transitions |
+| `lmcontrol` | CLI that sends a Run Target request to `control_daemon` (`lmcontrol <RunTargetName>`) |
 
 ## Launch Manager Configuration
 
