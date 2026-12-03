@@ -1,0 +1,515 @@
+{
+    "schema_version": 2,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/hm_feature",
+            "ready_timeout_ms": 2000,
+            "shutdown_timeout_ms": 1000,
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "alive_supervision": {
+                    "reporting_cycle_ms": 200,
+                    "failed_cycles_tolerance": 6,
+                    "max_indications": 8
+                }
+            }
+        }
+    },
+    "components": {
+        "control_daemon": {
+            "component_properties": {
+                "binary_name": "control_daemon",
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            }
+        },
+        "hm_cpp_heartbeat_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=heartbeat"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_heartbeat_ok",
+                    "IDENTIFIER": "hm_cpp_heartbeat_ok"
+                }
+            }
+        },
+        "hm_cpp_heartbeat_missing": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=missing"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_heartbeat_missing",
+                    "IDENTIFIER": "hm_cpp_heartbeat_missing"
+                }
+            }
+        },
+        "hm_cpp_heartbeat_too_frequent": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=too_frequent"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_heartbeat_too_frequent",
+                    "IDENTIFIER": "hm_cpp_heartbeat_too_frequent"
+                }
+            }
+        },
+        "hm_cpp_heartbeat_missing_configured_recovery": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=missing"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_heartbeat_missing_configured_recovery",
+                    "IDENTIFIER": "hm_cpp_heartbeat_missing_configured_recovery"
+                },
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "rt_hm_cpp_heartbeat_ok"
+                    }
+                }
+            }
+        },
+        "hm_cpp_deadline_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=deadline"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_deadline_ok",
+                    "IDENTIFIER": "hm_cpp_deadline_ok"
+                }
+            }
+        },
+        "hm_cpp_deadline_too_early": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=deadline",
+                    "--fault=too_early"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_deadline_too_early",
+                    "IDENTIFIER": "hm_cpp_deadline_too_early"
+                }
+            }
+        },
+        "hm_cpp_deadline_not_stopped": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=deadline",
+                    "--fault=not_stopped"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_deadline_not_stopped",
+                    "IDENTIFIER": "hm_cpp_deadline_not_stopped"
+                }
+            }
+        },
+        "hm_cpp_logic_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=logic"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_logic_ok",
+                    "IDENTIFIER": "hm_cpp_logic_ok"
+                }
+            }
+        },
+        "hm_cpp_logic_invalid_transition": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=logic",
+                    "--fault=invalid_transition"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_logic_invalid_transition",
+                    "IDENTIFIER": "hm_cpp_logic_invalid_transition"
+                }
+            }
+        },
+        "hm_cpp_logic_unknown_state": {
+            "component_properties": {
+                "binary_name": "hm_app_cpp",
+                "process_arguments": [
+                    "--monitor=logic",
+                    "--fault=unknown_state"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_cpp_logic_unknown_state",
+                    "IDENTIFIER": "hm_cpp_logic_unknown_state"
+                }
+            }
+        },
+        "hm_rust_heartbeat_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=heartbeat"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_heartbeat_ok",
+                    "IDENTIFIER": "hm_rust_heartbeat_ok"
+                }
+            }
+        },
+        "hm_rust_heartbeat_missing": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=missing"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_heartbeat_missing",
+                    "IDENTIFIER": "hm_rust_heartbeat_missing"
+                }
+            }
+        },
+        "hm_rust_heartbeat_too_frequent": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=too_frequent"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_heartbeat_too_frequent",
+                    "IDENTIFIER": "hm_rust_heartbeat_too_frequent"
+                }
+            }
+        },
+        "hm_rust_heartbeat_missing_configured_recovery": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=heartbeat",
+                    "--fault=missing"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_heartbeat_missing_configured_recovery",
+                    "IDENTIFIER": "hm_rust_heartbeat_missing_configured_recovery"
+                },
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "rt_hm_rust_heartbeat_ok"
+                    }
+                }
+            }
+        },
+        "hm_rust_deadline_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=deadline"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_deadline_ok",
+                    "IDENTIFIER": "hm_rust_deadline_ok"
+                }
+            }
+        },
+        "hm_rust_deadline_too_early": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=deadline",
+                    "--fault=too_early"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_deadline_too_early",
+                    "IDENTIFIER": "hm_rust_deadline_too_early"
+                }
+            }
+        },
+        "hm_rust_deadline_not_stopped": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=deadline",
+                    "--fault=not_stopped"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_deadline_not_stopped",
+                    "IDENTIFIER": "hm_rust_deadline_not_stopped"
+                }
+            }
+        },
+        "hm_rust_logic_ok": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=logic"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_logic_ok",
+                    "IDENTIFIER": "hm_rust_logic_ok"
+                }
+            }
+        },
+        "hm_rust_logic_invalid_transition": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=logic",
+                    "--fault=invalid_transition"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_logic_invalid_transition",
+                    "IDENTIFIER": "hm_rust_logic_invalid_transition"
+                }
+            }
+        },
+        "hm_rust_logic_unknown_state": {
+            "component_properties": {
+                "binary_name": "hm_app_rust",
+                "process_arguments": [
+                    "--monitor=logic",
+                    "--fault=unknown_state"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "hm_rust_logic_unknown_state",
+                    "IDENTIFIER": "hm_rust_logic_unknown_state"
+                }
+            }
+        },
+        "fallback_marker": {
+            "component_properties": {
+                "binary_name": "verification_process",
+                "process_arguments": [
+                    "fallback_run_target"
+                ],
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "test_end": {
+            "component_properties": {
+                "binary_name": "verification_process",
+                "process_arguments": [
+                    "test_end"
+                ],
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_daemon"
+            ]
+        },
+        "rt_hm_cpp_heartbeat_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_heartbeat_ok"
+            ]
+        },
+        "rt_hm_cpp_heartbeat_missing": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_heartbeat_missing"
+            ]
+        },
+        "rt_hm_cpp_heartbeat_too_frequent": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_heartbeat_too_frequent"
+            ]
+        },
+        "rt_hm_cpp_heartbeat_missing_configured_recovery": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_heartbeat_missing_configured_recovery"
+            ]
+        },
+        "rt_hm_cpp_deadline_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_deadline_ok"
+            ]
+        },
+        "rt_hm_cpp_deadline_too_early": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_deadline_too_early"
+            ]
+        },
+        "rt_hm_cpp_deadline_not_stopped": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_deadline_not_stopped"
+            ]
+        },
+        "rt_hm_cpp_logic_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_logic_ok"
+            ]
+        },
+        "rt_hm_cpp_logic_invalid_transition": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_logic_invalid_transition"
+            ]
+        },
+        "rt_hm_cpp_logic_unknown_state": {
+            "depends_on": [
+                "control_daemon",
+                "hm_cpp_logic_unknown_state"
+            ]
+        },
+        "rt_hm_rust_heartbeat_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_heartbeat_ok"
+            ]
+        },
+        "rt_hm_rust_heartbeat_missing": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_heartbeat_missing"
+            ]
+        },
+        "rt_hm_rust_heartbeat_too_frequent": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_heartbeat_too_frequent"
+            ]
+        },
+        "rt_hm_rust_heartbeat_missing_configured_recovery": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_heartbeat_missing_configured_recovery"
+            ]
+        },
+        "rt_hm_rust_deadline_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_deadline_ok"
+            ]
+        },
+        "rt_hm_rust_deadline_too_early": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_deadline_too_early"
+            ]
+        },
+        "rt_hm_rust_deadline_not_stopped": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_deadline_not_stopped"
+            ]
+        },
+        "rt_hm_rust_logic_ok": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_logic_ok"
+            ]
+        },
+        "rt_hm_rust_logic_invalid_transition": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_logic_invalid_transition"
+            ]
+        },
+        "rt_hm_rust_logic_unknown_state": {
+            "depends_on": [
+                "control_daemon",
+                "hm_rust_logic_unknown_state"
+            ]
+        },
+        "TestEnd": {
+            "depends_on": [
+                "test_end"
+            ]
+        }
+    },
+    "initial_run_target": "Startup",
+    "alive_supervision": {
+        "evaluation_cycle_ms": 50
+    },
+    "fallback_run_target": {
+        "depends_on": [
+            "control_daemon",
+            "fallback_marker"
+        ]
+    }
+}
