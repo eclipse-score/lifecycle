@@ -41,16 +41,17 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
         constexpr std::size_t kMaxConcurrentControlRequests = 2U;
         // One result per job (activate, deactivate or recover) for each component
         constexpr std::size_t kJobResultsPerComponent = 1U;
-        // UnexpectedTermination events per component
+        // UnexpectedTermination events, at most one per component
         constexpr std::size_t kTerminationsPerComponent = 1U;
-        // SupervisionFailure events per component
+        // SupervisionFailure events, at most one per component
         constexpr std::size_t kSupervisionFailuresPerComponent = 1U;
-        // Generic Buffer
+        // Generic buffer, one spare slot per component
         constexpr std::size_t kBufferEventsPerComponent = 1U;
 
-        return (components * kJobResultsPerComponent) + (components * kTerminationsPerComponent) +
-               (components * kSupervisionFailuresPerComponent) + (components * kBufferEventsPerComponent) +
-               kMaxConcurrentControlRequests;
+        constexpr std::size_t kEventsPerComponent = kJobResultsPerComponent + kTerminationsPerComponent +
+                                                    kSupervisionFailuresPerComponent + kBufferEventsPerComponent;
+
+        return (components * kEventsPerComponent) + kMaxConcurrentControlRequests;
     }
 
     /// @brief Creates a queue that holds the worst case number of events for the given number of components.
