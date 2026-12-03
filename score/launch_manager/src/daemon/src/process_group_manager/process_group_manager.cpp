@@ -409,8 +409,15 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
         // out of kUndefinedState, silently bypassing the watchdog reset.
         //
         // getRequestedRunTarget() is not reset on transition failure, so finding
-        // fallback_run_target in kUndefinedState unambiguously means the fallback itself failed.
-        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == fallback_run_target_id)
+        // fallback_run_target in kUndefinedState means the fallback itself failed — unless a
+        // forced request cancelled the transition. A forced request stores its target via
+        // setPendingState() before calling cancel(), so a non-empty getPendingTransition()
+        // unambiguously identifies that case. Standard queued requests never call setPendingState()
+        // during an ongoing transition and therefore do not suppress the watchdog reset.
+        const bool fallback_cancelled_by_forced_request = pg.getPendingTransition().run_target != IdentifierHash("");
+        if (GraphState::kUndefinedState == graph_state &&
+            pg.getRequestedRunTarget() == fallback_run_target_id &&
+            !fallback_cancelled_by_forced_request)
         {
             LM_LOG_FATAL() << "Unable to activate " << Graph::recovery_state_name << ".";
             enterUnrecoverableState();
