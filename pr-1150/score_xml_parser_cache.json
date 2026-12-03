@@ -288,6 +288,30 @@
     "url": ""
   },
   {
+    "name": "test_run_target_transition_timeout",
+    "file": "tests/integration/run_target_transition_timeout/run_target_transition_timeout.py",
+    "line": 19,
+    "need": "comp_req__launch_man__ra_rt_switch_rt",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_run_target_transition_timeout",
+    "file": "tests/integration/run_target_transition_timeout/run_target_transition_timeout.py",
+    "line": 19,
+    "need": "comp_req__launch_man__rt_activate_tout",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_process_launch_args",
     "file": "tests/integration/process_launch_args/test.py",
     "line": 19,
@@ -1117,7 +1141,7 @@
   },
   {
     "name": "test_component_restart_recovery_exhausted",
-    "file": "tests/integration/component_restart/recovery_exhausted/component_restart_recovery_exhausted.py",
+    "file": "tests/integration/component_restart/recovery_exhausted/test.py",
     "line": 19,
     "need": "feat_req__lifecycle__monitor_processes",
     "verify_type": "partially",
@@ -1129,7 +1153,7 @@
   },
   {
     "name": "test_component_restart_recovery_exhausted",
-    "file": "tests/integration/component_restart/recovery_exhausted/component_restart_recovery_exhausted.py",
+    "file": "tests/integration/component_restart/recovery_exhausted/test.py",
     "line": 19,
     "need": "comp_req__launch_man__failure_detect",
     "verify_type": "partially",
@@ -1141,7 +1165,7 @@
   },
   {
     "name": "test_component_restart_recovery_succeeds",
-    "file": "tests/integration/component_restart/recovery_succeeds/component_restart_recovery_succeeds.py",
+    "file": "tests/integration/component_restart/recovery_succeeds/test.py",
     "line": 19,
     "need": "feat_req__lifecycle__monitor_processes",
     "verify_type": "partially",
@@ -1153,7 +1177,7 @@
   },
   {
     "name": "test_component_restart_recovery_succeeds",
-    "file": "tests/integration/component_restart/recovery_succeeds/component_restart_recovery_succeeds.py",
+    "file": "tests/integration/component_restart/recovery_succeeds/test.py",
     "line": 19,
     "need": "comp_req__launch_man__failure_detect",
     "verify_type": "partially",
@@ -1502,7 +1526,7 @@
   {
     "name": "test_cyclic_dependencies_direct_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 532,
+    "line": 519,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1514,7 +1538,7 @@
   {
     "name": "test_cyclic_dependencies_indirect_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 554,
+    "line": 541,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1526,7 +1550,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 577,
+    "line": 564,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1538,7 +1562,7 @@
   {
     "name": "test_cyclic_dependencies_component_depends_on_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 612,
+    "line": 599,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1550,7 +1574,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_depends_on_unknown",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 631,
+    "line": 618,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1562,7 +1586,7 @@
   {
     "name": "test_cyclic_dependencies_self_referencing_component",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 650,
+    "line": 637,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1574,7 +1598,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 793,
+    "line": 779,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
