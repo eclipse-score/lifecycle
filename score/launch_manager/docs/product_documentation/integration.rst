@@ -242,6 +242,7 @@ Two instances of ``LmControlService`` are required, one used by the
       "asil-level": "QM",
       "applicationID": 1000
     }
+
 Implementation
 ==============
 
