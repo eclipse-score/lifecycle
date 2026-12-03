@@ -14,9 +14,8 @@ use crate::common::{MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator}
 use crate::log::{info, warn};
 use crate::supervisor_api_client::SupervisorAPIClient;
 use containers::fixed_capacity::FixedCapacityVec;
-use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Instant;
 use thread::{spawn, JoinHandle, ThreadParameters};
 
@@ -90,10 +89,51 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
     }
 }
 
+/// Stop request of the worker thread.
+/// A request wakes the thread also in the middle of a cycle.
+#[derive(Default)]
+struct StopSignal {
+    stop_requested: Mutex<bool>,
+    condvar: Condvar,
+}
+
+impl StopSignal {
+    fn request_stop(&self) {
+        *self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.condvar.notify_all();
+    }
+
+    /// Waits until `cycle_end` or a stop request and returns `true` on a stop request.
+    /// Without a cycle end, waits only for the stop request.
+    fn wait_until(&self, cycle_end: Option<Instant>) -> bool {
+        let mut stop_requested = self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
+        // The loop also covers spurious wake-ups.
+        while !*stop_requested {
+            stop_requested = match cycle_end {
+                None => self
+                    .condvar
+                    .wait(stop_requested)
+                    .unwrap_or_else(PoisonError::into_inner),
+                Some(cycle_end) => {
+                    let now = Instant::now();
+                    if now >= cycle_end {
+                        return false;
+                    }
+                    self.condvar
+                        .wait_timeout(stop_requested, cycle_end - now)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                },
+            };
+        }
+        true
+    }
+}
+
 /// A struct that manages a unique thread for running monitoring logic periodically.
 pub struct UniqueThreadRunner {
     handle: Option<JoinHandle<()>>,
-    should_stop: Arc<AtomicBool>,
+    stop: Option<Arc<StopSignal>>,
     internal_duration_cycle: Duration,
     thread_parameters: ThreadParameters,
 }
@@ -102,7 +142,7 @@ impl UniqueThreadRunner {
     pub(super) fn new(internal_duration_cycle: Duration, thread_parameters: ThreadParameters) -> Self {
         Self {
             handle: None,
-            should_stop: Arc::new(AtomicBool::new(false)),
+            stop: None,
             internal_duration_cycle,
             thread_parameters,
         }
@@ -112,39 +152,38 @@ impl UniqueThreadRunner {
     where
         T: SupervisorAPIClient + Send + 'static,
     {
-        self.handle = Some({
-            let should_stop = self.should_stop.clone();
-            let interval = self.internal_duration_cycle;
+        let stop = Arc::new(StopSignal::default());
+        self.stop = Some(Arc::clone(&stop));
+        let interval = self.internal_duration_cycle;
 
-            spawn(
-                move || {
-                    info!("Monitoring thread started.");
-                    let hmon_starting_point = Instant::now();
-                    let mut next_sleep_time = interval;
+        self.handle = Some(spawn(
+            move || {
+                info!("Monitoring thread started.");
+                let hmon_starting_point = Instant::now();
+                let mut cycle_start = hmon_starting_point;
 
-                    // TODO Add some checks and log if cyclicly here is not met.
-                    while !should_stop.load(Ordering::Relaxed) {
-                        std::thread::sleep(next_sleep_time);
-
-                        let now = Instant::now();
-
-                        if !monitoring_logic.run(hmon_starting_point) {
-                            info!("Monitoring logic failed, stopping thread.");
-                            break;
-                        }
-
-                        next_sleep_time = interval - now.elapsed();
+                // TODO Add some checks and log if cyclicly here is not met.
+                // The wait ends at the cycle end or on a stop request, also in the middle of a cycle.
+                // A cycle that overruns its end does not wait, so the next one starts at once.
+                // A cycle end beyond the clock range waits only for the stop request.
+                while !stop.wait_until(cycle_start.checked_add(interval)) {
+                    cycle_start = Instant::now();
+                    if !monitoring_logic.run(hmon_starting_point) {
+                        info!("Monitoring logic failed, stopping thread.");
+                        break;
                     }
+                }
 
-                    info!("Monitoring thread exiting.");
-                },
-                self.thread_parameters.clone(),
-            )
-        });
+                info!("Monitoring thread exiting.");
+            },
+            self.thread_parameters.clone(),
+        ));
     }
 
     pub fn join(&mut self) {
-        self.should_stop.store(true, Ordering::Relaxed);
+        if let Some(stop) = self.stop.take() {
+            stop.request_stop();
+        }
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
@@ -174,7 +213,7 @@ impl From<Checks> for u32 {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, TimeRange};
+    use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::supervisor_api_client::SupervisorAPIClient;
@@ -223,6 +262,38 @@ mod tests {
                 TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)),
             )
             .build(monitor_tag, &allocator)
+    }
+
+    /// Evaluator that counts its calls and takes `duration` per call.
+    struct SlowEvaluator {
+        calls: AtomicUsize,
+        duration: Duration,
+    }
+
+    impl MonitorEvaluator for SlowEvaluator {
+        fn evaluate(
+            &self,
+            _hmon_starting_point: Instant,
+            _on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError),
+        ) {
+            self.calls.fetch_add(1, Ordering::AcqRel);
+            std::thread::sleep(self.duration);
+        }
+    }
+
+    fn start_runner(evaluator: &Arc<SlowEvaluator>, cycle: Duration) -> UniqueThreadRunner {
+        let logic = MonitoringLogic::new(
+            {
+                let mut vec = FixedCapacityVec::new(1);
+                vec.push(MonitorEvalHandle::new(Arc::clone(evaluator))).unwrap();
+                vec
+            },
+            Duration::from_millis(1),
+            MockSupervisorAPIClient::new(),
+        );
+        let mut worker = UniqueThreadRunner::new(cycle, ThreadParameters::default());
+        worker.start(logic);
+        worker
     }
 
     // TODO: enable once test_properties is available.
@@ -382,5 +453,68 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(alive_mock.get_notify_count(), current_count);
         handle.stop();
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that stopping a worker with a long cycle returns promptly and evaluates nothing.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_stops_in_the_middle_of_a_cycle() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::ZERO,
+        });
+        let mut worker = start_runner(&evaluator, Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(50)); // Let the thread enter its first cycle.
+
+        let stop_start = Instant::now();
+        worker.join();
+
+        assert!(stop_start.elapsed() < Duration::from_secs(5));
+        assert_eq!(evaluator.calls.load(Ordering::Acquire), 0);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that an evaluation that overruns the internal cycle neither stops the worker nor corrupts the timing.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_continues_after_overrun() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::from_millis(20),
+        });
+        let mut worker = start_runner(&evaluator, Duration::from_millis(5));
+
+        std::thread::sleep(Duration::from_millis(200));
+        worker.join();
+
+        // Each cycle overruns its 5 ms; a thread that died at the first overrun evaluates once.
+        assert!(evaluator.calls.load(Ordering::Acquire) >= 3);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a worker whose cycle end lies beyond the clock range does not evaluate and stops at once.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_with_cycle_beyond_clock_range_stops() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::ZERO,
+        });
+        let mut worker = start_runner(&evaluator, Duration::MAX);
+        std::thread::sleep(Duration::from_millis(50));
+
+        worker.join();
+
+        assert_eq!(evaluator.calls.load(Ordering::Acquire), 0);
     }
 }
