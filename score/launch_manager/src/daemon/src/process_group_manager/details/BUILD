@@ -514,6 +514,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/recovery_client:mock_recovery_client",
         "//score/launch_manager/src/daemon/src/watchdog:mock_i_watchdog_if",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:sys_wait_mock",
     ],
 )
 
