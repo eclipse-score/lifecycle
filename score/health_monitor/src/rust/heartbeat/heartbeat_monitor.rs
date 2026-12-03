@@ -286,6 +286,11 @@ mod tests {
     use std::thread::{sleep, spawn};
     use std::time::Instant;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_cfg")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a cycle of 100 ms is accepted for a range minimum of 500 ms, whose double is 1000 ms.")]
     #[test]
     fn heartbeat_monitor_builder_build_ok() {
         let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
@@ -296,6 +301,11 @@ mod tests {
         assert!(result.is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_cfg")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a cycle equal to twice the range minimum is rejected.")]
     #[test]
     fn heartbeat_monitor_builder_build_invalid_internal_processing_cycle() {
         let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
@@ -315,6 +325,11 @@ mod tests {
             .unwrap()
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a missing heartbeat passes when evaluated before the range.")]
     #[test]
     fn heartbeat_monitor_no_beat_evaluate_early() {
         let range = range_from_ms(80, 120);
@@ -329,6 +344,11 @@ mod tests {
             });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a missing heartbeat passes when evaluated inside the range.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_no_beat_evaluate_in_range() {
@@ -347,6 +367,11 @@ mod tests {
             });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__detect_latency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation after the range without a heartbeat reports no error other than too late.")]
     #[test]
     fn heartbeat_monitor_no_beat_evaluate_late() {
         let range = range_from_ms(80, 120);
@@ -390,16 +415,31 @@ mod tests {
         });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation before the range of a heartbeat before the range reports no error other than too early.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_early() {
         beat_early_test(Duration::from_millis(50));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation inside the range of a heartbeat before the range reports no error other than too early.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_in_range() {
         beat_early_test(Duration::from_millis(100));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that an evaluation after the range of a heartbeat before the range reports no error other than too early.")]
     #[test]
     fn heartbeat_monitor_beat_early_evaluate_late() {
         beat_early_test(Duration::from_millis(150));
@@ -411,16 +451,31 @@ mod tests {
         });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a heartbeat inside the range passes.")]
     #[test]
     fn heartbeat_monitor_beat_in_range_evaluate_in_range() {
         beat_in_range_test(Duration::from_millis(100));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a heartbeat inside the range passes when evaluated after the range.")]
     #[test]
     fn heartbeat_monitor_beat_in_range_evaluate_late() {
         beat_in_range_test(Duration::from_millis(150));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation of a heartbeat after the range reports no error other than too late.")]
     #[test]
     fn heartbeat_monitor_beat_late_evaluate_late() {
         beat_eval_test(
@@ -455,31 +510,61 @@ mod tests {
             });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation before the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_early() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(50))
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_in_range() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(100))
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats before the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_early_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(150))
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation inside the range of ten heartbeats inside the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_in_range_evaluate_in_range() {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(100))
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats inside the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_in_range_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(150))
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an evaluation after the range of ten heartbeats after the range in one cycle reports no error other than multiple heartbeats.")]
     #[test]
     fn heartbeat_monitor_multiple_beats_late_evaluate_late() {
         multiple_beats_eval_test(Duration::from_millis(150), Duration::from_millis(200))
@@ -495,6 +580,11 @@ mod tests {
         Arc::new(monitor)
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the evaluations around a heartbeat 60 ms after the last accepted one report no error other than too early.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_early() {
@@ -538,6 +628,11 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a heartbeat every 100 ms inside the range never fails.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_in_range() {
@@ -572,6 +667,11 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the evaluations around a heartbeat 140 ms after the last accepted one report no error other than too late.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_late() {
@@ -615,6 +715,11 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that regular heartbeats on one thread never fail evaluations through a new evaluation handle on another thread.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_multiple_eval_handles() {
@@ -651,6 +756,11 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the first range starts when the health monitor starts and not when the monitor is created.")]
     #[test]
     fn heartbeat_monitor_timestamp_offset() {
         let range = range_from_ms(80, 120);
@@ -696,6 +806,11 @@ mod loom_tests {
         Arc::new(monitor)
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that a heartbeat on another thread before the range is reported only as too early, in every interleaving with the evaluation.")]
     #[test]
     fn heartbeat_monitor_heartbeat_evaluate_too_early() {
         loom::model(|| {
@@ -719,6 +834,11 @@ mod loom_tests {
         });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that a heartbeat on another thread inside the range never fails the evaluation, in every interleaving.")]
     #[test]
     fn heartbeat_monitor_heartbeat_evaluate_in_range() {
         loom::model(|| {
@@ -744,6 +864,11 @@ mod loom_tests {
         });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that an evaluation after the range reports too late in every interleaving with a heartbeat on another thread.")]
     #[test]
     fn heartbeat_monitor_heartbeat_evaluate_too_late() {
         loom::model(|| {

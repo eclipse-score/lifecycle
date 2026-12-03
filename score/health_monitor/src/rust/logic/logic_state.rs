@@ -101,6 +101,11 @@ mod tests {
     use crate::logic::LogicEvaluationError;
     use core::sync::atomic::Ordering;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a new snapshot holds the index above a healthy status byte.")]
     #[test]
     fn snapshot_new_succeeds() {
         let initial_state_index = 4321;
@@ -111,6 +116,11 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the packed value 0 reads as state index 0 and healthy.")]
     #[test]
     fn snapshot_from_u64_zero() {
         let state = LogicStateSnapshot::from(0);
@@ -120,6 +130,11 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a packed value with the status byte 1 reads its index and InvalidState.")]
     #[test]
     fn snapshot_from_u64_valid() {
         let state = LogicStateSnapshot::from(0xDEADBEEF_DEADBE01);
@@ -131,6 +146,11 @@ mod tests {
             .is_err_and(|e| e == LogicEvaluationError::InvalidState));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that a status byte that is no known status reads as UnmappedError.")]
     #[test]
     fn snapshot_from_u64_max() {
         let state = LogicStateSnapshot::from(u64::MAX);
@@ -142,6 +162,11 @@ mod tests {
             .is_err_and(|e| e == LogicEvaluationError::UnmappedError));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that replacing the state index does not change the status.")]
     #[test]
     fn snapshot_set_current_state_index_valid() {
         let mut state = LogicStateSnapshot::from(0xDEADBEEF_DEADBE00);
@@ -153,6 +178,11 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a state index of 2^56 panics.")]
     #[test]
     #[should_panic(expected = "provided state index is out of range")]
     fn snapshot_set_heartbeat_timestamp_out_of_range() {
@@ -160,6 +190,11 @@ mod tests {
         state.set_current_state_index(0x01000000_00000000);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that replacing the status does not change the state index.")]
     #[test]
     fn snapshot_set_monitor_status_valid() {
         let mut state = LogicStateSnapshot::from(0xDEADBEEF_DEADBEEF);
@@ -173,6 +208,11 @@ mod tests {
         assert_eq!(state.current_state_index(), 0xDEADBEEF_DEADBEEF >> u8::BITS);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a new state holds the initial index and no failure.")]
     #[test]
     fn state_new() {
         let initial_state_index = 4321;
@@ -183,6 +223,11 @@ mod tests {
         );
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that the snapshot of a new state holds the initial index and no failure.")]
     #[test]
     fn state_snapshot() {
         let initial_state_index = 4321;
@@ -190,6 +235,11 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), (initial_state_index as u64) << u8::BITS);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a swap returns the earlier snapshot and a later snapshot shows the new one.")]
     #[test]
     fn state_swap() {
         let state = LogicState::new(0);

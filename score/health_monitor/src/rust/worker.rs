@@ -225,6 +225,11 @@ mod tests {
             .build(monitor_tag, &allocator)
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_withhold")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a run after a deadline stopped too early returns false and does not notify alive.")]
     #[test]
     fn monitoring_logic_report_error_when_deadline_failed() {
         let deadline_monitor = create_monitor_with_deadlines();
@@ -252,6 +257,11 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a supervisor cycle of zero notifies alive on each of five healthy runs.")]
     #[test]
     fn monitoring_logic_report_alive_on_each_call_when_no_error() {
         let deadline_monitor = create_monitor_with_deadlines();
@@ -282,6 +292,11 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a healthy run after the supervisor cycle has elapsed notifies alive, five times in a row.")]
     #[test]
     fn monitoring_logic_report_alive_respect_cycle() {
         let deadline_monitor = create_monitor_with_deadlines();
@@ -321,6 +336,11 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify, comp_req__health_monitor__cyclic_eval, comp_req__health_monitor__failure_latch, comp_req__health_monitor__alive_withhold")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that the worker notifies alive while a deadline runs and stops notifying for good once the deadline passed its maximum.")]
     #[test]
     // Test is flaky for Miri.
     #[cfg_attr(miri, ignore)]

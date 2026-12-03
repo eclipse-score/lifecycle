@@ -389,6 +389,11 @@ mod tests {
             .add_state(state2, &[state1])
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a new builder has no monitors, a supervisor cycle of 500 ms and an internal cycle of 100 ms.")]
     #[test]
     fn health_monitor_builder_new_succeeds() {
         let health_monitor_builder = HealthMonitorBuilder::new();
@@ -402,6 +407,11 @@ mod tests {
         );
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a deadline, a heartbeat and a logic monitor with different tags build.")]
     #[test]
     fn health_monitor_builder_build_succeeds() {
         let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
@@ -419,6 +429,11 @@ mod tests {
         assert!(result.is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a supervisor cycle of 123 ms with an internal cycle of 100 ms fails with InvalidArgument.")]
     #[test]
     fn health_monitor_builder_build_invalid_cycles() {
         let result = HealthMonitorBuilder::new()
@@ -428,12 +443,22 @@ mod tests {
         assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a builder without any monitor fails to build.")]
     #[test]
     fn health_monitor_builder_build_no_monitors() {
         let result = HealthMonitorBuilder::new().build();
         assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a configured deadline monitor can be taken.")]
     #[test]
     fn health_monitor_get_deadline_monitor_available() {
         let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
@@ -447,6 +472,11 @@ mod tests {
         assert!(result.is_some());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a deadline monitor twice fails.")]
     #[test]
     fn health_monitor_get_deadline_monitor_taken() {
         let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
@@ -461,6 +491,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a deadline monitor with an unconfigured tag fails.")]
     #[test]
     fn health_monitor_get_deadline_monitor_unknown() {
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
@@ -489,6 +524,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a configured heartbeat monitor can be taken.")]
     #[test]
     fn health_monitor_get_heartbeat_monitor_available() {
         let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
@@ -502,6 +542,11 @@ mod tests {
         assert!(result.is_some());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a heartbeat monitor twice fails.")]
     #[test]
     fn health_monitor_get_heartbeat_monitor_taken() {
         let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
@@ -516,6 +561,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a heartbeat monitor with an unconfigured tag fails.")]
     #[test]
     fn health_monitor_get_heartbeat_monitor_unknown() {
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
@@ -544,6 +594,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a configured logic monitor can be taken.")]
     #[test]
     fn health_monitor_get_logic_monitor_available() {
         let logic_monitor_tag = MonitorTag::from("logic_monitor");
@@ -557,6 +612,11 @@ mod tests {
         assert!(result.is_some());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a logic monitor twice fails.")]
     #[test]
     fn health_monitor_get_logic_monitor_taken() {
         let logic_monitor_tag = MonitorTag::from("logic_monitor");
@@ -571,6 +631,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that taking a logic monitor with an unconfigured tag fails.")]
     #[test]
     fn health_monitor_get_logic_monitor_unknown() {
         let logic_monitor_builder = def_logic_monitor_builder();
@@ -599,6 +664,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that start succeeds once every monitor is taken.")]
     #[test]
     #[cfg_attr(miri, ignore)]
     fn health_monitor_start_succeeds() {
@@ -623,6 +693,11 @@ mod tests {
         health_monitor.start();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that start fails while the monitors are not taken.")]
     #[test]
     #[should_panic(expected = "Failed to start HealthMonitor")]
     fn health_monitor_start_monitors_not_taken() {

@@ -309,6 +309,11 @@ mod tests {
         assert_eq!(tag_as_str, expected);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag built in a constant holds its text.")]
     #[test]
     fn tag_new() {
         const EXAMPLE_STR: &str = "EXAMPLE";
@@ -316,6 +321,11 @@ mod tests {
         compare_tag(TAG, EXAMPLE_STR);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a tag shows its text.")]
     #[test]
     fn tag_debug() {
         let example_str = "EXAMPLE";
@@ -323,6 +333,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag), "Tag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a tag shows its text.")]
     #[test]
     fn tag_score_debug() {
         let example_str = "EXAMPLE";
@@ -332,6 +347,11 @@ mod tests {
         assert_eq!(writer.get(), "Tag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that two tags with equal text have the same hash.")]
     #[test]
     fn tag_hash_is_eq() {
         let tag1 = Tag::from("same");
@@ -351,6 +371,11 @@ mod tests {
         assert_eq!(hash1, hash2);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that tags with different text have different hashes.")]
     #[test]
     fn tag_hash_is_ne() {
         let tag1 = Tag::from("first");
@@ -370,6 +395,11 @@ mod tests {
         assert_ne!(hash1, hash2);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that two tags with equal text are equal.")]
     #[test]
     fn tag_partial_eq_is_eq() {
         let tag1 = Tag::from("same");
@@ -377,6 +407,11 @@ mod tests {
         assert_eq!(tag1, tag2);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that tags with different text are unequal.")]
     #[test]
     fn tag_partial_eq_is_ne() {
         let tag1 = Tag::from("first");
@@ -398,6 +433,11 @@ mod tests {
         compare_tag(tag, example_str);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a monitor tag built in a constant holds its text.")]
     #[test]
     fn monitor_tag_new() {
         const EXAMPLE_STR: &str = "EXAMPLE";
@@ -405,6 +445,11 @@ mod tests {
         compare_tag(TAG.0, EXAMPLE_STR);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a monitor tag shows its text.")]
     #[test]
     fn monitor_tag_debug() {
         let example_str = "EXAMPLE";
@@ -412,6 +457,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag), "MonitorTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a monitor tag shows its text.")]
     #[test]
     fn monitor_tag_score_debug() {
         let example_str = "EXAMPLE";
@@ -435,6 +485,11 @@ mod tests {
         compare_tag(tag.0, example_str);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a deadline tag built in a constant holds its text.")]
     #[test]
     fn deadline_tag_new() {
         const EXAMPLE_STR: &str = "EXAMPLE";
@@ -442,6 +497,11 @@ mod tests {
         compare_tag(TAG.0, EXAMPLE_STR);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a deadline tag shows its text.")]
     #[test]
     fn deadline_tag_debug() {
         let example_str = "EXAMPLE";
@@ -449,6 +509,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag), "DeadlineTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a deadline tag shows its text.")]
     #[test]
     fn deadline_tag_score_debug() {
         let example_str = "EXAMPLE";
@@ -472,6 +537,11 @@ mod tests {
         compare_tag(tag.0, example_str);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a state tag built in a constant holds its text.")]
     #[test]
     fn state_tag_new() {
         const EXAMPLE_STR: &str = "EXAMPLE";
@@ -479,6 +549,11 @@ mod tests {
         compare_tag(TAG.0, EXAMPLE_STR);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a state tag shows its text.")]
     #[test]
     fn state_tag_debug() {
         let example_str = "EXAMPLE";
@@ -486,6 +561,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag), "StateTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a state tag shows its text.")]
     #[test]
     fn state_tag_score_debug() {
         let example_str = "EXAMPLE";
