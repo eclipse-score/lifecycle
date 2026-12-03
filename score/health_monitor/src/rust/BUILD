@@ -26,7 +26,10 @@ PROC_MACRO_DEPS = [
 
 rust_library(
     name = "health_monitoring_lib",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
     visibility = ["//score:__subpackages__"],
@@ -35,7 +38,10 @@ rust_library(
 
 rust_static_library(
     name = "health_monitoring_lib_ffi",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_name = "health_monitoring_lib",
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
@@ -45,7 +51,10 @@ rust_static_library(
 
 rust_static_library(
     name = "health_monitoring_lib_stub_supervisor",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_features = ["stub_supervisor_api_client"],
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
@@ -78,6 +87,53 @@ rust_test(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     deps = ["@score_baselibs//score/log_rust/stdout_logger"],
+)
+
+# The library with the stub supervisor client, for tests outside the crate.
+rust_library(
+    name = "health_monitoring_lib_stub",
+    testonly = True,
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
+    crate_features = ["stub_supervisor_api_client"],
+    crate_name = "health_monitoring_lib",
+    crate_root = "lib.rs",
+    proc_macro_deps = PROC_MACRO_DEPS,
+    deps = COMMON_RUST_DEPS,
+)
+
+# Counts allocations with its own global allocator, so it is a binary of its own.
+# It has no test harness, whose thread would allocate while the test counts.
+rust_test(
+    name = "static_memory_tests",
+    srcs = ["tests/static_memory.rs"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ] + select({
+        "//config:unit_qemu": ["@platforms//os:linux"],
+        "//config:unit_host": ["@platforms//os:linux"],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    use_libtest_harness = False,
+    deps = [
+        ":health_monitoring_lib_stub",
+        "@score_baselibs//score/log_rust/score_log",
+    ],
 )
 
 rust_test(
