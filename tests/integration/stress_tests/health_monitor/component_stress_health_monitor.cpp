@@ -11,35 +11,42 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include <gtest/gtest.h>
+#include <array>
 #include <chrono>
 #include <cstddef>
-#include <cstring>
-#include <optional>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "score/health_monitor/health_monitor.h"
+#include "score/health_monitor/health_monitor_builder.h"
+#include "score/health_monitor/heartbeat_monitor.h"
+#include "score/health_monitor/heartbeat_monitor_builder.h"
+#include "score/health_monitor/tag.h"
+#include "score/health_monitor/taken.h"
+#include "score/health_monitor/time_range.h"
 #include "score/mw/lifecycle/report_running.h"
-#include "score/mw/log/rust/stdout_logger_init.h"
 #include "tests/utils/test_helper/test_runner.hpp"
-#include <score/mw/health/common.h>
-#include <score/mw/health/health_monitor.h>
 
 namespace
 {
 
-using namespace score::mw::health;
+using namespace score::health_monitor;
 using namespace std::chrono_literals;
 
 constexpr std::size_t kNumMonitors = 1024U;
 constexpr std::size_t kNumThreads = 16U;
 
-/// Monitor tags have the fixed form "hb_monitor_NNNN", because a tag keeps a pointer to a character array
+/// Monitor tags have the fixed form "hb_monitor_NNNN", because a tag keeps a pointer to a const character array
 /// and takes its length from the size of the array.
 constexpr char kTagPrefix[] = "hb_monitor_";
 constexpr std::size_t kTagDigits = 4U;
 constexpr std::size_t kTagSize = sizeof(kTagPrefix) - 1U + kTagDigits + 1U;
-using TagStorage = char[kTagSize];
+
+struct TagText
+{
+    char text[kTagSize];
+};
 
 /// Every monitor expects a heartbeat 50 ms to 500 ms after the previous one and gets one every 150 ms,
 /// which leaves room for scheduling delays while the process is under load.
@@ -54,65 +61,65 @@ constexpr std::chrono::milliseconds kSupervisorApiCycle{50ms};
 /// How long the heartbeats are sent. Afterwards they stop and the health monitor has to detect it.
 constexpr std::chrono::milliseconds kLoadDuration{10s};
 
-TagStorage g_tags[kNumMonitors]{};
-
-void make_tag(TagStorage& tag, std::size_t index)
+constexpr std::array<TagText, kNumMonitors> MakeTags()
 {
-    std::memcpy(tag, kTagPrefix, sizeof(kTagPrefix) - 1U);
-    for (std::size_t digit = 0U; digit < kTagDigits; ++digit)
+    std::array<TagText, kNumMonitors> tags{};
+    for (std::size_t index = 0U; index < kNumMonitors; ++index)
     {
-        tag[kTagSize - 2U - digit] = static_cast<char>('0' + static_cast<int>(index % 10U));
-        index /= 10U;
+        TagText& tag = tags[index];
+        for (std::size_t position = 0U; position < (sizeof(kTagPrefix) - 1U); ++position)
+        {
+            tag.text[position] = kTagPrefix[position];
+        }
+        std::size_t number = index;
+        for (std::size_t digit = 0U; digit < kTagDigits; ++digit)
+        {
+            tag.text[kTagSize - 2U - digit] = static_cast<char>('0' + static_cast<int>(number % 10U));
+            number /= 10U;
+        }
+        tag.text[kTagSize - 1U] = '\0';
     }
-    tag[kTagSize - 1U] = '\0';
+    return tags;
 }
+
+/// The tag texts are constant and live for the whole program, as MonitorTag requires.
+constexpr std::array<TagText, kNumMonitors> kTags = MakeTags();
 
 }  // namespace
 
 TEST(StressHealthMonitor, ManyHeartbeatMonitors)
 {
-    // Rust logger required for hmon logs
-    score::mw::log::rust::StdoutLoggerBuilder logger_builder;
-    logger_builder.Context("APP").LogLevel(score::mw::log::rust::LogLevel::Info).SetAsDefaultLogger();
-
-    for (std::size_t index = 0U; index < kNumMonitors; ++index)
-    {
-        make_tag(g_tags[index], index);
-    }
-
-    // HealthMonitorBuilder can only be moved into a new builder, not assigned, so it is replaced in place.
-    std::optional<HealthMonitorBuilder> builder{std::in_place};
+    HealthMonitorBuilder builder{};
     TEST_STEP("Add heartbeat monitors")
     {
         for (std::size_t index = 0U; index < kNumMonitors; ++index)
         {
-            builder.emplace(
-                std::move(*builder).AddHeartbeatMonitor(
-                    MonitorTag(g_tags[index]),
-                    heartbeat::HeartbeatMonitorBuilder(TimeRange(kHeartbeatRangeMin, kHeartbeatRangeMax))));
+            builder = std::move(builder).AddHeartbeatMonitor(
+                MonitorTag{kTags[index].text},
+                HeartbeatMonitorBuilder{TimeRange{kHeartbeatRangeMin, kHeartbeatRangeMax}});
         }
     }
 
-    auto hm_result = std::move(*builder)
+    auto hm_result = std::move(builder)
                          .WithInternalProcessingCycle(kInternalProcessingCycle)
                          .WithSupervisorApiCycle(kSupervisorApiCycle)
                          .Build();
     ASSERT_TRUE(hm_result.has_value()) << "Failed to build HealthMonitor with " << kNumMonitors << " monitors";
-    auto hm = std::move(*hm_result);
+    const auto hm = std::move(hm_result).value();
 
-    std::vector<heartbeat::HeartbeatMonitor> monitors;
+    std::vector<Taken<HeartbeatMonitor>> monitors;
     monitors.reserve(kNumMonitors);
     TEST_STEP("Get heartbeat monitors")
     {
         for (std::size_t index = 0U; index < kNumMonitors; ++index)
         {
-            auto monitor_result = hm.GetHeartbeatMonitor(MonitorTag(g_tags[index]));
+            auto monitor_result = hm->GetHeartbeatMonitor(MonitorTag{kTags[index].text});
             ASSERT_TRUE(monitor_result.has_value()) << "Failed to get heartbeat monitor " << index;
-            monitors.push_back(std::move(*monitor_result));
+            monitors.push_back(std::move(monitor_result).value());
         }
     }
 
-    hm.Start();
+    ASSERT_TRUE(hm->Start().has_value()) << "Failed to start HealthMonitor";
 
     TEST_STEP("Report running")
     {
@@ -136,7 +143,7 @@ TEST(StressHealthMonitor, ManyHeartbeatMonitors)
                     std::this_thread::sleep_for(kHeartbeatPeriod);
                     for (std::size_t index = thread_index; index < monitors.size(); index += kNumThreads)
                     {
-                        monitors[index].Heartbeat();
+                        monitors[index]->Heartbeat();
                     }
                 }
             });
