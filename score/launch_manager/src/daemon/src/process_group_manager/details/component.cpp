@@ -325,19 +325,6 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
 
     state_ = TerminatingState{handle};
 
-    if (config_->deployment_config.shutdown_timeout_ms == 0U)
-    {
-        if (!isAlive(handle))
-        {
-            state_ = TerminatedState{};
-            return true;
-        }
-
-        return stopForcefullyAndWait(lock, handle);
-    }
-
-    const Result<RequestResult> stopped = stop_action_->stop(cpp::stop_token{}, handle);
-
     // Without a resource, or if its termination was already handled, no termination will be reported
     // anymore, so there is nothing to wait for.
     if (!isAlive(handle))
@@ -345,6 +332,13 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         state_ = TerminatedState{};
         return true;
     }
+
+    if (config_->deployment_config.shutdown_timeout_ms == 0U)
+    {
+        return stopForcefullyAndWait(lock, handle);
+    }
+
+    const Result<RequestResult> stopped = stop_action_->stop(cpp::stop_token{}, handle);
 
     // A stop request also fails if the resource has already terminated, but its termination is not
     // handled yet, e.g. because it waits for state_mutex_. So the termination is still waited for
