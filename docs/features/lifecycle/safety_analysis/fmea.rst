@@ -23,23 +23,22 @@ FMEA (Failure Modes and Effects Analysis)
    :security: NO
    :realizes: wp__feature_fmea[version==1]
 
-The FMEA for the feature Lifecycle is performed. It covers the failure initiators of the feature
-architecture: the messages between the :term:`Launch Manager`, the :term:`Health Monitor` and the
-applications, the configuration limits, and the execution of both elements. The component-level
-analysis of the Health Monitor is in :need:`doc__health_monitor_fmea`; this document refers to it
-rather than repeating it.
-
-The document is a draft. Each failure mode below is either not applicable, with the reason, or
-applicable, with a failure effect, a detection, and a mitigation. Where no mitigation exists yet,
-``sufficient`` is ``no`` and the entry names the open point. The status is ``draft`` until the
-open points are closed and the approval of this document is given.
+The FMEA applies the fault models of :need:`gd_guidl__fault_models` to the dynamic views of the Alive
+interface :need:`logic_arc_int__lifecycle__alive_if`, the interface that the :term:`Launch Manager`
+implements and the :term:`Health Monitor` uses: :need:`feat_arc_dyn__lifecycle__alive_monitor_start` and
+:need:`feat_arc_dyn__lifecycle__app_health_mon`. The messages are the operations
+:need:`logic_arc_int_op__lifecycle__report_alive` and :need:`logic_arc_int_op__lifecycle__report_failure`,
+sent by the application, or by the :term:`Health Monitor` in it, to the :term:`Launch Manager`.
+The other interfaces of :need:`feat_arc_sta__lifecycle__static_view_arch` are each provided by one
+component and are analysed in its component FMEA, :need:`doc__launch_manager_fmea` or
+:need:`doc__health_monitor_fmea`.
 
 Failure Mode List
 -----------------
 
-.. list-table:: Fault models for the sequence diagrams of the feature
+.. list-table:: Fault Models for sequence diagrams
     :header-rows: 1
-    :widths: 10,20,10,60
+    :widths: 10,20,10,20
 
     * - ID
       - Failure Mode
@@ -48,181 +47,236 @@ Failure Mode List
     * - MF_01_01
       - message is not received (is a subset/more precise description of MF_01_05)
       - yes
-      - The alive notifications of the applications and of the Health Monitor are the input of the
-        supervision. A missing notification leads to a supervision failure, see FEAT_FMEA_001.
+      - :need:`feat_saf_fmea__lifecycle__alive_not_received`
     * - MF_01_02
       - message received too late (only relevant if delay is a realistic fault)
       - yes
-      - Checkpoints and alive notifications have deadlines. A late message is a supervision failure
-        of the deadline and checkpoint supervision, see FEAT_FMEA_002.
+      - :need:`feat_saf_fmea__lifecycle__alive_late`
     * - MF_01_03
       - message received too early (usually not a problem)
       - yes
-      - Checkpoint supervision rejects more notifications than configured in the interval, so an early
-        message is detected and not ignored, see FEAT_FMEA_002.
+      - :need:`feat_saf_fmea__lifecycle__alive_early`
     * - MF_01_04
       - message not received correctly by all recipients (different messages or messages partly lost). Only relevant if the same message goes to multiple recipients.
       - no
-      - Each alive notification, checkpoint and state change of the feature has exactly one recipient:
-        the Launch Manager for alive notifications, the addressed process for lifecycle and control
-        messages. Confirm this against the sequence diagrams during the review.
+      - ReportAlive and ReportFailure have one recipient, the :term:`Launch Manager`, in every dynamic view
+        of the Alive interface.
     * - MF_01_05
       - message is corrupted
       - yes
-      - Monitoring data is exchanged through shared memory between the Health Monitor and the
-        Launch Manager. A corrupted message can hide a failure or cause a false one, see FEAT_FMEA_003.
+      - :need:`feat_saf_fmea__lifecycle__alive_corrupted`,
+        :need:`feat_saf_fmea__lifecycle__alive_wrong_process`
     * - MF_01_06
       - message is not sent
       - yes
-      - A missing failure notification or alive notification is the same supervision failure as in
-        MF_01_01, see FEAT_FMEA_001.
+      - :need:`feat_saf_fmea__lifecycle__alive_not_sent`
     * - MF_01_07
       - message is unintentionally sent
       - yes
-      - A spurious failure notification or a spurious state change leads to an unintended recovery
-        action of the Launch Manager, see FEAT_FMEA_003.
+      - :need:`feat_saf_fmea__lifecycle__alive_unintended`
     * - CO_01_01
       - minimum constraint boundary is violated
       - yes
-      - The intervals, grace periods and checkpoint counts are configured. A value below the
-        minimum produces false supervision failures, see FEAT_FMEA_004.
+      - Covered by :need:`feat_saf_fmea__lifecycle__alive_early` (more ReportAlive in a reporting cycle
+        than the maximum count).
     * - CO_01_02
       - maximum constraint boundary is violated
       - yes
-      - The number of processes, run targets and checkpoints is configured and limited. A value above
-        the limit exhausts resources, see FEAT_FMEA_004.
+      - Covered by :need:`feat_saf_fmea__lifecycle__alive_late` (fewer ReportAlive in a reporting cycle
+        than the minimum count).
     * - EX_01_01
       - Process calculates wrong result(s) (is a subset/more precise description of MF_01_05 or MF_01_04). This failure mode is related to the analysis if e.g. internal safety mechanisms are required (level 2 function, plausibility check of the output, …) because of the size / complexity of the feature.
-      - yes
-      - The Launch Manager computes the run target transitions and the recovery actions from the
-        configuration and the supervision results. A wrong result changes which components run, see
-        FEAT_FMEA_006.
+      - no
+      - The evaluation of the Alive Supervision is processing inside the :term:`Launch Manager`, the
+        evaluation of the supervisions inside the :term:`Health Monitor`; each is analysed in its component
+        FMEA. A wrong result of the sender reaches the interface as an unintended ReportAlive or
+        ReportFailure, see :need:`feat_saf_fmea__lifecycle__alive_unintended`.
     * - EX_01_02
       - processing too slow (only relevant if timing is considered)
       - yes
-      - The reaction time from a detected failure to the recovery action is bounded by the processing
-        time. The worst-case reaction time is part of the Health Monitor design, see FEAT_FMEA_002.
+      - Covered by :need:`feat_saf_fmea__lifecycle__alive_late`.
     * - EX_01_03
       - processing too fast (only relevant if timing is considered)
       - yes
-      - Checks that run too often are not allowed by the Health Monitor, see FEAT_FMEA_002.
+      - Covered by :need:`feat_saf_fmea__lifecycle__alive_early`.
     * - EX_01_04
       - loss of execution
       - yes
-      - The Launch Manager and the Health Monitor background thread can stop executing, see FEAT_FMEA_005.
+      - :need:`feat_saf_fmea__lifecycle__alive_eval_lost` for the :term:`Launch Manager`,
+        :need:`feat_saf_fmea__lifecycle__alive_not_sent` for the sender.
     * - EX_01_05
       - processing changes to arbitrary process
-      - yes
-      - The Launch Manager starts and stops processes. Starting a process other than the configured one
-        is a failure of the start, see FEAT_FMEA_007.
+      - no
+      - A change of the control flow inside the :term:`Launch Manager` or the :term:`Health Monitor` is
+        analysed in the component FMEA. At the interface it is a missing or an unintended message, see
+        :need:`feat_saf_fmea__lifecycle__alive_not_sent` and
+        :need:`feat_saf_fmea__lifecycle__alive_unintended`.
     * - EX_01_06
       - processing is not complete (infinite loop)
       - yes
-      - A blocked or looping execution of the Health Monitor or the Launch Manager stops the alive
-        notifications, the same effect as EX_01_04, see FEAT_FMEA_005.
+      - Covered by :need:`feat_saf_fmea__lifecycle__alive_eval_lost` and
+        :need:`feat_saf_fmea__lifecycle__alive_not_sent`.
 
 FMEA
 ----
 
-For all identified applicable failure initiators, the FMEA is performed in the following table.
-The mitigations are those of the design. Where a mitigation is an assumption of use, the assumption
-is named; the assumptions of use of the feature are in :need:`doc__lifecycle_feat_aou`.
+.. feat_saf_fmea:: ReportAlive or ReportFailure not received
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_not_received
+   :fault_id: MF_01_01
+   :failure_effect: A ReportAlive that is not received is missing in its reporting cycle. A ReportFailure that is not received leaves the failure of the application unreported.
+   :failure_root_cause: The notification is lost between the application and the Launch Manager.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__liveliness_detection, feat_req__lifecycle__recovery_action_support
+   :sufficient: yes
+   :status: valid
+   :version: 1
 
-.. list-table:: Feature FMEA
-    :header-rows: 1
-    :widths: 12,18,30,30,10
+   Fewer ReportAlive than the minimum count of the Alive Supervision (configuration
+   :need:`feat_arc_sta__lifecycle__cfg_params_static`) fail the Alive Supervision; the
+   :term:`Launch Manager` terminates the process and executes the recovery action
+   (:need:`feat_arc_dyn__lifecycle__sup_failure`). A healthy process can be terminated; no failure is hidden.
 
-    * - id
-      - failure modes
-      - failure effect
-      - detection and mitigation
-      - sufficient
-    * - FEAT_FMEA_001
-      - MF_01_01, MF_01_06 (alive notifications missing or not sent)
-      - The Launch Manager sees no alive notification of a process and does not know its state.
-      - | **Detection:** the Launch Manager's alive supervision of the process, started at the Running
-          state, see :need:`feat_arc_dyn__lifecycle__alive_monitor_start`.
-        | **Reaction:** the supervision failure is handled by the recovery actions, see
-          :need:`feat_arc_dyn__lifecycle__sup_failure`.
-        | The reaction time is bounded by the configured interval and grace period. The bound is an
-          assumption of use of the integrator: :need:`aou_req__health_monitor__ftti_budget` for the
-          processes that use the Health Monitor, and ``aou_req__lifecycle__reaction_time`` for the
-          feature (proposed in pull request #985).
-      - yes, with the assumption of use for the reaction time
-    * - FEAT_FMEA_002
-      - MF_01_02, MF_01_03, EX_01_02, EX_01_03 (checkpoints and deadlines late, early or too frequent)
-      - A checkpoint is reported too late, too early or too often, so the process is wrongly reported as
-        failed or its failure is not detected in time.
-      - | **Detection and mitigation:** the checkpoint, deadline and logical flow supervision of the
-          Health Monitor, see :need:`feat_arc_dyn__lifecycle__app_health_mon` and
-          :need:`feat_arc_dyn__lifecycle__app_ctrl_flow_mon`. The Health Monitor stops its alive
-          notifications on a detected failure and sends a failure notification to the Launch Manager,
-          so the reaction does not wait for the timeout.
-        | The worst-case reaction time is calculated from the configured monitoring rules, see
-          :need:`dec_rec__lifecycle__in_process_health_monitor`.
-      - yes
-    * - FEAT_FMEA_003
-      - MF_01_05, MF_01_07 (corrupted or unintended message in the shared monitoring data)
-      - A corrupted message hides a failure, or a spurious one triggers a recovery action of a healthy
-        process. A related defect was the weak identification of the shared memory: the client checked
-        a process identifier to make sure it had opened the shared memory of the Launch Manager
-        (``CO_01_02`` in the feature DFA draft of pull request #902). Pull request #830 replaced it with
-        an explicit bit pattern; it does not check the message content.
-      - | **Detection:** none on the message content yet. The Health Monitor's protection of its own data
-          structures (``HM_FMEA_003`` in :need:`doc__health_monitor_fmea`, measure
-          :need:`comp_req__health_monitor__mem_guard_pages`) does not cover the messages of the Launch
-          Manager.
-        | **Open point:** a mitigation for the message content, owner: Janis, trigger: review of this
-          document by the Safety Manager. No mitigation issue exists yet.
-      - no
-    * - FEAT_FMEA_004
-      - CO_01_01, CO_01_02 (configured values outside their limits)
-      - A configuration value outside its valid range leads to false supervision failures, or exhausts
-        resources.
-      - | **Detection and mitigation:** the configuration is checked against the Launch Manager JSON
-          schema when it is converted at build time (``scripts/config_mapping``), and the configuration
-          tests (``//scripts/config_mapping/tests:lifecycle_config_tests``) cover this. The schema limits
-          every numeric value with a minimum and a maximum (eclipse-score/lifecycle#953).
-        | **Open point:** the schema does not limit the number of components and run targets, nor the
-          length of the ``depends_on``, ``process_arguments`` and ``supplementary_group_ids`` lists.
-          The code has its own limits, for example ``kMaxProcesses`` in
-          ``score/launch_manager/src/daemon/src/common/constants.hpp``; it is not yet shown that the
-          configuration is checked against them. Owner: Janis, trigger: review of this document by the
-          Safety Manager.
-      - no, until the number limits are checked
-    * - FEAT_FMEA_005
-      - EX_01_04, EX_01_06 (loss or blocking of execution of the Launch Manager or of the Health Monitor)
-      - The Health Monitor stops its alive notifications, or the Launch Manager stops supervising. The
-        failure is not reported by the element itself.
-      - | **Detection and mitigation for the Health Monitor:** the Launch Manager's alive supervision of
-          the Health Monitor, and the analysis in :need:`doc__health_monitor_fmea` (``HM_FMEA_002``).
-        | **Detection and mitigation for the Launch Manager:** the Launch Manager's self-supervision and
-          the external watchdog, see :need:`feat_arc_dyn__lifecycle__watch`. The watchdog is outside the
-          feature; its existence is an assumption of use of the integrator
-          (``aou_req__lifecycle__external_monitor`` and ``aou_req__lifecycle__watchdog_proxy``, proposed
-          in pull request #985). A blocking of the Launch Manager through the shared mutex of the Alive
-          interface is ``UI_01_09`` in the feature DFA draft of pull request #902.
-      - yes, with the assumption of use for the external watchdog
-    * - FEAT_FMEA_006
-      - EX_01_01 (wrong run target transition or recovery action)
-      - A wrong transition or recovery action starts or stops components that should not change state.
-      - | **Detection and mitigation:** the integration tests of the run target transitions and of the
-          recovery actions in the suite ``//tests/integration:integration``, for example
-          ``//tests/integration/run_target_requests/...``,
-          ``//tests/integration/switch_run_target:switch_run_target`` and
-          ``//tests/integration/crash_ignores_dependents:crash_ignores_dependents``.
-        | **Open point:** the tests show behaviour, but there is no argument yet that they cover every
-          transition in the design. Owner: Janis, trigger: the feature verification report.
-      - no, until the argument is written
-    * - FEAT_FMEA_007
-      - EX_01_05 (a process other than the configured binary is started)
-      - An unintended program runs with the rights of the process.
-      - | **Detection and mitigation:** a missing binary fails the start and triggers the recovery action,
-          see the integration test
-          ``//tests/integration/process_wrong_binary_failure:process_wrong_binary_failure``. The sandbox
-          options of the configuration apply to the started process, see
-          :need:`feat_req__lifecycle__sandbox_options`.
-        | **Open point:** a different binary at the configured path is not detected. Whether the integrity
-          of the binaries is an assumption of use of the integrator or a platform measure is to be decided.
-          Owner: Janis, trigger: review of this document by the Safety Manager.
-      - no
+   ReportFailure only shortens the detection of lost :term:`Liveliness`: the :term:`Health Monitor` stops
+   the alive notifications when it detects a failure, so a lost ReportFailure is detected by the Alive
+   Supervision as a missing ReportAlive. The worst-case reaction time is therefore that of the Alive
+   Supervision, see :need:`feat_saf_fmea__lifecycle__alive_late`.
+
+.. feat_saf_fmea:: ReportAlive or ReportFailure received too late
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_late
+   :fault_id: MF_01_02
+   :failure_effect: The loss of Liveliness of a process is detected later than the fault tolerant time interval allows.
+   :failure_root_cause: Delayed scheduling of the sender or of the Launch Manager, or an Alive Supervision configuration whose reporting cycle and failure tolerance exceed the time budget.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__liveliness_detection, aou_req__health_monitor__ftti_budget
+   :sufficient: no
+   :status: draft
+   :version: 1
+
+   A ReportAlive outside its reporting cycle counts as missing in that cycle (see
+   :need:`feat_saf_fmea__lifecycle__alive_not_received`). The time to detect a lost :term:`Liveliness` is
+   bounded by the configured reporting cycle and failure tolerance of the Alive Supervision
+   (:need:`feat_arc_sta__lifecycle__cfg_params_static`) plus up to one polling cycle of the
+   :term:`Launch Manager` (:need:`dec_rec__lifecycle__lm_alive_polling`). A late ReportFailure does not
+   extend this bound, since the :term:`Health Monitor` has already stopped the alive notifications.
+
+   For a process that uses the :term:`Health Monitor`, :need:`aou_req__health_monitor__ftti_budget`
+   requires the integrator to show that this time fits the fault tolerant time interval. For a process
+   that calls ReportAlive directly, no assumption of use requires it. To be sufficient, the feature needs an
+   assumption of use that the integrator configures the Alive Supervision of every supervised process so
+   that the worst-case reaction time is within its fault tolerant time interval.
+
+.. feat_saf_fmea:: ReportAlive received too early
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_early
+   :fault_id: MF_01_03
+   :failure_effect: More ReportAlive than the maximum count arrive in a reporting cycle.
+   :failure_root_cause: The sender runs faster than configured, for example in a loop that no longer waits for its cycle.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__liveliness_detection, feat_req__lifecycle__recovery_action_support
+   :sufficient: yes
+   :status: valid
+   :version: 1
+
+   The Alive Supervision has a maximum expected count of alive notifications per reporting cycle
+   (:need:`feat_arc_sta__lifecycle__cfg_params_static`). A cycle above it is a failed cycle; beyond the
+   failure tolerance, the Alive Supervision fails and the recovery action follows
+   (:need:`feat_arc_dyn__lifecycle__sup_failure`). ReportFailure has no expected time, so it cannot be
+   early.
+
+.. feat_saf_fmea:: ReportAlive or ReportFailure corrupted
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_corrupted
+   :fault_id: MF_01_05
+   :failure_effect: A notification is not recognised, or ReportAlive and ReportFailure are taken for each other.
+   :failure_root_cause: Corruption of the notification between the application and the Launch Manager.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__liveliness_detection, feat_req__lifecycle__recovery_action_support
+   :sufficient: yes
+   :status: valid
+   :version: 1
+
+   Both operations carry no data. A notification that is not recognised has the effect of
+   :need:`feat_saf_fmea__lifecycle__alive_not_received`. A ReportAlive taken for a ReportFailure fails
+   the Alive Supervision of a healthy process, which is terminated and recovered. A ReportFailure taken for
+   a ReportAlive is one additional alive notification; the :term:`Health Monitor` has stopped the alive
+   notifications on the failure, and the Alive Supervision detects the missing ones.
+
+.. feat_saf_fmea:: ReportAlive attributed to another process
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_wrong_process
+   :fault_id: MF_01_05
+   :failure_effect: The Launch Manager counts a ReportAlive for a process that did not send it, so the loss of Liveliness of that process is not detected.
+   :failure_root_cause: Corruption or masquerading of the sender of a notification, for example by another process writing into the IPC buffer of the notifications.
+   :safety_relevant: yes
+   :sufficient: no
+   :status: draft
+   :version: 1
+
+   The applications write their notifications into an IPC buffer that the :term:`Launch Manager` polls
+   (:need:`dec_rec__lifecycle__lm_alive_polling`). The feature architecture does not define how the
+   :term:`Launch Manager` attributes a notification to the process that sent it, nor how this attribution is
+   protected against another process. To be sufficient, the feature needs a requirement that a notification
+   is attributed only to the process that sent it, or an assumption of use that restricts the access to the
+   IPC channel of a process to that process and the :term:`Launch Manager`.
+
+.. feat_saf_fmea:: ReportAlive or ReportFailure not sent
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_not_sent
+   :fault_id: MF_01_06
+   :failure_effect: The Launch Manager receives no ReportAlive, or no ReportFailure for a failure of the application.
+   :failure_root_cause: The application or its Health Monitor has crashed, hangs, loops, is not scheduled, or has detected a failure and stopped the alive notifications.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__liveliness_detection, feat_req__lifecycle__recovery_action_support
+   :sufficient: yes
+   :status: valid
+   :version: 1
+
+   A missing ReportAlive is the failure that the Alive Supervision detects, with the reaction of
+   :need:`feat_arc_dyn__lifecycle__sup_failure`. A missing ReportFailure has the effect described in
+   :need:`feat_saf_fmea__lifecycle__alive_not_received`.
+
+.. feat_saf_fmea:: ReportAlive or ReportFailure unintended sent
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start, feat_arc_dyn__lifecycle__app_health_mon
+   :id: feat_saf_fmea__lifecycle__alive_unintended
+   :fault_id: MF_01_07
+   :failure_effect: A ReportAlive is sent although the application has failed, so its loss of Liveliness is not detected.
+   :failure_root_cause: The application keeps calling ReportAlive from a part that still runs while its safety-relevant processing has failed, or the Health Monitor reports alive after it detected a failure.
+   :safety_relevant: yes
+   :mitigated_by: aou_req__health_monitor__cfg_derivation, aou_req__health_monitor__host_integrity
+   :sufficient: no
+   :status: draft
+   :version: 1
+
+   An unintended ReportFailure fails the Alive Supervision; the process is terminated and recovered
+   (:need:`feat_arc_dyn__lifecycle__sup_failure`). No failure is hidden.
+
+   An unintended ReportAlive within the expected count is not detected by the Alive Supervision; above the
+   maximum count it is :need:`feat_saf_fmea__lifecycle__alive_early`. For a process that uses the
+   :term:`Health Monitor`, the :term:`Health Monitor` stops the alive notifications when a supervision
+   fails (:need:`feat_arc_dyn__lifecycle__app_health_mon`), the integrator places the reporting calls where they
+   reflect the safety-relevant behaviour (:need:`aou_req__health_monitor__cfg_derivation`), and the
+   protection of the :term:`Health Monitor` against its host process is
+   :need:`aou_req__health_monitor__host_integrity`, as decided in
+   :need:`dec_rec__lifecycle__in_process_health_monitor`. For a process that calls ReportAlive directly, no
+   requirement or assumption of use states when it may report alive. To be sufficient, the feature needs an
+   assumption of use that an application calls ReportAlive only while its safety-relevant processing makes
+   progress.
+
+.. feat_saf_fmea:: Launch Manager stops evaluating the Alive Supervision
+   :violates: feat_arc_dyn__lifecycle__alive_monitor_start
+   :id: feat_saf_fmea__lifecycle__alive_eval_lost
+   :fault_id: EX_01_04
+   :failure_effect: The Launch Manager no longer evaluates the Alive Supervision, so no loss of Liveliness of any process is detected.
+   :failure_root_cause: The Launch Manager crashes, hangs, loops or is not scheduled.
+   :safety_relevant: yes
+   :mitigated_by: feat_req__lifecycle__lm_self_health_check
+   :sufficient: no
+   :status: draft
+   :version: 1
+
+   The :term:`Launch Manager` monitors itself cyclically and sends alive notifications to an external
+   monitor, which triggers its error reaction when they stop (:need:`feat_arc_dyn__lifecycle__watch`). The
+   external monitor is outside S-CORE. To be sufficient, the feature needs an assumption of use that the
+   integrator provides the external monitor and the Watchdog Proxy.
