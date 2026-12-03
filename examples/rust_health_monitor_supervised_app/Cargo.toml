@@ -1,10 +1,10 @@
 [package]
-name = "rust_supervised_app"
+name = "rust_health_monitor_supervised_app"
 version = "0.0.1"
 edition = "2021"
 
 [[bin]]
-name = "rust_supervised_app"
+name = "rust_health_monitor_supervised_app"
 path = "src/main.rs"
 
 [dependencies]
