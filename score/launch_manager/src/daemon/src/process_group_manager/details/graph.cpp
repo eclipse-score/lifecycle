@@ -168,7 +168,8 @@ Graph::Graph(
       configuration_(configuration),
       job_queue_(job_queue),
       process_handling_(std::move(process_handling)),
-      active_run_target_callback_(std::nullopt)
+      active_run_target_callback_(std::nullopt),
+      unrecoverable_failure_callback_(std::nullopt)
 {
     CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
 }
@@ -438,42 +439,60 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                     "Invalid component identifier in UnexpectedTermination event");
 
                 IComponent& failingComponent = componentOf(nodes_[data.node_identifier]);
-                const std::optional<configuration::RecoveryAction>& recovery_action =
-                    failingComponent.getRecoveryAction();
 
-                if (!recovery_action.has_value())
+                // When fallback_run_target is active, no further recovery is possible
+                // regardless of what recovery action is configured. Invoke the unrecoverable
+                // failure callback immediately, then cancel to clean up graph state.
+                static const IdentifierHash fallback_run_target_id{recovery_state_name};
+                if (getRequestedRunTarget() == fallback_run_target_id)
                 {
-                    // No recovery action configured: escalate.
-                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                  << "terminated unexpectedly with no configured recovery action, aborting";
+                    LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
+                                   << "terminated unexpectedly during fallback_run_target.";
+                    if (unrecoverable_failure_callback_.has_value())
+                    {
+                        (*unrecoverable_failure_callback_)();
+                    }
                     cancel();
-                }
-                else if (configuration::getScope(*recovery_action) == configuration::RecoveryActionScope::kLocal)
-                {
-                    // The component recovers itself. This is only possible while the active Run Target is stable,
-                    // a failure during a transition aborts the transition instead.
-                    const GraphState state = getState();
-                    const bool in_recoverable_state =
-                        state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
-                    if (in_recoverable_state)
-                    {
-                        startComponentRecovery(failingComponent);
-                    }
-                    else
-                    {
-                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                      << "terminated unexpectedly during" << toString(state)
-                                      << "its recovery action is not executed, aborting";
-                        cancel();
-                    }
                 }
                 else
                 {
-                    // TODO: Implement SwitchRunTargetAction
-                    // Currently always switching to fallback_run_target
-                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                  << "terminated unexpectedly, switching to fallback Run Target";
-                    cancel();
+                    const std::optional<configuration::RecoveryAction>& recovery_action =
+                        failingComponent.getRecoveryAction();
+
+                    if (!recovery_action.has_value())
+                    {
+                        // No recovery action configured: escalate.
+                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                      << "terminated unexpectedly with no configured recovery action, aborting";
+                        cancel();
+                    }
+                    else if (configuration::getScope(*recovery_action) == configuration::RecoveryActionScope::kLocal)
+                    {
+                        // The component recovers itself. This is only possible while the active Run Target is stable,
+                        // a failure during a transition aborts the transition instead.
+                        const GraphState state = getState();
+                        const bool in_recoverable_state =
+                            state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
+                        if (in_recoverable_state)
+                        {
+                            startComponentRecovery(failingComponent);
+                        }
+                        else
+                        {
+                            LM_LOG_WARN()
+                                << "Component" << failingComponent.getIdentifier() << "terminated unexpectedly during"
+                                << toString(state) << "its recovery action is not executed, aborting";
+                            cancel();
+                        }
+                    }
+                    else
+                    {
+                        // TODO: Implement SwitchRunTargetAction
+                        // Currently always switching to fallback_run_target
+                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                      << "terminated unexpectedly, switching to fallback Run Target";
+                        cancel();
+                    }
                 }
             }
             else if constexpr (std::is_same_v<T, JobSkipped>)
@@ -705,6 +724,11 @@ std::chrono::milliseconds Graph::getOffStateTransitionTimeout() const
 void Graph::registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept
 {
     active_run_target_callback_ = callback;
+}
+
+void Graph::registerUnrecoverableFailureCallback(UnrecoverableFailureCallbackT callback) noexcept
+{
+    unrecoverable_failure_callback_ = std::move(callback);
 }
 
 }  // namespace score::mw::lifecycle::internal

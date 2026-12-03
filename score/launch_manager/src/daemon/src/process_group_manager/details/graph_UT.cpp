@@ -1367,6 +1367,75 @@ TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
     expectNoMoreJobs();
 }
 
+/// @brief Graph whose fallback_run_target keeps a recoverable component running, so that a component
+///        can crash while the fallback Run Target is the active target.
+class GraphUnrecoverableFailureTest : public GraphComponentRecoveryTest
+{
+  protected:
+    void SetConfig() override
+    {
+        auto procs = generateProcessComponents(3);
+        procs[0].deployment_config.recovery_action = RestartAction{};
+        procs[1].deployment_config.recovery_action = RestartAction{};
+        auto rts = generateRunTargets(1);
+        rts[1].depends_on = {procs[0].name, procs[1].name, procs[2].name};
+        // The fallback depends on proc[0], so proc[0] stays running while fallback_run_target is
+        // active and can therefore crash during the fallback.
+        fallback_.depends_on = {procs[0].name};
+        auto config = ConfigBuilder{}
+                          .setComponents(std::move(procs))
+                          .setRunTargets(std::move(rts))
+                          .setInitialRunTarget("Startup")
+                          .setFallbackRunTarget(std::move(fallback_))
+                          .build();
+
+        graph_config_ = config.takeGraph();
+    }
+};
+
+TEST_F(GraphUnrecoverableFailureTest, componentCrashDuringFallbackInvokesUnrecoverableCallback)
+{
+    RecordProperty(
+        "Description",
+        "Test that a crash of a component with a recovery action while fallback_run_target is active does not start a "
+        "component recovery, but invokes the unrecoverable failure callback and escalates to kUndefinedState");
+
+    // Make fallback_run_target the active target; its dependency proc[0] is running.
+    completeTransition(IdentifierHash{Graph::recovery_state_name});
+
+    bool callback_called = false;
+    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept {
+        callback_called = true;
+    });
+
+    crash(0);
+
+    EXPECT_TRUE(callback_called);
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    // Recovery must not be attempted while the fallback is active.
+    expectNoMoreJobs();
+}
+
+TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotInvokeUnrecoverableCallback)
+{
+    RecordProperty(
+        "Description",
+        "Test that a crash of a component with a recovery action while an ordinary Run Target is active starts a "
+        "component recovery as usual and does not invoke the unrecoverable failure callback");
+
+    completeTransition(active_run_target_);
+
+    bool callback_called = false;
+    graph_->registerUnrecoverableFailureCallback([&callback_called]() noexcept {
+        callback_called = true;
+    });
+
+    crash(0);
+
+    EXPECT_FALSE(callback_called);
+    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+}
+
 /// @brief Graph with a single supervised process
 class GraphSupervisionFailureTest : public GraphTest
 {
