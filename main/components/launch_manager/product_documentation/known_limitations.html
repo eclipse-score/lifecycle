@@ -526,7 +526,7 @@
 set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
 <li><p>There is no limit on the number of <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery actions over time. Each
 unexpected termination outside of a Run Target activation triggers a new recovery with
-the full <code class="docutils literal notranslate"><span class="pre">activation_attempts</span></code> budget, so a component that reliably reaches
+the full <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> budget, so a component that reliably reaches
 the Ready State and then terminates is restarted indefinitely.</p></li>
 </ul>
 </section>

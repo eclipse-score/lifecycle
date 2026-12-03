@@ -718,9 +718,9 @@ Additional properties: Each key represents an environment variable name, and its
 </dd>
 <dt>working_dir (string, optional)</dt><dd><p>Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary’s directory (<code class="docutils literal notranslate"><span class="pre">bin_dir</span></code>) is used as the working directory by default.</p>
 </dd>
-<dt>activation_attempts (integer, optional)</dt><dd><p>Description: Specifies the total number of attempts, including the first one, the <strong>Launch Manager</strong> makes to activate a component if it fails to reach its <strong>Ready State</strong>. A value of 1 means the component is started once and not retried. If the component fails to reach its <strong>Ready State</strong> after all attempts, the corresponding <strong>Run Target</strong> activation or recovery action fails.
-Constraint: Must be between 1 and 255 inclusive.
-Default: 1</p>
+<dt>activation_retry_attempts (integer, optional)</dt><dd><p>Description: Specifies the number of additional attempts the <strong>Launch Manager</strong> makes to activate a component if it fails to reach its <strong>Ready State</strong>. A value of 0 means the component is started once. If the component fails to reach its <strong>Ready State</strong> after all attempts, the corresponding <strong>Run Target</strong> activation or recovery action fails.
+Constraint: Must be between 0 and 255 inclusive.
+Default: 0</p>
 </dd>
 <dt>activation_retry_delay_ms (integer, optional)</dt><dd><p>Description: Specifies the delay duration, in milliseconds, that the <strong>Launch Manager</strong> waits before each activation retry. This value is currently not evaluated by the <strong>Launch Manager</strong>.
 Constraint: Must be between 0 and 4294967295 inclusive.
@@ -992,7 +992,7 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <span class="w">        </span><span class="nt">"environmental_variables"</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">        </span><span class="nt">"bin_dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/opt"</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"working_dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/tmp"</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">"activation_attempts"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">"activation_retry_attempts"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"activation_retry_delay_ms"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"recovery_action"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="nt">"switch_run_target"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
