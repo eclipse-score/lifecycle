@@ -127,6 +127,11 @@ impl DeadlineState {
 mod tests {
     use super::*;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a new state reads as stopped, not running and not too early.")]
     #[test]
     fn deadline_state_default_and_snapshot() {
         let state = DeadlineState::new();
@@ -136,6 +141,11 @@ mod tests {
         assert!(!snap.is_underrun());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that an update stores the running flag and the timestamp.")]
     #[test]
     fn deadline_state_update_success() {
         let state = DeadlineState::new();
@@ -151,6 +161,11 @@ mod tests {
         assert_eq!(snap.timestamp_ms(), 1234);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that an update without a result returns an error and keeps the state.")]
     #[test]
     fn deadline_state_update_none_returns_err() {
         let state = DeadlineState::new();
@@ -161,6 +176,11 @@ mod tests {
         assert!(snap.is_stopped());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a default snapshot is stopped, not running, not too early, at time 0.")]
     #[test]
     fn default_state() {
         let snap = DeadlineStateSnapshot::default();
@@ -170,6 +190,11 @@ mod tests {
         assert_eq!(snap.timestamp_ms(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that setting the timestamp of a deadline snapshot keeps its flags.")]
     #[test]
     fn set_and_get_timestamp_ms() {
         let mut snap = DeadlineStateSnapshot::default();
@@ -180,6 +205,11 @@ mod tests {
         assert!(!snap.is_underrun());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that setting the running flag keeps the other flags.")]
     #[test]
     fn set_running() {
         let mut snap = DeadlineStateSnapshot::default();
@@ -189,6 +219,11 @@ mod tests {
         assert!(!snap.is_underrun());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that setting the too-early flag keeps the other flags.")]
     #[test]
     fn set_underrun() {
         let mut snap = DeadlineStateSnapshot::default();
@@ -198,6 +233,11 @@ mod tests {
         assert!(snap.is_stopped()); // Default is stopped, running is set as a flag
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a snapshot built from the packed value of another reads its timestamp and running flag.")]
     #[test]
     fn as_u64_and_new() {
         let mut snap = DeadlineStateSnapshot::default();

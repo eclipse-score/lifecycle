@@ -307,6 +307,11 @@ mod tests {
     use crate::tag::{MonitorTag, StateTag};
     use std::time::Instant;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a new builder keeps the initial state and has no states.")]
     #[test]
     fn logic_monitor_builder_new_succeeds() {
         let initial_state = StateTag::from("initial");
@@ -315,6 +320,11 @@ mod tests {
         assert!(builder.state_graph.is_empty())
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a valid graph builds a monitor.")]
     #[test]
     fn logic_monitor_builder_build_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
@@ -328,6 +338,11 @@ mod tests {
         assert!(result.is_ok());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_no_state")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a builder without states fails to build.")]
     #[test]
     fn logic_monitor_builder_build_no_states() {
         let allocator = ProtectedMemoryAllocator {};
@@ -337,6 +352,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_undef_target")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a state that lists a target without a node fails with InvalidArgument.")]
     #[test]
     fn logic_monitor_builder_build_undefined_target() {
         let allocator = ProtectedMemoryAllocator {};
@@ -349,6 +369,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_no_initial")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that an initial state without a node fails with InvalidArgument.")]
     #[test]
     fn logic_monitor_builder_build_undefined_initial_state() {
         let allocator = ProtectedMemoryAllocator {};
@@ -363,6 +388,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a transition to a listed target returns the target.")]
     #[test]
     fn logic_monitor_transition_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
@@ -379,6 +409,11 @@ mod tests {
         assert!(result.is_ok_and(|s| s == to_state));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a transition to a state that the graph does not have fails with InvalidTransition.")]
     #[test]
     fn logic_monitor_transition_unknown_node() {
         let allocator = ProtectedMemoryAllocator {};
@@ -395,6 +430,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a failed monitor rejects a further transition with InvalidState.")]
     #[test]
     fn logic_monitor_transition_indeterminate_current_state() {
         let allocator = ProtectedMemoryAllocator {};
@@ -415,6 +455,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a state of the graph that the current state does not list fails with InvalidTransition.")]
     #[test]
     fn logic_monitor_transition_invalid_transition() {
         let allocator = ProtectedMemoryAllocator {};
@@ -433,6 +478,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that the chain state1, state2, state3 follows the graph and the state reads each step.")]
     #[test]
     fn logic_monitor_state_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
@@ -460,6 +510,11 @@ mod tests {
         assert!(result.is_ok_and(|s| s == state3));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that reading the state fails with InvalidState after a transition to an unconfigured state.")]
     #[test]
     fn logic_monitor_state_indeterminate_current_state() {
         let allocator = ProtectedMemoryAllocator {};
@@ -480,6 +535,11 @@ mod tests {
         assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__detect_latency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that evaluate passes for a healthy monitor before and after a valid transition.")]
     #[test]
     fn logic_monitor_evaluate_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
@@ -504,6 +564,11 @@ mod tests {
         });
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__detect_latency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that evaluate fails after a transition to an unconfigured state.")]
     #[test]
     fn logic_monitor_evaluate_invalid_state() {
         let allocator = ProtectedMemoryAllocator {};
@@ -534,6 +599,11 @@ mod tests {
         assert!(error_happened);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__detect_latency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that evaluate fails after an invalid transition.")]
     #[test]
     fn logic_monitor_evaluate_invalid_transition() {
         let allocator = ProtectedMemoryAllocator {};
