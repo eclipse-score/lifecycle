@@ -27,7 +27,7 @@ score_defaults = json.loads("""
         "shutdown_timeout_ms": 500,
         "environmental_variables": {},
         "bin_dir": "/opt",
-        "activation_retry_attempts": 0,
+        "activation_attempts": 1,
         "activation_retry_delay_ms": 0,
         "recovery_action": {
             "switch_run_target": {
@@ -419,7 +419,7 @@ def gen_config(output_dir, config, input_filename):
             # Default the working directory to bin_dir (the directory the
             # executable lives in) when not set explicitly.
             "working_dir": get_working_dir(depl_cfg),
-            "activation_retry_attempts": depl_cfg.get("activation_retry_attempts", 0),
+            "activation_attempts": depl_cfg.get("activation_attempts", 1),
             "activation_retry_delay_ms": depl_cfg.get("activation_retry_delay_ms", 0),
             "sandbox": sandbox_out,
         }
@@ -439,7 +439,7 @@ def gen_config(output_dir, config, input_filename):
                     }
                 }
             elif "restart" in ra:
-                # The restart reuses activation_retry_attempts / activation_retry_delay_ms,
+                # The restart reuses activation_attempts / activation_retry_delay_ms,
                 # so it has no parameters of its own.
                 deployment["recovery_action"] = {"restart": {}}
             else:

@@ -36,8 +36,8 @@ def test_component_restart_recovery_succeeds(
     action (crashing_a, crashing_b, crashing_c) and a component (dependent) that depends on
     crashing_a and crashing_b. Once Startup is active, the control client kills all three
     crashing components with SIGKILL at the same time. The crashing components are configured
-    with activation_retry_attempts = 0, 1 and 2 respectively, and each fails as many restart
-    attempts as it has retries, so every recovery needs its full retry budget to succeed.
+    with activation_attempts = 1, 2 and 3 respectively, and each fails all but its last restart
+    attempt, so every recovery needs its full retry budget to succeed.
 
     Expected Behaviour:
       - Each crashing component is restarted and reaches its Ready State again.

@@ -49,7 +49,7 @@
                 "process_arguments": ["crashing_a", "0"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 0,
+                "activation_attempts": 1,
                 "recovery_action": {
                     "restart": {}
                 }
@@ -61,7 +61,7 @@
                 "process_arguments": ["crashing_b", "1"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 1,
+                "activation_attempts": 2,
                 "recovery_action": {
                     "restart": {}
                 }
@@ -73,7 +73,7 @@
                 "process_arguments": ["crashing_c", "2"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 2,
+                "activation_attempts": 3,
                 "recovery_action": {
                     "restart": {}
                 }

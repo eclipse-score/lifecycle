@@ -96,7 +96,7 @@ table SwitchRunTargetAction {
   run_target:string (required);
 }
 
-// Recovery action that restarts the component. Uses the activation_retry_attempts and
+// Recovery action that restarts the component. Uses the activation_attempts and
 // activation_retry_delay_ms of the DeploymentConfig, so it has no parameters of its own.
 table RestartAction {
 }
@@ -169,9 +169,9 @@ table DeploymentConfig {
   bin_dir:string (required); // required
   // Working directory for the component during execution.
   working_dir:string (required); // required
-  // Number of additional attempts to activate the component when it fails to reach
-  // its Ready State during a Run Target transition. 0 means a single attempt.
-  activation_retry_attempts:uint8 = null; // required
+  // Total number of attempts to activate the component, including the first one, when it
+  // fails to reach its Ready State. Must be at least 1; 1 means a single attempt.
+  activation_attempts:uint8 = null; // required
   // Delay in milliseconds before each activation retry. Currently not evaluated.
   activation_retry_delay_ms:uint32 = null; // required
   // Recovery action when the component malfunctions after reaching ready state.

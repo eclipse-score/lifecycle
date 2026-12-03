@@ -1553,29 +1553,28 @@ def _generated_activation_retry(tmp_path, config, key):
     return {c["name"]: c["deployment_config"][key] for c in output["components"]}
 
 
-@pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
-)
+@pytest.mark.parametrize("key", ["activation_attempts", "activation_retry_delay_ms"])
 def test_gen_config_activation_retry_passed_through(tmp_path, key):
-    """An activation_retry_* value set on a component is passed through to the output."""
+    """An activation_attempts / activation_retry_delay_ms value set on a component is passed through to the output."""
     config = _activation_retry_config(key, component_value=3)
     assert _generated_activation_retry(tmp_path, config, key) == {"c1": 3}
 
 
 @pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
+    "key, expected_default",
+    [("activation_attempts", 1), ("activation_retry_delay_ms", 0)],
 )
-def test_gen_config_activation_retry_default_zero(tmp_path, key):
-    """An activation_retry_* value absent everywhere results in 0."""
+def test_gen_config_activation_retry_default(tmp_path, key, expected_default):
+    """An activation_attempts / activation_retry_delay_ms value absent everywhere results in its default."""
     config = preprocess_defaults(score_defaults, _activation_retry_config(key))
-    assert _generated_activation_retry(tmp_path, config, key) == {"c1": 0}
+    assert _generated_activation_retry(tmp_path, config, key) == {
+        "c1": expected_default
+    }
 
 
-@pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
-)
+@pytest.mark.parametrize("key", ["activation_attempts", "activation_retry_delay_ms"])
 def test_gen_config_activation_retry_inherited_and_overridden(tmp_path, key):
-    """An activation_retry_* value from defaults is inherited, a component value overrides it."""
+    """An activation_attempts / activation_retry_delay_ms value from defaults is inherited, a component value overrides it."""
     config = _activation_retry_config(key, defaults_value=4, component_value=1)
     config = preprocess_defaults(score_defaults, config)
     assert _generated_activation_retry(tmp_path, config, key) == {"c1": 1, "c2": 4}

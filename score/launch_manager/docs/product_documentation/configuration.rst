@@ -278,10 +278,10 @@ bin_dir (string, optional)
 working_dir (string, optional)
     Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary's directory (``bin_dir``) is used as the working directory by default.
 
-activation_retry_attempts (integer, optional)
-    Description: Specifies the number of additional attempts the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 0 means the component is started once. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
-    Constraint: Must be between 0 and 255 inclusive.
-    Default: 0
+activation_attempts (integer, optional)
+    Description: Specifies the total number of attempts, including the first one, the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 1 means the component is started once and not retried. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
+    Constraint: Must be between 1 and 255 inclusive.
+    Default: 1
 
 activation_retry_delay_ms (integer, optional)
     Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry. This value is currently not evaluated by the **Launch Manager**.
