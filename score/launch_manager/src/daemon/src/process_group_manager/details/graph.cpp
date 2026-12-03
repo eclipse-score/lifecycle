@@ -479,9 +479,9 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                         }
                         else
                         {
-                            LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                          << "terminated unexpectedly during" << toString(state)
-                                          << "its recovery action is not executed, aborting";
+                            LM_LOG_WARN()
+                                << "Component" << failingComponent.getIdentifier() << "terminated unexpectedly during"
+                                << toString(state) << "its recovery action is not executed, aborting";
                             cancel();
                         }
                     }

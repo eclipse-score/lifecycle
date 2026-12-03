@@ -186,7 +186,9 @@ bool ProcessGroupManager::initializeProcessGroups()
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
 
-    graph_->registerUnrecoverableFailureCallback([this]() noexcept { enterUnrecoverableState(); });
+    graph_->registerUnrecoverableFailureCallback([this]() noexcept {
+        enterUnrecoverableState();
+    });
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;
@@ -402,8 +404,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
         // unambiguously identifies that case. Standard queued requests never call setPendingState()
         // during an ongoing transition and therefore do not suppress the watchdog reset.
         const bool fallback_cancelled_by_forced_request = pg.getPendingTransition().run_target != IdentifierHash("");
-        if (GraphState::kUndefinedState == graph_state &&
-            pg.getRequestedRunTarget() == fallback_run_target_id &&
+        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == fallback_run_target_id &&
             !fallback_cancelled_by_forced_request)
         {
             LM_LOG_FATAL() << "Unable to activate " << Graph::recovery_state_name << ".";
