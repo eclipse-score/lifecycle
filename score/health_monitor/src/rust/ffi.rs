@@ -25,26 +25,38 @@ use score_log::ScoreDebug;
 pub type FFIHandle = *mut core::ffi::c_void;
 
 /// FFI return codes.
-/// Must be aligned with `score::hm::Error` with additional success value.
+///
+/// Codes 1 to 11 are the values of [`HealthMonitorError`] and of the C++ `ErrorCode`, where the error exists in Rust.
+/// `Success` and `NullParameter` exist only in the C interface.
 #[repr(u8)]
 #[allow(dead_code)]
 #[derive(PartialEq, Eq, Debug, ScoreDebug)]
 pub enum FFICode {
     Success = 0,
-    NullParameter,
-    NotFound,
-    AlreadyExists,
-    InvalidArgument,
-    WrongState,
-    Failed,
+    UnknownTag = 1,
+    AlreadyTaken = 2,
+    NotTaken = 3,
+    AlreadyStarted = 4,
+    NoMonitors = 5,
+    InvalidArgument = 6,
+    DeadlineFailed = 8,
+    InvalidTransition = 9,
+    InvalidState = 10,
+    NullParameter = 12,
 }
 
 impl From<HealthMonitorError> for FFICode {
     fn from(value: HealthMonitorError) -> Self {
         match value {
-            HealthMonitorError::NotFound => FFICode::NotFound,
+            HealthMonitorError::UnknownTag => FFICode::UnknownTag,
+            HealthMonitorError::AlreadyTaken => FFICode::AlreadyTaken,
+            HealthMonitorError::NotTaken => FFICode::NotTaken,
+            HealthMonitorError::AlreadyStarted => FFICode::AlreadyStarted,
+            HealthMonitorError::NoMonitors => FFICode::NoMonitors,
             HealthMonitorError::InvalidArgument => FFICode::InvalidArgument,
-            HealthMonitorError::WrongState => FFICode::WrongState,
+            HealthMonitorError::DeadlineFailed => FFICode::DeadlineFailed,
+            HealthMonitorError::InvalidTransition => FFICode::InvalidTransition,
+            HealthMonitorError::InvalidState => FFICode::InvalidState,
         }
     }
 }
@@ -296,16 +308,18 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(deadline_monitor) = health_monitor.get_deadline_monitor(monitor_tag) {
-        // SAFETY:
-        // `deadline_monitor_handle_out` was checked for null above.
-        // The caller guarantees that it points to writable storage for one `FFIHandle`.
-        unsafe {
-            *deadline_monitor_handle_out = Box::into_raw(Box::new(DeadlineMonitorCpp::new(deadline_monitor))).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_deadline_monitor(monitor_tag) {
+        Ok(deadline_monitor) => {
+            // SAFETY:
+            // `deadline_monitor_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
+            unsafe {
+                *deadline_monitor_handle_out =
+                    Box::into_raw(Box::new(DeadlineMonitorCpp::new(deadline_monitor))).cast();
+            }
+            FFICode::Success
+        },
+        Err(e) => e.into(),
     }
 }
 
@@ -331,16 +345,17 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(heartbeat_monitor) = health_monitor.get_heartbeat_monitor(monitor_tag) {
-        // SAFETY:
-        // `heartbeat_monitor_handle_out` was checked for null above.
-        // The caller guarantees that it points to writable storage for one `FFIHandle`.
-        unsafe {
-            *heartbeat_monitor_handle_out = Box::into_raw(Box::new(heartbeat_monitor)).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_heartbeat_monitor(monitor_tag) {
+        Ok(heartbeat_monitor) => {
+            // SAFETY:
+            // `heartbeat_monitor_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
+            unsafe {
+                *heartbeat_monitor_handle_out = Box::into_raw(Box::new(heartbeat_monitor)).cast();
+            }
+            FFICode::Success
+        },
+        Err(e) => e.into(),
     }
 }
 
@@ -366,16 +381,17 @@ pub extern "C" fn health_monitor_get_logic_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(logic_monitor) = health_monitor.get_logic_monitor(monitor_tag) {
-        // SAFETY:
-        // `logic_monitor_handle_out` was checked for null above.
-        // The caller guarantees that it points to writable storage for one `FFIHandle`.
-        unsafe {
-            *logic_monitor_handle_out = Box::into_raw(Box::new(logic_monitor)).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_logic_monitor(monitor_tag) {
+        Ok(logic_monitor) => {
+            // SAFETY:
+            // `logic_monitor_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
+            unsafe {
+                *logic_monitor_handle_out = Box::into_raw(Box::new(logic_monitor)).cast();
+            }
+            FFICode::Success
+        },
+        Err(e) => e.into(),
     }
 }
 
@@ -427,6 +443,7 @@ mod tests {
         health_monitor_get_heartbeat_monitor, health_monitor_get_logic_monitor, health_monitor_start, FFICode,
         FFIHandle,
     };
+    use crate::health_monitor::HealthMonitorError;
     use crate::heartbeat::ffi::{
         heartbeat_monitor_builder_create, heartbeat_monitor_builder_destroy, heartbeat_monitor_destroy,
     };
@@ -586,7 +603,7 @@ mod tests {
             null_mut(),
             &mut health_monitor_handle as *mut FFIHandle,
         );
-        assert_eq!(health_monitor_builder_build_result, FFICode::WrongState);
+        assert_eq!(health_monitor_builder_build_result, FFICode::NoMonitors);
 
         // Clean-up not needed - health monitor builder was already consumed by the `build`.
     }
@@ -994,7 +1011,7 @@ mod tests {
             &mut deadline_monitor_2_handle as *mut FFIHandle,
         );
         assert!(deadline_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         deadline_monitor_destroy(deadline_monitor_1_handle);
@@ -1180,7 +1197,7 @@ mod tests {
             &mut heartbeat_monitor_2_handle as *mut FFIHandle,
         );
         assert!(heartbeat_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         heartbeat_monitor_destroy(heartbeat_monitor_1_handle);
@@ -1364,7 +1381,7 @@ mod tests {
             &mut logic_monitor_2_handle as *mut FFIHandle,
         );
         assert!(logic_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_1_handle);
@@ -1532,7 +1549,7 @@ mod tests {
         );
 
         let health_monitor_start_result = health_monitor_start(health_monitor_handle);
-        assert_eq!(health_monitor_start_result, FFICode::WrongState);
+        assert_eq!(health_monitor_start_result, FFICode::NotTaken);
 
         // Clean-up.
         health_monitor_destroy(health_monitor_handle);
@@ -1548,5 +1565,91 @@ mod tests {
     fn health_monitor_destroy_null_hmon() {
         let health_monitor_destroy_result = health_monitor_destroy(null_mut());
         assert_eq!(health_monitor_destroy_result, FFICode::NullParameter);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that the FFI code of every error has the value of the error.")]
+    #[test]
+    fn ffi_codes_match_error_values() {
+        use HealthMonitorError::*;
+        let errors = [
+            UnknownTag,
+            AlreadyTaken,
+            NotTaken,
+            AlreadyStarted,
+            NoMonitors,
+            InvalidArgument,
+            DeadlineFailed,
+            InvalidTransition,
+            InvalidState,
+        ];
+        for error in errors {
+            assert_eq!(FFICode::from(error) as u8 as u32, error as u32);
+        }
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that every getter returns AlreadyStarted after start, whatever the tag.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_get_after_start_returns_already_started() {
+        let mut health_monitor_builder_handle: FFIHandle = null_mut();
+        let mut health_monitor_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let mut monitor_handle_out: FFIHandle = null_mut();
+
+        let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        let _ = health_monitor_builder_add_deadline_monitor(
+            health_monitor_builder_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            deadline_monitor_builder_handle,
+        );
+        let _ = health_monitor_builder_build(
+            health_monitor_builder_handle,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut health_monitor_handle as *mut FFIHandle,
+        );
+        let _ = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+
+        let unknown_tag = MonitorTag::from("unknown");
+        let deadline_result = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            &mut monitor_handle_out as *mut FFIHandle,
+        );
+        assert_eq!(deadline_result, FFICode::AlreadyStarted);
+        let heartbeat_result = health_monitor_get_heartbeat_monitor(
+            health_monitor_handle,
+            &unknown_tag as *const MonitorTag,
+            &mut monitor_handle_out as *mut FFIHandle,
+        );
+        assert_eq!(heartbeat_result, FFICode::AlreadyStarted);
+        let logic_result = health_monitor_get_logic_monitor(
+            health_monitor_handle,
+            &unknown_tag as *const MonitorTag,
+            &mut monitor_handle_out as *mut FFIHandle,
+        );
+        assert_eq!(logic_result, FFICode::AlreadyStarted);
+        assert!(monitor_handle_out.is_null());
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
     }
 }
