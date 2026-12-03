@@ -74,6 +74,7 @@ Implementation approach for multi language
 
 The Health Monitor has two independent implementations with the same monitoring behaviour: `Rust` in ``src/rust`` and `C++` in ``src/cpp``.
 An application uses the implementation of its own language and links no code of the other.
+The `Rust` ``HealthMonitorError`` uses the values and messages of the `C++` ``ErrorCode`` for the errors it returns.
 The `Rust` implementation also provides a C-compatible Foreign Function Interface (FFI); no `C++` code uses it.
 
 Rationale Behind Decomposition into Units

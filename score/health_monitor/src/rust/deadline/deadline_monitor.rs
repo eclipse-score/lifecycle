@@ -13,6 +13,7 @@
 use crate::common::{duration_to_int, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
+use crate::health_monitor::HealthMonitorError;
 use crate::log::{error, warn, ScoreDebug};
 use crate::protected_memory::ProtectedMemoryAllocator;
 use crate::tag::{DeadlineTag, MonitorTag};
@@ -28,25 +29,6 @@ enum DeadlineEvaluationError {
     TooEarly,
     /// Finished too late.
     TooLate,
-}
-
-///
-/// Errors that can occur when working with DeadlineMonitor
-///
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
-pub enum DeadlineMonitorError {
-    /// The requested deadline is already in use (someone keeps the Deadline instance)
-    DeadlineInUse,
-
-    /// The requested deadline was not registered during builder phase
-    DeadlineNotFound,
-}
-
-/// Errors that can occur when working with Deadline instances
-#[derive(Debug, PartialEq, ScoreDebug, Eq, Clone, Copy, Hash)]
-pub enum DeadlineError {
-    /// Deadline already failed.
-    DeadlineAlreadyFailed,
 }
 
 /// Builder for [`DeadlineMonitor`].
@@ -96,9 +78,9 @@ impl DeadlineMonitor {
     /// Acquires a deadline instance for the given tag.
     /// # Returns
     ///  - Ok(Deadline) - if the deadline was acquired successfully.
-    ///  - Err(DeadlineMonitorError::DeadlineInUse) - if the deadline is already in use
-    ///  - Err(DeadlineMonitorError::DeadlineNotFound) - if the deadline tag is not registered
-    pub fn get_deadline(&self, deadline_tag: DeadlineTag) -> Result<Deadline, DeadlineMonitorError> {
+    ///  - Err(HealthMonitorError::AlreadyTaken) - if the deadline is already in use
+    ///  - Err(HealthMonitorError::UnknownTag) - if the deadline tag is not registered
+    pub fn get_deadline(&self, deadline_tag: DeadlineTag) -> Result<Deadline, HealthMonitorError> {
         self.inner.get_deadline(deadline_tag)
     }
 }
@@ -139,9 +121,9 @@ impl Deadline {
     ///
     /// # Returns
     ///  - Ok(DeadlineHandle) - if the deadline was started successfully.
-    ///  - Err(DeadlineError::DeadlineAlreadyFailed) - if the deadline was already missed before
+    ///  - Err(HealthMonitorError::DeadlineFailed) - if the deadline was already missed before
     ///
-    pub fn start(&mut self) -> Result<DeadlineHandle<'_>, DeadlineError> {
+    pub fn start(&mut self) -> Result<DeadlineHandle<'_>, HealthMonitorError> {
         // SAFETY: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
@@ -153,7 +135,7 @@ impl Deadline {
     ///
     /// Caller must ensure that deadline is not used until it's stopped.
     /// After this call You shall assure there's only a single owner of the `Deadline` instance and it does not call start before stopping.
-    pub(super) unsafe fn start_internal(&mut self) -> Result<(), DeadlineError> {
+    pub(super) unsafe fn start_internal(&mut self) -> Result<(), HealthMonitorError> {
         let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
         let max_time = now + self.range.max.as_millis() as u32;
 
@@ -172,7 +154,7 @@ impl Deadline {
 
         if is_broken {
             warn!("Trying to start deadline {:?} that already failed", self.deadline_tag);
-            Err(DeadlineError::DeadlineAlreadyFailed)
+            Err(HealthMonitorError::DeadlineFailed)
         } else {
             Ok(())
         }
@@ -324,7 +306,7 @@ impl DeadlineMonitorInner {
         }
     }
 
-    pub(crate) fn get_deadline(self: &Arc<Self>, deadline_tag: DeadlineTag) -> Result<Deadline, DeadlineMonitorError> {
+    pub(crate) fn get_deadline(self: &Arc<Self>, deadline_tag: DeadlineTag) -> Result<Deadline, HealthMonitorError> {
         if let Some(template) = self.deadlines.get(&deadline_tag) {
             match template.acquire_deadline() {
                 Some(range) => Ok(Deadline {
@@ -333,10 +315,10 @@ impl DeadlineMonitorInner {
                     monitor: self.clone(),
                     state_index: template.assigned_state_index,
                 }),
-                None => Err(DeadlineMonitorError::DeadlineInUse),
+                None => Err(HealthMonitorError::AlreadyTaken),
             }
         } else {
-            Err(DeadlineMonitorError::DeadlineNotFound)
+            Err(HealthMonitorError::UnknownTag)
         }
     }
 }
@@ -400,12 +382,29 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
-    // #[record_property("Description", "Check that getting a deadline with an unconfigured tag fails with DeadlineNotFound.")]
+    // #[record_property("Description", "Check that getting a deadline with an unconfigured tag fails with UnknownTag.")]
     #[test]
     fn get_deadline_unknown_tag() {
         let monitor = create_monitor_with_deadlines();
         let result = monitor.get_deadline(DeadlineTag::from("unknown"));
-        assert_eq!(result.err(), Some(DeadlineMonitorError::DeadlineNotFound));
+        assert_eq!(result.err(), Some(HealthMonitorError::UnknownTag));
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a second get of a taken deadline fails with AlreadyTaken until the first one is dropped.")]
+    #[test]
+    fn get_deadline_twice_fails_until_released() {
+        let monitor = create_monitor_with_deadlines();
+        let deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+
+        let result = monitor.get_deadline(DeadlineTag::from("deadline_long"));
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyTaken));
+
+        drop(deadline);
+        assert!(monitor.get_deadline(DeadlineTag::from("deadline_long")).is_ok());
     }
 
     // TODO: enable once test_properties is available.
@@ -469,7 +468,7 @@ mod tests {
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__failure_latch")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
-    // #[record_property("Description", "Check that a deadline that stopped too early refuses a new start with DeadlineAlreadyFailed and the evaluation fails.")]
+    // #[record_property("Description", "Check that a deadline that stopped too early refuses a new start with DeadlineFailed and the evaluation fails.")]
     #[test]
     fn deadline_failed_on_first_run_and_then_restarted_is_evaluated_as_error() {
         let monitor = create_monitor_with_deadlines();
@@ -482,7 +481,7 @@ mod tests {
         drop(deadline); // drop the deadline to release it
         let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
         let handle = deadline.start();
-        assert_eq!(handle.err(), Some(DeadlineError::DeadlineAlreadyFailed));
+        assert_eq!(handle.err(), Some(HealthMonitorError::DeadlineFailed));
 
         assert!(!monitor.inner.evaluate(hmon_starting_point));
     }

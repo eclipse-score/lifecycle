@@ -29,7 +29,7 @@ pub(super) const OK_STATE: u8 = 0;
 /// Logic evaluation errors.
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
-pub enum LogicEvaluationError {
+pub(crate) enum LogicEvaluationError {
     /// State is unknown or cannot be determined.
     InvalidState = OK_STATE + 1,
     /// Transition is invalid.
@@ -41,6 +41,19 @@ pub enum LogicEvaluationError {
 impl From<LogicEvaluationError> for u8 {
     fn from(value: LogicEvaluationError) -> Self {
         value as u8
+    }
+}
+
+impl From<LogicEvaluationError> for HealthMonitorError {
+    fn from(value: LogicEvaluationError) -> Self {
+        match value {
+            LogicEvaluationError::InvalidTransition => HealthMonitorError::InvalidTransition,
+            // `transition` and `state` return `InvalidState` for any stored status that is not
+            // a transition failure, so `UnmappedError` is not seen by callers.
+            LogicEvaluationError::InvalidState | LogicEvaluationError::UnmappedError => {
+                HealthMonitorError::InvalidState
+            },
+        }
     }
 }
 
@@ -107,7 +120,7 @@ impl LogicMonitorBuilder {
         // Check number of states.
         if self.state_graph.is_empty() {
             error!("No states have been added. LogicMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(HealthMonitorError::InvalidArgument);
         }
 
         // Check transitions are between defined states.
@@ -180,13 +193,13 @@ impl LogicMonitor {
 
     /// Perform transition to a new state.
     /// On success, current state is returned.
-    pub fn transition(&self, state: StateTag) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.transition(state)
+    pub fn transition(&self, state: StateTag) -> Result<StateTag, HealthMonitorError> {
+        self.inner.transition(state).map_err(HealthMonitorError::from)
     }
 
     /// Current monitor state.
-    pub fn state(&self) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.state()
+    pub fn state(&self) -> Result<StateTag, HealthMonitorError> {
+        self.inner.state().map_err(HealthMonitorError::from)
     }
 }
 
@@ -312,7 +325,7 @@ impl LogicMonitorInner {
 mod tests {
     use crate::common::MonitorEvaluator;
     use crate::health_monitor::HealthMonitorError;
-    use crate::logic::{LogicEvaluationError, LogicMonitorBuilder};
+    use crate::logic::LogicMonitorBuilder;
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::{MonitorTag, StateTag};
     use std::time::Instant;
@@ -359,7 +372,7 @@ mod tests {
         let monitor_tag = MonitorTag::from("logic_monitor");
         let initial_state = StateTag::from("initial");
         let result = LogicMonitorBuilder::new(initial_state).build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
     }
 
     // TODO: enable once test_properties is available.
@@ -437,7 +450,7 @@ mod tests {
             .unwrap();
 
         let result = monitor.transition(StateTag::from("unknown"));
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidTransition));
     }
 
     // TODO: enable once test_properties is available.
@@ -462,7 +475,7 @@ mod tests {
 
         // Try to move to known state.
         let result = monitor.transition(to_state);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidState));
     }
 
     // TODO: enable once test_properties is available.
@@ -485,7 +498,7 @@ mod tests {
             .unwrap();
 
         let result = monitor.transition(state3);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidTransition));
     }
 
     // TODO: enable once test_properties is available.
@@ -542,7 +555,7 @@ mod tests {
 
         // Try to check state.
         let result = monitor.state();
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidState));
     }
 
     // TODO: enable once test_properties is available.

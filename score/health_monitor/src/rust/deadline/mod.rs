@@ -17,9 +17,7 @@ mod common;
 mod deadline_monitor;
 mod deadline_state;
 
-pub use deadline_monitor::{
-    DeadlineError, DeadlineHandle, DeadlineMonitor, DeadlineMonitorBuilder, DeadlineMonitorError,
-};
+pub use deadline_monitor::{DeadlineHandle, DeadlineMonitor, DeadlineMonitorBuilder};
 
 // FFI bindings
 pub(super) mod ffi;
