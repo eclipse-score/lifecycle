@@ -49,6 +49,9 @@ integration_test(
         "//tests/utils/test_helper:verification_process",
     ],
     config = ":config.json",
+    # Always runs on the image that only enforces the compiled security policy, to test
+    # that the policy works (--secpolgenerate is ignored on this image).
+    qemu_image = "//tests/utils/environments/x86_64-qnx:qemu_image_enforce",
     data = ["//quality/security:capabilities.txt"],
     env = {
         "CAPABILITIES_FILE": "$(execpath //quality/security:capabilities.txt)",

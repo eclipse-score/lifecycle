@@ -11,6 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
+load("//tests/utils/bazel:secpol.bzl", "secpol_type_file")
 
 # QEMU virtual machine used by the integration tests. Override on the command
 # line to run the tests against a different image, e.g.
@@ -25,6 +26,29 @@ label_flag(
 label_flag(
     name = "qemu_config",
     build_setting_default = "//tests/utils/environments/x86_64-qnx:qemu_config.json",
+    visibility = ["//visibility:public"],
+)
+
+# QNX security policy of the Launch Manager: compiled into the test images and the rules the
+# integration tests check the Launch Manager against (--secpolgenerate). Override to test
+# another policy, together with secpol_type if it declares another type.
+label_flag(
+    name = "secpol",
+    build_setting_default = "//quality/security:secpol.txt",
+    visibility = ["//visibility:public"],
+)
+
+# QNX security type the integration tests start the Launch Manager as (`on -T`).
+string_flag(
+    name = "secpol_type",
+    build_setting_default = "score_lifecycle_t",
+    visibility = ["//visibility:public"],
+)
+
+# secpol_type as a file, so it can be handed to the tests.
+secpol_type_file(
+    name = "secpol_type_file",
+    setting = ":secpol_type",
     visibility = ["//visibility:public"],
 )
 

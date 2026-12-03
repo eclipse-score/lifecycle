@@ -36,6 +36,9 @@ integration_test(
         "//tests/utils/test_helper:verification_process",
     ],
     config = ":config.json",
+    # Always runs on the image that only enforces the compiled security policy, to test
+    # that the policy works (--secpolgenerate is ignored on this image).
+    qemu_image = "//tests/utils/environments/x86_64-qnx:qemu_image_enforce",
     # Sanitizers cannot reserve their shadow memory under the RLIMIT_AS configured for the processes.
     target_compatible_with = [
         "@score_cpp_policies//sanitizers/constraints:no_asan",

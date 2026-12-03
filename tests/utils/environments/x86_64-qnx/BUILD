@@ -37,8 +37,17 @@ pkg_files(
     renames = {"//tests/utils/environments:secpol": "secpol.bin"},
 )
 
+# marker to make init.build run secpolgenerate on top of /proc/boot/secpol.bin
+pkg_files(
+    name = "secpolgenerate_marker",
+    srcs = ["secpolgenerate_marker.txt"],
+    prefix = "/proc/boot",
+    renames = {"secpolgenerate_marker.txt": "secpolgenerate_marker"},
+)
+
+# image that only enforces the compiled security policy.
 qnx_ifs(
-    name = "qemu_image",
+    name = "qemu_image_enforce",
     srcs = [
         ":logging_config.json",
         ":secpol",
@@ -52,13 +61,13 @@ qnx_ifs(
     ],
 )
 
-# Variant of the image that generates the security policy instead of enforcing one
-# (see tests/README.md, "Generating a security policy"). It uses the same init.build:
-# without /proc/boot/secpol.bin in the image, startup.sh does not push a policy and the
-# test harness starts secpolgenerate (--secpolgenerate, tests/utils/plugins/integration.py).
 qnx_ifs(
-    name = "qemu_image_secpolgenerate",
-    srcs = [":logging_config.json"],
+    name = "qemu_image",
+    srcs = [
+        ":logging_config.json",
+        ":secpol",
+        ":secpolgenerate_marker",
+    ],
     build_file = ":init.build",
     target_compatible_with = ["@platforms//os:qnx"],
     visibility = [

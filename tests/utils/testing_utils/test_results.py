@@ -91,6 +91,7 @@ class SecpolResults:
     UnusedPolicies: Path
     ErrorPolicies: Path
     LMPolicies: Path
+    FullPolicy: Path
 
 
 def _extract_type_rules(policy: str, type_name: str) -> str:
@@ -123,10 +124,12 @@ def download_secpol_results(target, local_dir: Path, type_name: str) -> SecpolRe
     unused = local_dir / "unused.txt"
     errors = local_dir / "errors.txt"
     lm = local_dir / f"policy_{type_name}.txt"
+    full = local_dir / "policy.txt"
+    full.write_text(contents["policy"])
     unused.write_text(contents["unused"])
     errors.write_text(contents["errors"])
     lm.write_text(_extract_type_rules(contents["policy"], type_name))
-    return SecpolResults(UnusedPolicies=unused, ErrorPolicies=errors, LMPolicies=lm)
+    return SecpolResults(UnusedPolicies=unused, ErrorPolicies=errors, LMPolicies=lm, FullPolicy=full)
 
 
 def _strip_comments(text: str) -> str:
@@ -183,8 +186,11 @@ def check_secpol_results(expected_path: Path, generated_policies: SecpolResults)
 
     Every path the generated launch manager policy attaches to and every ability it uses must
     be allowed by the expected policy (paths may use `*` wildcards, abilities ranges). Rules the
-    expected policy has beyond that are fine. Errors and unused rules reported by
-    secpolgenerate are logged only.
+    expected policy has beyond that are fine.
+
+    Anything in the `errors` file (other than comments) is a failure. So is anything in the
+    `unused` file: the least privilege requirement means a rule that was granted but not used
+    must be removed.
     """
     type_name = re.match(r"policy_(.+)\.txt", generated_policies.LMPolicies.name).group(1)
     expected_paths, expected_abilities = _parse_rules(expected_path.read_text(), type_name)
@@ -206,23 +212,20 @@ def check_secpol_results(expected_path: Path, generated_policies: SecpolResults)
                     missing.append(f"ability {name}:{r}")
 
     for label, path in (("errors", generated_policies.ErrorPolicies), ("unused", generated_policies.UnusedPolicies)):
-        lines = [l for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
-        if lines:
-            logger.warning("secpolgenerate %s:\n%s", label, "\n".join(lines))
+        for line in path.read_text().splitlines():
+            if line.strip() and not line.strip().startswith("#"):
+                missing.append(f"secpolgenerate {label}: {line.strip()}")
 
     for rule in missing:
-        logger.error("Not allowed by %s: %s", expected_path, rule)
+        logger.error("Security policy check failed (%s): %s", expected_path, rule)
     return not missing
 
 
 @pytest.fixture
-def assert_test_results(request, target, remote_test_dir, test_output_dir):
+def assert_test_results(target, remote_test_dir, test_output_dir):
     """Returns a callable that downloads XML results and asserts the expected
     count with no failures.
     Takes `target`, `remote_test_dir`, and `test_output_dir` from fixtures automatically.
-
-    When the test runs with --secpolgenerate and --score-expected-secpol, it also checks
-    that the expected policy covers what the launch manager used (see check_secpol_results).
 
     By default only `remote_test_dir` is searched for XML result files. Tests
     that configure processes with a different working directory can pass
@@ -249,17 +252,5 @@ def assert_test_results(request, target, remote_test_dir, test_output_dir):
             f"Didn't find the expected files, found: {all_files}"
         )
         assert len(failing_files) == 0, f"Found failures in files {failing_files}"
-
-        expected_secpol = request.config.getoption("--score-expected-secpol", default=None)
-        if expected_secpol and request.config.getoption("--secpolgenerate", default=False):
-            results = download_secpol_results(
-                target,
-                test_output_dir / "secpolgenerate_check",
-                request.config.getoption("--secpolgenerate-type"),
-            )
-            assert check_secpol_results(Path(expected_secpol), results), (
-                f"The launch manager used rules that {expected_secpol} does not allow, see the log "
-                f"and {results.LMPolicies}"
-            )
 
     return _assert

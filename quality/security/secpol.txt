@@ -16,11 +16,15 @@ allow score_lifecycle_t self:ability {
     map_fixed
 };
 allow score_lifecycle_t self:ability {
+    nonroot
     setuid:0,666
     setgid:0,123,321,456,666
     fork
     priority:0-253
     pgrp
+    signal:15
+    rlimit:0,2-6
+    xprocess_mem_read:1000
     pathspace
     public_channel
     channel_connect:score_lifecycle_t

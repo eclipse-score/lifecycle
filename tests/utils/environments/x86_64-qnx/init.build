@@ -91,9 +91,13 @@
     echo "---> Starting SSH daemon"
     /proc/boot/sshd -f /var/ssh/sshd_config
 
-    # Images without a policy (qemu_image_secpolgenerate) skip this: the test harness
-    # starts secpolgenerate itself, see secpolgenerate_output in
-    # tests/utils/plugins/integration.py.
+    if [ -f /proc/boot/secpolgenerate_marker ]; then
+        #marker means we run secpolgenerate
+        echo "---> Starting secpolgenerate"
+        on -d secpolgenerate -u -t 32
+        waitfor /dev/secpolgenerate 5
+        ln -P /lib/libsecpol-gen.so /proc/boot/libsecpol.so.1
+    fi
     if [ -f /proc/boot/secpol.bin ]; then
         echo "---> Applying security policy"
         secpolpush
@@ -166,6 +170,7 @@ toybox                                   # Minimal Unix utilities collection (re
 [type=link] rm=toybox                    # Remove files and directories
 [type=link] echo=toybox                  # Display text
 [type=link] grep=toybox                  # Search text patterns in files
+[type=link] id=toybox                    # Print user and group IDs (used by the non-root tests)
 [type=link] mkdir=toybox                 # Create directories
 [type=link] chgrp=toybox                 # Change group ownership
 [type=link] chown=toybox                 # Change file ownership
@@ -186,6 +191,7 @@ fsevmgr                                  # File system event manager
 if_up                                    # Bring network interface up
 ifconfig                                 # Configure network interfaces
 ksh                                      # Korn shell - provides command-line interface and scripting
+ln                                       # Create links (ln -P: pathname-space link, used to swap in libsecpol-gen.so)
 mkqnx6fs                                 # Create QNX6 file systems
 mount                                    # File system mount utility - mounts/unmounts file systems
 on                                       # Command execution utility - runs commands with specific options

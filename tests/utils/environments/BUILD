@@ -35,7 +35,7 @@ secpol_compile(
     # declared before it is used, so score_lifecycle_t (declared in the launch
     # manager policy) comes first.
     srcs = [
-        "//quality/security:secpol.txt",
+        "//config:secpol",
         "secpol.txt",
     ],
     out = "secpol.bin",
