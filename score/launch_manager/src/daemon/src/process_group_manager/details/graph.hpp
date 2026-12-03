@@ -266,6 +266,12 @@ class Graph final
     /// @return The timestamp recorded at the start of the current state transition request.
     std::chrono::time_point<std::chrono::steady_clock> getRequestStartTime();
 
+    /// @brief Cancels the transition in progress if it has reached its Run Target's transition timeout.
+    /// @details Does nothing when the graph is not in transition or no timeout is configured.
+    /// @param now Point in time to check against.
+    /// @return True if the transition was cancelled.
+    bool cancelTransitionIfTimedOut(std::chrono::time_point<std::chrono::steady_clock> now);
+
     /// @brief For forced shutdown, kill all leftover processes
     void forceKillProcesses();
 
@@ -309,6 +315,12 @@ class Graph final
     /// kSuccess, posts kSetStateSuccess, and reports initial-state-transition success if this
     /// was the initial transition.
     void finalizeTransitionSuccess();
+
+    /// @brief Returns the transition timeout configured for the Run Target currently being activated.
+    /// @details A timeout of zero means none was configured, in which case the activation is not time
+    ///          limited. Zero is also returned when the requested node is not a Run Target.
+    /// @return The configured transition timeout, or zero.
+    std::chrono::milliseconds getRequestedRunTargetTransitionTimeout();
 
     /// @brief Number of queued component jobs whose completion has not yet been processed.
     int32_t jobs_in_progress_{0};
@@ -355,6 +367,8 @@ class Graph final
 
     /// @brief Monotonic timestamp recorded at the start of a transition request.
     std::chrono::time_point<std::chrono::steady_clock> request_start_time_{};
+    /// @brief Stores the timestamp taken when the transition in progress started
+    std::chrono::time_point<std::chrono::steady_clock> transition_start_time_{};
 
     /// @brief Stop token generator for transitions and component recoveries.
     score::cpp::stop_source stop_source_;
