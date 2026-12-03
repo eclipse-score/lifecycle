@@ -22,7 +22,7 @@ integration_test(
         "//examples/cpp_lifecycle_app",
         "//examples/cpp_health_monitor_supervised_app",
         "//examples/cpp_alive_supervised_app",
-        "//examples/rust_supervised_app",
+        "//examples/rust_health_monitor_supervised_app",
         "//score/launch_manager",
     ],
     config = ":lifecycle_demo_test.json",

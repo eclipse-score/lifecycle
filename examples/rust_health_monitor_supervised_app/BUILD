@@ -15,7 +15,7 @@ load("@rules_rust//rust:defs.bzl", "rust_binary")
 package(default_visibility = ["//visibility:public"])
 
 rust_binary(
-    name = "rust_supervised_app",
+    name = "rust_health_monitor_supervised_app",
     srcs = [
         "src/main.rs",
     ],

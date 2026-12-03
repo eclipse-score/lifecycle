@@ -50,7 +50,7 @@ The Health Monitoring library provides APIs for the following supervisions:
 
 These supervision results are translated to alive notifications that are sent to the Launch Manager via its *Alive API*.
 
-See the [C++ Supervised Example Application](examples/cpp_health_monitor_supervised_app) and [Rust Supervised Example Application](examples/rust_supervised_app).
+See the [C++ Supervised Example Application](examples/cpp_health_monitor_supervised_app) and [Rust Supervised Example Application](examples/rust_health_monitor_supervised_app).
 
 **Alive API**
 
