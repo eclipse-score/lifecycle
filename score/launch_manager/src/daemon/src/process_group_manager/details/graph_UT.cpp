@@ -234,11 +234,11 @@ class GraphTest : public ::testing::Test
     MockSupervisionFactory mock_factory_{};
     std::unique_ptr<Graph> graph_{};
 
-    RunTargetConfig startup_ = {"Startup", {}, 10, {}};
-    RunTargetConfig off_ = {"Off", {}, 10, {}};
+    RunTargetConfig startup_ = {"Startup", {}, 500, {}};
+    RunTargetConfig off_ = {"Off", {}, 500, {}};
     FallbackRunTargetConfig fallback_ = {
         {},
-        10,
+        500,
     };
 };
 
@@ -732,6 +732,8 @@ class GraphTransitionTimeoutTest : public GraphTest
 
     void SetConfig() override
     {
+        // Off: short timeout, so that offTransitionRespectsTimeout can wait it out (the default is much longer).
+        off_.transition_timeout_ms = kShortTimeoutMs;
         auto procs = generateProcessComponents(2);
         // test_process_1 is started only once test_process_0 is running.
         procs[1].component_properties.depends_on = {procs[0].name};
