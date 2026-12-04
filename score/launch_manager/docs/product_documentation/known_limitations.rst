@@ -45,12 +45,6 @@ Recovery Actions
   the full ``activation_retry_attempts`` budget, so a component that reliably reaches
   the Ready State and then terminates is restarted indefinitely.
 
-Alive Supervision
------------------
-
-* An alive supervision that fails due to a shared memory overflow (application reports alive notifications until the shared memory is exhausted) is currently a permanent failure.
-  The component cannot recover from this failure and is permanently failed.
-
 .. _lm_known_limitations_watchdog:
 
 Watchdog
