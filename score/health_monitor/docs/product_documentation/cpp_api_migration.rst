@@ -140,14 +140,14 @@ HealthMonitorBuilder
      - ``HealthMonitorBuilder{}``
      - The new constructor is implicit.
    * - ``AddDeadlineMonitor(const MonitorTag&, deadline::DeadlineMonitorBuilder&&) &&``
-     - ``AddDeadlineMonitor(const MonitorTag&, DeadlineMonitorBuilder&&) && noexcept``
-     -
+     - ``AddDeadlineMonitor(MonitorTagView, DeadlineMonitorBuilder&&) && noexcept``
+     - The builder keeps a copy of the tag. The caller can destroy the text when the call returns.
    * - ``AddHeartbeatMonitor(const MonitorTag&, heartbeat::HeartbeatMonitorBuilder&&) &&``
-     - ``AddHeartbeatMonitor(const MonitorTag&, HeartbeatMonitorBuilder&&) && noexcept``
-     -
+     - ``AddHeartbeatMonitor(MonitorTagView, HeartbeatMonitorBuilder&&) && noexcept``
+     - The builder keeps a copy of the tag. The caller can destroy the text when the call returns.
    * - ``AddLogicMonitor(const MonitorTag&, logic::LogicMonitorBuilder&&) &&``
-     - ``AddLogicMonitor(const MonitorTag&, LogicMonitorBuilder&&) && noexcept``
-     -
+     - ``AddLogicMonitor(MonitorTagView, LogicMonitorBuilder&&) && noexcept``
+     - The builder keeps a copy of the tag. The caller can destroy the text when the call returns.
    * - ``WithSupervisorApiCycle(std::chrono::milliseconds) &&``
      - ``WithSupervisorApiCycle(std::chrono::milliseconds) && noexcept``
      - The default stays 500 ms. A negative value no longer asserts. ``Build()`` rejects it.
@@ -174,13 +174,13 @@ HealthMonitor
      - Abstract ``class HealthMonitor``, not copyable and not movable
      - ``HealthMonitorMock`` implements it for tests.
    * - ``expected<deadline::DeadlineMonitor, Error> GetDeadlineMonitor(const MonitorTag&)``
-     - ``Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTag&) noexcept``
+     - ``Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(MonitorTagView) noexcept``
      -
    * - ``expected<heartbeat::HeartbeatMonitor, Error> GetHeartbeatMonitor(const MonitorTag&)``
-     - ``Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTag&) noexcept``
+     - ``Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(MonitorTagView) noexcept``
      -
    * - ``expected<logic::LogicMonitor, Error> GetLogicMonitor(const MonitorTag&)``
-     - ``Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTag&) noexcept``
+     - ``Result<Taken<LogicMonitor>> GetLogicMonitor(MonitorTagView) noexcept``
      -
    * - ``void Start()``
      - ``score::Result<void> Start() noexcept``
@@ -199,13 +199,13 @@ Deadline monitor
      - ``DeadlineMonitorBuilder{}``
      -
    * - ``DeadlineMonitorBuilder::AddDeadline(const DeadlineTag&, const TimeRange&) &&``
-     - ``DeadlineMonitorBuilder::AddDeadline(const DeadlineTag&, const TimeRange&) && noexcept``
-     - A repeated deadline tag makes ``Build()`` fail. A monitor without deadlines makes ``Build()`` fail.
+     - ``DeadlineMonitorBuilder::AddDeadline(DeadlineTagView, const TimeRange&) && noexcept``
+     - The builder keeps a copy of the tag. A repeated deadline tag makes ``Build()`` fail. A monitor without deadlines makes ``Build()`` fail.
    * - ``class deadline::DeadlineMonitor final``, movable
      - Abstract ``class DeadlineMonitor``, not movable
      - Held as ``Taken<DeadlineMonitor>``. ``DeadlineMonitorMock`` implements it.
    * - ``expected<Deadline, Error> DeadlineMonitor::GetDeadline(const DeadlineTag&)``
-     - ``Result<Taken<Deadline>> DeadlineMonitor::GetDeadline(const DeadlineTag&) noexcept``
+     - ``Result<Taken<Deadline>> DeadlineMonitor::GetDeadline(DeadlineTagView) noexcept``
      - Threads can call it concurrently.
    * - ``class deadline::Deadline final``, movable
      - Abstract ``class Deadline``, not movable
@@ -222,6 +222,9 @@ Deadline monitor
    * - ``~Deadline()`` asserts that no handle exists
      - Precondition: the handle is destroyed before its ``Taken<Deadline>``
      -
+   * - None
+     - ``MonitorTagView GetTag() const noexcept``
+     - The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.
 
 Heartbeat monitor
 =================
@@ -241,6 +244,9 @@ Heartbeat monitor
    * - ``void HeartbeatMonitor::Heartbeat()``
      - ``void HeartbeatMonitor::Heartbeat() noexcept``
      - Any thread can call it. More than one heartbeat in one internal cycle is a failure.
+   * - None
+     - ``MonitorTagView GetTag() const noexcept``
+     - The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.
 
 Logic monitor
 =============
@@ -252,23 +258,30 @@ Logic monitor
      - New
      - Notes
    * - ``logic::LogicMonitorBuilder(const StateTag&)``
-     - ``explicit LogicMonitorBuilder(const StateTag&) noexcept``
-     -
+     - ``explicit LogicMonitorBuilder(StateTagView) noexcept``
+     - The builder keeps a copy of the tag.
    * - ``AddState(const StateTag&, const std::vector<StateTag>&) &&``
-     - ``AddState(const StateTag&, score::cpp::span<const StateTag>) && noexcept``
-     - A ``std::vector`` or ``std::array`` converts to the span.
+     - ``AddState(StateTagView, score::cpp::span<const StateTagView>) && noexcept``
+     - The builder keeps a copy of each tag. A ``std::vector`` or ``std::array`` of views converts to the span.
    * - ``class logic::LogicMonitor final``, movable
      - Abstract ``class LogicMonitor``, not movable
      - Held as ``Taken<LogicMonitor>``. ``LogicMonitorMock`` implements it.
    * - ``expected<StateTag, Error> LogicMonitor::Transition(const StateTag&)``
-     - ``Result<StateTag> LogicMonitor::Transition(const StateTag&) noexcept``
-     -
+     - ``Result<StateTagView> LogicMonitor::Transition(StateTagView) noexcept``
+     - The result refers to the copy of the state tag in the monitor. It is valid while the monitor exists.
    * - ``expected<StateTag, Error> LogicMonitor::State()``
-     - ``Result<StateTag> LogicMonitor::State() const noexcept``
-     - Now ``const``.
+     - ``Result<StateTagView> LogicMonitor::State() const noexcept``
+     - The new call is ``const``. The result refers to the copy of the state tag in the monitor.
+   * - None
+     - ``MonitorTagView GetTag() const noexcept``
+     - The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.
 
 Tags
 ====
+
+Each kind of tag has an owning type and a view type.
+Each parameter of the new API that takes a tag takes the view type.
+An owning tag converts implicitly to the view of its kind.
 
 .. list-table::
    :header-rows: 1
@@ -277,22 +290,40 @@ Tags
      - New
      - Notes
    * - ``class MonitorTag : public Tag<MonitorTag>``
-     - ``using MonitorTag = details::Tag<details::MonitorTagKind>``
-     -
+     - ``using MonitorTag = BasicMonitorTag<std::allocator<char>>``
+     - Owns a copy of its text. Move-only, because a copy allocates.
+   * - None
+     - ``template <typename Allocator> using BasicMonitorTag = details::Tag<details::MonitorTagKind, Allocator>``
+     - Owns a copy of its text in memory from ``Allocator``.
+   * - None
+     - ``using MonitorTagView = details::TagView<details::MonitorTagKind>``
+     - Refers to text that it does not own. Trivially copyable.
    * - ``class DeadlineTag : public Tag<DeadlineTag>``
-     - ``using DeadlineTag = details::Tag<details::DeadlineTagKind>``
-     -
+     - ``DeadlineTag``, ``BasicDeadlineTag<Allocator>`` and ``DeadlineTagView``
+     - The same as the monitor tag types.
    * - ``class StateTag : public Tag<StateTag>``
-     - ``using StateTag = details::Tag<details::StateTagKind>``
-     -
+     - ``StateTag``, ``BasicStateTag<Allocator>`` and ``StateTagView``
+     - The same as the monitor tag types.
    * - ``explicit Tag(const char (&)[N])``
-     - ``constexpr explicit Tag(const char (&)[N]) noexcept``
-     - Tags can be ``constexpr``. A mutable ``char`` array is rejected at compile time.
+     - ``explicit Tag(std::string_view, const Allocator& = Allocator{}) noexcept``
+     - Copies the text. An allocation failure terminates the process.
+   * - None
+     - ``explicit Tag(TagView, const Allocator& = Allocator{}) noexcept``
+     - Copies the text of the view. ``Tag{other.View()}`` copies a tag.
+   * - None
+     - ``constexpr explicit TagView(std::string_view) noexcept``
+     - The text must outlive the view.
+   * - None
+     - ``TagView(const Tag&) noexcept``
+     - Implicit. The view refers to the text of the tag.
    * - ``operator==``, ``operator!=`` (members)
-     - ``operator==``, ``operator!=`` (hidden friends, ``constexpr``)
-     - Both compare the text.
+     - ``operator==``, ``operator!=`` (hidden friends)
+     - Both compare the text. A tag and a view of the same kind compare with each other.
    * - None
      - ``Data()``, ``Size()``
+     - The text of an owning tag ends with a null character. The text of a view does not in general.
+   * - None
+     - ``Tag::View()``
      -
 
 TimeRange
@@ -639,7 +670,7 @@ New code:
 
    auto deadline_builder = DeadlineMonitorBuilder{}.AddDeadline(
        DeadlineTag{"deadline_1"}, TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(100)});
-   constexpr MonitorTag kDeadlineMonitor{"deadline_monitor"};
+   const MonitorTag kDeadlineMonitor{"deadline_monitor"};
 
    auto hm_res = HealthMonitorBuilder{}
                      .AddDeadlineMonitor(kDeadlineMonitor, std::move(deadline_builder))
