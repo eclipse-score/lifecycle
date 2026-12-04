@@ -19,11 +19,10 @@
 
 #include <gmock/gmock.h>
 
+#include "score/mw/launch_manager/common/constants.hpp"
+
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
-
-/// @brief Maximum number of Checkpoints to be stored in IPC channel, same as the real implementation
-constexpr uint16_t k_maxCheckpointBufferElements{512U};
 
 enum class EMockIpcInitResult : std::uint8_t
 {

@@ -63,11 +63,15 @@ inline const std::size_t kWorkerThreadStackSize{
     std::max(static_cast<std::size_t>(PTHREAD_STACK_MIN), std::size_t{32UL * 1024UL})};
 #endif
 
-/// @brief Default size of Alive Supervision checkpoint buffer
-/// @details Must hold a completely filled checkpoint ring buffer (k_maxCheckpointBufferElements = 512) plus the sync
-/// and supervision events of one cycle, otherwise a full ring buffer causes a data loss. Checked in
-/// AliveWorkerFactory.cpp.
-constexpr uint16_t kDefaultAliveSupCheckpointBufferElements{512U + 16U};
+/// @brief Maximum number of checkpoints in the shared memory ring buffer, which a supervised process reports its alive
+/// indications to
+constexpr std::uint16_t kMaxCheckpointsInSharedMemory{512U};
+
+/// @brief Size of the time sorting buffer of an alive supervision, which receives the checkpoints, the sync event and
+/// the supervision events of one alive monitor cycle
+/// @details Holds a completely filled shared memory ring buffer plus the sync and supervision events of one cycle,
+/// otherwise a full ring buffer causes a data loss.
+constexpr std::uint16_t kTimeSortingBufferSize{kMaxCheckpointsInSharedMemory + 16U};
 
 /// @brief Default size of the pending activation queue
 constexpr std::uint8_t kPendingActivationQueueCapacity = 10U;

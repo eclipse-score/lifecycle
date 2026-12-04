@@ -23,7 +23,6 @@
 
 #include "score/mw/launch_manager/alive_monitor/details/common/Observer.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/factory/IAliveWorkerFactory.hpp"
-#include "score/mw/launch_manager/alive_monitor/details/ifappl/DataStructures.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/MonitorIfDaemon.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/IObservableEventReader.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/ObservableEvent.hpp"
@@ -35,12 +34,6 @@
 
 namespace score::mw::lifecycle::internal::saf::factory
 {
-
-// All checkpoints of a full checkpoint ring buffer are forwarded to the alive supervision within one cycle, together
-// with its sync event and the supervision events of the cycle.
-static_assert(
-    kDefaultAliveSupCheckpointBufferElements >= (ifappl::k_maxCheckpointBufferElements + 16U),
-    "Alive supervision buffer must hold a full checkpoint ring buffer plus sync and supervision events");
 
 AliveWorkerFactory::AliveWorkerFactory() : IAliveWorkerFactory()
 {
@@ -178,7 +171,7 @@ bool AliveWorkerFactory::createAliveSupervision(
         component_config,
         recovery_client,
         interface,
-        kDefaultAliveSupCheckpointBufferElements);
+        kTimeSortingBufferSize);
 }
 
 }  // namespace score::mw::lifecycle::internal::saf::factory

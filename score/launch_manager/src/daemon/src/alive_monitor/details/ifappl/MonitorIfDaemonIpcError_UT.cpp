@@ -212,7 +212,7 @@ TEST_F(MonitorIfDaemonIpcErrorTest, ClearChannel_NeverEmpty_StopsAfterMoreThanCa
         "the capacity, so none from before the call is left.");
 
     EXPECT_CALL(ipcMock(), peek(_)).WillRepeatedly(Return(IpcResult::kOk));
-    EXPECT_CALL(ipcMock(), pop()).Times(ifappl::k_maxCheckpointBufferElements + 1U).WillRepeatedly(Return(true));
+    EXPECT_CALL(ipcMock(), pop()).Times(kMaxCheckpointsInSharedMemory + 1U).WillRepeatedly(Return(true));
     EXPECT_CALL(ipcMock(), clearOverflow()).Times(1);
 
     EXPECT_TRUE(monitor_->clearChannel());
@@ -227,7 +227,7 @@ TEST_F(MonitorIfDaemonIpcErrorTest, ChannelNeverEmpty_ReadStopsAfterMoreThanCapa
         "data loss is reported.");
 
     using std::chrono::nanoseconds;
-    constexpr std::uint32_t kReadLimit{ifappl::k_maxCheckpointBufferElements + 1U};
+    constexpr std::uint32_t kReadLimit{kMaxCheckpointsInSharedMemory + 1U};
     ifappl::CheckpointBufferElement element{nanoseconds{150}};
     EXPECT_CALL(ipcMock(), peek(_)).WillRepeatedly(DoAll(SetArgReferee<0>(&element), Return(IpcResult::kOk)));
     EXPECT_CALL(ipcMock(), pop()).Times(2U * kReadLimit).WillRepeatedly(Return(true));

@@ -110,7 +110,7 @@ bool MonitorIfDaemon::clearChannel() noexcept(true)
     // capacity were removed, none from before the call is left.
     bool success{true};
     bool isRepeated{true};
-    for (std::uint32_t i{0U}; isRepeated && (i <= k_maxCheckpointBufferElements); ++i)
+    for (std::uint32_t i{0U}; isRepeated && (i <= kMaxCheckpointsInSharedMemory); ++i)
     {
         CheckpointBufferElement* elem_p{nullptr};
         const IpcResult result{ipcserver_.peek(elem_p)};
@@ -169,7 +169,7 @@ bool MonitorIfDaemon::readIpcUntil(const std::chrono::nanoseconds f_syncTimestam
                 // Bounded, so that it ends even if the process keeps reporting checkpoints which are not newer than
                 // the sync timestamp. Up to the sync timestamp, a process can only have reported a full buffer plus
                 // the checkpoint it is just writing. Further checkpoints are read in the next cycle.
-                isRepeated = (amountOfReceivedCheckpoints <= k_maxCheckpointBufferElements);
+                isRepeated = (amountOfReceivedCheckpoints <= kMaxCheckpointsInSharedMemory);
             }
             else
             {

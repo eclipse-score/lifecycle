@@ -115,7 +115,7 @@ struct AliveFixture
         cfg.reporting_cycle_ms = bld.reportingCycleMs;
 
         alive = std::make_unique<Alive>(
-            kProcessIdentifier, cfg, mockClient, mock_monitor, internal::kDefaultAliveSupCheckpointBufferElements);
+            kProcessIdentifier, cfg, mockClient, mock_monitor, internal::kTimeSortingBufferSize);
         processState.attachObserver(*alive);
     }
 
