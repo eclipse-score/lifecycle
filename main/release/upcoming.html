@@ -500,7 +500,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-f5d8c4ec">
+  <div class="need_container docutils container" id="SNCB-b7d8094b">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -567,6 +567,8 @@ If a component terminates unexpectedly after successful Run Target activation, o
 is restarted while the Run Target remains active. The restart uses the component’s
 <code class="docutils literal notranslate"><span class="pre">activation_attempts</span></code> (and <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code>) settings. If the restart
 fails, the Launch Manager switches to the <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
+<li><p>Configuration option <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_delay_ms</span></code> is now evaluated.
+The Launch Manager waits the configured time before each activation retry of a component.</p></li>
 </ul>
 </section>
 <section id="improvements">
