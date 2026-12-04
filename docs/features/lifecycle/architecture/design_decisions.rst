@@ -349,7 +349,7 @@ so the rest of the Launch Manager is not affected.
 
 
 Forced activation can cancel ongoing recovery
-===============================================
+=============================================
 
 .. dec_rec:: Forced activation can cancel ongoing recovery
    :id: dec_rec__lifecycle__force_can_cancel_recovery
@@ -360,8 +360,7 @@ Forced activation can cancel ongoing recovery
    :consequences: The State Manager stays in control of the Launch Manager at all times and can use a forced activation as a recovery method, at the cost of potentially interrupting a recovery that would have succeeded
    :affects: comp__lifecycle_launch_manager
 
-A Run Target activation requested with ``force = true`` cancels any ongoing recovery
-and starts immediately.
+A forced Run Target activation cancels any ongoing recovery and starts immediately.
 
 Context
 -------
@@ -370,9 +369,9 @@ The Launch Manager can start a recovery action on its own, for example when a
 reporting component fails to report running. A recovery action activates a Run
 Target without a request from the State Manager.
 
-A State Manager requests activations using ``activate_run_target(name, force)``.
-A request with ``force = false`` is queued behind the in-progress activation.
-A request with ``force = true`` cancels the in-progress activation, discards the
+A State Manager requests activations using the Control API.
+A queued request is queued behind the in-progress activation.
+A forced request cancels the in-progress activation, discards the
 queued requests and starts immediately.
 It had to be decided whether a forced activation also applies when the
 in-progress activation is a recovery action.
