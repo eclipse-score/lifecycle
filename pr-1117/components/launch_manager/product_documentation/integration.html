@@ -548,6 +548,23 @@ relative path to the configuration file:</p>
 <p>If <code class="docutils literal notranslate"><span class="pre">-c</span></code> is not specified, the <strong>Launch Manager</strong> will attempt to load the
 configuration from the default path <code class="docutils literal notranslate"><span class="pre">etc/launch_manager_config.bin</span></code>.</p>
 </section>
+<section id="watchdog">
+<h3>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h3>
+<p>The <strong>Launch Manager</strong> services the watchdog implementation once per main loop iteration.
+The main loop iteration time is currently hardcoded, see <a class="reference internal" href="known_limitations.html#lm-known-limitations-watchdog"><span class="std std-ref">known limitations</span></a> for details.
+In case of a critical error detected by the <strong>Launch Manager</strong>, the <strong>Launch Manager</strong> process aborts.</p>
+<p>The default watchdog implementation is currently a placeholder that does not service any watchdog.
+A proper default implementation will be provided later.
+The integrator can already provide a custom watchdog implementation (see below) to supervise the <strong>Launch Manager</strong>.</p>
+<section id="custom-implementation">
+<h4>Custom implementation<a class="headerlink" href="#custom-implementation" title="Link to this heading">#</a></h4>
+<p>To connect the <strong>Launch Manager</strong> to a watchdog (e.g. a hardware watchdog device), a custom implementation can be provided.</p>
+<p>A custom implementation is a <code class="docutils literal notranslate"><span class="pre">cc_library</span></code> that implements the interface
+<code class="docutils literal notranslate"><span class="pre">&#64;score_lifecycle//score/launch_manager:watchdog_interface_cc</span></code>.
+Select it with the label flag:</p>
+<p><code class="docutils literal notranslate"><span class="pre">--&#64;score_lifecycle//config:watchdog_impl=//my/pkg:my_custom_watchdog</span></code></p>
+</section>
+</section>
 <section id="state-manager-mw-com-config">
 <h3>State manager mw::com config<a class="headerlink" href="#state-manager-mw-com-config" title="Link to this heading">#</a></h3>
 <p>An example <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> config is provided with the following target
@@ -1233,6 +1250,10 @@ Manager ready, which can lead to errors.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration">Configuration</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#generating-flatbuffer-file">Generating flatbuffer file</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#location-of-the-configuration-file">Location of the configuration file</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-implementation">Custom implementation</a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#state-manager-mw-com-config">State manager mw::com config</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#lmcontrolservice-service-type">LmControlService service type</a><ul class="nav section-nav flex-column">
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#service-types">Service types</a></li>
