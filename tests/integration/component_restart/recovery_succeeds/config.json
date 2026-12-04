@@ -74,6 +74,10 @@
             },
             "deployment_config": {
                 "activation_attempts": 3,
+                "activation_retry_delay_ms": 500,
+                "environmental_variables": {
+                    "EXPECTED_ACTIVATION_RETRY_DELAY_MS": "500"
+                },
                 "recovery_action": {
                     "restart": {}
                 }

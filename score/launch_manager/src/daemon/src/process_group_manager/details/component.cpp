@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/concurrency/interruptible_wait.h"
 #include "score/launch_manager/src/execution_error.h"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
@@ -22,6 +23,7 @@
 #include <score/assert.hpp>
 #include <errno.h>
 #include <time.h>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -141,6 +143,7 @@ Component::Component(
 IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
 {
     const std::uint32_t attempts = config_->deployment_config.activation_attempts;
+    const std::chrono::milliseconds retry_delay{config_->deployment_config.activation_retry_delay_ms};
     const std::chrono::steady_clock::time_point activation_start = std::chrono::steady_clock::now();
 
     RequestResult result{RequestResult::kFailure};
@@ -171,7 +174,12 @@ IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
         if (attempt < attempts)
         {
             LM_LOG_WARN() << ComponentId{config_->name} << "activation attempt" << attempt << "of" << attempts
-                          << "failed, retrying";
+                          << "failed, retrying in" << retry_delay.count() << "ms";
+            if (score::concurrency::wait_for(stop_token, retry_delay))
+            {
+                LM_LOG_DEBUG() << ComponentId{config_->name} << "activation was cancelled, not retrying";
+                return result;
+            }
         }
     }
 

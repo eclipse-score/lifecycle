@@ -1499,6 +1499,16 @@ std::shared_ptr<configuration::ComponentConfig> configWithAttempts(std::uint8_t 
     return config;
 }
 
+/// @brief Configuration which makes up to @p attempts activation attempts in total, waiting @p delay before each retry.
+std::shared_ptr<configuration::ComponentConfig> configWithAttempts(
+    std::uint8_t attempts,
+    std::chrono::milliseconds delay)
+{
+    auto config = configWithAttempts(attempts);
+    config->deployment_config.activation_retry_delay_ms = static_cast<std::uint32_t>(delay.count());
+    return config;
+}
+
 TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
 {
     RecordProperty(
@@ -1654,6 +1664,130 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
 
     // The second start is the reactivation, not a retry.
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+TEST(ComponentTest, RetryIsDelayedByConfiguredDelay)
+{
+    RecordProperty(
+        "Description",
+        "Given a component configured with 1 activation retry and a retry delay whose ready condition always times "
+        "out. "
+        "When it is activated. "
+        "Then it is started twice and the activation takes at least the retry delay.");
+
+    constexpr std::chrono::milliseconds kRetryDelay{100};
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    EXPECT_CALL(*ready_condition, wait(_, _, _))
+        .Times(2)
+        .WillRepeatedly(Return(Result<void>{MakeUnexpected(ExecErrc::kTimeout)}));
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::move(ready_condition),
+        factory,
+        configWithAttempts(2U, kRetryDelay));
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*stop_action_ptr, stop(_, _))
+        .Times(2)
+        .WillRepeatedly(Invoke(reportTerminationLater(component, termination_thread)));
+
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
+    EXPECT_GE(std::chrono::steady_clock::now() - start, kRetryDelay);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
+{
+    RecordProperty(
+        "Description",
+        "Given a component configured with an activation retry and a long retry delay whose first attempt fails. "
+        "When its activation is cancelled while waiting for the retry. "
+        "Then the wait ends early, no further attempt is made and the component is inactive.");
+
+    // Best effort: the cancellation is meant to arrive while activate() waits for the retry delay. There is no
+    // observable point between the cancellation check after a failed attempt and the start of the delay.
+    static constexpr std::chrono::milliseconds kCancelAfter{500};
+    static constexpr std::chrono::milliseconds kLongRetryDelay{std::chrono::seconds{30}};
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    EXPECT_CALL(*ready_condition, wait(_, _, _)).WillOnce(Return(Result<void>{MakeUnexpected(ExecErrc::kTimeout)}));
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::move(ready_condition),
+        factory,
+        configWithAttempts(2U, kLongRetryDelay));
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
+
+    cpp::stop_source stop_source;
+    const cpp::jthread cancel_thread{[&stop_source] {
+        std::this_thread::sleep_for(kCancelAfter);
+        static_cast<void>(stop_source.request_stop());
+    }};
+
+    const auto start = std::chrono::steady_clock::now();
+    EXPECT_EQ(component.activate(stop_source.get_token()), IComponent::RequestResult::kTimeout);
+    EXPECT_LT(std::chrono::steady_clock::now() - start, kLongRetryDelay);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, NoRetryDelayWithoutRetries)
+{
+    RecordProperty(
+        "Description",
+        "Given a component configured without activation retries but with a long retry delay. "
+        "When its only activation attempt fails. "
+        "Then activation fails without waiting for the retry delay.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    EXPECT_CALL(*ready_condition, wait(_, _, _)).WillOnce(Return(Result<void>{MakeUnexpected(ExecErrc::kTimeout)}));
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::move(ready_condition),
+        factory,
+        configWithAttempts(1U, kNeverExpires));
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
+
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
+    EXPECT_FALSE(component.active());
 }
 
 TEST(ComponentTest, StartFailureIsRetried)
