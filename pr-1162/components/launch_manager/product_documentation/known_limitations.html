@@ -549,13 +549,6 @@ the full <code class="docutils literal notranslate"><span class="pre">activation
 the Ready State and then terminates is restarted indefinitely.</p></li>
 </ul>
 </section>
-<section id="alive-supervision">
-<h2>Alive Supervision<a class="headerlink" href="#alive-supervision" title="Link to this heading">#</a></h2>
-<ul class="simple">
-<li><p>An alive supervision that fails due to a shared memory overflow (application reports alive notifications until the shared memory is exhausted) is currently a permanent failure.
-The component cannot recover from this failure and is permanently failed.</p></li>
-</ul>
-</section>
 <section id="watchdog">
 <span id="lm-known-limitations-watchdog"></span><h2>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -617,7 +610,6 @@ The component cannot recover from this failure and is permanently failed.</p></l
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component">Component</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#recovery-actions">Recovery Actions</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#alive-supervision">Alive Supervision</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a></li>
 </ul>
   </nav></div>
