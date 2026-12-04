@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <mutex>
 
 #include "score/mw/launch_manager/alive_monitor/details/common/Observer.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/Checkpoint.hpp"
@@ -41,10 +42,6 @@ void MonitorIfDaemon::updateData(const ifexm::ObservableEvent& f_observable_r) n
     switch (f_observable_r.event.eventType)
     {
         case score::mw::lifecycle::SupervisionEventType::kActivation:
-            if (is_deactivate_request_)
-            {
-                is_process_restarted_ = true;
-            }
             is_activate_request_ = true;
             is_deactivate_request_ = false;
             break;
@@ -66,14 +63,19 @@ void MonitorIfDaemon::checkForNewData(const std::chrono::nanoseconds f_syncTimes
     {
         case EInternalState::kActive:
         {
-            if (ipcserver_.hasOverflow())
+            // Serialised with clearChannel(), which is called by worker threads
+            const std::lock_guard<std::mutex> lock{*channel_mutex_};
+
+            // A data loss is not reported for a deactivated process, as it is not supervised anymore, and the
+            // supervision would drop the deactivation together with the lost data.
+            if (ipcserver_.hasOverflow() && !is_deactivate_request_)
             {
                 handleOverflow();
                 break;
             }
 
             const auto readingFromIpcSuccessful = readIpcUntil(f_syncTimestamp);
-            if (!readingFromIpcSuccessful)
+            if (!readingFromIpcSuccessful && !is_deactivate_request_)
             {
                 handleOverflow();
                 break;
@@ -88,17 +90,6 @@ void MonitorIfDaemon::checkForNewData(const std::chrono::nanoseconds f_syncTimes
             }
             break;
         }
-        case EInternalState::kInactiveOverflow:
-        {
-            if (is_process_restarted_)
-            {
-                // Notify observers again about the overflow, when the process got restarted.
-                // Shared memory is still broken, even after restart of the process.
-                is_process_restarted_ = false;
-                pushOverflowInfoToObservers();
-            }
-            break;
-        }
         case EInternalState::kInactive:
         {
             // Nothing to do here, process is not running
@@ -110,12 +101,44 @@ void MonitorIfDaemon::checkForNewData(const std::chrono::nanoseconds f_syncTimes
     };
 }
 
+bool MonitorIfDaemon::clearChannel() noexcept(true)
+{
+    using IpcResult = CheckpointIpcServer::EIpcPeekResult;
+    const std::lock_guard<std::mutex> lock{*channel_mutex_};
+
+    // Bounded, so that it ends even if the process keeps reporting checkpoints. After more checkpoints than the
+    // capacity were removed, none from before the call is left.
+    bool success{true};
+    bool isRepeated{true};
+    for (std::uint32_t i{0U}; isRepeated && (i <= k_maxCheckpointBufferElements); ++i)
+    {
+        CheckpointBufferElement* elem_p{nullptr};
+        const IpcResult result{ipcserver_.peek(elem_p)};
+        if (result == IpcResult::kOk)
+        {
+            success = ipcserver_.pop();
+            isRepeated = success;
+        }
+        else
+        {
+            success = (result == IpcResult::kNoDataToRead);
+            isRepeated = false;
+        }
+    }
+
+    // Reset after removing the checkpoints, as an overflow until then only dropped checkpoints which are older than
+    // the following activation
+    ipcserver_.clearOverflow();
+    return success;
+}
+
 void MonitorIfDaemon::handleOverflow()
 {
     LM_LOG_WARN() << "MonitorInterface: Potential data loss of checkpoint ring buffer occurred."
                   << "Instance:" << interface_name_;
     pushOverflowInfoToObservers();
-    status_ = EInternalState::kInactiveOverflow;
+    status_ = EInternalState::kInactive;
+    is_activate_request_ = false;
 }
 
 bool MonitorIfDaemon::readIpcUntil(const std::chrono::nanoseconds f_syncTimestamp)
@@ -143,7 +166,10 @@ bool MonitorIfDaemon::readIpcUntil(const std::chrono::nanoseconds f_syncTimestam
             elem_p = nullptr;
             if (ipcserver_.pop())
             {
-                isRepeated = true;
+                // Bounded, so that it ends even if the process keeps reporting checkpoints which are not newer than
+                // the sync timestamp. Up to the sync timestamp, a process can only have reported a full buffer plus
+                // the checkpoint it is just writing. Further checkpoints are read in the next cycle.
+                isRepeated = (amountOfReceivedCheckpoints <= k_maxCheckpointBufferElements);
             }
             else
             {

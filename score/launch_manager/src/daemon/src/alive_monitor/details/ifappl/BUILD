@@ -83,3 +83,17 @@ lm_cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+lm_cc_test(
+    name = "MonitorIfDaemonIpcError_UT",
+    srcs = [
+        "MonitorIfDaemonIpcError_UT.cpp",
+    ],
+    deps = [
+        ":checkpoint",
+        ":mockable_monitor_if_daemon",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ifappl/injection_mocks:mock_data_structures",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:observable_event",
+        "@googletest//:gtest_main",
+    ],
+)

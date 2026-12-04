@@ -22,6 +22,9 @@
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
 
+/// @brief Maximum number of Checkpoints to be stored in IPC channel, same as the real implementation
+constexpr uint16_t k_maxCheckpointBufferElements{512U};
+
 enum class EMockIpcInitResult : std::uint8_t
 {
     kOk = 0U,
@@ -59,6 +62,7 @@ class MockCheckpointIpcServer
     using EIpcPeekResult = EMockIpcPeekResult;
     MOCK_METHOD(std::string_view, getPath, (), (const, noexcept(true)));
     MOCK_METHOD(bool, hasOverflow, (), (noexcept(true)));
+    MOCK_METHOD(void, clearOverflow, (), (noexcept(true)));
     MOCK_METHOD(EIpcPeekResult, peek, (Payload * &f_elem_p), (noexcept(true)));
     MOCK_METHOD(EIpcInitResult, init, (const std::string& f_ipcName_r, mode_t f_mode), (noexcept(false)));
     MOCK_METHOD(bool, setAccessRights, (uid_t f_uid), (noexcept(false)));
@@ -83,6 +87,11 @@ class CheckpointIpcServer
     bool hasOverflow() noexcept(true)
     {
         return g_mock_checkpoint_ipc_server->hasOverflow();
+    }
+
+    void clearOverflow() noexcept(true)
+    {
+        g_mock_checkpoint_ipc_server->clearOverflow();
     }
 
     EIpcPeekResult peek(Payload*& f_elem_p) noexcept(true)

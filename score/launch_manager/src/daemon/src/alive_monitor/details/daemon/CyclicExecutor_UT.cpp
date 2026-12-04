@@ -24,6 +24,8 @@
 
 #include "score/mw/launch_manager/alive_monitor/details/daemon/CyclicExecutor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/factory/AliveWorkerFactory.hpp"
+#include "score/mw/launch_manager/alive_monitor/details/ifappl/DataStructures.hpp"
+#include "score/mw/launch_manager/alive_monitor/details/ipc/IpcClient.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/timers/OsClockInterface.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
@@ -246,6 +248,50 @@ TEST_F(CyclicExecutorConstructSupervisionTest, ConstructSupervision_MultipleSupe
 
     EXPECT_NE(handle1, nullptr);
     EXPECT_NE(handle2, nullptr);
+}
+
+TEST_F(CyclicExecutorConstructSupervisionTest, ConstructSupervision_HandlePrepareClearsOwnAliveInterface)
+{
+    RecordProperty(
+        "Description",
+        "Verify that prepare() of a supervision handle clears the checkpoints and the overflow indication of the "
+        "alive interface of its own component only.");
+
+    CyclicExecutor executor(mock_clock_, 5);
+    configuration::AliveSupervisionConfig config{};
+    config.evaluation_cycle_ms = 100;
+
+    ASSERT_EQ(executor.init(mock_recovery_client_, config), daemon::EInitCode::kNoError);
+
+    configuration::ComponentAliveSupervision compConfig{};
+    compConfig.min_indications = 1;
+    compConfig.max_indications = 3;
+    compConfig.failed_cycles_tolerance = 0;
+    compConfig.reporting_cycle_ms = 100;
+
+    auto handle1 = executor.constructSupervision(IdentifierHash{"component1"}, uid_, compConfig);
+    auto handle2 = executor.constructSupervision(IdentifierHash{"component2"}, uid_, compConfig);
+    ASSERT_NE(handle1, nullptr);
+    ASSERT_NE(handle2, nullptr);
+
+    ipc::IpcClient<ifappl::CheckpointBufferElement, ifappl::k_maxCheckpointBufferElements> client;
+    ASSERT_EQ(client.init(handle2->getConnectionId()), decltype(client)::EIpcInitResult::kOk);
+    for (std::uint32_t i{0U}; i <= ifappl::k_maxCheckpointBufferElements; ++i)
+    {
+        static_cast<void>(client.sendEmplace(std::chrono::nanoseconds{i + 1U}));
+    }
+    ASSERT_TRUE(client.hasOverflow());
+
+    using PeekResult = decltype(client)::EIpcPeekResult;
+    ifappl::CheckpointBufferElement* elem_p{nullptr};
+
+    EXPECT_TRUE(handle1->prepare());
+    EXPECT_TRUE(client.hasOverflow());
+    EXPECT_EQ(client.peek(elem_p), PeekResult::kOk);
+
+    EXPECT_TRUE(handle2->prepare());
+    EXPECT_FALSE(client.hasOverflow());
+    EXPECT_EQ(client.peek(elem_p), PeekResult::kNoDataToRead);
 }
 
 TEST_F(CyclicExecutorConstructSupervisionTest, ConstructSupervision_DuplicateId_ReturnsNullptr)
