@@ -103,6 +103,9 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
+- The Launch Manager configuration ``schema_version`` is increased from ``2`` to ``3`` because of the
+  breaking configuration changes listed below. Set ``"schema_version": 3`` in all Launch Manager
+  configuration files. The Launch Manager rejects configurations with any other ``schema_version``.
 - The ``restart`` recovery action no longer accepts the parameters ``number_of_attempts`` and
   ``delay_before_restart_ms``; it must be configured as an empty object (``"restart": {}``).
   Configure ``deployment_config.activation_attempts`` and
