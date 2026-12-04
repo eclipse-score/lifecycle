@@ -1526,7 +1526,7 @@
   {
     "name": "test_cyclic_dependencies_direct_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 532,
+    "line": 519,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1538,7 +1538,7 @@
   {
     "name": "test_cyclic_dependencies_indirect_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 554,
+    "line": 541,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1550,7 +1550,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 577,
+    "line": 564,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1562,7 +1562,7 @@
   {
     "name": "test_cyclic_dependencies_component_depends_on_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 612,
+    "line": 599,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1574,7 +1574,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_depends_on_unknown",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 631,
+    "line": 618,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1586,7 +1586,7 @@
   {
     "name": "test_cyclic_dependencies_self_referencing_component",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 650,
+    "line": 637,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -1598,7 +1598,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 793,
+    "line": 779,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
