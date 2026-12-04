@@ -44,25 +44,12 @@ Changes to the Module
 New Features
 ~~~~~~~~~~~~
 
-- Component recovery action ``deployment_config.recovery_action.restart`` is now supported.
-  If a component terminates unexpectedly after successful Run Target activation, only the affected component
-  is restarted while the Run Target remains active. The restart uses the component's
-  ``activation_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
-  fails, the Launch Manager switches to the ``fallback_run_target``.
-- Configuration option ``deployment_config.activation_retry_delay_ms`` is now evaluated.
-  The Launch Manager waits the configured time before each activation retry of a component.
+- None
 
 Improvements
 ~~~~~~~~~~~~
 
-- ``ILmControl::activate_run_target()`` takes an ``ActivationType`` instead of ``bool force``:
-  ``ActivationType::Queued`` (default) or ``ActivationType::Forced``.
-  The ``bool`` overload is deprecated and forwards to the new one: ``false`` maps to ``ActivationType::Queued``
-  and ``true`` to ``ActivationType::Forced``. Classes that implement or mock ``ILmControl`` must change their
-  override of ``activate_run_target()`` to take ``ActivationType``.
-- Configuration option ``deployment_config.activation_retry_attempts`` is replaced by
-  ``deployment_config.activation_attempts``, which specifies the total number of activation
-  attempts including the first one (range 1 to 255, default 1).
+- None
 
 Bug Fixes
 ~~~~~~~~~
@@ -103,14 +90,6 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- The ``restart`` recovery action no longer accepts the parameters ``number_of_attempts`` and
-  ``delay_before_restart_ms``; it must be configured as an empty object (``"restart": {}``).
-  Configure ``deployment_config.activation_attempts`` and
-  ``deployment_config.activation_retry_delay_ms`` instead.
-- Configuration option ``deployment_config.activation_retry_attempts`` is removed. Replace it with
-  ``deployment_config.activation_attempts`` set to ``activation_retry_attempts + 1``
-  (e.g. ``"activation_retry_attempts": 0`` becomes ``"activation_attempts": 1``).
-- The C++ health monitor API moves from ``score::mw::health`` to ``score::health_monitor``.
-  The :ref:`hm_cpp_api_migration` page maps the old API to the new one.
+- None
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
