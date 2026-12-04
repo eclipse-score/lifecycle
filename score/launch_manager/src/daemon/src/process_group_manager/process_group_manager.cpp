@@ -392,25 +392,6 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
     if (GraphState::kSuccess == graph_state || GraphState::kUndefinedState == graph_state)
     {
-        // Check for a failed fallback_run_target transition before draining the state manager
-        // queue. A queued request would otherwise start a new transition that moves the graph
-        // out of kUndefinedState, silently bypassing the watchdog reset.
-        //
-        // getRequestedRunTarget() is not reset on transition failure, so finding
-        // fallback_run_target in kUndefinedState means the fallback itself failed — unless a
-        // forced request cancelled the transition. A forced request stores its target via
-        // setPendingState() before calling cancel(), so a non-empty getPendingTransition()
-        // unambiguously identifies that case. Standard queued requests never call setPendingState()
-        // during an ongoing transition and therefore do not suppress the watchdog reset.
-        const bool fallback_cancelled_by_forced_request = pg.getPendingTransition().run_target != IdentifierHash("");
-        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == Graph::fallback_run_target_id &&
-            !fallback_cancelled_by_forced_request)
-        {
-            LM_LOG_FATAL() << "Unable to activate " << Graph::recovery_state_name << ".";
-            enterUnrecoverableState();
-            return;
-        }
-
         RunTargetActivationSource last_source = pg.getPendingTransition().source;
         const bool busy = isActivationBusy();
         IdentifierHash last_state = pg.setPendingState(IdentifierHash(""));
@@ -456,16 +437,30 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
 
             // No point checking errors here: nobody requested this transition, so there is nowhere
-            // to communicate an error. If the transition fails, the graph will re-enter kUndefinedState
-            // and the watchdog reaction will be triggered on the next iteration.
+            // to communicate an error. If the transition fails, the unrecoverable failure callback
+            // registered with the graph fires immediately at the point of detection.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
+            const bool started =
+                pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
     }
     else if (GraphState::kInTransition == graph_state)
     {
-        static_cast<void>(pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+        // If the fallback_run_target transition times out, escalate immediately rather than
+        // waiting for the drain to complete. A forced cancellation is exempted: a forced request
+        // stores its target in getPendingTransition() before calling cancel(), so a non-empty
+        // pending transition here means the timeout is due to intentional cancellation.
+        if (pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
+        {
+            const bool fallback_cancelled_by_forced_request =
+                pg.getPendingTransition().run_target != IdentifierHash("");
+            if (pg.getRequestedRunTarget() == Graph::fallback_run_target_id && !fallback_cancelled_by_forced_request)
+            {
+                LM_LOG_FATAL() << "Transition to " << Graph::recovery_state_name << " timed out.";
+                enterUnrecoverableState();
+            }
+        }
     }
 }
 
