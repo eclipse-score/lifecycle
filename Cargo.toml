@@ -30,6 +30,7 @@ thread = { git = "https://github.com/eclipse-score/baselibs.git", rev = "f4f9df3
 [workspace.lints.clippy]
 std_instead_of_core = "warn"
 alloc_instead_of_core = "warn"
+undocumented_unsafe_blocks = "warn"
 
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }
