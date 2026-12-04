@@ -171,6 +171,32 @@ bazel build --config=x86_64-linux //score/...
 bazel build --config=arm64-linux //score/...
 ```
 
+Unit and integration tests, with the integration tests in a Docker container:
+
+```sh
+bazel test --config=x86_64-linux //score/... //tests/integration/...
+```
+
+With `--config=host`, the integration tests run directly on the host, see [Debugging](tests/integration/README.md#debugging).
+
+### Integration tests
+
+Every `integration_test` creates two test targets:
+`<name>` for the Linux configs and `host`, and `<name>_qemu` for the QNX configs.
+A `...` pattern runs only the targets of the selected config.
+The `_qemu` targets are tagged `exclusive`, because QEMU uses a fixed port.
+QEMU uses KVM if `/dev/kvm` is available.
+
+To run one test target, or only the tests that match a pytest `-k` expression:
+
+```sh
+bazel test --config=x86_64-linux //tests/integration/health_monitor:hm_feature --test_arg=-k --test_arg=deadline
+bazel test --config=x86_64-qnx //tests/integration/health_monitor:hm_feature_qemu --test_arg=-k --test_arg=deadline
+```
+
+The output and the results of a test target are in `bazel-testlogs/<package>/<target>/test.log` and `test.xml`.
+More options are listed in [Test Options](tests/README.md#test-options), and the integration tests are described in [tests/integration/README.md](tests/integration/README.md).
+
 ### Quality
 
 * For generating a code coverage report, see [quality/coverage/README.md](quality/coverage/README.md).
