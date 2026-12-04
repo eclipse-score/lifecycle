@@ -135,10 +135,10 @@ int main(int argc, char** argv)
     auto deadline_builder =
         DeadlineMonitorBuilder{}
             .AddDeadline(
-                DeadlineTag{"deadline_1"},
+                DeadlineTagView{"deadline_1"},
                 TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config->deadlineMaxInMs)})
             .AddDeadline(
-                DeadlineTag{"deadline_2"},
+                DeadlineTagView{"deadline_2"},
                 TimeRange{
                     std::chrono::milliseconds(2),
                     std::chrono::milliseconds(20)});  // Not used, only shows
@@ -187,7 +187,7 @@ int main(int argc, char** argv)
         const auto heartbeat_mon = std::move(heartbeat_monitor_res).value();
         const auto logic_mon = std::move(logic_monitor_res).value();
 
-        auto deadline_res = deadline_mon->GetDeadline(DeadlineTag{"deadline_1"});
+        auto deadline_res = deadline_mon->GetDeadline(DeadlineTagView{"deadline_1"});
         if (!deadline_res.has_value())
         {
             std::cerr << "Failed to get deadline" << std::endl;

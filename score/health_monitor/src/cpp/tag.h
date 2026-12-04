@@ -41,12 +41,16 @@ class TagView final
     }
 
     /// @brief Creates a view of the text of `tag`, whatever allocator the tag uses.
-    /// @note Implicit, as `std::string` converts to `std::string_view`, so a tag passes where a view is taken.
+    /// @note Implicit, so a tag that is not a temporary passes where a view is taken.
     template <typename Allocator>
     // NOLINTNEXTLINE(google-explicit-constructor): implicit by design, see above.
     TagView(const Tag<Kind, Allocator>& tag) noexcept : text_{tag.Data(), tag.Size()}
     {
     }
+
+    /// @brief Rejects a temporary tag, because a view of it would dangle at the end of the full expression.
+    template <typename Allocator>
+    TagView(const Tag<Kind, Allocator>&& tag) = delete;
 
     /// @brief Returns the text, which is not null-terminated in general.
     constexpr const char* Data() const noexcept
@@ -79,6 +83,7 @@ class TagView final
 /// @brief Name of a monitor, deadline or state that owns its text, compared by text.
 /// @tparam Kind Empty type that makes each tag kind a distinct type.
 /// @tparam Allocator Allocator of `char` for the text.
+/// It must propagate on move assignment or always compare equal, so a move never allocates.
 /// @note A tag is movable but not copyable, because a copy allocates.
 /// Copy it explicitly with `Tag{other.View()}`.
 template <typename Kind, typename Allocator = std::allocator<char>>
@@ -86,6 +91,11 @@ class Tag final
 {
   public:
     using allocator_type = Allocator;
+
+    static_assert(
+        std::allocator_traits<Allocator>::propagate_on_container_move_assignment::value ||
+            std::allocator_traits<Allocator>::is_always_equal::value,
+        "A tag allocator must propagate on move assignment or always compare equal.");
 
     /// @brief Creates a tag with a copy of the text that `text` refers to.
     /// @note An allocation failure terminates the process.
@@ -108,10 +118,13 @@ class Tag final
     Tag& operator=(Tag&&) & noexcept = default;
 
     /// @brief Returns a view of the text of this tag.
-    TagView<Kind> View() const noexcept
+    TagView<Kind> View() const& noexcept
     {
         return TagView<Kind>{*this};
     }
+
+    /// @brief Rejects a temporary tag, because a view of it would dangle at the end of the full expression.
+    TagView<Kind> View() const&& = delete;
 
     /// @brief Returns the text, which ends with a null character that `Size()` does not count.
     const char* Data() const noexcept

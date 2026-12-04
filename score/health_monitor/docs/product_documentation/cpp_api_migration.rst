@@ -295,6 +295,7 @@ An owning tag converts implicitly to the view of its kind.
    * - None
      - ``template <typename Allocator> using BasicMonitorTag = details::Tag<details::MonitorTagKind, Allocator>``
      - Owns a copy of its text in memory from ``Allocator``.
+       The allocator must propagate on move assignment or always compare equal, so a move never allocates.
    * - None
      - ``using MonitorTagView = details::TagView<details::MonitorTagKind>``
      - Refers to text that it does not own. Trivially copyable.
@@ -316,6 +317,7 @@ An owning tag converts implicitly to the view of its kind.
    * - None
      - ``TagView(const Tag&) noexcept``
      - Implicit. The view refers to the text of the tag.
+       A temporary tag does not convert, because the view would dangle at the end of the full expression.
    * - ``operator==``, ``operator!=`` (members)
      - ``operator==``, ``operator!=`` (hidden friends)
      - Both compare the text. A tag and a view of the same kind compare with each other.
@@ -324,7 +326,7 @@ An owning tag converts implicitly to the view of its kind.
      - The text of an owning tag ends with a null character. The text of a view does not in general.
    * - None
      - ``Tag::View()``
-     -
+     - A temporary tag has no view, because the view would dangle at the end of the full expression.
 
 TimeRange
 =========
@@ -669,7 +671,7 @@ New code:
    using namespace score::health_monitor;
 
    auto deadline_builder = DeadlineMonitorBuilder{}.AddDeadline(
-       DeadlineTag{"deadline_1"}, TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(100)});
+       DeadlineTagView{"deadline_1"}, TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(100)});
    const MonitorTag kDeadlineMonitor{"deadline_monitor"};
 
    auto hm_res = HealthMonitorBuilder{}
@@ -680,7 +682,7 @@ New code:
    const auto hm = std::move(hm_res).value();
 
    const auto deadline_mon = hm->GetDeadlineMonitor(kDeadlineMonitor).value();
-   const auto deadline = deadline_mon->GetDeadline(DeadlineTag{"deadline_1"}).value();
+   const auto deadline = deadline_mon->GetDeadline(DeadlineTagView{"deadline_1"}).value();
 
    if (!hm->Start().has_value())
    {
