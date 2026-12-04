@@ -445,7 +445,16 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 // When fallback_run_target is active, no further recovery is possible
                 // regardless of what recovery action is configured. Invoke the unrecoverable
                 // failure callback immediately, then cancel to clean up graph state.
-                if (getRequestedRunTarget() == fallback_run_target_id)
+                //
+                // The state guard is essential: a forced request may cancel an in-flight fallback
+                // transition before it completes. During the subsequent kAborting drain,
+                // getRequestedRunTarget() still returns fallback_run_target_id even though the
+                // fallback never became active. Only kSuccess and kComponentRecovery mean the
+                // fallback is truly the active Run Target.
+                const GraphState current_state = getState();
+                const bool fallback_is_active =
+                    current_state == GraphState::kSuccess || current_state == GraphState::kComponentRecovery;
+                if (getRequestedRunTarget() == fallback_run_target_id && fallback_is_active)
                 {
                     LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
                                    << "terminated unexpectedly during " << recovery_state_name << ".";
