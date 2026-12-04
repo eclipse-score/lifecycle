@@ -53,6 +53,8 @@ New Features
   The Launch Manager waits the configured time before each activation retry of a component.
 - Health Monitor is now available as pure C++ implementation. Previously, the C++ APIs were on top of a rust implementation. 
   See upgrade instructions below.
+- A custom watchdog implementation can be integrated into Launch Manager using a bazel label (``--@score_lifecycle//config:watchdog_impl=//my/pkg:my_custom_watchdog``).
+  The legacy watchdog implementation based on a /dev/watchdog device file has been removed.
 
 Improvements
 ~~~~~~~~~~~~
