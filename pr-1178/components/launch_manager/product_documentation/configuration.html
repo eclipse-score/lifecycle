@@ -562,25 +562,6 @@ Constraint: Must be greater than 0.</p>
 </dd>
 </dl>
 </section>
-<section id="watchdog-object">
-<span id="lm-conf-watchdog-object"></span><h4>watchdog (object)<a class="headerlink" href="#watchdog-object" title="Link to this heading">#</a></h4>
-<dl class="simple">
-<dt><strong>Description:</strong></dt><dd><p>Defines a reusable type that contains configuration parameters for the external watchdog device, used to monitor the overall system health and initiate resets if necessary.</p>
-</dd>
-</dl>
-<p><strong>Properties:</strong></p>
-<dl class="simple">
-<dt>device_file_path (string, optional)</dt><dd><p>Description: Specifies the absolute path to the external watchdog device file (e.g., <code class="docutils literal notranslate"><span class="pre">/dev/watchdog</span></code>).</p>
-</dd>
-<dt>max_timeout_ms (integer, optional)</dt><dd><p>Description: Specifies the maximum timeout value, in milliseconds, that the <strong>Launch Manager</strong> configures on the external watchdog during startup. The external watchdog uses this timeout as the deadline for receiving periodic alive reports from the <strong>Launch Manager</strong>.
-Constraint: Must be 0 or greater.</p>
-</dd>
-<dt>deactivate_on_shutdown (boolean, optional)</dt><dd><p>Description: Specifies whether the <strong>Launch Manager</strong> disables the external watchdog during shutdown. When set to <code class="docutils literal notranslate"><span class="pre">true</span></code>, the watchdog is deactivated; when <code class="docutils literal notranslate"><span class="pre">false</span></code>, it remains active, potentially triggering a reset if the shutdown is prolonged.</p>
-</dd>
-<dt>require_magic_close (boolean, optional)</dt><dd><p>Description: Specifies whether the <strong>Launch Manager</strong> performs a defined shutdown sequence to inform the external watchdog that the shutdown is intentional and to prevent a watchdog-initiated reset. When <code class="docutils literal notranslate"><span class="pre">true</span></code>, the magic close sequence is performed; when <code class="docutils literal notranslate"><span class="pre">false</span></code>, it is not, which might lead to an unintentional reset.</p>
-</dd>
-</dl>
-</section>
 <section id="recovery-action-object">
 <span id="lm-conf-recovery-action-object"></span><h4>recovery_action (object)<a class="headerlink" href="#recovery-action-object" title="Link to this heading">#</a></h4>
 <dl class="simple">
@@ -718,11 +699,11 @@ Additional properties: Each key represents an environment variable name, and its
 </dd>
 <dt>working_dir (string, optional)</dt><dd><p>Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary’s directory (<code class="docutils literal notranslate"><span class="pre">bin_dir</span></code>) is used as the working directory by default.</p>
 </dd>
-<dt>activation_retry_attempts (integer, optional)</dt><dd><p>Description: Specifies the number of additional attempts the <strong>Launch Manager</strong> makes to activate a component if it fails to reach its <strong>Ready State</strong>. A value of 0 means the component is started once. If the component fails to reach its <strong>Ready State</strong> after all attempts, the corresponding <strong>Run Target</strong> activation or recovery action fails.
-Constraint: Must be between 0 and 255 inclusive.
-Default: 0</p>
+<dt>activation_attempts (integer, optional)</dt><dd><p>Description: Specifies the total number of attempts, including the first one, the <strong>Launch Manager</strong> makes to activate a component if it fails to reach its <strong>Ready State</strong>. A value of 1 means the component is started once and not retried. If the component fails to reach its <strong>Ready State</strong> after all attempts, the corresponding <strong>Run Target</strong> activation or recovery action fails.
+Constraint: Must be between 1 and 255 inclusive.
+Default: 1</p>
 </dd>
-<dt>activation_retry_delay_ms (integer, optional)</dt><dd><p>Description: Specifies the delay duration, in milliseconds, that the <strong>Launch Manager</strong> waits before each activation retry. This value is currently not evaluated by the <strong>Launch Manager</strong>.
+<dt>activation_retry_delay_ms (integer, optional)</dt><dd><p>Description: Specifies the delay duration, in milliseconds, that the <strong>Launch Manager</strong> waits before each activation retry.
 Constraint: Must be between 0 and 4294967295 inclusive.
 Default: 0</p>
 </dd>
@@ -782,7 +763,6 @@ Constraint: Must be a hexadecimal string with the <code class="docutils literal 
 * The <code class="docutils literal notranslate"><span class="pre">schema_version</span></code> property ensures compatibility by indicating the schema version used for the configuration file.
 * The <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code> explicitly defines which <strong>Run Target</strong> the <strong>Launch Manager</strong> must activate upon startup.
 * The <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> provides a specialized <strong>Run Target</strong> to be activated when all other recovery attempts for normal <strong>Run Targets</strong> have been exhausted. This particular <strong>Run Target</strong> does not include a <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> property, as it represents the final state; if its activation also fails, the external watchdog will be triggered.
-* The <code class="docutils literal notranslate"><span class="pre">watchdog</span></code> property configures the external watchdog device used for monitoring the <strong>Launch Manager</strong> itself.
 * The <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code> property defines the global evaluation cycle parameters for monitoring processes launched by the <strong>Launch Manager</strong>.</p>
 <p>With this overview in mind, let us now examine each root configuration property in detail.</p>
 <section id="schema-version-integer-required">
@@ -813,9 +793,6 @@ Reference: This property refers to the <code class="docutils literal notranslate
 </dd>
 <dt>alive_supervision (object, optional)</dt><dd><p>Description: Defines default alive supervision configuration values. These values are used unless a global <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code> configuration is explicitly specified at the root level of the configuration file.
 Reference: This property refers to the <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code> reusable type defined in this schema.</p>
-</dd>
-<dt>watchdog (object, optional)</dt><dd><p>Description: Defines default watchdog configuration values. These values are applied to all watchdogs unless overridden in individual watchdog definitions.
-Reference: This property refers to the <code class="docutils literal notranslate"><span class="pre">watchdog</span></code> reusable type defined in this schema.</p>
 </dd>
 </dl>
 </section>
@@ -887,11 +864,6 @@ Constraint: Must be greater than 0.</p>
 Reference: This property refers to the <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code> reusable type defined in this schema.</p>
 </div></blockquote>
 </section>
-<section id="watchdog-object-optional">
-<span id="lm-conf-watchdog-object-optional"></span><h4>watchdog (object, optional)<a class="headerlink" href="#watchdog-object-optional" title="Link to this heading">#</a></h4>
-<p><strong>Description:</strong> Defines the global external watchdog device configuration used by the <strong>Launch Manager</strong>. If specified, this configuration will override any default values set in <code class="docutils literal notranslate"><span class="pre">defaults.watchdog</span></code>.
-<strong>Reference:</strong> This property refers to the <code class="docutils literal notranslate"><span class="pre">watchdog</span></code> reusable type defined in this schema.</p>
-</section>
 </section>
 </section>
 <section id="default-values">
@@ -899,7 +871,7 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <p>The <strong>Launch Manager</strong> configuration extensively utilizes the concept of default values to streamline the configuration process and simplify initial setup. The fundamental principle is that even if a specific configuration value is not explicitly provided by the user, a default value will always be applied, ensuring a complete and valid configuration.</p>
 <p>To achieve this robust defaulting mechanism, the <strong>Launch Manager</strong> employs two distinct levels of default values:</p>
 <ol class="arabic simple">
-<li><p><strong>User-Defined Defaults:</strong> These are specified within the <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section of the <strong>Launch Manager</strong> configuration. Users can define a set of configuration options here, which will be applied if those options are not provided at a more specific level within the configuration (e.g., within an individual component, a <strong>Run Target</strong>, or at the root level for properties like <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code> or <code class="docutils literal notranslate"><span class="pre">watchdog</span></code>).</p></li>
+<li><p><strong>User-Defined Defaults:</strong> These are specified within the <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section of the <strong>Launch Manager</strong> configuration. Users can define a set of configuration options here, which will be applied if those options are not provided at a more specific level within the configuration (e.g., within an individual component, a <strong>Run Target</strong>, or at the root level for properties like <code class="docutils literal notranslate"><span class="pre">alive_supervision</span></code>).</p></li>
 <li><p><strong>S-CORE Standard Defaults:</strong> These represent a second tier of default values, provided by the S-CORE standard itself. The purpose of these defaults is to ensure a valid configuration value is available even if an option is entirely absent from both its specific definition and the user-defined <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section.</p></li>
 </ol>
 <p>The S-CORE standard defaults are particularly beneficial during the development phase. They allow developers to concentrate on core tasks without needing to meticulously define every configuration option, as a functional default is guaranteed.</p>
@@ -916,18 +888,6 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <span class="w">    </span><span class="nt">"alive_supervision"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"evaluation_cycle_ms"</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-</div>
-</details></dd>
-<dt>watchdog</dt><dd><p>Defines default values for <code class="docutils literal notranslate"><span class="pre">watchdog</span></code> properties.</p>
-<p>Please note that an empty object (<code class="docutils literal notranslate"><span class="pre">{}</span></code>) for <code class="docutils literal notranslate"><span class="pre">watchdog</span></code> signifies that the <strong>Launch Manager</strong> will disable watchdog functionality by default.</p>
-<details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3">
-<summary class="sd-summary-title sd-card-header">
-<span class="sd-summary-text">watchdog_defaults.json</span><span class="sd-summary-state-marker sd-summary-chevron-right"><svg version="1.1" width="1.5em" height="1.5em" class="sd-octicon sd-octicon-chevron-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.72 18.78a.75.75 0 0 1 0-1.06L14.44 12 8.72 6.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0Z"></path></svg></span></summary><div class="sd-summary-content sd-card-body docutils">
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">    </span><span class="nt">"watchdog"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -992,7 +952,7 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <span class="w">        </span><span class="nt">"environmental_variables"</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">        </span><span class="nt">"bin_dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/opt"</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"working_dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/tmp"</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">"activation_retry_attempts"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">"activation_attempts"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"activation_retry_delay_ms"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">"recovery_action"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="nt">"switch_run_target"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1085,7 +1045,6 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration-schema">Configuration schema</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reusable-types">Reusable types</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#alive-supervision-object">alive_supervision (object)</a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog-object">watchdog (object)</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#recovery-action-object">recovery_action (object)</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target-object">run_target (object)</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#component-properties-object">component_properties (object)</a></li>
@@ -1100,7 +1059,6 @@ Reference: This property refers to the <code class="docutils literal notranslate
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#initial-run-target-string-required">initial_run_target (string, required)</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#fallback-run-target-object-optional">fallback_run_target (object, optional)</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#alive-supervision-object-optional">alive_supervision (object, optional)</a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog-object-optional">watchdog (object, optional)</a></li>
 </ul>
 </li>
 </ul>
