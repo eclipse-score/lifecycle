@@ -157,6 +157,8 @@ void CreateDependencyGraph(
 
 }  // anonymous namespace
 
+const IdentifierHash Graph::fallback_run_target_id{Graph::recovery_state_name};
+
 Graph::Graph(
     uint32_t max_num_nodes,
     configuration::GraphConfig& configuration,
@@ -443,11 +445,10 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 // When fallback_run_target is active, no further recovery is possible
                 // regardless of what recovery action is configured. Invoke the unrecoverable
                 // failure callback immediately, then cancel to clean up graph state.
-                static const IdentifierHash fallback_run_target_id{recovery_state_name};
                 if (getRequestedRunTarget() == fallback_run_target_id)
                 {
                     LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
-                                   << "terminated unexpectedly during fallback_run_target.";
+                                   << "terminated unexpectedly during " << recovery_state_name << ".";
                     if (unrecoverable_failure_callback_.has_value())
                     {
                         (*unrecoverable_failure_callback_)();
