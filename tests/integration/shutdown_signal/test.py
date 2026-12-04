@@ -18,7 +18,8 @@ from attribute_plugin import add_test_properties
 
 @add_test_properties(
     fully_verifies=[
-        "comp_req__launch_man__shutdown_signal",
+        "comp_req__launch_man__graceful_p_shutd",
+        "comp_req__launch_man__instant_p_shutd",
     ],
     partially_verifies=[
         "feat_req__lifecycle__process_termination",
@@ -28,19 +29,15 @@ from attribute_plugin import add_test_properties
 )
 def test_shutdown_signal(target, setup_test, assert_test_results, remote_test_dir):
     """
-    Objective: Verifies that the Launch Manager shuts a process down by sending a
-    SIGTERM and, if the process does not terminate itself in time, escalates to a
-    SIGKILL.
+    Objective: Verifies how the Launch Manager shuts a process down, depending on its shutdown_timeout_ms:
+    - greater than zero & process terminates after SIGTERM: no SIGKILL is needed.
+    - greater than zero & process ignores SIGTERM: SIGKILL is sent after the timeout.
+    - zero: SIGKILL is sent right away, without a SIGTERM.
 
-    The control daemon activates the "Running" Run Target (starting the managed
-    shutdown_signal_process), then switches back to "Startup". The shutdown_signal_process installs a
-    SIGTERM handler that records its PID and then deliberately blocks instead of
-    terminating, forcing the Launch Manager to send SIGKILL.
-
-    Expected Behaviour: shutdown_signal_process receives a SIGTERM (proven by the
-    `sigterm_received` file, which holds the PID it wrote before blocking and
-    therefore survives SIGKILL) and is then force-terminated by SIGKILL (proven by
-    that PID no longer existing, since the process never self-terminates).
+    Expected Behaviour:
+    - graceful: received SIGTERM and terminated by itself, i.e. it was not killed.
+    - stubborn: received SIGTERM, never terminates by itself, but is gone, so it was SIGKILLed.
+    - immediate: is gone without having received a SIGTERM, so it was SIGKILLed right away.
     """
 
     run_test(

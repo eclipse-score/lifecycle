@@ -52,6 +52,11 @@ const ProcessHandle restarted_handle = ProcessHandle{43, nullptr};
 ///        An unwanted wait shows up as a hanging test, never as a flake.
 constexpr std::chrono::milliseconds kNeverExpires{std::chrono::hours{1}};
 
+/// @brief A short but non-zero shutdown timeout, for tests where the process ignores the stop request. It must
+///        be non-zero, because a shutdown timeout of zero skips the stop request. Such tests can not be flaky,
+///        since only the forced stop terminates the process, so the timeout always expires.
+constexpr std::chrono::milliseconds kShortShutdownTimeout{1};
+
 const cpp::stop_source mock_stop_source;
 const cpp::stop_token mock_stop_token = mock_stop_source.get_token();
 
@@ -662,7 +667,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleIsInactiveImmediately)
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        std::make_shared<configuration::ComponentConfig>());
+        configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
     const auto result = component.deactivate(cpp::stop_token{});
@@ -699,7 +704,7 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        std::make_shared<configuration::ComponentConfig>());
+        configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
     static_cast<void>(component.deactivate(cpp::stop_token{}));
@@ -734,7 +739,7 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
         return Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess};
     }));
 
-    auto config = std::make_shared<configuration::ComponentConfig>();
+    auto config = configWithShutdownTimeout(kNeverExpires);
     config->component_properties.application_profile.is_self_terminating = true;
 
     Component component(
@@ -824,12 +829,76 @@ TEST(ComponentTest, DeactivateForcesStopAfterShutdownTimeout)
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
+        configWithShutdownTimeout(kShortShutdownTimeout));
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*force_stop_action_ptr, forceStop(_, _))
+        .WillOnce(DoAll(
+            WithArg<1>(Invoke(expect_mock_handle)), Invoke(reportTerminationLater(component, termination_thread))));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, ZeroShutdownTimeoutStopsForcefullyWithoutStopRequest)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component configured with a shutdown timeout of zero. "
+        "When the component is deactivated. "
+        "Then the stop action is not called, the process is stopped forcefully right away, and deactivation "
+        "succeeds once it terminated.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
+
+    auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+    auto* const force_stop_action_ptr = force_stop_action.get();
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::move(force_stop_action),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
         configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*force_stop_action_ptr, forceStop(_, _))
         .WillOnce(DoAll(
             WithArg<1>(Invoke(expect_mock_handle)), Invoke(reportTerminationLater(component, termination_thread))));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, ZeroShutdownTimeoutDoesNotStopEmptyHandle)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component configured with a shutdown timeout of zero whose start action returned an "
+        "empty handle. "
+        "When the component is deactivated. "
+        "Then neither the stop action nor the force stop action is called, and deactivation succeeds immediately.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -862,7 +931,7 @@ TEST(ComponentTest, DeactivateFailsWhenProcessDoesNotTerminate)
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -962,7 +1031,7 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigkillFailsForAlreadyTerminatedProces
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*force_stop_action_ptr, forceStop(_, _))
@@ -999,7 +1068,7 @@ TEST(ComponentTest, DeactivateFailsWhenSigkillCannotBeSent)
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -1030,7 +1099,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleSucceedsWhenStopActionFails)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        std::make_shared<configuration::ComponentConfig>());
+        configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
     const auto result = component.deactivate(cpp::stop_token{});
@@ -1412,7 +1481,7 @@ TEST(ComponentTest, FailedActivationForcesStopAfterShutdownTimeout)
         std::move(force_stop_action),
         std::move(ready_condition),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*force_stop_action_ptr, forceStop(_, _))
@@ -1484,7 +1553,7 @@ TEST(ComponentTest, FailedActivationDoesNotWaitForeverForForcedStop)
         std::move(force_stop_action),
         std::move(ready_condition),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
     EXPECT_FALSE(component.active());
@@ -2580,16 +2649,13 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
     auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
     auto* const ready_condition_ptr = ready_condition.get();
 
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.is_self_terminating = true;
-
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
         factory,
-        std::move(config));
+        selfTerminatingConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
@@ -2626,16 +2692,13 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
     auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
     EXPECT_CALL(*ready_condition, wait(_, _, _)).Times(2).WillRepeatedly(Return(Result<void>{}));
 
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.is_self_terminating = true;
-
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
         factory,
-        std::move(config));
+        selfTerminatingConfig());
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
@@ -2673,7 +2736,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileReady)
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        configWithShutdownTimeout(std::chrono::milliseconds{0}));
+        configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     ASSERT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -2918,6 +2981,141 @@ INSTANTIATE_TEST_SUITE_P(
     Values(
         std::optional<configuration::RecoveryAction>{},
         std::optional<configuration::RecoveryAction>{configuration::SwitchRunTargetAction{"fallback"}}));
+/// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.
+class ComponentShutdownTest : public Test
+{
+  protected:
+    void SetUp() override
+    {
+        RecordProperty("TestType", "component-test");
+        RecordProperty("DerivationTechnique", "equivalence-classes");
+        RecordProperty(
+            "FullyVerifies", "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd");
+        RecordProperty("PartiallyVerifies", "feat_req__lifecycle__process_termination");
+    }
+
+    /// @brief Creates and activates the component with strict stop and force stop mocks.
+    /// @return void and sets `component_`, `stop_action_` and `force_stop_action_`.
+    void createComponent(std::chrono::milliseconds shutdown_timeout)
+    {
+        auto start_action = std::make_unique<MockStartAction>();
+        EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+        auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
+        stop_action_ = stop_action.get();
+
+        auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+        force_stop_action_ = force_stop_action.get();
+
+        component_ = std::make_unique<Component>(
+            std::move(start_action),
+            std::move(stop_action),
+            std::move(force_stop_action),
+            std::make_unique<NiceMock<MockReadyCondition>>(),
+            factory_,
+            configWithShutdownTimeout(shutdown_timeout));
+
+        ASSERT_EQ(component_->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    }
+
+    /// @brief An action which succeeds, and reports the termination of the resource from another thread.
+    auto succeedsAndTerminates()
+    {
+        return reportTerminationLater(*component_, termination_thread_);
+    }
+
+    /// @brief An action which succeeds but has no effect on the resource, like SIGTERM for a process
+    ///        which ignores it. The time of the call is recorded.
+    auto succeedsButIsIgnored(std::chrono::steady_clock::time_point& called_at)
+    {
+        return [&called_at](cpp::stop_token, const Handle&) {
+            called_at = std::chrono::steady_clock::now();
+            return Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess};
+        };
+    }
+
+    NiceMock<MockSupervisionFactory> factory_;
+    MockStopAction* stop_action_{nullptr};
+    MockForceStopAction* force_stop_action_{nullptr};
+    std::unique_ptr<Component> component_;
+
+    /// @brief Declared after component_, so that it is joined before the component is destroyed.
+    cpp::jthread termination_thread_;
+};
+
+TEST_F(ComponentShutdownTest, GracefulShutdown_ForceStopOnlyAfterShutdownTimeout)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component configured with shutdown_timeout_ms > 0 "
+        "which ignores the stop request, when it is deactivated, then the stop "
+        "action is called first, the force stop action is called only after at "
+        "least shutdown_timeout_ms.");
+
+    constexpr std::chrono::milliseconds kShutdownTimeout{5};
+    createComponent(kShutdownTimeout);
+
+    std::chrono::steady_clock::time_point stop_called_at;
+    std::chrono::steady_clock::time_point force_stop_called_at;
+
+    {
+        // check that first the normal stop happens
+        const InSequence sequence;
+        EXPECT_CALL(*stop_action_, stop(_, _)).WillOnce(succeedsButIsIgnored(stop_called_at));
+
+        // then we force stop
+        EXPECT_CALL(*force_stop_action_, forceStop(_, _))
+            .WillOnce(DoAll(
+                InvokeWithoutArgs([&force_stop_called_at] {
+                    force_stop_called_at = std::chrono::steady_clock::now();
+                }),
+                Invoke(succeedsAndTerminates())));
+    }
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+
+    // check we waited *at least* the kShutdownTimeout
+    EXPECT_GE(force_stop_called_at - stop_called_at, kShutdownTimeout);
+    EXPECT_FALSE(component_->active());
+}
+
+TEST_F(ComponentShutdownTest, GracefulShutdown_ResourceTerminatesInTime_NoForceStop)
+{
+    RecordProperty(
+        "Description",
+        "Given a component with shutdown_timeout_ms > 0 if the stop request "
+        "succeeds, then the force stop is not called.");
+
+    createComponent(kNeverExpires);
+
+    EXPECT_CALL(*stop_action_, stop(_, _)).WillOnce(Invoke(succeedsAndTerminates()));
+    EXPECT_CALL(*force_stop_action_, forceStop(_, _)).Times(0);
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component_->active());
+}
+
+TEST_F(ComponentShutdownTest, ImmediateShutdown_ForceStopWithoutWaitingForShutdownTimeout)
+{
+    RecordProperty(
+        "Description",
+        "Given a component with shutdown_timeout_ms == 0, it does not call the "
+        "stop action and only calls the force stop action.");
+
+    createComponent(std::chrono::milliseconds{0});
+
+    EXPECT_CALL(*stop_action_, stop(_, _)).Times(0);
+    EXPECT_CALL(*force_stop_action_, forceStop(_, _)).WillOnce(Invoke(succeedsAndTerminates()));
+
+    const IComponent::RequestResult result = component_->deactivate(cpp::stop_token{});
+
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component_->active());
+}
 
 }  // namespace
 }  // namespace score::mw::lifecycle::internal

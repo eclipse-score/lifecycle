@@ -15,6 +15,7 @@
 #include <csignal>
 #include <filesystem>
 #include <fstream>
+#include <string>
 
 #include "common.hpp"
 #include "tests/utils/fixtures/activation.hpp"
@@ -25,23 +26,38 @@
 
 using namespace score::mw::lifecycle;
 
-// The Launch Manager shall shut a process down by sending it a SIGTERM, and, if
-// the process does not terminate itself in time, a SIGKILL.
-//
-// The managed shutdown_signal_process installs a SIGTERM handler that records the SIGTERM
-// (writing its PID to `sigterm_received_file`) and then blocks instead of
-// terminating, forcing the Launch Manager to send SIGKILL.
-//
-// We drive the shutdown by activating "Running" (which starts shutdown_signal_process) and
-// then switching back to "Startup". "Startup" no longer depends on shutdown_signal_process,
-// so it is terminated, while the control daemon itself stays alive (it is part of
-// "Startup") and can therefore assert the outcome. Switching to "Off" instead
-// would terminate the control daemon too, so it could not run the assertion.
 using ShutdownSignal = ActivationFixture;
+
+namespace
+{
+
+/// @brief Checks that the process which recorded its PID in `files.pid` is gone.
+void VerifyPidGone(const ModeFiles& files, const std::string& description)
+{
+    pid_t pid{};
+    std::ifstream pid_file{std::string{files.pid}, std::ios::binary};
+    ASSERT_TRUE(pid_file.read(reinterpret_cast<char*>(&pid), sizeof(pid)))
+        << "Failed to read the PID of the " << description << " from " << files.pid;
+
+    EXPECT_EQ(kill(pid, 0), -1) << "The " << description << " (pid " << pid << ") is still alive";
+    EXPECT_EQ(errno, ESRCH) << "unexpected errno probing the " << description << " (pid " << pid << ")";
+}
+
+}  // namespace
 
 TEST_F(ShutdownSignal, Daemon)
 {
-    ASSERT_TRUE(check_clean({sigterm_received_file}));
+    ASSERT_TRUE(check_clean({
+        kGraceful.pid,
+        kGraceful.sigterm_received,
+        kGraceful.exited_gracefully,
+        kStubborn.pid,
+        kStubborn.sigterm_received,
+        kStubborn.exited_gracefully,
+        kImmediate.pid,
+        kImmediate.sigterm_received,
+        kImmediate.exited_gracefully,
+    }));
 
     std::unique_ptr<ILmControl> client;
 
@@ -87,23 +103,33 @@ TEST_F(ShutdownSignal, Daemon)
         WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Startup");
     }
 
-    TEST_STEP("Verify SIGTERM was received and SIGKILL forced termination")
+    TEST_STEP("Verify the graceful process was shut down by SIGTERM")
     {
-        // SIGTERM was delivered: the process recorded its PID before blocking.
-        ASSERT_TRUE(std::filesystem::exists(sigterm_received_file))
-            << "shutdown_signal_process did not receive a SIGTERM during shutdown";
+        VerifyPidGone(kGraceful, "graceful process");
+        EXPECT_TRUE(std::filesystem::exists(kGraceful.sigterm_received))
+            << "The graceful process did not receive a SIGTERM during shutdown";
+        // No code runs after SIGKILL, so this file proves that the process was not killed.
+        EXPECT_TRUE(std::filesystem::exists(kGraceful.exited_gracefully))
+            << "The graceful process did not terminate by itself after the SIGTERM";
+    }
 
-        // Read back the PID the process wrote from within its SIGTERM handler.
-        pid_t pid{};
-        std::ifstream pid_file{std::string{sigterm_received_file}, std::ios::binary};
-        ASSERT_TRUE(pid_file.read(reinterpret_cast<char*>(&pid), sizeof(pid)))
-            << "Failed to read the PID from " << sigterm_received_file;
+    TEST_STEP("Verify the stubborn process received SIGTERM and was killed after the shutdown timeout")
+    {
+        VerifyPidGone(kStubborn, "stubborn process");
+        EXPECT_TRUE(std::filesystem::exists(kStubborn.sigterm_received))
+            << "The stubborn process did not receive a SIGTERM during shutdown";
+        EXPECT_FALSE(std::filesystem::exists(kStubborn.exited_gracefully));
+    }
 
-        // SIGKILL forced termination: the process never self-terminates, so its
-        // absence proves the Launch Manager escalated to SIGKILL.
-        EXPECT_EQ(kill(pid, 0), -1) << "shutdown_signal_process (pid " << pid
-                                    << ") is still alive; it was not SIGKILLed";
-        EXPECT_EQ(errno, ESRCH) << "unexpected errno probing shutdown_signal_process (pid " << pid << ")";
+    TEST_STEP("Verify the process with a shutdown timeout of zero was killed without a SIGTERM")
+    {
+        VerifyPidGone(kImmediate, "immediate process");
+
+        // note this doesn't 100% prove that SIGTERM wasn't sent as it could
+        // have been fast. component_UT is used for this.
+        EXPECT_FALSE(std::filesystem::exists(kImmediate.sigterm_received))
+            << "The process was sent a SIGTERM although its shutdown timeout is zero";
+        EXPECT_FALSE(std::filesystem::exists(kImmediate.exited_gracefully));
     }
 }
 
