@@ -22,6 +22,7 @@
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/mw/launch_manager/watchdog/mock_iwatchdog.hpp"
+#include "score/os/mocklib/sys_wait_mock.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -31,6 +32,7 @@
 #include <signal.h>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <future>
@@ -149,6 +151,10 @@ class ProcessGroupManagerWatchdogTest : public Test
         // A reporting component waits on and posts to the semaphore, so it must be initialised.
         ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
 
+        // Do not use the real wait() call, as tsan may also use fork
+        ON_CALL(*sys_wait_mock_, wait(_))
+            .WillByDefault(Return(score::cpp::unexpected(score::os::Error::createFromErrno(ECHILD))));
+
         // Mock the proc launcher calls
         auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
         process_interface_ = process_interface.get();
@@ -181,6 +187,8 @@ class ProcessGroupManagerWatchdogTest : public Test
     alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sync_buffer_{};
     const osal::IpcCommsP sync_{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer_.data()), [](osal::IpcCommsSync*) {
                                 }};
+    /// @brief Replaces SysWait::instance() while it is registered, so it must outlive the ProcessGroupManager.
+    score::os::MockGuard<NiceMock<score::os::SysWaitMock>> sys_wait_mock_;
     MockAliveMonitor* alive_monitor_{};
     MockRecoveryClient* recovery_client_{};
     IRecoveryClient::RecoveryRequestCallback recovery_callback_{};
@@ -403,11 +411,11 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     });
 
     auto active_result = process_group_manager_->getActiveRunTarget();
-    EXPECT_FALSE(active_result.has_value());
+    ASSERT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kActivationInProgress);
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"InvalidTarget"}, false);
-    EXPECT_FALSE(set_result.has_value());
+    ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kRunTargetDoesntExist);
 
     release_running.set_value();
@@ -428,11 +436,11 @@ TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShut
     process_group_manager_->deinitialize();
 
     auto active_result = process_group_manager_->getActiveRunTarget();
-    EXPECT_FALSE(active_result.has_value());
+    ASSERT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
-    EXPECT_FALSE(set_result.has_value());
+    ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 }
 
@@ -464,11 +472,11 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     run_thread.join();
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
-    EXPECT_FALSE(set_result.has_value());
+    ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 
     auto active_result = process_group_manager_->getActiveRunTarget();
-    EXPECT_FALSE(active_result.has_value());
+    ASSERT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
 }
 

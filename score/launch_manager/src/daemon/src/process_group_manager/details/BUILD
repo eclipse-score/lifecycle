@@ -517,6 +517,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:sys_wait_mock",
     ],
 )
 
