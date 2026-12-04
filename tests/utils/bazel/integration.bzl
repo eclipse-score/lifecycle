@@ -151,6 +151,8 @@ def integration_test(
         "//config:integration_qemu": [
             qemu_config,
             qemu_image,
+            "@score_lifecycle//config:secpol",
+            "@score_lifecycle//config:secpol_type_file",
         ],
         "//conditions:default": [],
     })
@@ -162,13 +164,18 @@ def integration_test(
         "//config:integration_docker": [
             "--docker-image-bootstrap=$(location {})".format(docker_image_target),
             "--docker-image={}".format(docker_image_tag),
+            "--score-system=linux",
         ],
         "//config:integration_qemu": [
             "--qemu-config=$(location {})".format(qemu_config),
             "--qemu-image=$(location {})".format(qemu_image),
+            "--score-system=qnx",
+            "--score-expected-secpol=$(location @score_lifecycle//config:secpol)",
+            "--score-secpol-type-file=$(location @score_lifecycle//config:secpol_type_file)",
         ],
         "//config:integration_host": [
             "--local-dir=/tmp/score_itf_host/{}".format(name),
+            "--score-system=linux",
         ],
     })
     final_plugins = plugins + ["@score_lifecycle//tests/utils/plugins:integration_plugin"] + select({
