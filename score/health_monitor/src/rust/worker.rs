@@ -12,26 +12,26 @@
 // *******************************************************************************
 use crate::common::{MonitorEvalHandle, MonitorEvaluator};
 use crate::log::{info, warn};
-use crate::supervisor_api_client::SupervisorAPIClient;
+use crate::supervisor_api_client::SupervisorClient;
 use containers::fixed_capacity::FixedCapacityVec;
 use core::time::Duration;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Instant;
 use thread::{spawn, JoinHandle, ThreadParameters};
 
-pub(super) struct MonitoringLogic<T: SupervisorAPIClient> {
+pub(super) struct MonitoringLogic<T: SupervisorClient> {
     monitors: FixedCapacityVec<MonitorEvalHandle>,
     client: T,
     last_notification: Instant,
     supervisor_api_cycle: Duration,
 }
 
-impl<T: SupervisorAPIClient> MonitoringLogic<T> {
+impl<T: SupervisorClient> MonitoringLogic<T> {
     /// Creates a new MonitoringLogic instance.
     /// # Arguments
     /// * `monitors` - A vector of monitor evaluation handles.
     /// * `supervisor_api_cycle` - Duration between alive notifications to the supervisor.
-    /// * `client` - An implementation of the SupervisorAPIClient trait.
+    /// * `client` - The supervisor client, whose `connect` succeeded.
     pub(super) fn new(
         monitors: FixedCapacityVec<MonitorEvalHandle>,
         supervisor_api_cycle: Duration,
@@ -128,7 +128,7 @@ impl UniqueThreadRunner {
 
     pub(super) fn start<T>(&mut self, mut monitoring_logic: MonitoringLogic<T>)
     where
-        T: SupervisorAPIClient + Send + 'static,
+        T: SupervisorClient + Send + 'static,
     {
         let stop = Arc::new(StopSignal::default());
         self.stop = Some(Arc::clone(&stop));
@@ -194,9 +194,10 @@ mod tests {
     use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
-    use crate::supervisor_api_client::SupervisorAPIClient;
+    use crate::supervisor_api_client::SupervisorClient;
     use crate::tag::{DeadlineTag, MonitorTag};
     use crate::worker::{MonitoringLogic, UniqueThreadRunner};
+    use crate::HealthMonitorError;
     use containers::fixed_capacity::FixedCapacityVec;
     use core::sync::atomic::{AtomicUsize, Ordering};
     use core::time::Duration;
@@ -205,11 +206,11 @@ mod tests {
     use thread::ThreadParameters;
 
     #[derive(Clone)]
-    struct MockSupervisorAPIClient {
+    struct MockSupervisorClient {
         pub notify_called: Arc<AtomicUsize>,
     }
 
-    impl MockSupervisorAPIClient {
+    impl MockSupervisorClient {
         pub fn new() -> Self {
             Self {
                 notify_called: Arc::new(AtomicUsize::new(0)),
@@ -221,7 +222,11 @@ mod tests {
         }
     }
 
-    impl SupervisorAPIClient for MockSupervisorAPIClient {
+    impl SupervisorClient for MockSupervisorClient {
+        fn connect(&mut self) -> Result<(), HealthMonitorError> {
+            Ok(())
+        }
+
         fn notify_alive(&self) {
             self.notify_called.fetch_add(1, Ordering::AcqRel);
         }
@@ -274,7 +279,7 @@ mod tests {
                 vec
             },
             Duration::from_millis(1),
-            MockSupervisorAPIClient::new(),
+            MockSupervisorClient::new(),
         );
         let mut worker = UniqueThreadRunner::new(cycle, ThreadParameters::default());
         worker.start(logic);
@@ -289,7 +294,7 @@ mod tests {
     #[test]
     fn monitoring_logic_report_error_when_deadline_failed() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -324,7 +329,7 @@ mod tests {
             calls: AtomicUsize::new(0),
             duration: Duration::ZERO,
         });
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
 
         let mut logic = MonitoringLogic::new(
             {
@@ -350,7 +355,7 @@ mod tests {
     #[test]
     fn monitoring_logic_report_alive_on_each_call_when_no_error() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -385,7 +390,7 @@ mod tests {
     #[test]
     fn monitoring_logic_report_alive_respect_cycle() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -432,7 +437,7 @@ mod tests {
     fn unique_thread_runner_monitoring_works() {
         let deadline_monitor = create_monitor_with_deadlines();
 
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
 
         let logic = MonitoringLogic::new(
             {

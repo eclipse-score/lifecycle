@@ -42,6 +42,7 @@ pub enum FFICode {
     DeadlineFailed = 8,
     InvalidTransition = 9,
     InvalidState = 10,
+    SupervisorUnavailable = 11,
     NullParameter = 12,
 }
 
@@ -57,6 +58,7 @@ impl From<HealthMonitorError> for FFICode {
             HealthMonitorError::DeadlineFailed => FFICode::DeadlineFailed,
             HealthMonitorError::InvalidTransition => FFICode::InvalidTransition,
             HealthMonitorError::InvalidState => FFICode::InvalidState,
+            HealthMonitorError::SupervisorUnavailable => FFICode::SupervisorUnavailable,
         }
     }
 }
@@ -408,8 +410,8 @@ pub extern "C" fn health_monitor_start(health_monitor_handle: FFIHandle) -> FFIC
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
     // Start monitoring logic.
-    match health_monitor.start_internal() {
-        Ok(_) => FFICode::Success,
+    match health_monitor.start() {
+        Ok(()) => FFICode::Success,
         Err(error) => error.into(),
     }
 }
@@ -1624,6 +1626,82 @@ mod tests {
         assert_eq!(health_monitor_start_result, FFICode::NullParameter);
     }
 
+    /// Builds a health monitor with one deadline monitor over the FFI and returns its handle.
+    fn build_with_deadline_monitor(deadline_monitor_tag: &MonitorTag) -> FFIHandle {
+        let mut health_monitor_builder_handle: FFIHandle = null_mut();
+        let mut health_monitor_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
+
+        let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
+        let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        add_test_deadline(deadline_monitor_builder_handle);
+        let _ = health_monitor_builder_add_deadline_monitor(
+            health_monitor_builder_handle,
+            deadline_monitor_tag as *const MonitorTag,
+            deadline_monitor_builder_handle,
+        );
+        let build_result = health_monitor_builder_build(
+            health_monitor_builder_handle,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut health_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(build_result, FFICode::Success);
+        health_monitor_handle
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a second start over the FFI returns AlreadyStarted.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_twice() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let health_monitor_handle = build_with_deadline_monitor(&deadline_monitor_tag);
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let _ = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::AlreadyStarted);
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a start over the FFI that failed with NotTaken succeeds once the monitor is taken.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_retried_after_not_taken() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let health_monitor_handle = build_with_deadline_monitor(&deadline_monitor_tag);
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::NotTaken);
+
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let get_result = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTag,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(get_result, FFICode::Success);
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
+    }
+
     #[test]
     fn health_monitor_destroy_null_hmon() {
         let health_monitor_destroy_result = health_monitor_destroy(null_mut());
@@ -1631,7 +1709,7 @@ mod tests {
     }
 
     // TODO: enable once test_properties is available.
-    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "interface-test")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
     // #[record_property("Description", "Check that the FFI code of every error has the value of the error.")]
@@ -1648,6 +1726,7 @@ mod tests {
             DeadlineFailed,
             InvalidTransition,
             InvalidState,
+            SupervisorUnavailable,
         ];
         for error in errors {
             assert_eq!(FFICode::from(error) as u8 as u32, error as u32);

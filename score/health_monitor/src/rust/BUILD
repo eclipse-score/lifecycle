@@ -89,6 +89,39 @@ rust_test(
     deps = ["@score_baselibs//score/log_rust/stdout_logger"],
 )
 
+# Tests the launch manager alive client, built without the stub feature.
+# Only its tests run: the other tests would start the health monitor without a launch manager.
+# The tests run on one thread, because they change the process environment.
+rust_test(
+    name = "supervisor_client_tests",
+    args = [
+        "supervisor_api_client::score_supervisor_api_client::tests",
+        "--test-threads=1",
+    ],
+    crate = ":health_monitoring_lib",
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ] + select({
+        "//config:unit_qemu": ["@platforms//os:linux"],
+        "//config:unit_host": ["@platforms//os:linux"],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["@score_baselibs//score/log_rust/stdout_logger"],
+)
+
 # The library with the stub supervisor client, for tests outside the crate.
 rust_library(
     name = "health_monitoring_lib_stub",
