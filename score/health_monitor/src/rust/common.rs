@@ -87,6 +87,8 @@ pub(crate) trait MonitorEvaluator {
 }
 
 /// Handle to a monitor evaluator, allowing for dynamic dispatch.
+/// Clones share the evaluator.
+#[derive(Clone)]
 pub(crate) struct MonitorEvalHandle {
     inner: Arc<dyn MonitorEvaluator + Send + Sync>,
 }
