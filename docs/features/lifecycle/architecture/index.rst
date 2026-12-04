@@ -39,6 +39,8 @@ The concept is based on 2 major components:
 * **Health Monitor**: Provides process local monitoring functionalities such as
   deadline monitoring and logical program flow monitoring
 
+Both components provide their application APIs in C++ and Rust.
+
 
 Rationale Behind Architecture Decomposition
 *******************************************
@@ -60,7 +62,8 @@ Feature Decomposition
    :status: valid_inspected
    :version: 1
    :fulfils: feat_req__lifecycle__launch_support[version==1],
-             feat_req__lifecycle__logging_support[version==1]
+             feat_req__lifecycle__logging_support[version==1],
+             feat_req__lifecycle__prog_lang[version==1]
    :includes: logic_arc_int__lifecycle__lifecycle_if[version==1],
               logic_arc_int__lifecycle__alive_if[version==1],
               logic_arc_int__lifecycle__controlif[version==1],

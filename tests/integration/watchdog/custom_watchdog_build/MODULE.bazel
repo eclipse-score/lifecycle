@@ -10,24 +10,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-load("@rules_cc//cc:defs.bzl", "cc_binary")
+module(name = "custom_watchdog_build")
 
-cc_binary(
-    name = "c_supervised_app",
-    srcs = ["main.c"],
-    copts = ["-std=gnu11"],
-    linkopts = select({
-        "@platforms//os:qnx": [
-            "-lsocket",
-        ],
-        "@platforms//os:linux": [
-            "-lpthread",
-            "-lrt",
-        ],
-    }),
-    visibility = ["//visibility:public"],
-    deps = [
-        "//score/launch_manager:alive_cc",
-        "//score/launch_manager:lifecycle_cc",
-    ],
+bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "score_lifecycle")
+local_path_override(
+    module_name = "score_lifecycle",
+    path = "../../../..",
 )

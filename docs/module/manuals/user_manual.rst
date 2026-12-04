@@ -51,14 +51,29 @@ Basic needed software environment for the module development and usage:
 Dependencies
 ------------
 
-[List key external dependencies, licenses, and version requirements]
+The module depends on the following S-CORE modules, which are consumed through Bazel:
 
-**Example:**
+* ``score_baselibs``: common base libraries (for example ``score::Result`` and ``span``).
+* ``score_communication``: ``mw::com``, used for the communication between the State Manager and the Launch Manager
+  (see :ref:`lm_integration`).
+* ``score_logging``: ``mw::log``, used by the Launch Manager for logging.
+* ``score_crates``: Rust crates used by the Rust parts of the module.
 
-* Standard library (STL/Core)
-* [Other required libraries]
+In addition, the module uses standard Bazel rule sets (for example ``rules_cc`` and ``rules_rust``) and
+the S-CORE build and documentation tooling (``score_tooling`` and ``score_docs_as_code``).
+The remaining dependencies are only needed for development, testing or documentation of the module itself.
 
-See also MODULE.bazel files for more details on dependencies.
+The exact versions are defined in ``MODULE.bazel``.
+
+Besides the Bazel modules, the module relies on the following platform and system dependencies:
+
+* **C++ standard library**: provided by the toolchain of the target platform.
+* **POSIX APIs**: the Launch Manager uses POSIX APIs, for example to spawn and terminate processes
+  and for signal handling, so the target operating system must provide them.
+* **QNX license**: development for QNX requires a suitable QNX license for QNX 8 (QNX Software Development Platform 8.0).
+
+
+All S-CORE dependencies are open source (See the ``LICENSE`` file and the licenses of the respective modules).
 
 Module Configuration Details
 =============================
@@ -69,8 +84,12 @@ is described in :ref:`lm_config`.
 Configuration Effects
 ---------------------
 
-<Explain how the configuration settings affect the module's behavior, performance, and integration with other components. Include examples of typical configurations and their outcomes.>
+The Launch Manager is fully driven by its configuration.  The configured processes, their dependencies and the
+defined run targets determine which processes are started, in which order, and which state the system can
+transition to. Changes to the configuration therefore change the runtime behaviour of the system without any code changes.
 
+A configuration is only taken into account after it has been generated and integrated, as described in
+:ref:`lm_integration`. Typical configurations and their outcomes are shown in :ref:`lm_config_examples`.
 
 Examples
 ========

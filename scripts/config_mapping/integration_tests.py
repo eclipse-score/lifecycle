@@ -169,7 +169,7 @@ def test_full_config(schema_file):
     """
     Test generation of launch manager configuration
     with all parameters specified at every level (defaults, components, Run Targets,
-    alive supervision, watchdog, sandbox, etc.).
+    alive supervision, sandbox, etc.).
     """
     test_name = "full_config_test"
     input_file = tests_dir / test_name / "input" / "lm_config.json"
@@ -265,12 +265,12 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "test_id": "missing_recovery_action",
     },
     {
-        "config_filename": "invalid_activation_retry_attempts.json",
-        "test_id": "invalid_activation_retry_attempts",
+        "config_filename": "invalid_activation_attempts.json",
+        "test_id": "invalid_activation_attempts",
     },
     {
-        "config_filename": "negative_activation_retry_attempts.json",
-        "test_id": "negative_activation_retry_attempts",
+        "config_filename": "zero_activation_attempts.json",
+        "test_id": "zero_activation_attempts",
     },
     {
         "config_filename": "invalid_activation_retry_delay_ms.json",

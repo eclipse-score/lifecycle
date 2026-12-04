@@ -1491,11 +1491,11 @@ TEST(ComponentTest, FailedActivationDoesNotWaitForeverForForcedStop)
     EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
 }
 
-/// @brief Configuration which retries a failed activation @p retries times.
-std::shared_ptr<configuration::ComponentConfig> configWithRetries(std::uint8_t retries)
+/// @brief Configuration which makes up to @p attempts activation attempts in total.
+std::shared_ptr<configuration::ComponentConfig> configWithAttempts(std::uint8_t attempts)
 {
     auto config = configWithShutdownTimeout(kNeverExpires);
-    config->deployment_config.activation_retry_attempts = retries;
+    config->deployment_config.activation_attempts = attempts;
     return config;
 }
 
@@ -1503,7 +1503,7 @@ TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
 {
     RecordProperty(
         "Description",
-        "Given a component configured with 2 activation retries whose ready condition always times out. "
+        "Given a component configured with 3 activation attempts whose ready condition always times out. "
         "When it is activated. "
         "Then it is started 3 times, every attempt is cleaned up, the result of the last attempt is returned and "
         "the component is inactive.");
@@ -1528,7 +1528,7 @@ TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(2U));
+        configWithAttempts(3U));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*stop_action_ptr, stop(_, _))
@@ -1566,7 +1566,7 @@ TEST(ComponentTest, RetrySucceedsAfterFailedAttempt)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(3U));
+        configWithAttempts(4U));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
@@ -1597,7 +1597,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupIsRetried)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(1U));
+        configWithAttempts(2U));
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
@@ -1636,7 +1636,7 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(3U));
+        configWithAttempts(4U));
 
     cpp::stop_source stop_source;
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -1677,7 +1677,7 @@ TEST(ComponentTest, StartFailureIsRetried)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
         factory,
-        configWithRetries(1U));
+        configWithAttempts(2U));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_TRUE(component.active());
@@ -1708,7 +1708,7 @@ TEST(ComponentTest, FailedCleanupIsNotRetried)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(3U));
+        configWithAttempts(4U));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
     EXPECT_FALSE(component.active());
@@ -1742,7 +1742,7 @@ TEST(ComponentTest, FailedCleanupOfAlreadyTerminatedProcessIsRetried)
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
         factory,
-        configWithRetries(3U));
+        configWithAttempts(4U));
 
     cpp::jthread termination_thread;
     EXPECT_CALL(*stop_action_ptr, stop(_, _))
@@ -2833,7 +2833,7 @@ TEST(ComponentTest, RecoveryActionIsEmptyIfNotConfigured)
 /// @brief Configuration with a restart recovery action which retries a failed activation once.
 std::shared_ptr<configuration::ComponentConfig> configWithRestartAction()
 {
-    auto config = configWithRetries(1U);
+    auto config = configWithAttempts(2U);
     config->deployment_config.recovery_action = configuration::RestartAction{};
     return config;
 }

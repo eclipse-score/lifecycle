@@ -252,11 +252,11 @@
           "type": "string",
           "description": "Specifies the directory used as the working directory for the component during execution."
         },
-        "activation_retry_attempts": {
+        "activation_attempts": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 255,
-          "description": "Specifies the number of additional attempts the Launch Manager makes to activate a component if it fails to reach its Ready State. If the component fails to reach its Ready State after all attempts, the corresponding Run Target activation or recovery action fails."
+          "description": "Specifies the total number of attempts, including the first one, the Launch Manager makes to activate a component. A value of 1 means the component is started once and not retried if it fails to reach its Ready State. If the component fails to reach its Ready State after all attempts, the corresponding Run Target activation or recovery action fails."
         },
         "activation_retry_delay_ms": {
           "type": "integer",
@@ -429,32 +429,6 @@
       },
       "required": [],
       "additionalProperties": false
-    },
-    "watchdog": {
-      "type": "object",
-      "description": "Defines a reusable type that contains configuration parameters for the external watchdog.",
-      "properties": {
-        "device_file_path": {
-          "type": "string",
-          "description": "Specifies the path to the external watchdog device file (e.g., /dev/watchdog)."
-        },
-        "max_timeout_ms": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295,
-          "description": "Specifies the maximum timeout value, in milliseconds, that the Launch Manager configures on the external watchdog during startup. The external watchdog uses this timeout as the deadline for receiving periodic alive reports from the Launch Manager."
-        },
-        "deactivate_on_shutdown": {
-          "type": "boolean",
-          "description": "Specifies whether the Launch Manager disables the external watchdog during shutdown. When set to true, the watchdog is deactivated; when false, it remains active."
-        },
-        "require_magic_close": {
-          "type": "boolean",
-          "description": "Specifies whether the Launch Manager performs a defined shutdown sequence to inform the external watchdog that the shutdown is intentional and to prevent a watchdog-initiated reset. When true, the magic close sequence is performed; when false, it is not."
-        }
-      },
-      "required": [],
-      "additionalProperties": false
     }
   },
   "properties": {
@@ -484,10 +458,6 @@
         "alive_supervision": {
           "description": "Defines default alive supervision configuration values used unless a global 'alive_supervision' configuration is specified at the root level.",
           "$ref": "#/$defs/alive_supervision"
-        },
-        "watchdog": {
-          "description": "Defines default watchdog configuration values applied to all watchdogs unless overridden in individual watchdog definitions.",
-          "$ref": "#/$defs/watchdog"
         }
       },
       "required": [],
@@ -569,10 +539,6 @@
     "alive_supervision": {
       "description": "Defines the alive supervision configuration parameters used to monitor component health. This configuration overrides 'defaults.alive_supervision' if specified.",
       "$ref": "#/$defs/alive_supervision"
-    },
-    "watchdog": {
-      "description": "Defines the external watchdog device configuration used by the Launch Manager. This configuration overrides 'defaults.watchdog' if specified.",
-      "$ref": "#/$defs/watchdog"
     }
   },
   "required": [

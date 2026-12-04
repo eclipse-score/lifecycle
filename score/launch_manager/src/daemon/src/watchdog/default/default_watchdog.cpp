@@ -11,24 +11,31 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/watchdog/details/DeviceIf.hpp"
+#include "score/mw/launch_manager/watchdog/default/default_watchdog.hpp"
 
-#include <sys/ioctl.h>
+#include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 
-namespace score::mw::lifecycle::internal::watchdog
+#include <memory>
+
+namespace score::mw::lifecycle::watchdog
 {
 
-DeviceIf& DeviceIf::instance() noexcept
+bool DefaultWatchdog::init() noexcept
 {
-    static DeviceIf instance;
-    return instance;
+    return true;
 }
 
-std::int32_t DeviceIf::ioctl(std::int32_t f_fd, IoctlRequestType f_request, std::int32_t* f_payload_p) noexcept
+void DefaultWatchdog::serviceWatchdog() noexcept
 {
-    // Wrapper over the real syscall.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg, hicpp-vararg, score-banned-function)
-    return ::ioctl(f_fd, f_request, f_payload_p);
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+void DefaultWatchdog::deinit() noexcept
+{
+}
+
+std::unique_ptr<IWatchdog> createWatchdog(int /*argc*/, const char* /*argv*/[])
+{
+    return std::make_unique<DefaultWatchdog>();
+}
+
+}  // namespace score::mw::lifecycle::watchdog

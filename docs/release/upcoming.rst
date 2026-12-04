@@ -47,7 +47,7 @@ New Features
 - Component recovery action ``deployment_config.recovery_action.restart`` is now supported.
   If a component terminates unexpectedly after successful Run Target activation, only the affected component
   is restarted while the Run Target remains active. The restart uses the component's
-  ``activation_retry_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
+  ``activation_attempts`` (and ``activation_retry_delay_ms``) settings. If the restart
   fails, the Launch Manager switches to the ``fallback_run_target``.
 
 Improvements
@@ -58,6 +58,9 @@ Improvements
   The ``bool`` overload is deprecated and forwards to the new one: ``false`` maps to ``ActivationType::Queued``
   and ``true`` to ``ActivationType::Forced``. Classes that implement or mock ``ILmControl`` must change their
   override of ``activate_run_target()`` to take ``ActivationType``.
+- Configuration option ``deployment_config.activation_retry_attempts`` is replaced by
+  ``deployment_config.activation_attempts``, which specifies the total number of activation
+  attempts including the first one (range 1 to 255, default 1).
 
 Bug Fixes
 ~~~~~~~~~
@@ -100,7 +103,10 @@ Upgrade Instructions
 
 - The ``restart`` recovery action no longer accepts the parameters ``number_of_attempts`` and
   ``delay_before_restart_ms``; it must be configured as an empty object (``"restart": {}``).
-  Configure ``deployment_config.activation_retry_attempts`` and
+  Configure ``deployment_config.activation_attempts`` and
   ``deployment_config.activation_retry_delay_ms`` instead.
+- Configuration option ``deployment_config.activation_retry_attempts`` is removed. Replace it with
+  ``deployment_config.activation_attempts`` set to ``activation_retry_attempts + 1``
+  (e.g. ``"activation_retry_attempts": 0`` becomes ``"activation_attempts": 1``).
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

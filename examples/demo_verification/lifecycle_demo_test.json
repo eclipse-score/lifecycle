@@ -83,9 +83,9 @@
                 ]
             }
         },
-        "rust_supervised_app": {
+        "rust_health_monitor_supervised_app": {
             "component_properties": {
-                "binary_name": "rust_supervised_app",
+                "binary_name": "rust_health_monitor_supervised_app",
                 "application_profile": {
                     "application_type": "Reporting_And_Supervised"
                 },
@@ -95,22 +95,22 @@
             },
             "deployment_config": {
                 "environmental_variables": {
-                    "PROCESSIDENTIFIER": "rust_supervised_app",
-                    "IDENTIFIER": "rust_supervised_app"
+                    "PROCESSIDENTIFIER": "rust_health_monitor_supervised_app",
+                    "IDENTIFIER": "rust_health_monitor_supervised_app"
                 }
             }
         },
-        "c_supervised_app": {
+        "c_alive_supervised_app": {
             "component_properties": {
-                "binary_name": "c_supervised_app",
+                "binary_name": "c_alive_supervised_app",
                 "application_profile": {
                     "application_type": "Reporting_And_Supervised"
                 }
             },
             "deployment_config": {
                 "environmental_variables": {
-                    "PROCESSIDENTIFIER": "c_supervised_app",
-                    "IDENTIFIER": "c_supervised_app"
+                    "PROCESSIDENTIFIER": "c_alive_supervised_app",
+                    "IDENTIFIER": "c_alive_supervised_app"
                 }
             }
         },
@@ -141,8 +141,8 @@
                 "control_daemon",
                 "cpp_health_monitor_supervised_app",
                 "cpp_alive_supervised_app",
-                "rust_supervised_app",
-                "c_supervised_app",
+                "rust_health_monitor_supervised_app",
+                "c_alive_supervised_app",
                 "lifecycle_app"
             ],
             "recovery_action": {

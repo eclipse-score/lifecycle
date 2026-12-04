@@ -4,7 +4,7 @@ members = [
     "score/launch_manager/src/lifecycle_client/src/rust",
     "score/launch_manager/src/alive/src/rust",
     "score/health_monitor/src",
-    "examples/rust_supervised_app",
+    "examples/rust_health_monitor_supervised_app",
 ]
 default-members = ["score/health_monitor/src"]
 

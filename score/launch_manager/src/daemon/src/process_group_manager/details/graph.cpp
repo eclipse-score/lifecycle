@@ -66,7 +66,7 @@ bool dispatchesJobs(const GraphState state)
 }
 
 /// @brief Adds the nodes and dependencies for all components and Run Targets of the configuration.
-/// @param graph The dependency graph to populate.>>>>>>> 36fba8751 (Introduce new graph state)
+/// @param graph The dependency graph to populate.
 /// @param config The configuration containing components and Run Targets.
 /// @param process_handling The interfaces used to start, stop and report on the OS processes.
 /// @param off_state_transition_timeout Set to the transition timeout of the Off Run Target.

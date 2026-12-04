@@ -11,16 +11,19 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/watchdog/WatchdogFactory.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 
-#include "score/mw/launch_manager/watchdog/details/WatchdogImpl.hpp"
+#include "score/mw/launch_manager/common/log.hpp"
 
-namespace score::mw::lifecycle::internal::watchdog
+#include <cstdlib>
+
+namespace score::mw::lifecycle::watchdog
 {
 
-std::unique_ptr<IWatchdogIf> createWatchdog()
+[[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
 {
-    return std::make_unique<WatchdogImpl>();
+    LM_LOG_FATAL() << "Critical error" << toString(type) << ":" << msg << "- aborting the Launch Manager";
+    std::abort();
 }
 
-}  // namespace score::mw::lifecycle::internal::watchdog
+}  // namespace score::mw::lifecycle::watchdog

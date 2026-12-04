@@ -18,9 +18,9 @@ from attribute_plugin import add_test_properties
 _DEMO_APPS = (
     "cpp_health_monitor_supervised_app",
     "cpp_alive_supervised_app",
-    "rust_supervised_app",
+    "rust_health_monitor_supervised_app",
     "cpp_lifecycle_app",
-    "c_supervised_app",
+    "c_alive_supervised_app",
 )
 
 
