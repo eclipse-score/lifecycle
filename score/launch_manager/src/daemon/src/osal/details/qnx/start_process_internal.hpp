@@ -18,6 +18,7 @@
 #include <secpol/secpol.h>
 #include <spawn.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <signal.h>
 
 #include "score/mw/launch_manager/common/log.hpp"
@@ -467,7 +468,7 @@ bool setScheduling(const OsT& os, ProcessID pid, const configuration::ComponentC
 }
 
 // req-Id: comp_req__launch_man__process_rlimit_support
-/// @brief Applies the scheduling, supplementary groups and resource limits to the held process @p pid.
+/// @brief Applies the scheduling, supplementary groups, resource limits and umask to the held process @p pid.
 /// @tparam OsT See startProcessImpl()
 /// @return true on success, false otherwise (the reason is logged)
 template <class OsT>
@@ -505,6 +506,21 @@ bool configureHeldProcess(const OsT& os, ProcessID pid, const configuration::Com
             const int error_number = errno;
             LM_LOG_ERROR() << "prlimit(" << rlimit_config.resource << ") failed for" << executableOf(config) << "( pid"
                            << pid << ") with error:" << errno_message(error_number);
+            return false;
+        }
+    }
+
+    // req-Id: comp_req__launch_man__umask_support
+    // baselibs provides no abstraction for _umask(). There is no spawn attribute for the umask, and changing the
+    // umask of the Launch Manager around posix_spawn() would race with its other threads.
+    if (sandbox.umask.has_value())
+    {
+        if (static_cast<mode_t>(-1) == ::_umask(pid, sandbox.umask.value()))
+        {
+            // Saved before logging, which may change errno
+            const int error_number = errno;
+            LM_LOG_ERROR() << "_umask() failed for" << executableOf(config) << "( pid" << pid
+                           << ") with error:" << errno_message(error_number);
             return false;
         }
     }

@@ -95,6 +95,7 @@ struct Sandbox
     std::int32_t scheduling_priority{};
     std::vector<ResourceLimit> rlimits;
     std::optional<std::uint64_t> affinity_mask;
+    std::optional<mode_t> umask;
 };
 struct DeploymentConfig
 {

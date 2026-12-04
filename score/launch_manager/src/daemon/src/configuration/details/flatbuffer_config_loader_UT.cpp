@@ -476,7 +476,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
         fb::SchedulingPolicy::FIFO,
         50 /*scheduling_priority*/,
         rlimits,
-        3 /*affinity_mask*/);
+        3 /*affinity_mask*/,
+        63 /*umask, 077 in octal*/);
 
     auto bin_dir = fbb.CreateString("/opt");
     auto work_dir = fbb.CreateString("/tmp");
@@ -517,6 +518,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
     EXPECT_THAT(sb.rlimits[1].limit.rlim_max, Eq(RLIM_INFINITY));
     ASSERT_THAT(sb.affinity_mask.has_value(), IsTrue());
     EXPECT_THAT(sb.affinity_mask.value(), Eq(3U));
+    ASSERT_THAT(sb.umask.has_value(), IsTrue());
+    EXPECT_THAT(sb.umask.value(), Eq(63U));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadSandboxWithoutAffinityMaskHasNoValue)

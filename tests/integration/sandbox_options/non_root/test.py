@@ -53,6 +53,7 @@ def hand_test_dir_to_non_root_user(target, setup_test, remote_test_dir):
         "comp_req__launch_man__supplementary_groups",
         "comp_req__launch_man__process_rlimit_support",
         "comp_req__launch_man__secpol_non_root",
+        "comp_req__launch_man__umask_support",
     ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
@@ -67,7 +68,7 @@ def test_sandbox_options_non_root(
     The launch manager is started as uid/gid 1000 (via run_test with run_as, which uses 'setpriv'), with those capabilities set as
     ambient so they survive the exec. It then launches the same components as the sandbox_options test.
     Expected Behaviour: All components start with the configured uid, gid, supplementary groups,
-    scheduling policy, resource limits and affinity, and the Run Target transition completes.
+    scheduling policy, resource limits, affinity and umask, and the Run Target transition completes.
     """
     exit_code, output = target.execute("id -u")
     assert exit_code == 0 and output.decode().strip() == "0", (

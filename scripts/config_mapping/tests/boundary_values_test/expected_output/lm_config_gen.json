@@ -36,7 +36,8 @@
                     ],
                     "security_policy": "",
                     "scheduling_policy": "FIFO",
-                    "scheduling_priority": 99
+                    "scheduling_priority": 99,
+                    "umask": 511
                 },
                 "recovery_action": {
                     "switch_run_target": {
@@ -78,7 +79,8 @@
                     "supplementary_group_ids": [],
                     "security_policy": "",
                     "scheduling_policy": "OTHER",
-                    "scheduling_priority": 0
+                    "scheduling_priority": 0,
+                    "umask": 0
                 },
                 "recovery_action": {
                     "switch_run_target": {

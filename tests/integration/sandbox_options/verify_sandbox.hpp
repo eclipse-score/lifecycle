@@ -14,10 +14,12 @@
 #ifndef TESTS_INTEGRATION_SANDBOX_OPTIONS_VERIFY_SANDBOX_HPP
 #define TESTS_INTEGRATION_SANDBOX_OPTIONS_VERIFY_SANDBOX_HPP
 
+#include <fcntl.h>
 #include <gtest/gtest.h>
 #include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <algorithm>
 #include <array>
@@ -66,6 +68,7 @@ struct ExpectedValues
     std::optional<std::string> working_dir;
     std::optional<AffinityExpectation> affinity;
     std::vector<RlimitExpectation> rlimits;
+    std::optional<mode_t> umask;
 };
 
 inline const char* policy_name(const int policy)
@@ -203,6 +206,42 @@ inline ::testing::AssertionResult verifyWorkingDir(const std::string& expected_w
     else if (std::string(result) != expected_working_dir)
     {
         failures << "Expected working_dir=" << expected_working_dir << " but got cwd=" << result << "\n";
+    }
+
+    return to_result(failures);
+}
+
+/// @brief Verify that a file created by this process with mode 0666 gets the permissions left by the expected umask.
+/// @param[in] expected_umask Expected file mode creation mask.
+/// @return AssertionSuccess if the file permissions match, otherwise AssertionFailure.
+inline ::testing::AssertionResult verifyUmask(const mode_t expected_umask)
+{
+    std::ostringstream failures;
+
+    const std::string path = "/tmp/sandbox_options_umask_" + std::to_string(getpid());
+    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0)
+    {
+        failures << "Failed to create " << path << "\n";
+        return to_result(failures);
+    }
+
+    struct stat file_stat{};
+    const int stat_result = fstat(fd, &file_stat);
+    static_cast<void>(close(fd));
+    static_cast<void>(unlink(path.c_str()));
+    if (stat_result != 0)
+    {
+        failures << "Failed to get the permissions of " << path << "\n";
+        return to_result(failures);
+    }
+
+    const mode_t expected_mode = 0666 & ~expected_umask;
+    const mode_t actual_mode = file_stat.st_mode & 0777;
+    if (actual_mode != expected_mode)
+    {
+        failures << "Expected file mode=0" << std::oct << expected_mode << " but got 0" << actual_mode << std::dec
+                 << "\n";
     }
 
     return to_result(failures);

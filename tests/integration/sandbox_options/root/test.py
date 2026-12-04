@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
         "comp_req__launch_man__rc_os_state",
         "comp_req__launch_man__rt_comp_dep",
         "comp_req__launch_man__runmask_support",
+        "comp_req__launch_man__umask_support",
     ],
     partially_verifies=[
         "feat_req__lifecycle__launch_support",
@@ -46,7 +47,7 @@ logger = logging.getLogger(__name__)
 )
 def test_sandbox_options(target, setup_test, assert_test_results, remote_test_dir):
     """
-    Objective: Verifies the effectiveness of sandbox-options as gid, uid, supplementary groups, scheduling policy, and CPU affinity mask.
+    Objective: Verifies the effectiveness of sandbox-options as gid, uid, supplementary groups, scheduling policy, CPU affinity mask and umask.
 
     The launch manager starts with an initial Run Target. The control daemon activates the "Running" Run Target (starting the managed process with the sandbox options applied), then transitions back to "Startup".
     Expected Behaviour: All Run Target transitions complete successfully and all processes report running.

@@ -15,6 +15,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <array>
 #include <cerrno>
 #include <cstddef>
@@ -318,6 +319,33 @@ TEST_F(SetSchedulingAndSecurityTest, setaffinityIgnore)
     EXPECT_CALL(*g_syscall_mock, setgroups).WillOnce(Return(0));
 
     EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+}
+
+TEST_F(SetSchedulingAndSecurityTest, umaskIsApplied)
+{
+    RecordProperty("Description", "Verify that the configured umask is set for the forked process");
+
+    config_.deployment_config.sandbox.umask = 23U;  // 027 in octal
+
+    ExpectSuccessfulSchedulingAndSecurity();
+
+    // The forked process is simulated in the test process, so the umask of the test process is checked
+    const mode_t original_umask = umask(0U);
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+    EXPECT_EQ(umask(original_umask), 23U);
+}
+
+TEST_F(SetSchedulingAndSecurityTest, umaskIsNotChangedWhenNotConfigured)
+{
+    RecordProperty("Description", "Verify that the umask is not changed if no umask is configured");
+
+    config_.deployment_config.sandbox.umask = std::nullopt;
+
+    ExpectSuccessfulSchedulingAndSecurity();
+
+    const mode_t original_umask = umask(18U);  // 022 in octal
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+    EXPECT_EQ(umask(original_umask), 18U);
 }
 
 TEST_F(SetSchedulingAndSecurityTest, supplementaryGroupsAreCleared)

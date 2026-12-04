@@ -42,6 +42,7 @@
                     "security_policy": "apparmor_a",
                     "scheduling_policy": "RR",
                     "scheduling_priority": 75,
+                    "umask": 23,
                     "rlimits": [
                         {
                             "resource": "POSIX_RLIMIT_AS",
@@ -128,6 +129,7 @@
                     "security_policy": "apparmor_profile",
                     "scheduling_policy": "FIFO",
                     "scheduling_priority": 50,
+                    "umask": 23,
                     "rlimits": [
                         {
                             "resource": "POSIX_RLIMIT_AS",
@@ -199,6 +201,7 @@
                     "security_policy": "apparmor_profile",
                     "scheduling_policy": "FIFO",
                     "scheduling_priority": 50,
+                    "umask": 23,
                     "rlimits": [
                         {
                             "resource": "POSIX_RLIMIT_AS",
@@ -272,6 +275,7 @@
                     "security_policy": "apparmor_profile",
                     "scheduling_policy": "FIFO",
                     "scheduling_priority": 50,
+                    "umask": 23,
                     "rlimits": [
                         {
                             "resource": "POSIX_RLIMIT_AS",

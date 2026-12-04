@@ -256,8 +256,11 @@ lm_cc_test(
 lm_cc_test(
     name = "start_process_qnx_UT",
     srcs = ["details/qnx/start_process_UT.cpp"],
-    # baselibs provides no abstraction for prlimit()
-    linkopts = linker_wrap_symbols(["prlimit"]),
+    # baselibs provides no abstraction for prlimit() and _umask()
+    linkopts = linker_wrap_symbols([
+        "prlimit",
+        "_umask",
+    ]),
     linkstatic = True,
     target_compatible_with = ["@platforms//os:qnx"],
     deps = [
