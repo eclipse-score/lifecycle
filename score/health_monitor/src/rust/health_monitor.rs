@@ -25,16 +25,57 @@ use core::time::Duration;
 use std::collections::HashMap;
 use thread::ThreadParameters;
 
-/// Health monitor errors.
-#[derive(PartialEq, Eq, Debug, ScoreDebug)]
+/// Errors of the health monitor API.
+///
+/// The values are the values of `score::health_monitor::ErrorCode` of the C++ implementation.
+/// Values 7 (`kDeadlineRunning`) and 11 (`kSupervisorUnavailable`) are not used.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, ScoreDebug)]
 pub enum HealthMonitorError {
-    /// Requested entry not found.
-    NotFound,
-    /// Provided argument is invalid.
-    InvalidArgument,
-    /// Current state is invalid.
-    WrongState,
+    /// No monitor or deadline has this tag.
+    UnknownTag = 1,
+    /// The monitor or deadline with this tag was already returned once.
+    AlreadyTaken = 2,
+    /// `start` found a monitor that the application did not take.
+    NotTaken = 3,
+    /// The health monitor runs, so monitors can no longer be taken or started.
+    AlreadyStarted = 4,
+    /// The builder has no monitor.
+    NoMonitors = 5,
+    /// An argument or a configuration value is not valid.
+    InvalidArgument = 6,
+    /// The deadline missed its range earlier, so it cannot start again.
+    DeadlineFailed = 8,
+    /// The current state does not allow this transition.
+    InvalidTransition = 9,
+    /// An earlier invalid transition put the logic monitor in a failed state.
+    InvalidState = 10,
 }
+
+impl HealthMonitorError {
+    /// The message of this error, the same text as the C++ implementation.
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::UnknownTag => "Unknown tag",
+            Self::AlreadyTaken => "Already taken",
+            Self::NotTaken => "Monitor not taken",
+            Self::AlreadyStarted => "Health monitor already started",
+            Self::NoMonitors => "No monitors",
+            Self::InvalidArgument => "Invalid argument",
+            Self::DeadlineFailed => "Deadline failed",
+            Self::InvalidTransition => "Invalid transition",
+            Self::InvalidState => "Invalid state",
+        }
+    }
+}
+
+impl core::fmt::Display for HealthMonitorError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.message())
+    }
+}
+
+impl core::error::Error for HealthMonitorError {}
 
 /// Builder for the [`HealthMonitor`].
 #[derive(Default)]
@@ -144,7 +185,7 @@ impl HealthMonitorBuilder {
             + self.logic_monitor_builders.len();
         if num_monitors == 0 {
             error!("No monitors have been added. HealthMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(HealthMonitorError::NoMonitors);
         }
 
         // Create allocator.
@@ -177,6 +218,7 @@ impl HealthMonitorBuilder {
             logic_monitors,
             worker: UniqueThreadRunner::new(self.internal_processing_cycle, self.thread_parameters),
             supervisor_api_cycle: self.supervisor_api_cycle,
+            started: false,
         })
     }
 
@@ -235,26 +277,29 @@ pub struct HealthMonitor {
     logic_monitors: HashMap<MonitorTag, MonitorContainer<LogicMonitor>>,
     worker: UniqueThreadRunner,
     supervisor_api_cycle: Duration,
+    /// Set once the worker runs. Stays set if the worker stops on a failure, as in C++.
+    started: bool,
 }
 
 impl HealthMonitor {
     fn get_monitor<M: Monitor>(
         monitors: &mut HashMap<MonitorTag, MonitorContainer<M>>,
         monitor_tag: MonitorTag,
-    ) -> Option<M> {
-        let monitor_state = monitors.get_mut(&monitor_tag)?;
+    ) -> Result<M, HealthMonitorError> {
+        let monitor_state = monitors.get_mut(&monitor_tag).ok_or(HealthMonitorError::UnknownTag)?;
 
         match monitor_state.take() {
             Some(MonitorState::Available(monitor)) => {
                 monitor_state.replace(MonitorState::Taken(monitor.get_eval_handle()));
-                Some(monitor)
+                Ok(monitor)
             },
             Some(MonitorState::Taken(handle)) => {
                 // Taken handle is inserted back.
                 monitor_state.replace(MonitorState::Taken(handle));
-                None
+                Err(HealthMonitorError::AlreadyTaken)
             },
-            None => None,
+            // The container is emptied only when `start` collected the monitor.
+            None => Err(HealthMonitorError::AlreadyStarted),
         }
     }
 
@@ -262,9 +307,14 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`DeadlineMonitor`].
     ///
-    /// Returns [`Some`] containing [`DeadlineMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_deadline_monitor(&mut self, monitor_tag: MonitorTag) -> Option<DeadlineMonitor> {
+    /// Returns the [`DeadlineMonitor`], or:
+    /// - [`HealthMonitorError::AlreadyStarted`] after [`HealthMonitor::start`], whatever the tag,
+    /// - [`HealthMonitorError::UnknownTag`] if no deadline monitor has this tag,
+    /// - [`HealthMonitorError::AlreadyTaken`] if the monitor was already returned.
+    pub fn get_deadline_monitor(&mut self, monitor_tag: MonitorTag) -> Result<DeadlineMonitor, HealthMonitorError> {
+        if self.started {
+            return Err(HealthMonitorError::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.deadline_monitors, monitor_tag)
     }
 
@@ -272,9 +322,14 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`HeartbeatMonitor`].
     ///
-    /// Returns [`Some`] containing [`HeartbeatMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_heartbeat_monitor(&mut self, monitor_tag: MonitorTag) -> Option<HeartbeatMonitor> {
+    /// Returns the [`HeartbeatMonitor`], or:
+    /// - [`HealthMonitorError::AlreadyStarted`] after [`HealthMonitor::start`], whatever the tag,
+    /// - [`HealthMonitorError::UnknownTag`] if no heartbeat monitor has this tag,
+    /// - [`HealthMonitorError::AlreadyTaken`] if the monitor was already returned.
+    pub fn get_heartbeat_monitor(&mut self, monitor_tag: MonitorTag) -> Result<HeartbeatMonitor, HealthMonitorError> {
+        if self.started {
+            return Err(HealthMonitorError::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.heartbeat_monitors, monitor_tag)
     }
 
@@ -282,9 +337,14 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`LogicMonitor`].
     ///
-    /// Returns [`Some`] containing [`LogicMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_logic_monitor(&mut self, monitor_tag: MonitorTag) -> Option<LogicMonitor> {
+    /// Returns the [`LogicMonitor`], or:
+    /// - [`HealthMonitorError::AlreadyStarted`] after [`HealthMonitor::start`], whatever the tag,
+    /// - [`HealthMonitorError::UnknownTag`] if no logic monitor has this tag,
+    /// - [`HealthMonitorError::AlreadyTaken`] if the monitor was already returned.
+    pub fn get_logic_monitor(&mut self, monitor_tag: MonitorTag) -> Result<LogicMonitor, HealthMonitorError> {
+        if self.started {
+            return Err(HealthMonitorError::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.logic_monitors, monitor_tag)
     }
 
@@ -298,7 +358,7 @@ impl HealthMonitor {
                     if collected_monitors.push(handle).is_err() {
                         // Should not fail - capacity was preallocated.
                         error!("Failed to push monitor handle.");
-                        return Err(HealthMonitorError::WrongState);
+                        return Err(HealthMonitorError::InvalidArgument);
                     }
                 },
                 Some(MonitorState::Available(m)) => {
@@ -308,14 +368,14 @@ impl HealthMonitor {
                         "All monitors must be taken before starting HealthMonitor but {:?} is not taken.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(HealthMonitorError::NotTaken);
                 },
                 None => {
                     error!(
                         "Invalid monitor ({:?}) state encountered while starting HealthMonitor.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(HealthMonitorError::AlreadyStarted);
                 },
             }
         }
@@ -341,6 +401,10 @@ impl HealthMonitor {
     }
 
     pub(crate) fn start_internal(&mut self) -> Result<(), HealthMonitorError> {
+        if self.started {
+            return Err(HealthMonitorError::AlreadyStarted);
+        }
+
         // Collect all monitors.
         let num_monitors = self.deadline_monitors.len() + self.heartbeat_monitors.len() + self.logic_monitors.len();
         let mut collected_monitors = FixedCapacityVec::new(num_monitors);
@@ -359,6 +423,7 @@ impl HealthMonitor {
         );
 
         self.worker.start(monitoring_logic);
+        self.started = true;
         Ok(())
     }
 
@@ -451,7 +516,7 @@ mod tests {
     #[test]
     fn health_monitor_builder_build_no_monitors() {
         let result = HealthMonitorBuilder::new().build();
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == HealthMonitorError::NoMonitors));
     }
 
     // TODO: enable once test_properties is available.
@@ -469,7 +534,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     // TODO: enable once test_properties is available.
@@ -488,7 +553,7 @@ mod tests {
 
         let _ = health_monitor.get_deadline_monitor(deadline_monitor_tag);
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyTaken));
     }
 
     // TODO: enable once test_properties is available.
@@ -505,7 +570,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_deadline_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::UnknownTag));
     }
 
     #[test]
@@ -521,7 +586,7 @@ mod tests {
         health_monitor.deadline_monitors.insert(deadline_monitor_tag, None);
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyStarted));
     }
 
     // TODO: enable once test_properties is available.
@@ -539,7 +604,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     // TODO: enable once test_properties is available.
@@ -558,7 +623,7 @@ mod tests {
 
         let _ = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyTaken));
     }
 
     // TODO: enable once test_properties is available.
@@ -575,7 +640,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_heartbeat_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::UnknownTag));
     }
 
     #[test]
@@ -591,7 +656,7 @@ mod tests {
         health_monitor.heartbeat_monitors.insert(heartbeat_monitor_tag, None);
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyStarted));
     }
 
     // TODO: enable once test_properties is available.
@@ -609,7 +674,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     // TODO: enable once test_properties is available.
@@ -628,7 +693,7 @@ mod tests {
 
         let _ = health_monitor.get_logic_monitor(logic_monitor_tag);
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyTaken));
     }
 
     // TODO: enable once test_properties is available.
@@ -645,7 +710,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_logic_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::UnknownTag));
     }
 
     #[test]
@@ -661,7 +726,7 @@ mod tests {
         health_monitor.logic_monitors.insert(logic_monitor_tag, None);
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert_eq!(result.err(), Some(HealthMonitorError::AlreadyStarted));
     }
 
     // TODO: enable once test_properties is available.
@@ -713,5 +778,148 @@ mod tests {
             .unwrap();
 
         health_monitor.start();
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that every error has the integer value of the C++ error code of the same name.")]
+    #[test]
+    fn error_values_match_cpp_error_codes() {
+        use HealthMonitorError::*;
+        // Values 7 and 11 of the C++ `ErrorCode` have no Rust error.
+        let expected = [
+            (UnknownTag, 1),
+            (AlreadyTaken, 2),
+            (NotTaken, 3),
+            (AlreadyStarted, 4),
+            (NoMonitors, 5),
+            (InvalidArgument, 6),
+            (DeadlineFailed, 8),
+            (InvalidTransition, 9),
+            (InvalidState, 10),
+        ];
+        for (error, value) in expected {
+            assert_eq!(error as u32, value);
+        }
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that every error has the message of the C++ error domain.")]
+    #[test]
+    fn error_messages_match_cpp_error_domain() {
+        use HealthMonitorError::*;
+        let expected = [
+            (UnknownTag, "Unknown tag"),
+            (AlreadyTaken, "Already taken"),
+            (NotTaken, "Monitor not taken"),
+            (AlreadyStarted, "Health monitor already started"),
+            (NoMonitors, "No monitors"),
+            (InvalidArgument, "Invalid argument"),
+            (DeadlineFailed, "Deadline failed"),
+            (InvalidTransition, "Invalid transition"),
+            (InvalidState, "Invalid state"),
+        ];
+        for (error, text) in expected {
+            assert_eq!(error.message(), text);
+            assert_eq!(error.to_string(), text);
+        }
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that each getter fails with UnknownTag for the tag of a monitor of another kind.")]
+    #[test]
+    fn get_monitor_with_a_tag_of_another_kind_fails_with_unknown_tag() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .add_heartbeat_monitor(heartbeat_monitor_tag, def_heartbeat_monitor_builder())
+            .add_logic_monitor(logic_monitor_tag, def_logic_monitor_builder())
+            .build()
+            .unwrap();
+
+        let unknown_tag = Some(HealthMonitorError::UnknownTag);
+        assert_eq!(
+            health_monitor.get_deadline_monitor(heartbeat_monitor_tag).err(),
+            unknown_tag
+        );
+        assert_eq!(
+            health_monitor.get_deadline_monitor(logic_monitor_tag).err(),
+            unknown_tag
+        );
+        assert_eq!(
+            health_monitor.get_heartbeat_monitor(deadline_monitor_tag).err(),
+            unknown_tag
+        );
+        assert_eq!(
+            health_monitor.get_heartbeat_monitor(logic_monitor_tag).err(),
+            unknown_tag
+        );
+        assert_eq!(
+            health_monitor.get_logic_monitor(deadline_monitor_tag).err(),
+            unknown_tag
+        );
+        assert_eq!(
+            health_monitor.get_logic_monitor(heartbeat_monitor_tag).err(),
+            unknown_tag
+        );
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that every getter fails with AlreadyStarted after start, whatever the tag.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn getters_fail_with_already_started_after_start() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start_internal().unwrap();
+
+        let already_started = Some(HealthMonitorError::AlreadyStarted);
+        let unknown_tag = MonitorTag::from("unknown");
+        assert_eq!(
+            health_monitor.get_deadline_monitor(deadline_monitor_tag).err(),
+            already_started
+        );
+        assert_eq!(health_monitor.get_deadline_monitor(unknown_tag).err(), already_started);
+        assert_eq!(health_monitor.get_heartbeat_monitor(unknown_tag).err(), already_started);
+        assert_eq!(health_monitor.get_logic_monitor(unknown_tag).err(), already_started);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that a start after a successful start fails with AlreadyStarted.")]
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn second_start_fails_with_already_started() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start_internal().unwrap();
+
+        assert_eq!(
+            health_monitor.start_internal().err(),
+            Some(HealthMonitorError::AlreadyStarted)
+        );
     }
 }
