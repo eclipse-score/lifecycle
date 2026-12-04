@@ -16,8 +16,8 @@
 
 #include "score/mw/launch_manager/common/init_only_resource.hpp"
 #include "score/mw/launch_manager/osal/return_types.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent_controller.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <stddef.h>
 #include <condition_variable>
 #include <cstdint>

@@ -14,7 +14,7 @@
 #ifndef SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 #define SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 
 #include <atomic>
 #include <chrono>

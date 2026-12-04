@@ -12,7 +12,7 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//tests/utils/bazel:unit_test.bzl", "MOCK_SYSCALLS_WRAPPED_SYMBOLS", "linker_wrap_symbols", "lm_cc_test")
+load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
     name = "component",
@@ -23,7 +23,6 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":handle",
-        ":icomponent",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:ialive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
@@ -33,6 +32,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/configuration:environment_config",
         "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:iforce_stop_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:iready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:istart_action",
@@ -49,13 +49,13 @@ lm_cc_test(
     srcs = ["component_UT.cpp"],
     deps = [
         ":component",
-        ":mock_component",
-        ":process_launcher",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_launcher",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:process_terminated_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:report_running_ready_condition",
@@ -75,12 +75,12 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":component",
-        ":safe_process_map",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:process_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:empty_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:file_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:iready_condition",
@@ -99,12 +99,12 @@ lm_cc_test(
     srcs = ["component_factory_UT.cpp"],
     deps = [
         ":component_factory",
-        ":mock_safe_process_map_inserter",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/osal:mock_ifile_waiter",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_safe_process_map_inserter",
         "@googletest//:gtest_main",
     ],
 )
@@ -116,7 +116,7 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score:__subpackages__"],
     deps = [
-        ":icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -129,31 +129,7 @@ cc_library(
     visibility = ["//score:__subpackages__"],
     deps = [
         ":component_task",
-        ":icomponent",
-    ],
-)
-
-cc_library(
-    name = "icomponent",
-    hdrs = ["icomponent.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score:__subpackages__"],
-    deps = [
-        ":handle",
-        "//score/launch_manager/src/daemon/src/common:identifier_hash",
-        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
-        "@score_baselibs//score/language/futurecpp",
-    ],
-)
-
-lm_cc_test(
-    name = "icomponent_UT",
-    srcs = ["icomponent_UT.cpp"],
-    deps = [
-        ":icomponent",
-        ":mock_component",
-        "@googletest//:gtest_main",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
     ],
 )
 
@@ -180,20 +156,6 @@ lm_cc_test(
 )
 
 cc_library(
-    name = "mock_component",
-    testonly = True,
-    hdrs = ["mock_component.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score:__subpackages__"],
-    deps = [
-        ":icomponent",
-        "@googletest//:gtest",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_library(
     name = "mock_component_event_queue",
     testonly = True,
     hdrs = ["mock_component_event_queue.hpp"],
@@ -208,20 +170,6 @@ cc_library(
 )
 
 cc_library(
-    name = "mock_safe_process_map_inserter",
-    testonly = True,
-    hdrs = ["mock_safe_process_map_inserter.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    deps = [
-        ":safe_process_map",
-        "@googletest//:gtest",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_library(
     name = "mock_component_controller",
     testonly = True,
     hdrs = ["mock_component_controller.hpp"],
@@ -229,7 +177,7 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score:__subpackages__"],
     deps = [
-        ":safe_process_map",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -252,11 +200,11 @@ cc_library(
     hdrs = ["component_event.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":completion_slot",
-        ":icomponent",
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "@score_baselibs//score/result",
     ],
 )
@@ -280,7 +228,7 @@ cc_library(
     hdrs = ["icomponent_event_publisher_consumer.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [":component_event"],
 )
 
@@ -305,31 +253,6 @@ lm_cc_test(
 )
 
 cc_library(
-    name = "process_handling",
-    hdrs = ["process_handling.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
-        "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
-    ],
-)
-
-cc_library(
-    name = "run_target",
-    hdrs = ["run_target.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        ":icomponent",
-    ],
-)
-
-cc_library(
     name = "graph",
     srcs = ["graph.cpp"],
     hdrs = ["graph.hpp"],
@@ -345,9 +268,6 @@ cc_library(
         ":component_of",
         ":component_task",
         ":dependency_graph",
-        ":icomponent",
-        ":process_handling",
-        ":run_target",
         ":transition",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/common:constants",
@@ -359,8 +279,11 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/osal:semaphore",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
+        "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_handling",
         "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -378,7 +301,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/osal:mock_ifile_waiter",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "@googletest//:gtest_main",
     ],
 )
@@ -392,9 +315,9 @@ cc_library(
     deps = [
         ":component_of",
         ":dependency_graph",
-        ":icomponent",
         "//score/launch_manager/src/daemon/src/common:constants",
         "//score/launch_manager/src/daemon/src/common/concurrency:fixed_size_queue",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -407,97 +330,8 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
     deps = [
         ":component",
-        ":icomponent",
-        ":run_target",
-    ],
-)
-
-cc_library(
-    name = "safe_process_map",
-    srcs = ["safe_process_map.cpp"],
-    hdrs = ["safe_process_map.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    deps = [
-        ":handle",
-        ":icomponent",
-        ":icomponent_controller",
-        "//score/launch_manager/src/daemon/src/common:init_only_resource",
-        "//score/launch_manager/src/daemon/src/osal:return_types",
-        "@score_baselibs//score/language/futurecpp",
-    ],
-)
-
-lm_cc_test(
-    name = "safeprocessmap_UT",
-    srcs = ["safeprocessmap_UT.cpp"],
-    deps = [
-        ":mock_component_controller",
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/common:constants",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_library(
-    name = "os_handler",
-    srcs = ["os_handler.cpp"],
-    hdrs = ["os_handler.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/common:log",
-        "@score_baselibs//score/language/futurecpp",
-        "@score_baselibs//score/os:sys_wait",
-        "@score_baselibs//score/os/utils:thread",
-    ],
-)
-
-cc_library(
-    name = "process_monitor",
-    srcs = ["process_monitor.cpp"],
-    hdrs = ["process_monitor.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        ":component_event",
-        ":component_task",
-        ":handle",
-        ":icomponent",
-        ":icomponent_controller",
-        ":icomponent_event_publisher_consumer",
-        "//score/launch_manager/src/daemon/src/common:identifier_hash",
-        "//score/launch_manager/src/daemon/src/common:log",
-        "@score_baselibs//score/language/futurecpp",
-    ],
-)
-
-lm_cc_test(
-    name = "process_monitor_UT",
-    srcs = ["process_monitor_UT.cpp"],
-    deps = [
-        ":mock_component",
-        ":mock_component_event_queue",
-        ":process_monitor",
-        "@googletest//:gtest_main",
-    ],
-)
-
-lm_cc_test(
-    name = "oshandler_UT",
-    srcs = ["oshandler_UT.cpp"],
-    deps = [
-        ":mock_component",
-        ":mock_component_controller",
-        ":os_handler",
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/common:constants",
-        "@googletest//:gtest_main",
-        "@score_baselibs//score/os/mocklib:sys_wait_mock",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
     ],
 )
 
@@ -512,48 +346,12 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/process_group_manager",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/recovery_client:mock_recovery_client",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
         "@score_baselibs//score/os/mocklib:sys_wait_mock",
-    ],
-)
-
-cc_library(
-    name = "process_launcher",
-    srcs = ["process_launcher.cpp"],
-    hdrs = ["process_launcher.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    deps = [
-        "//score/launch_manager/src/daemon/src/common:log",
-        "//score/launch_manager/src/daemon/src/common:signal_safe_log",
-        "//score/launch_manager/src/daemon/src/configuration:component_config",
-        "//score/launch_manager/src/daemon/src/configuration:process_command",
-        "//score/launch_manager/src/daemon/src/osal:ipc_comms",
-        "//score/launch_manager/src/daemon/src/osal:return_types",
-        "//score/launch_manager/src/daemon/src/osal:semaphore",
-        "//score/launch_manager/src/daemon/src/osal:shm_open_anon",
-        "//score/launch_manager/src/daemon/src/osal:start_process",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
-        "@score_baselibs//score/language/futurecpp",
-    ],
-)
-
-lm_cc_test(
-    name = "process_launcher_UT",
-    srcs = ["process_launcher_UT.cpp"],
-    linkopts = linker_wrap_symbols(MOCK_SYSCALLS_WRAPPED_SYMBOLS),
-    linkstatic = True,
-    deps = [
-        ":process_launcher",
-        "//score/launch_manager/src/daemon/src/osal:mock_start_process",
-        "//tests/utils/mocks:mock_syscalls",
-        "@googletest//:gtest_main",
-        "@score_baselibs//score/os/mocklib:semaphore_mock",
     ],
 )
 
@@ -586,8 +384,8 @@ lm_cc_test(
     srcs = ["transition_UT.cpp"],
     deps = [
         ":dependency_graph",
-        ":icomponent",
         ":transition",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "@googletest//:gtest_main",
     ],
 )
