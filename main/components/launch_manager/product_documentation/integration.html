@@ -573,7 +573,7 @@ This is a single config that includes both <strong>Launch Manager</strong> and t
 <strong>State Manager</strong> instance definition so they can be used by both.</p>
 <p>For more information about the <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> configuration please refer
 to their documentation and tutorial at documentation
-<a class="reference external" href="https://eclipse-score.github.io/communication/v0.5.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer">https://eclipse-score.github.io/communication/v0.5.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer</a></p>
+<a class="reference external" href="https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer">https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer</a></p>
 <section id="lmcontrolservice-service-type">
 <h4>LmControlService service type<a class="headerlink" href="#lmcontrolservice-service-type" title="Link to this heading">#</a></h4>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3">
@@ -762,18 +762,20 @@ Safety integrity level of the instance, either <code class="docutils literal not
 Communication mechanism, shall be <code class="docutils literal notranslate"><span class="pre">SHM</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].events[]</span></code> -
 Per-method settings, for each method <code class="docutils literal notranslate"><span class="pre">methodName</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].numberOfSampleSlots</span></code> -
+<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].events[].numberOfSampleSlots</span></code> -
 Number of sample slots allocated for the event.
 <strong>This is only configured on the server instance</strong> i.e.
 <code class="docutils literal notranslate"><span class="pre">LaunchManager/StateManager/Instance</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].maxSubscribers</span></code> -
+<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].events[].maxSubscribers</span></code> -
 Maximum number of simultaneous subscribers.
 <strong>This is only configured on the server instance</strong> i.e.
 <code class="docutils literal notranslate"><span class="pre">LaunchManager/StateManager/Instance</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].methods[]</span></code> -
 Per-method settings, for each method <code class="docutils literal notranslate"><span class="pre">methodName</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].queueSize</span></code> -
-Number of calls that can be queued for the method.</p>
+<p><code class="docutils literal notranslate"><span class="pre">.serviceInstances[].instances[].methods[].queueSize</span></code> -
+Number of calls that can be queued by <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> for the method.
+The example configures 1 for both <code class="docutils literal notranslate"><span class="pre">ActivateRunTarget</span></code> and
+<code class="docutils literal notranslate"><span class="pre">GetActiveRunTarget</span></code>.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"instanceId"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"asil-level"</span><span class="p">:</span><span class="w"> </span><span class="s2">"QM"</span><span class="p">,</span>
@@ -789,6 +791,10 @@ Number of calls that can be queued for the method.</p>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"methodName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ActivateRunTarget"</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"queueSize"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"methodName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"GetActiveRunTarget"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"queueSize"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">]</span>
 <span class="p">}</span>
@@ -798,6 +804,18 @@ Number of calls that can be queued for the method.</p>
 <li><p><strong>global</strong></p>
 <p><code class="docutils literal notranslate"><span class="pre">.global.asil-level:</span> <span class="pre">&quot;QM&quot;</span></code></p>
 <p>This is the default safety integrity level for the whole configuration.</p>
+<p><code class="docutils literal notranslate"><span class="pre">.global.applicationID:</span> <span class="pre">&lt;id&gt;</span></code> -
+Numeric identifier of the application that uses this <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> configuration.
+The property is optional. If it is not set, <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> falls back to the UID
+of the process and logs a message.</p>
+<p><strong>Each State Manager must use a unique</strong> <code class="docutils literal notranslate"><span class="pre">applicationID</span></code>.
+See the <a class="reference external" href="https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer">mw::com configuration tutorial</a> for an explanation of this.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"global"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"asil-level"</span><span class="p">:</span><span class="w"> </span><span class="s2">"QM"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"applicationID"</span><span class="p">:</span><span class="w"> </span><span class="mi">1000</span>
+<span class="p">}</span>
+</pre></div>
+</div>
 </li>
 </ul>
 </section>
