@@ -428,6 +428,7 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../../launch_manager/index.html">Launch Manager</a></li>
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../index.html">HealthMonitor</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../product_documentation/index.html">Health Monitor Product Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../requirements/index.html">Requirements</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../architecture/index.html">Component Architecture</a></li>
 <li class="toctree-l2 current active has-children"><a class="reference internal" href="index.html">Detailed Design</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
@@ -511,7 +512,7 @@
                   
   <section id="detailed-design">
 <span id="component-detailed-design-hm"></span><h1>Detailed Design<a class="headerlink" href="#detailed-design" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-33b05cb8">
+<div class="need_container docutils container" id="SNCB-a23fdf0d">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__health_monitor_detailed_design">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -573,6 +574,7 @@
 <p>HealthMonitor component consists of these units:</p>
 <ul class="simple">
 <li><p><cite>deadline_monitor</cite></p></li>
+<li><p><cite>heartbeat_monitor</cite></p></li>
 <li><p><cite>logic_monitor</cite></p></li>
 <li><p><cite>health_monitor</cite></p></li>
 </ul>
@@ -584,20 +586,24 @@
 <section id="implementation-structure">
 <h3>Implementation structure<a class="headerlink" href="#implementation-structure" title="Link to this heading">#</a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>src
-└──<span class="w"> </span>health_monitoring_lib
-<span class="w">    </span>├──<span class="w"> </span>cpp<span class="w">             </span><span class="c1"># C++ API using Rust FFI</span>
-<span class="w">    </span>│<span class="w">   </span>├──<span class="w"> </span>include<span class="w">     </span><span class="c1"># C++ public header files.</span>
-<span class="w">    </span>│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>...
-<span class="w">    </span>│<span class="w">   </span>└──<span class="w"> </span>tests
-<span class="w">    </span>└──<span class="w"> </span>rust<span class="w">            </span><span class="c1"># Rust implementation + FFI for C++</span>
-<span class="w">        </span>└──<span class="w"> </span>deadline
+├──<span class="w"> </span>cpp<span class="w">                     </span><span class="c1"># C++ implementation, public headers included as score/health_monitor/&lt;file&gt;.h</span>
+│<span class="w">   </span>├──<span class="w"> </span>deadline_monitor
+│<span class="w">   </span>├──<span class="w"> </span>heartbeat_monitor
+│<span class="w">   </span>├──<span class="w"> </span>logic_monitor
+│<span class="w">   </span>├──<span class="w"> </span>internal<span class="w">            </span><span class="c1"># Worker thread, monitoring logic and thread setup</span>
+│<span class="w">   </span>└──<span class="w"> </span>supervisor_client<span class="w">   </span><span class="c1"># Launch manager alive client and stub backend</span>
+└──<span class="w"> </span>rust<span class="w">                    </span><span class="c1"># Rust implementation and its C-compatible FFI</span>
+<span class="w">    </span>├──<span class="w"> </span>deadline
+<span class="w">    </span>├──<span class="w"> </span>heartbeat
+<span class="w">    </span>├──<span class="w"> </span>logic
+<span class="w">    </span>└──<span class="w"> </span>supervisor_api_client
 </pre></div>
 </div>
 <section id="implementation-approach-for-multi-language">
 <h4>Implementation approach for multi language<a class="headerlink" href="#implementation-approach-for-multi-language" title="Link to this heading">#</a></h4>
-<p>The implementation is done primarily in <cite>Rust</cite> language to leverage its memory safety features and concurrency model.
-Due to a need to interface with existing C++ codebases, a C-compatible Foreign Function Interface (FFI) is provided by this <cite>Rust</cite> implementation.
-<cite>C++</cite> API is designed to be an idiomatic wrapper around the <cite>Rust</cite> FFI, ensuring ease of use for C++ developers while maintaining the safe usage.</p>
+<p>The Health Monitor has two independent implementations with the same monitoring behaviour: <cite>Rust</cite> in <code class="docutils literal notranslate"><span class="pre">src/rust</span></code> and <cite>C++</cite> in <code class="docutils literal notranslate"><span class="pre">src/cpp</span></code>.
+An application uses the implementation of its own language and links no code of the other.
+The <cite>Rust</cite> implementation also provides a C-compatible Foreign Function Interface (FFI); no <cite>C++</cite> code uses it.</p>
 </section>
 <section id="rationale-behind-decomposition-into-units">
 <h4>Rationale Behind Decomposition into Units<a class="headerlink" href="#rationale-behind-decomposition-into-units" title="Link to this heading">#</a></h4>
