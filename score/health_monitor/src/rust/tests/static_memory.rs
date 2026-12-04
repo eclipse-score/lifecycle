@@ -170,7 +170,7 @@ fn no_allocation_after_start() {
     let logic_monitor = health_monitor.get_logic_monitor(LOGIC_MONITOR).unwrap();
     let mut deadline = deadline_monitor.get_deadline(DEADLINE).unwrap();
 
-    health_monitor.start();
+    health_monitor.start().unwrap();
 
     let count = ScopedAllocationCount::start();
     // The worker thread sets the time of the first heartbeat cycle when it starts, so the heartbeats begin after its

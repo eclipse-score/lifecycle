@@ -14,18 +14,24 @@
 #![allow(dead_code)]
 
 use crate::log::warn;
-use crate::supervisor_api_client::SupervisorAPIClient;
+use crate::supervisor_api_client::SupervisorClient;
+use crate::HealthMonitorError;
 
-/// A stub implementation of the SupervisorAPIClient that logs alive notifications.
-pub struct StubSupervisorAPIClient;
+/// A stub implementation of the SupervisorClient that logs alive notifications.
+pub struct StubSupervisorClient;
 
-impl StubSupervisorAPIClient {
+impl StubSupervisorClient {
     pub fn new() -> Self {
         Self
     }
 }
 
-impl SupervisorAPIClient for StubSupervisorAPIClient {
+impl SupervisorClient for StubSupervisorClient {
+    /// Never fails.
+    fn connect(&mut self) -> Result<(), HealthMonitorError> {
+        Ok(())
+    }
+
     fn notify_alive(&self) {
         warn!("StubSupervisorAPIClient: notify_alive called");
     }

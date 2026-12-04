@@ -11,12 +11,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-//! Module providing [`SupervisorAPIClient`] implementations.
-//! Currently `ScoreSupervisorAPIClient` and `StubSupervisorAPIClient` are supported.
+//! Module providing [`SupervisorClient`] implementations.
+//! Currently `AliveSupervisorClient` and `StubSupervisorClient` are supported.
 //! The latter is meant for testing purposes.
 
-/// An abstraction over the API used to notify the supervisor about process liveness.
-pub trait SupervisorAPIClient {
+use crate::HealthMonitorError;
+
+/// Connection to the supervisor, which expects an alive notification from the process each supervisor cycle.
+pub trait SupervisorClient {
+    /// Connects to the supervisor.
+    ///
+    /// Returns [`HealthMonitorError::SupervisorUnavailable`] on failure, after which a later call tries again.
+    /// Call it only until one call succeeds.
+    fn connect(&mut self) -> Result<(), HealthMonitorError>;
+
+    /// Tells the supervisor that the process is alive.
+    ///
+    /// Call it only after `connect` succeeded, and from one thread only.
     fn notify_alive(&self);
 }
 
