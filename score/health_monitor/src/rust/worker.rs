@@ -10,7 +10,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator};
+use crate::common::{MonitorEvalHandle, MonitorEvaluator};
 use crate::log::{info, warn};
 use crate::supervisor_api_client::SupervisorAPIClient;
 use containers::fixed_capacity::FixedCapacityVec;
@@ -46,43 +46,21 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
     }
 
     fn run(&mut self, hmon_starting_point: Instant) -> bool {
-        let mut has_any_error = false;
-
+        let mut failed = false;
         for monitor in self.monitors.iter() {
-            monitor.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                has_any_error = true;
-
-                match error {
-                    MonitorEvaluationError::Deadline(deadline_evaluation_error) => {
-                        warn!(
-                            "Deadline monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, deadline_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Heartbeat(heartbeat_evaluation_error) => {
-                        warn!(
-                            "Heartbeat monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, heartbeat_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Logic(logic_evaluation_error) => {
-                        warn!(
-                            "Logic monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, logic_evaluation_error
-                        )
-                    },
-                }
-            });
+            if !monitor.evaluate(hmon_starting_point) {
+                failed = true;
+            }
         }
 
-        if !has_any_error {
-            if self.last_notification.elapsed() > self.supervisor_api_cycle {
-                self.last_notification = Instant::now();
-                self.client.notify_alive();
-            }
-        } else {
+        if failed {
             warn!("One or more monitors reported errors, skipping AliveAPI notification.");
             return false;
+        }
+
+        if self.last_notification.elapsed() > self.supervisor_api_cycle {
+            self.last_notification = Instant::now();
+            self.client.notify_alive();
         }
 
         true
@@ -213,7 +191,7 @@ impl From<Checks> for u32 {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange};
+    use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::supervisor_api_client::SupervisorAPIClient;
@@ -271,13 +249,19 @@ mod tests {
     }
 
     impl MonitorEvaluator for SlowEvaluator {
-        fn evaluate(
-            &self,
-            _hmon_starting_point: Instant,
-            _on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError),
-        ) {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
             self.calls.fetch_add(1, Ordering::AcqRel);
             std::thread::sleep(self.duration);
+            true
+        }
+    }
+
+    /// Evaluator that always reports a failure.
+    struct FailingEvaluator;
+
+    impl MonitorEvaluator for FailingEvaluator {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+            false
         }
     }
 
@@ -325,6 +309,35 @@ mod tests {
         drop(handle);
 
         assert!(!logic.run(hmon_starting_point));
+        assert_eq!(alive_mock.get_notify_count(), 0);
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "requirements-analysis")]
+    // #[record_property("Description", "Check that every monitor is evaluated after a monitor reported an error.")]
+    #[test]
+    fn monitoring_logic_evaluates_every_monitor_after_a_failure() {
+        let counting = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::ZERO,
+        });
+        let alive_mock = MockSupervisorAPIClient::new();
+
+        let mut logic = MonitoringLogic::new(
+            {
+                let mut vec = FixedCapacityVec::new(2);
+                vec.push(MonitorEvalHandle::new(Arc::new(FailingEvaluator))).unwrap();
+                vec.push(MonitorEvalHandle::new(Arc::clone(&counting))).unwrap();
+                vec
+            },
+            Duration::from_nanos(0),
+            alive_mock.clone(),
+        );
+
+        assert!(!logic.run(Instant::now()));
+        assert_eq!(counting.calls.load(Ordering::Acquire), 1);
         assert_eq!(alive_mock.get_notify_count(), 0);
     }
 
