@@ -10,7 +10,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{duration_to_int, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
+use crate::common::{duration_to_int, is_whole_millis, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
 use crate::health_monitor::HealthMonitorError;
@@ -18,6 +18,7 @@ use crate::log::{error, warn, ScoreDebug};
 use crate::protected_memory::ProtectedMemoryAllocator;
 use crate::tag::{DeadlineTag, MonitorTag};
 use core::hash::Hash;
+use core::time::Duration;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -34,33 +35,80 @@ enum DeadlineEvaluationError {
 /// Builder for [`DeadlineMonitor`].
 #[derive(Debug, Default)]
 pub struct DeadlineMonitorBuilder {
-    deadlines: HashMap<DeadlineTag, TimeRange>,
+    deadlines: Vec<(DeadlineTag, TimeRange)>,
 }
 
 impl DeadlineMonitorBuilder {
     /// Creates a new DeadlineMonitorBuilder
     pub fn new() -> Self {
-        Self {
-            deadlines: HashMap::new(),
-        }
+        Self { deadlines: Vec::new() }
     }
 
     /// Adds a deadline with the given tag and duration range to the monitor.
+    ///
+    /// A tag added twice makes the health monitor build fail.
+    /// So does a range that is not whole milliseconds or has a maximum above `u32::MAX` milliseconds.
     pub fn add_deadline(mut self, deadline_tag: DeadlineTag, range: TimeRange) -> Self {
         self.add_deadline_internal(deadline_tag, range);
         self
     }
 
     /// Builds the DeadlineMonitor with the configured deadlines.
-    pub(crate) fn build(self, monitor_tag: MonitorTag, _allocator: &ProtectedMemoryAllocator) -> DeadlineMonitor {
+    ///
+    /// Fails with [`HealthMonitorError::InvalidArgument`] if there is no deadline or a deadline tag repeats.
+    /// It also fails if a range is not whole milliseconds or its maximum is above `u32::MAX` milliseconds.
+    pub(crate) fn build(
+        self,
+        monitor_tag: MonitorTag,
+        _allocator: &ProtectedMemoryAllocator,
+    ) -> Result<DeadlineMonitor, HealthMonitorError> {
+        if self.deadlines.is_empty() {
+            error!(
+                "Deadline monitor {:?} No deadlines have been added. DeadlineMonitor cannot be created.",
+                monitor_tag
+            );
+            return Err(HealthMonitorError::InvalidArgument);
+        }
+
+        // Each deadline is taken by its tag, so a repeated tag would leave a deadline that no one can take.
+        for (index, (deadline_tag, _)) in self.deadlines.iter().enumerate() {
+            if self.deadlines[..index].iter().any(|(tag, _)| tag == deadline_tag) {
+                error!(
+                    "Deadline monitor {:?} Deadline {:?} is defined more than once.",
+                    monitor_tag, deadline_tag
+                );
+                return Err(HealthMonitorError::InvalidArgument);
+            }
+        }
+
+        // The expected end, start plus range maximum, is held in 32 bits.
+        let largest_range = Duration::from_millis(u64::from(u32::MAX));
+        for (deadline_tag, range) in self.deadlines.iter() {
+            // `as_millis()` at start and stop would truncate parts of a millisecond.
+            if !is_whole_millis(range.min) || !is_whole_millis(range.max) {
+                error!(
+                    "Deadline monitor {:?} Deadline {:?} range {:?} to {:?} must be whole milliseconds.",
+                    monitor_tag, deadline_tag, range.min, range.max
+                );
+                return Err(HealthMonitorError::InvalidArgument);
+            }
+            if range.max > largest_range {
+                error!(
+                    "Deadline monitor {:?} Deadline {:?} range maximum {:?} must be at most {:?}",
+                    monitor_tag, deadline_tag, range.max, largest_range
+                );
+                return Err(HealthMonitorError::InvalidArgument);
+            }
+        }
+
         let inner = Arc::new(DeadlineMonitorInner::new(monitor_tag, self.deadlines));
-        DeadlineMonitor::new(inner)
+        Ok(DeadlineMonitor::new(inner))
     }
 
     // Used by FFI and config parsing code which prefer not to move builder instance
 
     pub(super) fn add_deadline_internal(&mut self, deadline_tag: DeadlineTag, range: TimeRange) {
-        self.deadlines.insert(deadline_tag, range);
+        self.deadlines.push((deadline_tag, range));
     }
 }
 
@@ -278,7 +326,7 @@ impl MonitorEvaluator for DeadlineMonitorInner {
 }
 
 impl DeadlineMonitorInner {
-    fn new(monitor_tag: MonitorTag, deadlines: HashMap<DeadlineTag, TimeRange>) -> Self {
+    fn new(monitor_tag: MonitorTag, deadlines: Vec<(DeadlineTag, TimeRange)>) -> Self {
         let mut active_deadlines = vec![];
 
         let deadlines = deadlines
@@ -344,6 +392,7 @@ mod tests {
                 ),
             )
             .build(monitor_tag, &allocator)
+            .unwrap()
     }
 
     fn create_monitor_with_multiple_running_deadlines() -> DeadlineMonitor {
@@ -376,6 +425,103 @@ mod tests {
                 ),
             )
             .build(monitor_tag, &allocator)
+            .unwrap()
+    }
+
+    fn build_with_deadlines(deadlines: &[(&'static str, TimeRange)]) -> Result<DeadlineMonitor, HealthMonitorError> {
+        let allocator = ProtectedMemoryAllocator {};
+        let mut builder = DeadlineMonitorBuilder::new();
+        for (tag, range) in deadlines {
+            builder = builder.add_deadline(DeadlineTag::from(*tag), *range);
+        }
+        builder.build(MonitorTag::from("deadline_monitor"), &allocator)
+    }
+
+    fn range_ms(min: u64, max: u64) -> TimeRange {
+        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max))
+    }
+
+    /// Largest range maximum in milliseconds, as the expected end of a deadline has 32 bits.
+    const LARGEST_32_BIT_MS: u64 = u32::MAX as u64;
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__dl_cfg")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an empty deadline list fails with InvalidArgument.")]
+    #[test]
+    fn deadline_build_without_deadlines() {
+        assert_eq!(
+            build_with_deadlines(&[]).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that two deadlines with one tag fail with InvalidArgument, with different and with equal ranges.")]
+    #[test]
+    fn deadline_build_repeated_tag() {
+        let different_ranges = [("a", range_ms(1, 2)), ("b", range_ms(1, 2)), ("a", range_ms(5, 9))];
+        assert_eq!(
+            build_with_deadlines(&different_ranges).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+        let equal_ranges = [("a", range_ms(1, 2)), ("a", range_ms(1, 2))];
+        assert_eq!(
+            build_with_deadlines(&equal_ranges).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a range maximum of 2^32 - 1 ms is accepted.")]
+    #[test]
+    fn deadline_build_range_max_of_32_bits() {
+        assert!(build_with_deadlines(&[("a", range_ms(0, LARGEST_32_BIT_MS))]).is_ok());
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a range maximum of 2^32 ms fails with InvalidArgument, also after a valid deadline.")]
+    #[test]
+    fn deadline_build_range_max_above_32_bits() {
+        let first = [("a", range_ms(0, LARGEST_32_BIT_MS + 1))];
+        assert_eq!(
+            build_with_deadlines(&first).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+        let later = [("a", range_ms(80, 120)), ("b", range_ms(0, LARGEST_32_BIT_MS + 1))];
+        assert_eq!(
+            build_with_deadlines(&later).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+    }
+
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_sub_ms")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a range minimum or maximum that is not a whole number of milliseconds fails with InvalidArgument.")]
+    #[test]
+    fn deadline_build_sub_millisecond_range() {
+        let min_with_fraction = TimeRange::new(Duration::from_micros(500), Duration::from_millis(2));
+        assert_eq!(
+            build_with_deadlines(&[("a", min_with_fraction)]).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
+        let max_with_fraction = TimeRange::new(Duration::from_millis(1), Duration::from_micros(1_500));
+        assert_eq!(
+            build_with_deadlines(&[("a", max_with_fraction)]).err(),
+            Some(HealthMonitorError::InvalidArgument)
+        );
     }
 
     // TODO: enable once test_properties is available.
