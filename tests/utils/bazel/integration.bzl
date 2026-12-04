@@ -226,3 +226,32 @@ def integration_test(
         }),
         **kwargs
     )
+
+def _watchdog_transition_impl(_settings, attr):
+    return {"//config:watchdog_impl": str(attr.watchdog)}
+
+_watchdog_transition = transition(
+    implementation = _watchdog_transition_impl,
+    inputs = [],
+    outputs = ["//config:watchdog_impl"],
+)
+
+def _launch_manager_with_watchdog_impl(ctx):
+    # The file keeps the name `launch_manager`, which integration_test installs it as.
+    launch_manager = ctx.attr._launch_manager[0][DefaultInfo].files_to_run.executable
+    return [DefaultInfo(files = depset([launch_manager]))]
+
+launch_manager_with_watchdog = rule(
+    implementation = _launch_manager_with_watchdog_impl,
+    doc = "The `launch_manager` binary built with `watchdog` as `//config:watchdog_impl`, without changing it for other targets.",
+    attrs = {
+        "watchdog": attr.label(
+            mandatory = True,
+            doc = "cc_library that implements //score/launch_manager:watchdog_interface_cc.",
+        ),
+        "_launch_manager": attr.label(
+            default = "//score/launch_manager",
+            cfg = _watchdog_transition,
+        ),
+    },
+)
