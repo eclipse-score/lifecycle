@@ -86,7 +86,7 @@ void activate_run_target(ILmControl& client, const std::string& name, std::int64
 {
     const auto start = std::chrono::steady_clock::now();
 
-    const auto result = client.activate_run_target(RunTargetName{name}, true);
+    const auto result = client.activate_run_target(RunTargetName{name}, score::mw::lifecycle::ActivationType::Forced);
     ASSERT_TRUE(result.has_value()) << "Activation of " << name << " failed: " << result.error().Message();
 
     pop_event(

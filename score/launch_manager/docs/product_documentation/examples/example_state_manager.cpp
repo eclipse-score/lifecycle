@@ -93,7 +93,8 @@ int main(int argc, const char* argv[])
     }
 
     // This activation will be queued until the initial run target activation is complete
-    const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{"Running"}, false);
+    const auto result = client->activate_run_target(
+        score::mw::lifecycle::RunTargetName{"Running"}, score::mw::lifecycle::ActivationType::Queued);
     if (result.has_value())
     {
         std::cout << "Successfully requested Run Target " << std::endl;

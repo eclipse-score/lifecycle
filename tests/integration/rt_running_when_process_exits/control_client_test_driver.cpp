@@ -73,7 +73,7 @@ TEST_F(RtRunningWhenProcessExits, ControlClientTestDriver)
     // script process being gone, so the ordering is checked there.
     TEST_STEP("Activate Run Target with a terminated-ready component that HAS a dependent")
     {
-        const auto result = client->activate_run_target("run_target_reader", true);
+        const auto result = client->activate_run_target("run_target_reader", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -85,7 +85,7 @@ TEST_F(RtRunningWhenProcessExits, ControlClientTestDriver)
     // The no-dependents case: activation must only complete once the slow setup component has terminated.
     TEST_STEP("Activate Run Target with a terminated-ready component that has NO dependent")
     {
-        const auto result = client->activate_run_target("run_target_slow_setup", true);
+        const auto result = client->activate_run_target("run_target_slow_setup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

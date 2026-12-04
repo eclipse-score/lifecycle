@@ -71,7 +71,7 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
 
     TEST_STEP("Launch Run Target run_target_diamond")
     {
-        const auto result = client->activate_run_target("run_target_diamond", true);
+        const auto result = client->activate_run_target("run_target_diamond", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
@@ -109,7 +109,7 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
     // them are gone.
     TEST_STEP("Activate Startup Run Target, which stops both dependents and then the shared component")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
