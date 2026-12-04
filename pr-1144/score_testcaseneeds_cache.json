@@ -10964,7 +10964,7 @@
   {
     "name": "ProcessGroupManagerWatchdogDeathTest__GivenMinimalConfig_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "300",
+    "line": "308",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -10978,7 +10978,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogMethodsCalledInSequence_WhenInitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "193",
+    "line": "201",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -10992,7 +10992,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRunCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "212",
+    "line": "220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11006,7 +11006,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenComponentSlowToTerminate_ExpectWatchdogServiced_WhileShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "232",
+    "line": "240",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11020,7 +11020,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenWatchdogInitFails_ExpectInitializeFails",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "340",
+    "line": "348",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11034,7 +11034,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeinitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "357",
+    "line": "365",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11048,7 +11048,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "418",
+    "line": "426",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11062,7 +11062,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__GetActiveRunTargetAndSetRequestedRunTargetDuringRun",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "380",
+    "line": "388",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11076,7 +11076,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__RequestsAfterRunExitedReturnShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "439",
+    "line": "447",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -16908,7 +16908,7 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "design-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__deadline_id, comp_req__health_monitor__dl_too_early",
+    "PartiallyVerifies": "comp_req__health_monitor__failure_log, comp_req__health_monitor__dl_too_early",
     "FullyVerifies": null
   },
   {
@@ -17306,7 +17306,7 @@
   {
     "name": "HealthMonitorBuilderTest__BuildsWithOneHeartbeatMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "80",
+    "line": "82",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17320,7 +17320,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsSupervisorCycleEqualToInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "93",
+    "line": "95",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17334,7 +17334,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsSupervisorCycleTwiceTheInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "103",
+    "line": "105",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17348,7 +17348,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsSupervisorCycleThatIsNoMultipleOfInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "113",
+    "line": "115",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17362,7 +17362,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsSupervisorCycleShorterThanInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "125",
+    "line": "127",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17376,7 +17376,7 @@
   {
     "name": "HealthMonitorBuilderTest__SubMillisecondCyclesDoNotCompile",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "162",
+    "line": "164",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17390,7 +17390,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsZeroInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "181",
+    "line": "183",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17404,7 +17404,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsNegativeInternalCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "191",
+    "line": "193",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17418,7 +17418,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsZeroSupervisorCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "201",
+    "line": "203",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17432,7 +17432,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsNegativeSupervisorCycle",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "211",
+    "line": "213",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17446,7 +17446,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsSupervisorCycleBeyondTheClockRange",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "239",
+    "line": "241",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17460,7 +17460,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsInternalCycleBeyondTheClockRange",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "252",
+    "line": "254",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17474,7 +17474,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsCyclesAtTheClockLimit",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "263",
+    "line": "265",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17488,7 +17488,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsBuildWithoutMonitors",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "273",
+    "line": "275",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17502,7 +17502,7 @@
   {
     "name": "HealthMonitorBuilderTest__CycleErrorComesBeforeNoMonitors",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "283",
+    "line": "285",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17516,7 +17516,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsRepeatedHeartbeatTag",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "293",
+    "line": "295",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17530,7 +17530,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsRepeatedHeartbeatTagWithAnotherTagBetween",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "305",
+    "line": "307",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17544,7 +17544,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsDistinctHeartbeatTags",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "320",
+    "line": "322",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17558,7 +17558,7 @@
   {
     "name": "HealthMonitorBuilderTest__BuildsWithOneDeadlineMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "332",
+    "line": "334",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17572,7 +17572,7 @@
   {
     "name": "HealthMonitorBuilderTest__BuildsWithOneLogicMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "345",
+    "line": "347",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17586,7 +17586,7 @@
   {
     "name": "HealthMonitorBuilderTest__LogicGraphErrorPropagates",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "358",
+    "line": "360",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17600,7 +17600,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsHeartbeatAndLogicMonitorWithDistinctTags",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "373",
+    "line": "375",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17614,7 +17614,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsLogicMonitorWithTheTagOfAHeartbeatMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "385",
+    "line": "387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17628,7 +17628,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsRepeatedLogicTag",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "398",
+    "line": "400",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17642,7 +17642,7 @@
   {
     "name": "HealthMonitorBuilderTest__LogicMonitorKeepsACopyOfTheAllowedStates",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "411",
+    "line": "413",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17656,7 +17656,7 @@
   {
     "name": "HealthMonitorBuilderTest__DeadlineMonitorAloneCountsAsAMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "436",
+    "line": "441",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17670,7 +17670,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsDeadlineMonitorWithoutDeadlines",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "450",
+    "line": "455",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17684,7 +17684,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsDeadlineMonitorWithoutDeadlinesAlone",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "462",
+    "line": "467",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17698,7 +17698,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsRepeatedDeadlineTag",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "477",
+    "line": "482",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17712,7 +17712,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsDistinctDeadlineTags",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "491",
+    "line": "496",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17726,7 +17726,7 @@
   {
     "name": "HealthMonitorBuilderTest__BuiltDeadlineMonitorHandsOutEachAddedDeadline",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "504",
+    "line": "509",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17740,7 +17740,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsDeadlineMonitorWithTheTagOfAHeartbeatMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "526",
+    "line": "531",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17754,7 +17754,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsDeadlineMonitorWithTheTagOfALogicMonitor",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "539",
+    "line": "544",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17768,7 +17768,7 @@
   {
     "name": "HealthMonitorBuilderTest__RejectsRepeatedDeadlineMonitorTag",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "552",
+    "line": "557",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17782,7 +17782,7 @@
   {
     "name": "HealthMonitorBuilderTest__AcceptsDeadlineHeartbeatAndLogicMonitorWithDistinctTags",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "566",
+    "line": "571",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17796,7 +17796,7 @@
   {
     "name": "HealthMonitorBuilderTest__HeartbeatRangeErrorPropagates",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "581",
+    "line": "586",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17808,9 +17808,9 @@
     "FullyVerifies": null
   },
   {
-    "name": "HealthMonitorBuilderTest__TagTextMayGoAwayAfterBuild",
+    "name": "HealthMonitorBuilderTest__CopiesEachTagAtItsAddCall",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "724",
+    "line": "729",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17824,7 +17824,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__AcceptsFifoPriorityAtMinimum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "597",
+    "line": "602",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17838,7 +17838,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__AcceptsFifoPriorityAtMaximum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "611",
+    "line": "616",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17852,7 +17852,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__RejectsFifoPriorityBelowMinimum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "625",
+    "line": "630",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17866,7 +17866,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__RejectsFifoPriorityAboveMaximum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "639",
+    "line": "644",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17880,7 +17880,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__AcceptsStackSizeAtMinimum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "653",
+    "line": "658",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17894,7 +17894,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__RejectsStackSizeBelowMinimum",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "665",
+    "line": "670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17908,7 +17908,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__AcceptsLastCpuIndex",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "679",
+    "line": "684",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17922,7 +17922,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__RejectsCpuIndexEqualToCpuCount",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "693",
+    "line": "698",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17936,7 +17936,7 @@
   {
     "name": "HealthMonitorBuilderThreadParametersTest__RejectsOneInvalidCpuAmongValidOnes",
     "file": "score/health_monitor/src/cpp/health_monitor_builder_test.cpp",
-    "line": "708",
+    "line": "713",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19792,7 +19792,7 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "design-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__state_id",
+    "PartiallyVerifies": "comp_req__health_monitor__lg_unknown_state",
     "FullyVerifies": null
   },
   {
@@ -20078,7 +20078,7 @@
   {
     "name": "TagTest__EqualityComparesTextNotPointer",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "117",
+    "line": "137",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20092,7 +20092,7 @@
   {
     "name": "TagTest__DifferentTextIsUnequal",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "135",
+    "line": "155",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20106,7 +20106,7 @@
   {
     "name": "TagTest__PrefixIsUnequal",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "149",
+    "line": "169",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20120,7 +20120,7 @@
   {
     "name": "TagTest__SizeExcludesTerminatingNull",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "162",
+    "line": "182",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20134,7 +20134,7 @@
   {
     "name": "TagTest__EmptyTextHasSizeZero",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "179",
+    "line": "199",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20148,7 +20148,7 @@
   {
     "name": "TagTest__DataPointsToText",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "195",
+    "line": "215",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20162,7 +20162,7 @@
   {
     "name": "TagTest__ViewOfPartOfBufferHasOnlyThatText",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "212",
+    "line": "232",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20176,7 +20176,7 @@
   {
     "name": "TagTest__OwnedTagKeepsItsTextWhenTheSourceChanges",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "233",
+    "line": "253",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20190,21 +20190,21 @@
   {
     "name": "TagTest__OwnedTagOfPartOfBufferIsNullTerminated",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "254",
+    "line": "274",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
     "url": "",
-    "TestType": "requirements-based",
+    "TestType": "interface-test",
     "DerivationTechnique": "boundary-values",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id",
+    "PartiallyVerifies": null,
     "FullyVerifies": null
   },
   {
     "name": "TagTest__OwnedTagComparesByTextWithTagsAndViews",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "274",
+    "line": "290",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20218,21 +20218,21 @@
   {
     "name": "TagTest__ViewOfOwnedTagRefersToItsText",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "299",
+    "line": "315",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
     "url": "",
-    "TestType": "requirements-based",
+    "TestType": "interface-test",
     "DerivationTechnique": "design-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id",
+    "PartiallyVerifies": null,
     "FullyVerifies": null
   },
   {
     "name": "TagTest__OwnedTagUsesItsAllocator",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "318",
+    "line": "330",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20246,15 +20246,15 @@
   {
     "name": "TagTest__MovingAnOwnedTagDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/tag_test.cpp",
-    "line": "340",
+    "line": "352",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
     "url": "",
-    "TestType": "requirements-based",
+    "TestType": "interface-test",
     "DerivationTechnique": "design-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id",
+    "PartiallyVerifies": null,
     "FullyVerifies": null
   },
   {
