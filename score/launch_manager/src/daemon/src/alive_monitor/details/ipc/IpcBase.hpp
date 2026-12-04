@@ -76,6 +76,18 @@ class IpcBase
         return socket_->getOverflowFlag();
     }
 
+    /// @brief Reset the overflow indication of the ipc channel
+    /// @details The overflow indication is reset atomically, so that a concurrent overflow is either reset or
+    /// indicated afterwards.
+    /// @note Only the receiver shall reset the overflow indication.
+    void clearOverflow() noexcept(true)
+    {
+        if (is_initialized_)
+        {
+            static_cast<void>(socket_->getOverflowFlag(true));
+        }
+    }
+
     /// @brief Create the payload in shared memory
     /// @tparam Args The payload constructor types
     /// @param[in] f_args The payload constructor arguments

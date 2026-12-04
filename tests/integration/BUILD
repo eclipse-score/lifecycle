@@ -15,6 +15,11 @@ test_suite(
     name = "integration",
     tests = [
         "//tests/integration/activation_queue",
+        "//tests/integration/alive/alive_overflow",
+        "//tests/integration/alive/alive_overflow_always",
+        "//tests/integration/alive/alive_overflow_before_activation",
+        "//tests/integration/alive/alive_overflow_from_start",
+        "//tests/integration/alive/alive_overflow_until_killed",
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
         "//tests/integration/complex_monitoring",

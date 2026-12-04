@@ -26,6 +26,11 @@ class IAliveSupervisionHandle
     /// @brief Destructor.
     virtual ~IAliveSupervisionHandle() noexcept = default;
 
+    /// @brief Prepare the supervision of a newly started process. To be called right before its activation is
+    /// requested, so that only alive indications reported after this call are supervised.
+    /// @return True on success, false if the supervision cannot be activated.
+    virtual bool prepare() noexcept = 0;
+
     /// @brief Request that the calling process begins supervision at @param time
     virtual bool activateSupervision(timespec time) noexcept = 0;
 
