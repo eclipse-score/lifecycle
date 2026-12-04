@@ -110,5 +110,7 @@ Upgrade Instructions
 - Configuration option ``deployment_config.activation_retry_attempts`` is removed. Replace it with
   ``deployment_config.activation_attempts`` set to ``activation_retry_attempts + 1``
   (e.g. ``"activation_retry_attempts": 0`` becomes ``"activation_attempts": 1``).
+- The C++ health monitor API moves from ``score::mw::health`` to ``score::health_monitor``.
+  The :ref:`hm_cpp_api_migration` page maps the old API to the new one.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
