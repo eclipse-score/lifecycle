@@ -525,7 +525,6 @@ In the future we plan to overcome this limitation, so that Launch Manager can be
 <section id="component">
 <h2>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>The <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code> is currently not evaluated by the Launch Manager.</p></li>
 <li><p>The case where a process does not terminate in response to SIGKILL is not yet fully handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a>
 The intended behavior is subject to discussion.</p></li>
 <li><p>Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
@@ -555,6 +554,14 @@ the Ready State and then terminates is restarted indefinitely.</p></li>
 <ul class="simple">
 <li><p>An alive supervision that fails due to a shared memory overflow (application reports alive notifications until the shared memory is exhausted) is currently a permanent failure.
 The component cannot recover from this failure and is permanently failed.</p></li>
+</ul>
+</section>
+<section id="watchdog">
+<span id="lm-known-limitations-watchdog"></span><h2>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The default watchdog implementation is a placeholder that does not service any watchdog. A proper default implementation will be provided later.</p></li>
+<li><p>Not all required health checks are implemented. A serviced watchdog merely means that the main loop of the Launch Manager works.</p></li>
+<li><p>The minimum watchdog servicing interval is not yet configurable, but hardcoded in <cite>score/launch_manager/src/daemon/src/common/constants.hpp</cite> with constant <cite>kMainLoopCycleTimeMs</cite>.</p></li>
 </ul>
 </section>
 </section>
@@ -611,6 +618,7 @@ The component cannot recover from this failure and is permanently failed.</p></l
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#recovery-actions">Recovery Actions</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#alive-supervision">Alive Supervision</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a></li>
 </ul>
   </nav></div>
 
