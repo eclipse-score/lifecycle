@@ -13,7 +13,7 @@
    # *******************************************************************************
 
 .. document:: lifecycle Release Note v0.12.0
-   :id: doc__lifecycle_release_note_v0.12.0
+   :id: doc__lifecycle_release_note_v0_12_0
    :status: valid
    :version: 1
    :safety: ASIL_B
