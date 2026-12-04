@@ -305,9 +305,6 @@ TEST_F(
     // One more than the component event queue can hold (makeMinimalConfig has a single component)
     constexpr std::size_t kNumRecoveryRequests = ComponentEventQueue::capacityFor(1U) + 1U;
 
-    // The ProcessGroupManager runs worker threads, so the death test re-executes the test binary instead of forking.
-    ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
-
     // Expected
     // onCriticalError() does not return (the default implementation aborts), so run() does not return either and the
     // watchdog is not serviced anymore. The mock behaves the same and names the error type, so the death can be
