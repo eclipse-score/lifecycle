@@ -274,9 +274,9 @@ TEST_F(CyclicExecutorConstructSupervisionTest, ConstructSupervision_HandlePrepar
     ASSERT_NE(handle1, nullptr);
     ASSERT_NE(handle2, nullptr);
 
-    ipc::IpcClient<ifappl::CheckpointBufferElement, ifappl::k_maxCheckpointBufferElements> client;
+    ipc::IpcClient<ifappl::CheckpointBufferElement, kMaxCheckpointsInSharedMemory> client;
     ASSERT_EQ(client.init(handle2->getConnectionId()), decltype(client)::EIpcInitResult::kOk);
-    for (std::uint32_t i{0U}; i <= ifappl::k_maxCheckpointBufferElements; ++i)
+    for (std::uint32_t i{0U}; i <= kMaxCheckpointsInSharedMemory; ++i)
     {
         static_cast<void>(client.sendEmplace(std::chrono::nanoseconds{i + 1U}));
     }

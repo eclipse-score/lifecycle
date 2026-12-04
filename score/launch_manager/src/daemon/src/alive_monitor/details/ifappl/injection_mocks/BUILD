@@ -21,6 +21,7 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/alive_monitor/details/ifappl/injection_mocks",
     visibility = ["//score/launch_manager/src/daemon/src/alive_monitor:__subpackages__"],
     deps = [
+        "//score/launch_manager/src/daemon/src/common:constants",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],

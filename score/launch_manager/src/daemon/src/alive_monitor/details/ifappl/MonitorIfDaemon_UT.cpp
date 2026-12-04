@@ -111,7 +111,7 @@ struct MonitorIfDaemonFixture
     void fillIpcBufferToTriggerOverflow(std::chrono::nanoseconds first = std::chrono::nanoseconds{1})
     {
         // Sending one element beyond capacity sets the ring-buffer overflow flag.
-        for (uint32_t i = 0U; i <= ifappl::k_maxCheckpointBufferElements; ++i)
+        for (uint32_t i = 0U; i <= kMaxCheckpointsInSharedMemory; ++i)
         {
             ipcServer.sendEmplace(first + std::chrono::nanoseconds{i});
         }
@@ -437,7 +437,7 @@ TEST_F(MonitorIfDaemonTest, Active_OverflowInDeactivationCycle_NoDataLossReporte
     using std::chrono::nanoseconds;
     MonitorIfDaemonFixture fix;
     EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(0);
-    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(ifappl::k_maxCheckpointBufferElements);
+    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(kMaxCheckpointsInSharedMemory);
     fix.initIpc();
     fix.activateProcess(nanoseconds{100});
     fix.monitor.checkForNewData(nanoseconds{200});
