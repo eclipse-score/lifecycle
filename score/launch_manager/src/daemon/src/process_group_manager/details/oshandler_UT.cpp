@@ -14,6 +14,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <thread>
@@ -245,6 +246,37 @@ TEST_F(OsHandlerTest, WaitReturnsStoppedOrContinuedStatus_FindTerminatedIsNotCal
     sut_.reset();
 
     // then — StrictMock ensures terminated() was never called
+}
+
+TEST_F(OsHandlerTest, DestroyedWhileSleepingAfterWaitError_SleepIsInterrupted)
+{
+    RecordProperty(
+        "Description",
+        "When the OsHandler is destroyed while sleeping after a failed wait, the sleep ends early and the "
+        "destructor does not wait for the full loop delay.");
+
+    // given — sys_wait reports no children, so the thread enters its sleep between iterations
+    std::atomic_bool wait_called{false};
+    EXPECT_CALL(*sys_wait_mock_, wait(_))
+        .WillRepeatedly([&wait_called](std::int32_t*) -> score::cpp::expected<pid_t, score::os::Error> {
+            wait_called = true;
+            return score::cpp::unexpected(score::os::Error::createFromErrno(ECHILD));
+        });
+
+    // A loop delay far beyond any test timeout: if the sleep were not interrupted, the destructor would block
+    // and the test would time out. No assertion on elapsed time is needed, so the test does not depend on
+    // the speed of the machine.
+    constexpr std::chrono::hours kLongLoopDelay{1};
+    sut_ = std::make_unique<OsHandler>(process_map_, *sys_wait_mock_, kLongLoopDelay);
+    while (!wait_called)
+    {
+        std::this_thread::yield();
+    }
+
+    // when
+    sut_.reset();
+
+    // then — reaching this point at all means the sleep was interrupted; otherwise the test times out
 }
 
 }  // namespace

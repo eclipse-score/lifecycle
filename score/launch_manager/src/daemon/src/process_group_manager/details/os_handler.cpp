@@ -31,8 +31,11 @@ void OsHandler::run(void)
         {
             // This process has no children to wait for at present,
             // or the wait was interrupted by a signal.
-            // Wait a while to stop this thread from hogging cpu time
-            std::this_thread::sleep_for(OS_HANDLER_LOOP_DELAY);
+            // Wait a while to stop this thread from hogging cpu time, but wake up immediately on shutdown.
+            std::unique_lock<std::mutex> lock{mutex_};
+            static_cast<void>(stop_requested_.wait_for(lock, loop_delay_, [this] {
+                return !is_running_.load();
+            }));
             continue;
         }
 
