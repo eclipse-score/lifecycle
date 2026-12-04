@@ -46,6 +46,7 @@ class HeartbeatMonitorImpl final : public HeartbeatMonitor, public MonitorEvalua
     /// @param internal_processing_cycle Time between two calls of `Evaluate()`.
     /// @return The monitor, or `ErrorCode::kInvalidArgument` if the cycle is at least twice `range.Min()`.
     /// @pre `time` outlives the monitor.
+    /// @note An allocation failure terminates the process.
     static score::Result<std::shared_ptr<HeartbeatMonitorImpl>> Create(
         const MonitorTagView tag,
         const TimeRange& range,

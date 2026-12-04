@@ -26,6 +26,7 @@ namespace score::health_monitor
 
 /// @brief State graph of one logic monitor, given to `HealthMonitorBuilder::AddLogicMonitor()`.
 /// @note The builder keeps a copy of each tag.
+/// An allocation failure terminates the process.
 class LogicMonitorBuilder final
 {
   public:

@@ -45,6 +45,7 @@ class LogicMonitorImpl final : public LogicMonitor, public MonitorEvaluator
     /// @brief Creates a logic monitor in `initial_state`.
     /// @return The monitor, or `ErrorCode::kInvalidArgument` if `states` is empty, two nodes have the same state,
     /// a node lists a state that no node has, or no node has `initial_state`.
+    /// @note An allocation failure terminates the process.
     static score::Result<std::shared_ptr<LogicMonitorImpl>> Create(
         const MonitorTagView tag,
         const StateTagView initial_state,

@@ -31,6 +31,7 @@ namespace score::health_monitor
 
 /// @brief Collects the monitor configuration and creates the health monitor.
 /// @note The builder keeps a copy of each tag.
+/// An allocation failure terminates the process.
 /// @note Each monitor needs its own tag, also across the deadline, heartbeat and logic kinds.
 class HealthMonitorBuilder final
 {

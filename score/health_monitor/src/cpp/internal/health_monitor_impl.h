@@ -52,6 +52,7 @@ class HealthMonitorImpl final : public HealthMonitor
     /// @param time OS interface through which the monitors and the worker read `CLOCK_MONOTONIC`.
     /// @return The health monitor, or the error of the first failed check, as `HealthMonitorBuilder::Build()` lists.
     /// @pre `time` outlives the health monitor and every monitor taken from it.
+    /// @note An allocation failure terminates the process.
     static score::Result<std::unique_ptr<HealthMonitorImpl>> Create(
         HealthMonitorConfig&& config,
         std::unique_ptr<SupervisorClient> client,

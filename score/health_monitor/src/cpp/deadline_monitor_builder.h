@@ -25,6 +25,7 @@ namespace score::health_monitor
 
 /// @brief Configuration of one deadline monitor, given to `HealthMonitorBuilder::AddDeadlineMonitor()`.
 /// @note The builder keeps a copy of each tag.
+/// An allocation failure terminates the process.
 class DeadlineMonitorBuilder final
 {
   public:
