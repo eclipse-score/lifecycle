@@ -385,7 +385,6 @@ void ProcessGroupManager::allProcessGroupsOff()
 
 void ProcessGroupManager::processGroupHandler(Graph& pg)
 {
-    static const IdentifierHash fallback_run_target_id{Graph::recovery_state_name};
     // check to see if there is a state change request to process
     // If current pg not in transition and there is a pending request state
     // start the transition, produce immediate response if that fails.
@@ -404,7 +403,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
         // unambiguously identifies that case. Standard queued requests never call setPendingState()
         // during an ongoing transition and therefore do not suppress the watchdog reset.
         const bool fallback_cancelled_by_forced_request = pg.getPendingTransition().run_target != IdentifierHash("");
-        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == fallback_run_target_id &&
+        if (GraphState::kUndefinedState == graph_state && pg.getRequestedRunTarget() == Graph::fallback_run_target_id &&
             !fallback_cancelled_by_forced_request)
         {
             LM_LOG_FATAL() << "Unable to activate " << Graph::recovery_state_name << ".";
@@ -460,7 +459,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // to communicate an error. If the transition fails, the graph will re-enter kUndefinedState
             // and the watchdog reaction will be triggered on the next iteration.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
+            const bool started = pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
     }
