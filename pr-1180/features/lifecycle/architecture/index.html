@@ -514,7 +514,7 @@
                   
   <section id="feature-architecture">
 <h1>Feature Architecture<a class="headerlink" href="#feature-architecture" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-e923ecd0">
+<div class="need_container docutils container" id="SNCB-48a8d437">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_module_architecture">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -572,6 +572,7 @@ the defined Run States and alive supervision of the started components</p></li>
 <li><p><strong>Health Monitor</strong>: Provides process local monitoring functionalities such as
 deadline monitoring and logical program flow monitoring</p></li>
 </ul>
+<p>Both components provide their application APIs in C++ and Rust.</p>
 <section id="rationale-behind-architecture-decomposition">
 <h3>Rationale Behind Architecture Decomposition<a class="headerlink" href="#rationale-behind-architecture-decomposition" title="Link to this heading">#</a></h3>
 <p>The decomposition of the monitoring functionality between the <a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch
@@ -583,7 +584,7 @@ Manager</span></a> and the <a class="reference internal" href="../glossary.html#
 <h2>Static Architecture<a class="headerlink" href="#static-architecture" title="Link to this heading">#</a></h2>
 <section id="feature-decomposition">
 <h3>Feature Decomposition<a class="headerlink" href="#feature-decomposition" title="Link to this heading">#</a></h3>
-<div class="need_container docutils container" id="SNCB-d5e0d75d">
+<div class="need_container docutils container" id="SNCB-8a1fd3b9">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_sta table" id="feat_arc_sta__lifecycle__static_view_arch">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -606,7 +607,7 @@ Manager</span></a> and the <a class="reference internal" href="../glossary.html#
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span><div class="line">belongs to: <span class="belongs_to"><span><a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#feat__lifecycle">feat__lifecycle</a></span></span></div>
-<div class="line">fulfils: <span class="fulfils"><span><a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/requirements/index.html#feat_req__lifecycle__launch_support">feat_req__lifecycle__launch_support</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/requirements/index.html#feat_req__lifecycle__logging_support">feat_req__lifecycle__logging_support</a></span></span></div>
+<div class="line">fulfils: <span class="fulfils"><span><a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/requirements/index.html#feat_req__lifecycle__launch_support">feat_req__lifecycle__launch_support</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/requirements/index.html#feat_req__lifecycle__logging_support">feat_req__lifecycle__logging_support</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/requirements/index.html#feat_req__lifecycle__prog_lang">feat_req__lifecycle__prog_lang</a></span></span></div>
 <div class="line">includes: <span class="includes"><span><a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#logic_arc_int__lifecycle__alive_if">logic_arc_int__lifecycle__alive_if</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#logic_arc_int__lifecycle__controlif">logic_arc_int__lifecycle__controlif</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#logic_arc_int__lifecycle__deadline_monitor_if">logic_arc_int__lifecycle__deadline_monitor_if</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#logic_arc_int__lifecycle__lifecycle_if">logic_arc_int__lifecycle__lifecycle_if</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/lifecycle/architecture/index.html#logic_arc_int__lifecycle__logical_monitor_if">logic_arc_int__lifecycle__logical_monitor_if</a></span></span></div>
 </span></div>
 </div>
@@ -614,7 +615,7 @@ Manager</span></a> and the <a class="reference internal" href="../glossary.html#
 <td class="meta" colspan="3"></td>
 </tr>
 <tr class="content row-odd"><td class="content" colspan="6"><p class="plantuml" id="needarch-features/lifecycle/architecture/index-0">
-<object data="../../../_images/plantuml-1b7b3980221cff14c404199a22412437e7e10829.svg" type="image/svg+xml" style="width:1944px;height:914px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-8caddc95d3f651996e0acdb69aa2f0cde6ffa1c3.svg" type="image/svg+xml" style="width:1944px;height:914px;background:#FFFFFF;"></object></p>
 </td>
 </tr>
 <tr class="footer row-even"><td class="footer_left" colspan="2"><div class="needs_footer_left line-block">
@@ -634,7 +635,7 @@ Manager</span></a> and the <a class="reference internal" href="../glossary.html#
 </section>
 <section id="configuration-structure">
 <span id="lifecycle-configuration-structure"></span><h3>Configuration Structure<a class="headerlink" href="#configuration-structure" title="Link to this heading">#</a></h3>
-<div class="need_container docutils container" id="SNCB-7e319b45">
+<div class="need_container docutils container" id="SNCB-5bcd054e">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_sta table" id="feat_arc_sta__lifecycle__cfg_params_static">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
