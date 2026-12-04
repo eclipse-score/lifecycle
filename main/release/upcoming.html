@@ -500,7 +500,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-c1f03be7">
+  <div class="need_container docutils container" id="SNCB-3567bebb">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -638,6 +638,8 @@ Configure <code class="docutils literal notranslate"><span class="pre">deploymen
 <li><p>Configuration option <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_retry_attempts</span></code> is removed. Replace it with
 <code class="docutils literal notranslate"><span class="pre">deployment_config.activation_attempts</span></code> set to <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span> <span class="pre">+</span> <span class="pre">1</span></code>
 (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;activation_retry_attempts&quot;:</span> <span class="pre">0</span></code> becomes <code class="docutils literal notranslate"><span class="pre">&quot;activation_attempts&quot;:</span> <span class="pre">1</span></code>).</p></li>
+<li><p>The C++ health monitor API moves from <code class="docutils literal notranslate"><span class="pre">score::mw::health</span></code> to <code class="docutils literal notranslate"><span class="pre">score::health_monitor</span></code>.
+The <a class="reference internal" href="../components/health_monitor/product_documentation/cpp_api_migration.html#hm-cpp-api-migration"><span class="std std-ref">C++ API Migration</span></a> page maps the old API to the new one.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
