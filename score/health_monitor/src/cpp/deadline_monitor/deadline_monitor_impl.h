@@ -49,6 +49,7 @@ class DeadlineMonitorImpl final : public DeadlineMonitor,
     /// @return The monitor, or `ErrorCode::kInvalidArgument` if `deadlines` is empty, a deadline tag repeats,
     /// or a range maximum is above `std::numeric_limits<std::uint32_t>::max()` milliseconds.
     /// @pre `time` outlives the monitor.
+    /// @note An allocation failure terminates the process.
     static score::Result<std::shared_ptr<DeadlineMonitorImpl>> Create(
         const MonitorTagView tag,
         const std::vector<DeadlineConfig>& deadlines,

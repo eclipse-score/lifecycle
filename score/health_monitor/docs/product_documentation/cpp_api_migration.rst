@@ -294,7 +294,7 @@ An owning tag converts implicitly to the view of its kind.
      - Owns a copy of its text. Move-only, because a copy allocates.
    * - None
      - ``template <typename Allocator> using BasicMonitorTag = details::Tag<details::MonitorTagKind, Allocator>``
-     - Owns a copy of its text in memory from ``Allocator``.
+     - Owns a copy of its text in memory from ``Allocator``, which allocates ``char``.
        The allocator must propagate on move assignment or always compare equal, so a move never allocates.
    * - None
      - ``using MonitorTagView = details::TagView<details::MonitorTagKind>``
@@ -584,6 +584,8 @@ Destroying a ``Taken<Deadline>`` makes the deadline available to the next ``GetD
 ``HealthMonitor::Get*Monitor()`` fails after a successful ``Start()``.
 ``HealthMonitor::Start()`` connects to the supervisor, so call it before ``report_running()``.
 The process terminates if the worker thread cannot start or cannot apply its ``ThreadParameters``.
+An allocation failure before ``Start()`` returns terminates the process.
+The builders, ``Build()`` and ``Start()`` are ``noexcept``.
 The health monitor does not allocate memory after ``Start()``.
 The process terminates if a deadline would end later than 2^32 - 1 ms after the creation of its monitor.
 The worker stops the alive notifications at the first failure, so the supervisor detects it.

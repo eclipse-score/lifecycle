@@ -96,6 +96,9 @@ class Tag final
         std::allocator_traits<Allocator>::propagate_on_container_move_assignment::value ||
             std::allocator_traits<Allocator>::is_always_equal::value,
         "A tag allocator must propagate on move assignment or always compare equal.");
+    static_assert(
+        std::is_same_v<typename std::allocator_traits<Allocator>::value_type, char>,
+        "A tag allocator must allocate char.");
 
     /// @brief Creates a tag with a copy of the text that `text` refers to.
     /// @note An allocation failure terminates the process.
