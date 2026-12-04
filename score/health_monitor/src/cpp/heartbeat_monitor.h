@@ -14,6 +14,8 @@
 #ifndef SCORE_HEALTH_MONITOR_HEARTBEAT_MONITOR_H
 #define SCORE_HEALTH_MONITOR_HEARTBEAT_MONITOR_H
 
+#include "score/health_monitor/tag.h"
+
 namespace score::health_monitor
 {
 
@@ -33,6 +35,9 @@ class HeartbeatMonitor
     /// @note Any thread can call it concurrently, also with the worker thread.
     /// Heartbeats recorded before `HealthMonitor::Start()` count in the first cycle.
     virtual void Heartbeat() noexcept = 0;
+
+    /// @brief Returns the tag of the monitor, valid as long as the monitor.
+    virtual MonitorTagView GetTag() const noexcept = 0;
 
   protected:
     HeartbeatMonitor() = default;

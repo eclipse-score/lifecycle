@@ -11,9 +11,9 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include <gtest/gtest.h>
-#include <array>
 #include <chrono>
 #include <cstddef>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -37,16 +37,8 @@ using namespace std::chrono_literals;
 constexpr std::size_t kNumMonitors = 1024U;
 constexpr std::size_t kNumThreads = 16U;
 
-/// Monitor tags have the fixed form "hb_monitor_NNNN", because a tag keeps a pointer to a const character array
-/// and takes its length from the size of the array.
-constexpr char kTagPrefix[] = "hb_monitor_";
+/// Monitor tags have the form "hb_monitor_NNNN".
 constexpr std::size_t kTagDigits = 4U;
-constexpr std::size_t kTagSize = sizeof(kTagPrefix) - 1U + kTagDigits + 1U;
-
-struct TagText
-{
-    char text[kTagSize];
-};
 
 /// Every monitor expects a heartbeat 50 ms to 500 ms after the previous one and gets one every 150 ms,
 /// which leaves room for scheduling delays while the process is under load.
@@ -61,42 +53,33 @@ constexpr std::chrono::milliseconds kSupervisorApiCycle{50ms};
 /// How long the heartbeats are sent. Afterwards they stop and the health monitor has to detect it.
 constexpr std::chrono::milliseconds kLoadDuration{10s};
 
-constexpr std::array<TagText, kNumMonitors> MakeTags()
+/// Returns the tag of the monitor with the number `index`.
+/// `index` has at most kTagDigits digits.
+/// Otherwise the padding length underflows.
+MonitorTag MakeTag(const std::size_t index)
 {
-    std::array<TagText, kNumMonitors> tags{};
-    for (std::size_t index = 0U; index < kNumMonitors; ++index)
-    {
-        TagText& tag = tags[index];
-        for (std::size_t position = 0U; position < (sizeof(kTagPrefix) - 1U); ++position)
-        {
-            tag.text[position] = kTagPrefix[position];
-        }
-        std::size_t number = index;
-        for (std::size_t digit = 0U; digit < kTagDigits; ++digit)
-        {
-            tag.text[kTagSize - 2U - digit] = static_cast<char>('0' + static_cast<int>(number % 10U));
-            number /= 10U;
-        }
-        tag.text[kTagSize - 1U] = '\0';
-    }
-    return tags;
+    const std::string number = std::to_string(index);
+    return MonitorTag{"hb_monitor_" + std::string(kTagDigits - number.size(), '0') + number};
 }
-
-/// The tag texts are constant and live for the whole program, as MonitorTag requires.
-constexpr std::array<TagText, kNumMonitors> kTags = MakeTags();
 
 }  // namespace
 
 TEST(StressHealthMonitor, ManyHeartbeatMonitors)
 {
+    std::vector<MonitorTag> tags;
+    tags.reserve(kNumMonitors);
+    for (std::size_t index = 0U; index < kNumMonitors; ++index)
+    {
+        tags.push_back(MakeTag(index));
+    }
+
     HealthMonitorBuilder builder{};
     TEST_STEP("Add heartbeat monitors")
     {
         for (std::size_t index = 0U; index < kNumMonitors; ++index)
         {
             builder = std::move(builder).AddHeartbeatMonitor(
-                MonitorTag{kTags[index].text},
-                HeartbeatMonitorBuilder{TimeRange{kHeartbeatRangeMin, kHeartbeatRangeMax}});
+                tags[index], HeartbeatMonitorBuilder{TimeRange{kHeartbeatRangeMin, kHeartbeatRangeMax}});
         }
     }
 
@@ -113,7 +96,7 @@ TEST(StressHealthMonitor, ManyHeartbeatMonitors)
     {
         for (std::size_t index = 0U; index < kNumMonitors; ++index)
         {
-            auto monitor_result = hm->GetHeartbeatMonitor(MonitorTag{kTags[index].text});
+            auto monitor_result = hm->GetHeartbeatMonitor(tags[index]);
             ASSERT_TRUE(monitor_result.has_value()) << "Failed to get heartbeat monitor " << index;
             monitors.push_back(std::move(monitor_result).value());
         }

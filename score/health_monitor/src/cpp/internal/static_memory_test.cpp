@@ -178,12 +178,13 @@ namespace
 
 using namespace std::chrono_literals;
 
-constexpr MonitorTag kDeadlineMonitor{"deadline_monitor"};
-constexpr MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
-constexpr MonitorTag kLogicMonitor{"logic_monitor"};
-constexpr DeadlineTag kDeadline{"deadline"};
-constexpr StateTag kStateA{"a"};
-constexpr StateTag kStateB{"b"};
+// Every tag is longer than the small-string buffer, so a copy of a tag after Start would allocate.
+const MonitorTag kDeadlineMonitor{"deadline monitor with a long tag"};
+const MonitorTag kHeartbeatMonitor{"heartbeat monitor with a long tag"};
+const MonitorTag kLogicMonitor{"logic monitor with a long tag"};
+const DeadlineTag kDeadline{"deadline with a long tag"};
+const StateTag kStateA{"first state with a long tag"};
+const StateTag kStateB{"second state with a long tag"};
 
 /// @brief Supervisor client that counts alive notifications and allocates nothing, unlike a gmock mock.
 class CountingSupervisorClient final : public SupervisorClient
@@ -243,17 +244,16 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
     RecordProperty(
         "Description",
         "Check that no thread allocates through operator new after Start returns, while the application reports "
-        "heartbeats, deadline starts and stops and state transitions, and the worker evaluates and notifies alive.");
+        "heartbeats, deadline starts and stops and state transitions with tags longer than the small-string buffer, "
+        "reads the current state, and the worker evaluates and notifies alive.");
 
-    HealthMonitorImpl::Config config;
-    config.deadline_monitors.push_back(
-        HealthMonitorImpl::Config::DeadlineMonitorConfig{
-            kDeadlineMonitor, {DeadlineConfig{kDeadline, TimeRange{0ms, 5000ms}}}});
+    HealthMonitorConfig config;
+    config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
+    config.deadline_monitors.back().deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
     config.heartbeat_monitors.push_back(
-        HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeatMonitor, TimeRange{10ms, 5000ms}});
-    config.logic_monitors.push_back(
-        HealthMonitorImpl::Config::LogicMonitorConfig{
-            kLogicMonitor, kStateA, {StateNode{kStateA, {kStateB}}, StateNode{kStateB, {kStateA}}}});
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+    config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
     config.internal_processing_cycle = 5ms;
     config.supervisor_api_cycle = 5ms;
 
@@ -294,6 +294,8 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
             }
             EXPECT_TRUE(logic_monitor.value()->Transition(in_state_a ? kStateB : kStateA).has_value());
             in_state_a = !in_state_a;
+            const auto state = logic_monitor.value()->State();
+            EXPECT_TRUE(state.has_value() && (state.value() == (in_state_a ? kStateA : kStateB)));
             std::this_thread::sleep_for(5ms);
         }
         notifications_before_last_round = notifications.load();

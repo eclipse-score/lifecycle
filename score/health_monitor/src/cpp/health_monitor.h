@@ -45,21 +45,21 @@ class HealthMonitor
     /// `ErrorCode::kUnknownTag` if no deadline monitor has this tag.
     /// `ErrorCode::kAlreadyTaken` if an earlier call returned this monitor.
     /// `ErrorCode::kAlreadyStarted` if a `Start()` call succeeded.
-    virtual score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTag& tag) noexcept = 0;
+    virtual score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTagView tag) noexcept = 0;
 
     /// @brief Returns the heartbeat monitor with this tag, once per tag.
     /// @return The monitor, valid also after the health monitor is destroyed, or one of these errors:
     /// `ErrorCode::kUnknownTag` if no heartbeat monitor has this tag.
     /// `ErrorCode::kAlreadyTaken` if an earlier call returned this monitor.
     /// `ErrorCode::kAlreadyStarted` if a `Start()` call succeeded.
-    virtual score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTag& tag) noexcept = 0;
+    virtual score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTagView tag) noexcept = 0;
 
     /// @brief Returns the logic monitor with this tag, once per tag.
     /// @return The monitor, valid also after the health monitor is destroyed, or one of these errors:
     /// `ErrorCode::kUnknownTag` if no logic monitor has this tag.
     /// `ErrorCode::kAlreadyTaken` if an earlier call returned this monitor.
     /// `ErrorCode::kAlreadyStarted` if a `Start()` call succeeded.
-    virtual score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTag& tag) noexcept = 0;
+    virtual score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTagView tag) noexcept = 0;
 
     /// @brief Connects to the supervisor and starts the worker thread.
     /// @pre The application calls it before it reports the running state to its supervisor.

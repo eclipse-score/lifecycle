@@ -18,31 +18,49 @@
 #include "score/health_monitor/health_monitor.h"
 #include "score/health_monitor/heartbeat_monitor_builder.h"
 #include "score/health_monitor/logic_monitor_builder.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
 #include "score/result/result.h"
 
 #include <chrono>
 #include <memory>
-#include <utility>
-#include <vector>
+#include <string_view>
 
 namespace score::health_monitor
 {
 
 /// @brief Collects the monitor configuration and creates the health monitor.
+/// @note The builder keeps a copy of each tag.
+/// An allocation failure terminates the process.
 /// @note Each monitor needs its own tag, also across the deadline, heartbeat and logic kinds.
 class HealthMonitorBuilder final
 {
   public:
+    /// @brief Creates the health monitor from the file `./etc/hmon_config.json` in the working directory.
+    /// @return The health monitor, or one of the errors of `Load(std::string_view)`.
+    static score::Result<std::unique_ptr<HealthMonitor>> Load() noexcept;
+
+    /// @brief Creates the health monitor from the JSON configuration file `file_name`.
+    /// The file follows the schema `score/health_monitor/configuration/health_monitor_config_schema.json`.
+    /// A key that the file does not set takes the default of the builder.
+    /// @param file_name Path of the file, absolute or relative to the working directory.
+    /// @return The health monitor, an error of `Build()`, or one of these errors:
+    /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`.
+    /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
+    /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not supported.
+    /// `ErrorCode::kInvalidConfiguration` if the file is not valid JSON, breaks the schema, or cannot be read.
+    /// `ErrorCode::kInvalidConfiguration` also if a range has `min_ms` above `max_ms`.
+    static score::Result<std::unique_ptr<HealthMonitor>> Load(const std::string_view file_name) noexcept;
+
     /// @brief Adds a deadline monitor under `tag`.
-    HealthMonitorBuilder AddDeadlineMonitor(const MonitorTag& tag, DeadlineMonitorBuilder&& monitor) && noexcept;
+    HealthMonitorBuilder AddDeadlineMonitor(const MonitorTagView tag, DeadlineMonitorBuilder&& monitor) && noexcept;
 
     /// @brief Adds a heartbeat monitor under `tag`.
-    HealthMonitorBuilder AddHeartbeatMonitor(const MonitorTag& tag, HeartbeatMonitorBuilder&& monitor) && noexcept;
+    HealthMonitorBuilder AddHeartbeatMonitor(const MonitorTagView tag, HeartbeatMonitorBuilder&& monitor) && noexcept;
 
     /// @brief Adds a logic monitor under `tag`.
-    HealthMonitorBuilder AddLogicMonitor(const MonitorTag& tag, LogicMonitorBuilder&& monitor) && noexcept;
+    HealthMonitorBuilder AddLogicMonitor(const MonitorTagView tag, LogicMonitorBuilder&& monitor) && noexcept;
 
     /// @brief Sets the time between two alive notifications to the supervisor.
     /// @param cycle A positive multiple of the internal processing cycle.
@@ -65,18 +83,8 @@ class HealthMonitorBuilder final
     score::Result<std::unique_ptr<HealthMonitor>> Build() && noexcept;
 
   private:
-    /// @brief Deadline monitors in the order of the `AddDeadlineMonitor()` calls.
-    std::vector<std::pair<MonitorTag, DeadlineMonitorBuilder>> deadline_monitors_;
-    /// @brief Heartbeat monitors in the order of the `AddHeartbeatMonitor()` calls.
-    std::vector<std::pair<MonitorTag, HeartbeatMonitorBuilder>> heartbeat_monitors_;
-    /// @brief Logic monitors in the order of the `AddLogicMonitor()` calls.
-    std::vector<std::pair<MonitorTag, LogicMonitorBuilder>> logic_monitors_;
-    /// @brief Time between two alive notifications to the supervisor.
-    std::chrono::milliseconds supervisor_api_cycle_{500};
-    /// @brief Time between two checks of all monitors.
-    std::chrono::milliseconds internal_processing_cycle_{100};
-    /// @brief Scheduling, CPU affinity and stack size of the worker thread.
-    ThreadParameters thread_parameters_;
+    /// @brief Configuration collected so far, with the monitors of each kind in the order of their `Add` calls.
+    details::HealthMonitorConfig config_;
 };
 
 }  // namespace score::health_monitor

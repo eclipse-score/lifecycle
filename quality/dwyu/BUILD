@@ -23,6 +23,10 @@ dwyu_make_cc_info_mapping(
         "@score_baselibs//score/filesystem": {
             MAP_EXPLICIT_DEPS: [canonical("@score_baselibs//score/filesystem:path")],
         },
+        # score/json/any.h and number.h are in :model, which only score/json can depend on.
+        "@score_baselibs//score/json:json_parser": {
+            MAP_EXPLICIT_DEPS: [canonical("@score_baselibs//score/json:model")],
+        },
         # score/os/utils/signal.h and signal_impl.h are in :signal_headers.
         "@score_baselibs//score/os/utils:signal": {
             MAP_DIRECT_DEPS: [canonical("@score_baselibs//score/os/utils:signal_headers")],

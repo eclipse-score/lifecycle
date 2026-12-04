@@ -27,6 +27,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -69,7 +70,7 @@ class DeadlineMonitorImplTest : public ::testing::Test
     static std::vector<DeadlineConfig> Single()
     {
         std::vector<DeadlineConfig> deadlines;
-        deadlines.push_back(DeadlineConfig{kA, TimeRange{80ms, 120ms}});
+        deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{80ms, 120ms}});
         return deadlines;
     }
 
@@ -166,9 +167,9 @@ TEST_F(DeadlineMonitorImplTest, AcceptsDistinctDeadlineTags)
     RecordProperty("Description", "Check that three deadlines with different tags create a monitor.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kC, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kC.View()}, TimeRange{1ms, 2ms}});
 
     EXPECT_TRUE(TryCreate(std::move(deadlines)).has_value());
 }
@@ -181,9 +182,9 @@ TEST_F(DeadlineMonitorImplTest, RejectsRepeatedDeadlineTagWithDifferentRanges)
     RecordProperty("Description", "Check that two deadlines with one tag and different ranges fail.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{5ms, 9ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{5ms, 9ms}});
 
     ExpectError(TryCreate(std::move(deadlines)), ErrorCode::kInvalidArgument);
 }
@@ -196,8 +197,8 @@ TEST_F(DeadlineMonitorImplTest, RejectsRepeatedDeadlineTagWithEqualRanges)
     RecordProperty("Description", "Check that two identical deadlines fail with kInvalidArgument.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{1ms, 2ms}});
 
     ExpectError(TryCreate(std::move(deadlines)), ErrorCode::kInvalidArgument);
 }
@@ -210,7 +211,8 @@ TEST_F(DeadlineMonitorImplTest, AcceptsRangeMaximumOf32Bits)
     RecordProperty("Description", "Check that a range maximum of 2^32 - 1 ms is accepted.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs}}});
+    deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs}}});
 
     EXPECT_TRUE(TryCreate(std::move(deadlines)).has_value());
 }
@@ -223,7 +225,8 @@ TEST_F(DeadlineMonitorImplTest, RejectsRangeMaximumAbove32Bits)
     RecordProperty("Description", "Check that a range maximum of 2^32 ms fails with kInvalidArgument.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs + 1}}});
+    deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs + 1}}});
 
     ExpectError(TryCreate(std::move(deadlines)), ErrorCode::kInvalidArgument);
 }
@@ -238,8 +241,9 @@ TEST_F(DeadlineMonitorImplTest, RejectsRangeMaximumAbove32BitsOfALaterDeadline)
         "Check that a range maximum of 2^32 ms fails with kInvalidArgument also after a valid deadline.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{80ms, 120ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs + 1}}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{80ms, 120ms}});
+    deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{0ms, std::chrono::milliseconds{kLargest32BitMs + 1}}});
 
     ExpectError(TryCreate(std::move(deadlines)), ErrorCode::kInvalidArgument);
 }
@@ -414,8 +418,8 @@ TEST_F(DeadlineMonitorImplTest, TakingOneDeadlineDoesNotTakeTheOther)
     RecordProperty("Description", "Check that two deadlines of one monitor can both be taken and are different.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{1ms, 2ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{1ms, 2ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{1ms, 2ms}});
     CreateMonitor(std::move(deadlines));
     ASSERT_NE(monitor_, nullptr);
     const auto first = monitor_->GetDeadline(kA);
@@ -477,7 +481,7 @@ TEST_F(DeadlineMonitorImplTest, StopAtTheStartPassesForAZeroMinimum)
     RecordProperty("Description", "Check that a stop in the start millisecond passes for a range minimum of 0 ms.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{0ms, 120ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{0ms, 120ms}});
     CreateMonitor(std::move(deadlines));
     Deadline* const deadline{Take(kA)};
     ASSERT_NE(deadline, nullptr);
@@ -767,9 +771,9 @@ TEST_F(DeadlineMonitorImplTest, ThreeRunningDeadlinesPastTheirMaximaFail)
     RecordProperty("Description", "Check that Evaluate returns false when three started deadlines all missed.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{10ms, 20ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{10ms, 30ms}});
-    deadlines.push_back(DeadlineConfig{kC, TimeRange{10ms, 40ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{10ms, 20ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{10ms, 30ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kC.View()}, TimeRange{10ms, 40ms}});
     CreateMonitor(std::move(deadlines));
     Deadline* const a{Take(kA)};
     Deadline* const b{Take(kB)};
@@ -794,8 +798,8 @@ TEST_F(DeadlineMonitorImplTest, OnlyTheDeadlineThatMissedFailsTheEvaluation)
     RecordProperty("Description", "Check that one missed deadline among healthy ones makes Evaluate return false.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{10ms, 20ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{10ms, 500ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{10ms, 20ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{10ms, 500ms}});
     CreateMonitor(std::move(deadlines));
     Deadline* const a{Take(kA)};
     Deadline* const b{Take(kB)};
@@ -886,8 +890,8 @@ TEST_F(DeadlineMonitorImplTest, StartOfAFailedDeadlineLeavesTheOtherDeadlineUsab
     RecordProperty("Description", "Check that a failure of one deadline does not block the start of another one.");
 
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{80ms, 120ms}});
-    deadlines.push_back(DeadlineConfig{kB, TimeRange{80ms, 120ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{80ms, 120ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kB.View()}, TimeRange{80ms, 120ms}});
     CreateMonitor(std::move(deadlines));
     Deadline* const a{Take(kA)};
     Deadline* const b{Take(kB)};
@@ -976,7 +980,7 @@ TEST_F(DeadlineMonitorImplTest, StartAndStopInsideTheRangeNeverFailAConcurrentEv
     // The range starts at 0 ms, so a stop in the same millisecond as the start is inside the range.
     // The clock stays fixed, because the test must not change it while the other thread reads it.
     std::vector<DeadlineConfig> deadlines;
-    deadlines.push_back(DeadlineConfig{kA, TimeRange{0ms, 120ms}});
+    deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, TimeRange{0ms, 120ms}});
     CreateMonitor(std::move(deadlines));
     Deadline* const deadline{Take(kA)};
     ASSERT_NE(deadline, nullptr);
@@ -1044,4 +1048,46 @@ TEST_F(DeadlineMonitorImplTest, TakenDeadlineWorksAfterTheTakenMonitorIsDestroye
     EXPECT_TRUE(raw->Evaluate(kCreation));
     taken_.clear();
     EXPECT_TRUE(weak.expired());
+}
+
+TEST_F(DeadlineMonitorImplTest, LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__failure_log, comp_req__health_monitor__dl_too_early");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a deadline monitor copies its tags, so a deadline can be taken by its tag and its failure is "
+        "logged with both tags after the configured text was overwritten and destroyed.");
+
+    {
+        std::string monitor_text{"deadline monitor with a long tag"};
+        std::string deadline_text{"deadline with a long tag"};
+        std::vector<DeadlineConfig> deadlines;
+        deadlines.push_back(DeadlineConfig{DeadlineTag{deadline_text}, TimeRange{80ms, 120ms}});
+        auto result = Monitor::Create(MonitorTagView{monitor_text}, deadlines, time_);
+        ASSERT_TRUE(result.has_value());
+        monitor_ = std::move(result).value();
+        monitor_text.assign(monitor_text.size(), 'x');
+        deadline_text.assign(deadline_text.size(), 'x');
+    }
+    Deadline* const deadline{Take(DeadlineTag{"deadline with a long tag"})};
+    ASSERT_NE(deadline, nullptr);
+    auto handle = StartAt(*deadline, 10ms);
+    ::testing::NiceMock<score::mw::log::RecorderMock> recorder;
+    std::vector<std::string> logged;
+    ON_CALL(recorder, StartRecord(::testing::_, ::testing::_))
+        .WillByDefault(
+            ::testing::Return(score::cpp::optional<score::mw::log::SlotHandle>{score::mw::log::SlotHandle{}}));
+    ON_CALL(recorder, LogStringView(::testing::_, ::testing::_))
+        .WillByDefault([&logged](const score::mw::log::SlotHandle&, const std::string_view text) {
+            logged.emplace_back(text);
+        });
+    const ScopedLogRecorder scoped_recorder{recorder};
+
+    StopAt(handle, 20ms);
+
+    EXPECT_THAT(logged, ::testing::Contains(std::string{"deadline monitor with a long tag"}));
+    EXPECT_THAT(logged, ::testing::Contains(std::string{"deadline with a long tag"}));
 }

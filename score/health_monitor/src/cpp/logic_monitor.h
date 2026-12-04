@@ -33,15 +33,18 @@ class LogicMonitor
     LogicMonitor& operator=(LogicMonitor&&) = delete;
 
     /// @brief Moves to `state`.
-    /// @return `state`, or one of these errors:
+    /// @return The new state, valid as long as the monitor, or one of these errors:
     /// `ErrorCode::kInvalidTransition` if the current state does not list `state` or the graph has no `state`.
     /// This error puts the monitor in the failed state.
     /// `ErrorCode::kInvalidState` if the monitor was already failed, without a change to the state.
-    virtual score::Result<StateTag> Transition(const StateTag& state) noexcept = 0;
+    virtual score::Result<StateTagView> Transition(const StateTagView state) noexcept = 0;
 
     /// @brief Returns the current state.
-    /// @return The current state, or `ErrorCode::kInvalidState` if the monitor is failed.
-    virtual score::Result<StateTag> State() const noexcept = 0;
+    /// @return The current state, valid as long as the monitor, or `ErrorCode::kInvalidState` if the monitor is failed.
+    virtual score::Result<StateTagView> State() const noexcept = 0;
+
+    /// @brief Returns the tag of the monitor, valid as long as the monitor.
+    virtual MonitorTagView GetTag() const noexcept = 0;
 
   protected:
     LogicMonitor() = default;
