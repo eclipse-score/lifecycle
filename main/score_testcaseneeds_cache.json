@@ -10964,7 +10964,7 @@
   {
     "name": "ProcessGroupManagerWatchdogDeathTest__GivenMinimalConfig_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "300",
+    "line": "308",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -10978,7 +10978,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogMethodsCalledInSequence_WhenInitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "193",
+    "line": "201",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -10992,7 +10992,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRunCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "212",
+    "line": "220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11006,7 +11006,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenComponentSlowToTerminate_ExpectWatchdogServiced_WhileShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "232",
+    "line": "240",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11020,7 +11020,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenWatchdogInitFails_ExpectInitializeFails",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "340",
+    "line": "348",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11034,7 +11034,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeinitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "357",
+    "line": "365",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11048,7 +11048,7 @@
   {
     "name": "ProcessGroupManagerWatchdogTest__GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "418",
+    "line": "426",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11062,7 +11062,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__GetActiveRunTargetAndSetRequestedRunTargetDuringRun",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "380",
+    "line": "388",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11076,7 +11076,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__RequestsAfterRunExitedReturnShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "439",
+    "line": "447",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
