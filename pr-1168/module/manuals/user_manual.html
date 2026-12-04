@@ -510,7 +510,7 @@
                   
   <section id="lifecycle-user-manual">
 <span id="user-manual"></span><h1>Lifecycle User Manual<a class="headerlink" href="#lifecycle-user-manual" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-3004f92e">
+<div class="need_container docutils container" id="SNCB-1201a874">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_user_manual">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -575,13 +575,26 @@ known limitations) can be found in the <a class="reference internal" href="../..
 </ul>
 <section id="dependencies">
 <h2>Dependencies<a class="headerlink" href="#dependencies" title="Link to this heading">#</a></h2>
-<p>[List key external dependencies, licenses, and version requirements]</p>
-<p><strong>Example:</strong></p>
+<p>The module depends on the following S-CORE modules, which are consumed through Bazel:</p>
 <ul class="simple">
-<li><p>Standard library (STL/Core)</p></li>
-<li><p>[Other required libraries]</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">score_baselibs</span></code>: common base libraries (for example <code class="docutils literal notranslate"><span class="pre">score::Result</span></code> and <code class="docutils literal notranslate"><span class="pre">span</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">score_communication</span></code>: <code class="docutils literal notranslate"><span class="pre">mw::com</span></code>, used for the communication between the State Manager and the Launch Manager
+(see <a class="reference internal" href="../../components/launch_manager/product_documentation/integration.html#lm-integration"><span class="std std-ref">Integration</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">score_logging</span></code>: <code class="docutils literal notranslate"><span class="pre">mw::log</span></code>, used by the Launch Manager for logging.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">score_crates</span></code>: Rust crates used by the Rust parts of the module.</p></li>
 </ul>
-<p>See also MODULE.bazel files for more details on dependencies.</p>
+<p>In addition, the module uses standard Bazel rule sets (for example <code class="docutils literal notranslate"><span class="pre">rules_cc</span></code> and <code class="docutils literal notranslate"><span class="pre">rules_rust</span></code>) and
+the S-CORE build and documentation tooling (<code class="docutils literal notranslate"><span class="pre">score_tooling</span></code> and <code class="docutils literal notranslate"><span class="pre">score_docs_as_code</span></code>).
+The remaining dependencies are only needed for development, testing or documentation of the module itself.</p>
+<p>The exact versions are defined in <code class="docutils literal notranslate"><span class="pre">MODULE.bazel</span></code>.</p>
+<p>Besides the Bazel modules, the module relies on the following platform and system dependencies:</p>
+<ul class="simple">
+<li><p><strong>C++ standard library</strong>: provided by the toolchain of the target platform.</p></li>
+<li><p><strong>POSIX APIs</strong>: the Launch Manager uses POSIX APIs, for example to spawn and terminate processes
+and for signal handling, so the target operating system must provide them.</p></li>
+<li><p><strong>QNX license</strong>: development for QNX requires a suitable QNX license for QNX 8 (QNX Software Development Platform 8.0).</p></li>
+</ul>
+<p>All S-CORE dependencies are open source (See the <code class="docutils literal notranslate"><span class="pre">LICENSE</span></code> file and the licenses of the respective modules).</p>
 </section>
 </section>
 <section id="module-configuration-details">
@@ -590,7 +603,11 @@ known limitations) can be found in the <a class="reference internal" href="../..
 is described in <a class="reference internal" href="../../components/launch_manager/product_documentation/configuration.html#lm-config"><span class="std std-ref">Configuration</span></a>.</p>
 <section id="configuration-effects">
 <h2>Configuration Effects<a class="headerlink" href="#configuration-effects" title="Link to this heading">#</a></h2>
-<p>&lt;Explain how the configuration settings affect the module’s behavior, performance, and integration with other components. Include examples of typical configurations and their outcomes.&gt;</p>
+<p>The Launch Manager is fully driven by its configuration.  The configured processes, their dependencies and the
+defined run targets determine which processes are started, in which order, and which state the system can
+transition to. Changes to the configuration therefore change the runtime behaviour of the system without any code changes.</p>
+<p>A configuration is only taken into account after it has been generated and integrated, as described in
+<a class="reference internal" href="../../components/launch_manager/product_documentation/integration.html#lm-integration"><span class="std std-ref">Integration</span></a>. Typical configurations and their outcomes are shown in <a class="reference internal" href="../../components/launch_manager/product_documentation/examples.html#lm-config-examples"><span class="std std-ref">Configuration examples</span></a>.</p>
 </section>
 </section>
 <section id="examples">
