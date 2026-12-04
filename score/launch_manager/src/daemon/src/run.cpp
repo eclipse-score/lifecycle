@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -33,14 +34,13 @@
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/flatbuffer_config_loader.hpp"
-#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/control/control_provider.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
-#include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
-#include "score/mw/launch_manager/watchdog/WatchdogFactory.hpp"
+#include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
+#include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
 #include "score/result/result.h"
@@ -125,28 +125,51 @@ void reserveFD(int fd)
 /// @return The exit code. 0 for success, non-zero for failure.
 int run(int argc, const char* argv[])
 {
-    const char* config_path = "etc/launch_manager_config.bin";
-    int opt;
-    while ((opt = getopt(argc, const_cast<char**>(argv), "c:h")) != -1)
+    constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
+    std::string_view config_path{"etc/launch_manager_config.bin"};
+    // Arguments after "--" are ignored and passed to the watchdog implementation instead.
+    std::vector<const char*> watchdog_args{argv[0]};
+    for (int i = 1; i < argc; ++i)
     {
-        switch (opt)
+        const std::string_view arg{argv[i]};
+        if (arg == "--")
         {
-            case 'c':
-                config_path = optarg;
-                break;
-            case 'h':
-                std::cout << "Usage: launch_manager [-c <config>] [-h]\n"
-                          << "\n"
-                          << "Options:\n"
-                          << "  -c <config>  Path to the flatbuffer config binary.\n"
-                          << "               Default: etc/launch_manager_config.bin\n"
-                          << "  -h           Print this help and exit.\n";
-                return EXIT_SUCCESS;
-            default:
-                std::cerr << "Usage: launch_manager [-c <config>] [-h]\n";
+            watchdog_args.insert(watchdog_args.end(), std::next(argv, i + 1), std::next(argv, argc));
+            break;
+        }
+        if (arg == "-h")
+        {
+            std::cout << kUsage << "\n"
+                      << "Options:\n"
+                      << "  -c <config>  Path to the flatbuffer config binary.\n"
+                      << "               Default: etc/launch_manager_config.bin\n"
+                      << "  -h           Print this help and exit.\n"
+                      << "  --           End of Launch Manager options. The following arguments are only\n"
+                      << "               interpreted by the watchdog implementation.\n";
+            return EXIT_SUCCESS;
+        }
+        if (arg == "-c")
+        {
+            if (i + 1 >= argc)
+            {
+                std::cerr << kUsage;
                 return EXIT_FAILURE;
+            }
+            config_path = argv[++i];
+        }
+        else if (arg.substr(0, 2) == "-c")
+        {
+            config_path = arg.substr(2);
+        }
+        else
+        {
+            std::cerr << "Unknown argument: " << arg << "\n" << kUsage;
+            return EXIT_FAILURE;
         }
     }
+    const int watchdog_argc = static_cast<int>(watchdog_args.size());
+    watchdog_args.push_back(nullptr);
+
     // reserve file descriptor osal::IpcCommsSync::sync_fd
     // in child processes it is replaced by dup2() in handleComms(); here it is closed before returning.
     reserveFD(osal::IpcCommsSync::sync_fd);
@@ -155,11 +178,18 @@ int run(int argc, const char* argv[])
 
     try
     {
+        auto watchdog = watchdog::createWatchdog(watchdog_argc, watchdog_args.data());
+        if (!watchdog)
+        {
+            LM_LOG_FATAL() << "Failed to create watchdog";
+            return EXIT_FAILURE;
+        }
+
         configuration::FlatbufferConfigLoader config_loader;
         auto config_result = config_loader.load(config_path);
         if (!config_result.has_value())
         {
-            LM_LOG_FATAL() << "Failed to load config from:" << std::string_view(config_path);
+            LM_LOG_FATAL() << "Failed to load config from:" << config_path;
             return EXIT_FAILURE;
         }
         LM_LOG_DEBUG() << "Launch Manager Started !!!!";
@@ -176,13 +206,8 @@ int run(int argc, const char* argv[])
         std::unique_ptr<saf::daemon::IAliveMonitor> healthMonitor{std::make_unique<saf::daemon::AliveMonitorImpl>(
             recoveryClient, config_result.value().takeAliveSupervision(), supervised_components)};
 
-        auto watchdog = watchdog::createWatchdog();
         auto process_group_manager = std::make_unique<ProcessGroupManager>(
-            config_result.value().takeGraph(),
-            std::move(healthMonitor),
-            recoveryClient,
-            std::move(watchdog),
-            config_result.value().takeWatchdog());
+            config_result.value().takeGraph(), std::move(healthMonitor), recoveryClient, std::move(watchdog));
 
         std::unique_ptr<ControlProvider> control_provider;
 

@@ -28,14 +28,12 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/configuration:flatbuffer_config_loader",
-        "//score/launch_manager/src/daemon/src/configuration:watchdog_config",
         "//score/launch_manager/src/daemon/src/control:control_provider",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/process_group_manager",
         "//score/launch_manager/src/daemon/src/recovery_client",
         "//score/launch_manager/src/daemon/src/recovery_client:irecovery_client",
-        "//score/launch_manager/src/daemon/src/watchdog:i_watchdog_if",
-        "//score/launch_manager/src/daemon/src/watchdog:watchdog_factory",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/filesystem",
         "@score_baselibs//score/language/futurecpp",
@@ -50,6 +48,8 @@ lm_cc_test(
     deps = [
         ":run",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_watchdog_factory",
         "@googletest//:gtest_main",
     ],
 )
@@ -68,6 +68,9 @@ cc_binary(
     }),
     visibility = ["//score/launch_manager:__subpackages__"],
     deps = [
+        # The binary selects the watchdog implementation. Libraries only depend on the interface (iwatchdog), so that
+        # their unit tests can link test doubles. The implementation must set alwayslink = True.
+        "//config:watchdog_impl",
         "//score/launch_manager/src/daemon:run",
     ] + select({
         "//config:lm_use_cout_log": [],

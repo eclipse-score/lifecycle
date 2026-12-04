@@ -228,7 +228,7 @@ TEST_F(ComponentFactoryTest, ReportingComponentRetriesWhenkRunningIsNotReported)
         "Then the first process is stopped, a second process is started and activation succeeds.");
 
     auto config = makeConfig(configuration::ApplicationType::Reporting, configuration::ProcessState::Running);
-    config->deployment_config.activation_retry_attempts = 1U;
+    config->deployment_config.activation_attempts = 2U;
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 

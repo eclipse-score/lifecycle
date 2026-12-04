@@ -72,8 +72,7 @@ def test_preprocessing_basic():
         },
         "alive_supervision": {
             "evaluation_cycle_ms": 500
-        },
-        "watchdog": {}
+        }
     }""")
 
     config = json.loads("""{
@@ -120,12 +119,6 @@ def test_preprocessing_basic():
         "run_targets": {},
         "alive_supervision": {
             "evaluation_cycle_ms": 100
-        },
-        "watchdog": {
-            "device_file_path": "/dev/watchdog",
-            "max_timeout_ms": 2000,
-            "deactivate_on_shutdown": true,
-            "require_magic_close": false
         }
     }""")
 
@@ -167,12 +160,6 @@ def test_preprocessing_basic():
         "run_targets": {},
         "alive_supervision": {
             "evaluation_cycle_ms": 100
-        },
-        "watchdog": {
-            "device_file_path": "/dev/watchdog",
-            "max_timeout_ms": 2000,
-            "deactivate_on_shutdown": true,
-            "require_magic_close": false
         }
     }""")
 
@@ -703,7 +690,6 @@ def full_valid_config():
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
 
 
@@ -842,7 +828,6 @@ def test_gen_config_minimal(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
     output_files = list(tmp_path.glob("*.json"))
@@ -889,7 +874,6 @@ def test_gen_config_with_alive_supervision(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -929,7 +913,6 @@ def test_gen_config_without_alive_supervision(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -940,61 +923,6 @@ def test_gen_config_without_alive_supervision(tmp_path):
 
     app_profile = output["components"][0]["component_properties"]["application_profile"]
     assert "alive_supervision" not in app_profile
-
-
-def test_gen_config_with_watchdog(tmp_path):
-    """Watchdog with all required fields should be included in output."""
-    config = {
-        "schema_version": 2,
-        "components": {},
-        "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
-        "watchdog": {
-            "device_file_path": "/dev/watchdog0",
-            "max_timeout_ms": 5000,
-            "deactivate_on_shutdown": True,
-            "require_magic_close": True,
-        },
-    }
-    gen_config(str(tmp_path), config, "test_input.json")
-
-    with open(tmp_path / "test_input_gen.json") as f:
-        output = json.load(f)
-
-    assert output["schema_version"] == 2
-
-    assert output["watchdog"]["device_file_path"] == "/dev/watchdog0"
-    assert output["watchdog"]["max_timeout_ms"] == 5000
-    assert output["watchdog"]["deactivate_on_shutdown"] is True
-    assert output["watchdog"]["require_magic_close"] is True
-
-
-def test_gen_config_watchdog_partial_fields_omitted(tmp_path):
-    """
-    When watchdog has missing required fields the entire watchdog key should be omitted.
-    This case will be caught during json schema validation.
-    """
-    config = {
-        "schema_version": 2,
-        "components": {},
-        "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
-        "watchdog": {
-            "device_file_path": "/dev/watchdog0"
-        },  # missing max_timeout_ms, deactivate_on_shutdown, require_magic_close
-    }
-    gen_config(str(tmp_path), config, "test_input.json")
-
-    with open(tmp_path / "test_input_gen.json") as f:
-        output = json.load(f)
-
-    assert output["schema_version"] == 2
-
-    assert "watchdog" not in output
 
 
 def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"):
@@ -1019,7 +947,6 @@ def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, input_filename)
 
@@ -1202,7 +1129,6 @@ def test_gen_config_without_affinity_mask(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -1258,7 +1184,6 @@ def test_gen_config_output_filename_matches_spec(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "my_config.json")
     with open(tmp_path / "my_config_gen.json") as f:
@@ -1289,7 +1214,6 @@ def test_gen_config_env_variables_list_format(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -1341,7 +1265,6 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {"evaluation_cycle_ms": 500},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -1370,7 +1293,6 @@ def test_gen_config_recovery_action_switch_run_target(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -1404,7 +1326,6 @@ def _gen_component_recovery_action(tmp_path, recovery_action):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test.json")
     with open(tmp_path / "test_gen.json") as f:
@@ -1496,7 +1417,6 @@ def test_gen_config_scheduling_policy_mapping(tmp_path):
             "initial_run_target": "Startup",
             "fallback_run_target": {"transition_timeout_ms": 1},
             "alive_supervision": {},
-            "watchdog": {},
         }
         gen_config(str(tmp_path), config, "test.json")
         with open(tmp_path / "test_gen.json") as f:
@@ -1533,7 +1453,6 @@ def _activation_retry_config(key, defaults_value=None, component_value=None):
         "initial_run_target": "Startup",
         "fallback_run_target": {"transition_timeout_ms": 1},
         "alive_supervision": {},
-        "watchdog": {},
     }
     if defaults_value is not None:
         config["defaults"] = {"deployment_config": {key: defaults_value}}
@@ -1553,29 +1472,28 @@ def _generated_activation_retry(tmp_path, config, key):
     return {c["name"]: c["deployment_config"][key] for c in output["components"]}
 
 
-@pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
-)
+@pytest.mark.parametrize("key", ["activation_attempts", "activation_retry_delay_ms"])
 def test_gen_config_activation_retry_passed_through(tmp_path, key):
-    """An activation_retry_* value set on a component is passed through to the output."""
+    """An activation_attempts / activation_retry_delay_ms value set on a component is passed through to the output."""
     config = _activation_retry_config(key, component_value=3)
     assert _generated_activation_retry(tmp_path, config, key) == {"c1": 3}
 
 
 @pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
+    "key, expected_default",
+    [("activation_attempts", 1), ("activation_retry_delay_ms", 0)],
 )
-def test_gen_config_activation_retry_default_zero(tmp_path, key):
-    """An activation_retry_* value absent everywhere results in 0."""
+def test_gen_config_activation_retry_default(tmp_path, key, expected_default):
+    """An activation_attempts / activation_retry_delay_ms value absent everywhere results in its default."""
     config = preprocess_defaults(score_defaults, _activation_retry_config(key))
-    assert _generated_activation_retry(tmp_path, config, key) == {"c1": 0}
+    assert _generated_activation_retry(tmp_path, config, key) == {
+        "c1": expected_default
+    }
 
 
-@pytest.mark.parametrize(
-    "key", ["activation_retry_attempts", "activation_retry_delay_ms"]
-)
+@pytest.mark.parametrize("key", ["activation_attempts", "activation_retry_delay_ms"])
 def test_gen_config_activation_retry_inherited_and_overridden(tmp_path, key):
-    """An activation_retry_* value from defaults is inherited, a component value overrides it."""
+    """An activation_attempts / activation_retry_delay_ms value from defaults is inherited, a component value overrides it."""
     config = _activation_retry_config(key, defaults_value=4, component_value=1)
     config = preprocess_defaults(score_defaults, config)
     assert _generated_activation_retry(tmp_path, config, key) == {"c1": 1, "c2": 4}
@@ -1607,7 +1525,6 @@ def test_gen_config_unmapped_scheduling_policy(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {"transition_timeout_ms": 1},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test.json")
 
@@ -1632,7 +1549,6 @@ def test_gen_config_with_empty_components_list_generates_empty_array(tmp_path):
         "initial_run_target": "Startup",
         "fallback_run_target": {},
         "alive_supervision": {},
-        "watchdog": {},
     }
     gen_config(str(tmp_path), config, "test_input.json")
 

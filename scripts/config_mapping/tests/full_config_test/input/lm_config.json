@@ -11,7 +11,7 @@
             },
             "bin_dir": "/opt/apps",
             "working_dir": "/var/run/apps",
-            "activation_retry_attempts": 3,
+            "activation_attempts": 4,
             "activation_retry_delay_ms": 100,
             "recovery_action": {
                 "switch_run_target": {
@@ -62,12 +62,6 @@
         },
         "alive_supervision": {
             "evaluation_cycle_ms": 500
-        },
-        "watchdog": {
-            "device_file_path": "/dev/watchdog0",
-            "max_timeout_ms": 10000,
-            "deactivate_on_shutdown": false,
-            "require_magic_close": true
         }
     },
     "components": {
@@ -95,7 +89,7 @@
                 },
                 "bin_dir": "/opt/apps/a",
                 "working_dir": "/var/run/a",
-                "activation_retry_attempts": 254,
+                "activation_attempts": 255,
                 "activation_retry_delay_ms": 500,
                 "recovery_action": {
                     "switch_run_target": {
@@ -238,11 +232,5 @@
     },
     "alive_supervision": {
         "evaluation_cycle_ms": 250
-    },
-    "watchdog": {
-        "device_file_path": "/dev/watchdog",
-        "max_timeout_ms": 2000,
-        "deactivate_on_shutdown": true,
-        "require_magic_close": false
     }
 }

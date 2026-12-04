@@ -2,7 +2,7 @@
     "schema_version": 2,
     "defaults": {
         "deployment_config": {
-            "bin_dir": "/tmp/tests/component_restart_recovery_succeeds",
+            "bin_dir": "/tmp/tests/component_restart_recovery_exhausted",
             "ready_timeout_ms": 5000,
             "shutdown_timeout_ms": 5000,
             "recovery_action": {
@@ -43,60 +43,27 @@
                 }
             }
         },
-        "crashing_a": {
+        "crashing_hanging": {
             "component_properties": {
                 "binary_name": "process_crashing_after_ready",
-                "process_arguments": ["crashing_a", "0"]
+                "process_arguments": ["crashing_hanging", "0", "hang"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 0,
+                "activation_attempts": 1,
                 "recovery_action": {
                     "restart": {}
                 }
             }
         },
-        "crashing_b": {
+        "crashing_exhausted": {
             "component_properties": {
                 "binary_name": "process_crashing_after_ready",
-                "process_arguments": ["crashing_b", "1"]
+                "process_arguments": ["crashing_exhausted", "2"]
             },
             "deployment_config": {
-                "activation_retry_attempts": 1,
+                "activation_attempts": 2,
                 "recovery_action": {
                     "restart": {}
-                }
-            }
-        },
-        "crashing_c": {
-            "component_properties": {
-                "binary_name": "process_crashing_after_ready",
-                "process_arguments": ["crashing_c", "2"]
-            },
-            "deployment_config": {
-                "activation_retry_attempts": 2,
-                "recovery_action": {
-                    "restart": {}
-                }
-            }
-        },
-        "dependent": {
-            "component_properties": {
-                "binary_name": "dependent_process",
-                "depends_on": [
-                    "crashing_a",
-                    "crashing_b"
-                ]
-            }
-        },
-        "fail_test_component": {
-            "component_properties": {
-                "binary_name": "fail_test",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
-                "ready_condition": {
-                    "process_state": "Terminated"
                 }
             }
         }
@@ -105,15 +72,15 @@
         "Startup": {
             "depends_on": [
                 "control_client_test_driver",
-                "dependent",
-                "crashing_c"
+                "crashing_hanging",
+                "crashing_exhausted"
             ]
         }
     },
     "initial_run_target": "Startup",
     "fallback_run_target": {
         "depends_on": [
-            "fail_test_component"
+            "control_client_test_driver"
         ]
     }
 }

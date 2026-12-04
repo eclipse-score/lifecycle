@@ -34,6 +34,13 @@ inline std::string startCountPath(const std::string_view component)
     return std::string{component} + "_start_count";
 }
 
+/// @return File to which the crashing component `component` appends the steady clock time, in milliseconds,
+/// of every start.
+inline std::string startTimesPath(const std::string_view component)
+{
+    return std::string{component} + "_start_times";
+}
+
 /// @return File in which the crashing component `component` stores its pid on every start.
 inline std::string pidPath(const std::string_view component)
 {
