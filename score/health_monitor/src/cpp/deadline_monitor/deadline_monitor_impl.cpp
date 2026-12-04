@@ -37,7 +37,7 @@ namespace
 {
 
 /// @brief Returns the tag of the first deadline whose tag another deadline also has, or no value if each is unique.
-std::optional<DeadlineTag> FindRepeatedTag(const std::vector<DeadlineConfig>& deadlines) noexcept
+std::optional<DeadlineTagView> FindRepeatedTag(const std::vector<DeadlineConfig>& deadlines) noexcept
 {
     for (const DeadlineConfig& deadline : deadlines)
     {
@@ -57,7 +57,7 @@ std::optional<DeadlineTag> FindRepeatedTag(const std::vector<DeadlineConfig>& de
 }  // namespace
 
 score::Result<std::shared_ptr<DeadlineMonitorImpl>> DeadlineMonitorImpl::Create(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     const std::vector<DeadlineConfig>& deadlines,
     const score::os::Time& time) noexcept
 {
@@ -69,7 +69,7 @@ score::Result<std::shared_ptr<DeadlineMonitorImpl>> DeadlineMonitorImpl::Create(
     }
 
     // Each deadline is taken by its tag, so a repeated tag would leave a deadline that no one can take.
-    const std::optional<DeadlineTag> repeated_tag{FindRepeatedTag(deadlines)};
+    const std::optional<DeadlineTagView> repeated_tag{FindRepeatedTag(deadlines)};
     if (repeated_tag.has_value())
     {
         GetLogger().LogError() << "Deadline monitor" << ToLogString(tag) << "Deadline" << ToLogString(*repeated_tag)
@@ -94,15 +94,15 @@ score::Result<std::shared_ptr<DeadlineMonitorImpl>> DeadlineMonitorImpl::Create(
 }
 
 DeadlineMonitorImpl::DeadlineTemplate::DeadlineTemplate(
-    const MonitorTag& monitor_tag,
-    const DeadlineConfig& config,
-    DeadlineState& state,
+    const MonitorTagView monitor_tag,
+    ActiveDeadline& active,
+    const TimeRange& range,
     const score::os::Time& time,
     const std::chrono::steady_clock::time_point monitor_start) noexcept
     : ReleaseHook{},
-      tag{config.tag},
+      tag{active.tag},
       in_use{false},
-      deadline{monitor_tag, config.tag, config.range, state, time, monitor_start}
+      deadline{monitor_tag, active.tag, range, active.state, time, monitor_start}
 {
 }
 
@@ -118,13 +118,13 @@ void DeadlineMonitorImpl::DeadlineTemplate::OnRelease() noexcept
     in_use.store(false, std::memory_order_release);
 }
 
-DeadlineMonitorImpl::ActiveDeadline::ActiveDeadline(const DeadlineTag& deadline_tag) noexcept
+DeadlineMonitorImpl::ActiveDeadline::ActiveDeadline(const DeadlineTagView deadline_tag) noexcept
     : tag{deadline_tag}, state{}
 {
 }
 
 DeadlineMonitorImpl::DeadlineMonitorImpl(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     const std::vector<DeadlineConfig>& deadlines,
     const score::os::Time& time) noexcept
     : DeadlineMonitor{},
@@ -139,11 +139,16 @@ DeadlineMonitorImpl::DeadlineMonitorImpl(
     for (const DeadlineConfig& deadline : deadlines)
     {
         ActiveDeadline& active{active_deadlines_.emplace_back(deadline.tag)};
-        score::cpp::ignore = templates_.emplace_back(tag_, deadline, active.state, time_, monitor_start_);
+        score::cpp::ignore = templates_.emplace_back(tag_, active, deadline.range, time_, monitor_start_);
     }
 }
 
-score::Result<Taken<Deadline>> DeadlineMonitorImpl::GetDeadline(const DeadlineTag& tag) noexcept
+MonitorTagView DeadlineMonitorImpl::GetTag() const noexcept
+{
+    return tag_;
+}
+
+score::Result<Taken<Deadline>> DeadlineMonitorImpl::GetDeadline(const DeadlineTagView tag) noexcept
 {
     const auto deadline_template =
         std::find_if(templates_.begin(), templates_.end(), [&tag](const DeadlineTemplate& candidate) noexcept {

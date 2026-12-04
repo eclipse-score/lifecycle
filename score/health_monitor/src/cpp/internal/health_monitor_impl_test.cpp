@@ -72,13 +72,13 @@ class HealthMonitorImplTest : public ::testing::Test
         const std::chrono::milliseconds range_max,
         const bool second_monitor = false)
     {
-        HealthMonitorImpl::Config config;
+        HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeat, TimeRange{range_min, range_max}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{range_min, range_max}});
         if (second_monitor)
         {
             config.heartbeat_monitors.push_back(
-                HealthMonitorImpl::Config::HeartbeatMonitorConfig{kSecondHeartbeat, TimeRange{range_min, range_max}});
+                HeartbeatMonitorConfig{MonitorTag{kSecondHeartbeat.View()}, TimeRange{range_min, range_max}});
         }
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
@@ -92,12 +92,10 @@ class HealthMonitorImplTest : public ::testing::Test
 
     void CreateWithLogic()
     {
-        HealthMonitorImpl::Config config;
+        HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeat, TimeRange{kHealthyMin, kHealthyMax}});
-        config.logic_monitors.push_back(
-            HealthMonitorImpl::Config::LogicMonitorConfig{
-                kLogic, kStateA, {StateNode{kStateA, {kStateB}}, StateNode{kStateB, {kStateA}}}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{kHealthyMin, kHealthyMax}});
+        config.logic_monitors.push_back(TwoStateLogicConfig(kLogic, kStateA, kStateB));
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
 
@@ -115,18 +113,16 @@ class HealthMonitorImplTest : public ::testing::Test
         const std::chrono::milliseconds max,
         const bool with_logic = false)
     {
-        HealthMonitorImpl::Config config;
+        HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HealthMonitorImpl::Config::HeartbeatMonitorConfig{kHeartbeat, TimeRange{kHealthyMin, kHealthyMax}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{kHealthyMin, kHealthyMax}});
         std::vector<DeadlineConfig> deadlines;
-        deadlines.push_back(DeadlineConfig{kDeadlineA, TimeRange{min, max}});
+        deadlines.push_back(DeadlineConfig{DeadlineTag{kDeadlineA.View()}, TimeRange{min, max}});
         config.deadline_monitors.push_back(
-            HealthMonitorImpl::Config::DeadlineMonitorConfig{kDeadlineMonitor, std::move(deadlines)});
+            DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, std::move(deadlines)});
         if (with_logic)
         {
-            config.logic_monitors.push_back(
-                HealthMonitorImpl::Config::LogicMonitorConfig{
-                    kLogic, kStateA, {StateNode{kStateA, {kStateB}}, StateNode{kStateB, {kStateA}}}});
+            config.logic_monitors.push_back(TwoStateLogicConfig(kLogic, kStateA, kStateB));
         }
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;

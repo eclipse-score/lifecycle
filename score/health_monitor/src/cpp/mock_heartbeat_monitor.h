@@ -26,6 +26,7 @@ class HeartbeatMonitorMock : public HeartbeatMonitor
 {
   public:
     MOCK_METHOD(void, Heartbeat, (), (noexcept, override));
+    MOCK_METHOD(MonitorTagView, GetTag, (), (const, noexcept, override));
 };
 
 }  // namespace score::health_monitor::testing

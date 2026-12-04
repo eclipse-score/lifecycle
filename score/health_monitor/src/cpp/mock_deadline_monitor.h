@@ -25,7 +25,8 @@ namespace score::health_monitor::testing
 class DeadlineMonitorMock : public DeadlineMonitor
 {
   public:
-    MOCK_METHOD(score::Result<Taken<Deadline>>, GetDeadline, (const DeadlineTag& tag), (noexcept, override));
+    MOCK_METHOD(score::Result<Taken<Deadline>>, GetDeadline, (const DeadlineTagView tag), (noexcept, override));
+    MOCK_METHOD(MonitorTagView, GetTag, (), (const, noexcept, override));
 };
 
 }  // namespace score::health_monitor::testing

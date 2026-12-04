@@ -21,16 +21,22 @@
 namespace score::health_monitor
 {
 
-LogicMonitorBuilder::LogicMonitorBuilder(const StateTag& initial_state) noexcept : initial_state_{initial_state}
+LogicMonitorBuilder::LogicMonitorBuilder(const StateTagView initial_state) noexcept : initial_state_{initial_state}
 {
 }
 
 LogicMonitorBuilder LogicMonitorBuilder::AddState(
-    const StateTag& state,
-    const score::cpp::span<const StateTag> allowed_states) && noexcept
+    const StateTagView state,
+    const score::cpp::span<const StateTagView> allowed_states) && noexcept
 {
-    score::cpp::ignore =
-        states_.emplace_back(Node{state, std::vector<StateTag>{allowed_states.begin(), allowed_states.end()}});
+    std::vector<StateTag> targets;
+    targets.reserve(allowed_states.size());
+    for (const StateTagView allowed_state : allowed_states)
+    {
+        score::cpp::ignore = targets.emplace_back(allowed_state);
+    }
+
+    score::cpp::ignore = states_.emplace_back(details::StateNodeConfig{StateTag{state}, std::move(targets)});
     return std::move(*this);
 }
 

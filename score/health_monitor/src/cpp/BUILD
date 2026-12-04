@@ -86,6 +86,7 @@ cc_library(
         "health_monitor_builder.h",
         "heartbeat_monitor.h",
         "heartbeat_monitor_builder.h",
+        "internal/health_monitor_config.h",
         "logic_monitor.h",
         "logic_monitor_builder.h",
         "tag.h",

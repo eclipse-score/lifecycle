@@ -50,29 +50,30 @@ std::string_view ToString(const LogicEvaluationError error) noexcept
 }
 
 /// @brief Returns the position of the node with `state`, or no value if no node has it.
-std::optional<std::size_t> FindIndexByTag(
-    const score::containers::NonRelocatableVector<StateNode>& states,
-    const StateTag& state) noexcept
+/// @tparam Nodes Container of nodes with a `state` member that compares with `StateTagView`.
+template <typename Nodes>
+std::optional<std::size_t> FindIndexByTag(const Nodes& nodes, const StateTagView state) noexcept
 {
-    const auto node = std::find_if(states.cbegin(), states.cend(), [&state](const StateNode& candidate) noexcept {
+    const auto node = std::find_if(nodes.cbegin(), nodes.cend(), [state](const auto& candidate) noexcept {
         return candidate.state == state;
     });
-    if (node == states.cend())
+    if (node == nodes.cend())
     {
         return std::nullopt;
     }
 
-    return static_cast<std::size_t>(std::distance(states.cbegin(), node));
+    return static_cast<std::size_t>(std::distance(nodes.cbegin(), node));
 }
 
 /// @brief Returns the state of the first node whose state another node also has, or no value if each is unique.
-std::optional<StateTag> FindRepeatedState(const score::containers::NonRelocatableVector<StateNode>& states) noexcept
+std::optional<StateTagView> FindRepeatedState(const std::vector<StateNodeConfig>& states) noexcept
 {
-    for (const StateNode& node : states)
+    for (const StateNodeConfig& node : states)
     {
-        const auto count = std::count_if(states.cbegin(), states.cend(), [&node](const StateNode& other) noexcept {
-            return other.state == node.state;
-        });
+        const auto count =
+            std::count_if(states.cbegin(), states.cend(), [&node](const StateNodeConfig& other) noexcept {
+                return other.state == node.state;
+            });
         if (count > 1)
         {
             return node.state;
@@ -82,15 +83,20 @@ std::optional<StateTag> FindRepeatedState(const score::containers::NonRelocatabl
     return std::nullopt;
 }
 
-bool Contains(const std::vector<StateTag>& states, const StateTag& state) noexcept
+/// @brief Returns true if `states` has a tag equal to `state`.
+bool Contains(const score::containers::NonRelocatableVector<StateTag>& states, const StateTagView state) noexcept
 {
-    return std::find(states.cbegin(), states.cend(), state) != states.cend();
+    return std::find_if(states.cbegin(), states.cend(), [state](const StateTag& candidate) noexcept {
+               return candidate == state;
+           }) != states.cend();
 }
 
 }  // namespace
 
-score::Result<std::shared_ptr<LogicMonitorImpl>>
-LogicMonitorImpl::Create(const MonitorTag& tag, const StateTag& initial_state, std::vector<StateNode>&& states) noexcept
+score::Result<std::shared_ptr<LogicMonitorImpl>> LogicMonitorImpl::Create(
+    const MonitorTagView tag,
+    const StateTagView initial_state,
+    const std::vector<StateNodeConfig>& states) noexcept
 {
     // Check number of states.
     if (states.empty())
@@ -100,14 +106,8 @@ LogicMonitorImpl::Create(const MonitorTag& tag, const StateTag& initial_state, s
         return score::MakeUnexpected(ErrorCode::kInvalidArgument);
     }
 
-    score::containers::NonRelocatableVector<StateNode> nodes{states.size()};
-    for (StateNode& node : states)
-    {
-        score::cpp::ignore = nodes.emplace_back(std::move(node));
-    }
-
     // Check each state is defined once, so a state index names one node.
-    const std::optional<StateTag> repeated_state{FindRepeatedState(nodes)};
+    const std::optional<StateTagView> repeated_state{FindRepeatedState(states)};
     if (repeated_state.has_value())
     {
         GetLogger().LogError() << "Logic monitor" << ToLogString(tag) << "State" << ToLogString(*repeated_state)
@@ -116,11 +116,11 @@ LogicMonitorImpl::Create(const MonitorTag& tag, const StateTag& initial_state, s
     }
 
     // Check transitions are between defined states.
-    for (const StateNode& node : nodes)
+    for (const StateNodeConfig& node : states)
     {
-        for (const StateTag& allowed_state : node.allowed_states)
+        for (const StateTagView allowed_state : node.allowed_states)
         {
-            if (!FindIndexByTag(nodes, allowed_state).has_value())
+            if (!FindIndexByTag(states, allowed_state).has_value())
             {
                 GetLogger().LogError() << "Logic monitor" << ToLogString(tag)
                                        << "Undefined target state. Origin:" << ToLogString(node.state)
@@ -131,7 +131,7 @@ LogicMonitorImpl::Create(const MonitorTag& tag, const StateTag& initial_state, s
     }
 
     // Check initial state is defined, determine initial state index.
-    const std::optional<std::size_t> initial_state_index{FindIndexByTag(nodes, initial_state)};
+    const std::optional<std::size_t> initial_state_index{FindIndexByTag(states, initial_state)};
     if (!initial_state_index.has_value())
     {
         GetLogger().LogError() << "Logic monitor" << ToLogString(tag)
@@ -139,18 +139,40 @@ LogicMonitorImpl::Create(const MonitorTag& tag, const StateTag& initial_state, s
         return score::MakeUnexpected(ErrorCode::kInvalidArgument);
     }
 
+    // The copy keeps the node order, so the checked indices hold in the copy.
+    // Copying after the checks keeps a rejected graph from allocating tags.
+    score::containers::NonRelocatableVector<StateNode> nodes{states.size()};
+    for (const StateNodeConfig& node : states)
+    {
+        score::cpp::ignore = nodes.emplace_back(node);
+    }
+
     return std::shared_ptr<LogicMonitorImpl>{new LogicMonitorImpl{tag, *initial_state_index, std::move(nodes)}};
 }
 
+LogicMonitorImpl::StateNode::StateNode(const StateNodeConfig& node) noexcept
+    : state{node.state.View()}, allowed_states{node.allowed_states.size()}
+{
+    for (const StateTagView allowed_state : node.allowed_states)
+    {
+        score::cpp::ignore = allowed_states.emplace_back(allowed_state);
+    }
+}
+
 LogicMonitorImpl::LogicMonitorImpl(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     const std::size_t initial_state_index,
     score::containers::NonRelocatableVector<StateNode>&& states) noexcept
     : LogicMonitor{}, MonitorEvaluator{}, tag_{tag}, states_{std::move(states)}, current_state_{initial_state_index}
 {
 }
 
-score::Result<StateTag> LogicMonitorImpl::Transition(const StateTag& state) noexcept
+MonitorTagView LogicMonitorImpl::GetTag() const noexcept
+{
+    return tag_;
+}
+
+score::Result<StateTagView> LogicMonitorImpl::Transition(const StateTagView state) noexcept
 {
     // Load current monitor state.
     LogicStateSnapshot snapshot{current_state_.Snapshot()};
@@ -193,10 +215,10 @@ score::Result<StateTag> LogicMonitorImpl::Transition(const StateTag& state) noex
     snapshot.SetCurrentStateIndex(*target_state_index);
     score::cpp::ignore = current_state_.Swap(snapshot);
 
-    return state;
+    return states_[*target_state_index].state.View();
 }
 
-score::Result<StateTag> LogicMonitorImpl::State() const noexcept
+score::Result<StateTagView> LogicMonitorImpl::State() const noexcept
 {
     // Load current monitor state.
     const LogicStateSnapshot snapshot{current_state_.Snapshot()};
@@ -216,7 +238,7 @@ score::Result<StateTag> LogicMonitorImpl::State() const noexcept
         return score::MakeUnexpected(ErrorCode::kInvalidState);
     }
 
-    return states_[current_state_index].state;
+    return states_[current_state_index].state.View();
 }
 
 bool LogicMonitorImpl::Evaluate(const std::chrono::steady_clock::time_point) noexcept

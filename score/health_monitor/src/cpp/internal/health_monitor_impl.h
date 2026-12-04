@@ -19,21 +19,18 @@
 #include "score/health_monitor/health_monitor.h"
 #include "score/health_monitor/heartbeat_monitor.h"
 #include "score/health_monitor/logic_monitor.h"
-#include "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl.h"
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/monitor_evaluator.h"
 #include "score/health_monitor/src/cpp/internal/worker.h"
-#include "score/health_monitor/src/cpp/logic_monitor/logic_monitor_impl.h"
 #include "score/health_monitor/supervisor_client.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
-#include "score/health_monitor/time_range.h"
 #include "score/os/time.h"
 #include "score/result/result.h"
 
 #include <chrono>
 #include <memory>
 #include <optional>
-#include <vector>
 
 namespace score::health_monitor::details
 {
@@ -42,7 +39,6 @@ namespace score::health_monitor::details
 template <typename Monitor>
 struct MonitorEntry
 {
-    MonitorTag tag;
     std::shared_ptr<Monitor> monitor;
     bool taken{false};
 };
@@ -51,46 +47,16 @@ struct MonitorEntry
 class HealthMonitorImpl final : public HealthMonitor
 {
   public:
-    /// @brief Configuration copied from `HealthMonitorBuilder`.
-    struct Config
-    {
-        /// @brief Deadlines of one deadline monitor.
-        struct DeadlineMonitorConfig
-        {
-            MonitorTag tag;
-            std::vector<DeadlineConfig> deadlines;
-        };
-
-        /// @brief Tag and time range of one heartbeat monitor.
-        struct HeartbeatMonitorConfig
-        {
-            MonitorTag tag;
-            TimeRange range;
-        };
-
-        /// @brief State graph of one logic monitor.
-        struct LogicMonitorConfig
-        {
-            MonitorTag tag;
-            StateTag initial_state;
-            std::vector<StateNode> states;
-        };
-
-        std::vector<DeadlineMonitorConfig> deadline_monitors;
-        std::vector<HeartbeatMonitorConfig> heartbeat_monitors;
-        std::vector<LogicMonitorConfig> logic_monitors;
-        std::chrono::milliseconds supervisor_api_cycle{500};
-        std::chrono::milliseconds internal_processing_cycle{100};
-        ThreadParameters thread_parameters;
-    };
-
     /// @brief Checks the configuration and creates the health monitor with all its monitors.
     /// @param client Client that `Start()` connects. It must not be null.
     /// @param time OS interface through which the monitors and the worker read `CLOCK_MONOTONIC`.
     /// @return The health monitor, or the error of the first failed check, as `HealthMonitorBuilder::Build()` lists.
     /// @pre `time` outlives the health monitor and every monitor taken from it.
-    static score::Result<std::unique_ptr<HealthMonitorImpl>>
-    Create(Config&& config, std::unique_ptr<SupervisorClient> client, const score::os::Time& time) noexcept;
+    /// @note An allocation failure terminates the process.
+    static score::Result<std::unique_ptr<HealthMonitorImpl>> Create(
+        HealthMonitorConfig&& config,
+        std::unique_ptr<SupervisorClient> client,
+        const score::os::Time& time) noexcept;
 
     HealthMonitorImpl(const HealthMonitorImpl&) = delete;
     HealthMonitorImpl(HealthMonitorImpl&&) = delete;
@@ -99,9 +65,9 @@ class HealthMonitorImpl final : public HealthMonitor
     HealthMonitorImpl& operator=(const HealthMonitorImpl&) = delete;
     HealthMonitorImpl& operator=(HealthMonitorImpl&&) = delete;
 
-    score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTag& tag) noexcept override;
-    score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTag& tag) noexcept override;
-    score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTag& tag) noexcept override;
+    score::Result<Taken<DeadlineMonitor>> GetDeadlineMonitor(const MonitorTagView tag) noexcept override;
+    score::Result<Taken<HeartbeatMonitor>> GetHeartbeatMonitor(const MonitorTagView tag) noexcept override;
+    score::Result<Taken<LogicMonitor>> GetLogicMonitor(const MonitorTagView tag) noexcept override;
     score::Result<void> Start() noexcept override;
 
   private:
@@ -110,7 +76,7 @@ class HealthMonitorImpl final : public HealthMonitor
         score::containers::NonRelocatableVector<MonitorEntry<HeartbeatMonitor>>&& heartbeat_monitors,
         score::containers::NonRelocatableVector<MonitorEntry<LogicMonitor>>&& logic_monitors,
         score::containers::NonRelocatableVector<MonitorEvaluator*>&& evaluators,
-        Config&& config,
+        HealthMonitorConfig&& config,
         std::unique_ptr<SupervisorClient> client,
         const score::os::Time& time) noexcept;
 

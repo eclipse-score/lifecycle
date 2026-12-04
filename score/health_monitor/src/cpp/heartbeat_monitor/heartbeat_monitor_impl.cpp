@@ -30,7 +30,7 @@ namespace score::health_monitor::details
 {
 
 score::Result<std::shared_ptr<HeartbeatMonitorImpl>> HeartbeatMonitorImpl::Create(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     const TimeRange& range,
     const std::chrono::milliseconds internal_processing_cycle,
     const score::os::Time& time) noexcept
@@ -48,7 +48,7 @@ score::Result<std::shared_ptr<HeartbeatMonitorImpl>> HeartbeatMonitorImpl::Creat
 }
 
 HeartbeatMonitorImpl::HeartbeatMonitorImpl(
-    const MonitorTag& tag,
+    const MonitorTagView tag,
     const TimeRange& range,
     const score::os::Time& time) noexcept
     : HeartbeatMonitor{},
@@ -59,6 +59,11 @@ HeartbeatMonitorImpl::HeartbeatMonitorImpl(
       time_{time},
       monitor_start_{ReadMonotonicTime(time_)}
 {
+}
+
+MonitorTagView HeartbeatMonitorImpl::GetTag() const noexcept
+{
+    return tag_;
 }
 
 void HeartbeatMonitorImpl::Heartbeat() noexcept
