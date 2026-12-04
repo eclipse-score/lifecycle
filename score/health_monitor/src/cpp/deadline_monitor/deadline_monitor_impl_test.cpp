@@ -1053,7 +1053,7 @@ TEST_F(DeadlineMonitorImplTest, TakenDeadlineWorksAfterTheTakenMonitorIsDestroye
 TEST_F(DeadlineMonitorImplTest, LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone)
 {
     RecordProperty(
-        "PartiallyVerifies", "comp_req__health_monitor__deadline_id, comp_req__health_monitor__dl_too_early");
+        "PartiallyVerifies", "comp_req__health_monitor__failure_log, comp_req__health_monitor__dl_too_early");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(

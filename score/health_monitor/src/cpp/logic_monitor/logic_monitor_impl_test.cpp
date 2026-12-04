@@ -503,7 +503,7 @@ TEST(LogicMonitorImplConcurrencyTest, EvaluatePassesBeforeTheInvalidTransitionAn
 
 TEST(LogicMonitorImplTagTest, KeepsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__state_id");
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__lg_unknown_state");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(
@@ -531,10 +531,10 @@ TEST(LogicMonitorImplTagTest, KeepsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGo
     const auto moved = monitor->Transition(StateTagView{target});
 
     ASSERT_TRUE(moved.has_value());
-    EXPECT_TRUE(moved.value() == StateTag{"second state with a long tag"});
+    EXPECT_TRUE(moved.value() == StateTagView{"second state with a long tag"});
     EXPECT_NE(static_cast<const void*>(moved.value().Data()), static_cast<const void*>(target.data()));
     const auto state = monitor->State();
     ASSERT_TRUE(state.has_value());
-    EXPECT_TRUE(state.value() == StateTag{"second state with a long tag"});
+    EXPECT_TRUE(state.value() == StateTagView{"second state with a long tag"});
     EXPECT_EQ(state.value().Data(), moved.value().Data());
 }

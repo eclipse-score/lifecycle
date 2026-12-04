@@ -82,6 +82,17 @@ class CountingAllocator
 
 using CountingMonitorTag = BasicMonitorTag<CountingAllocator<char>>;
 
+/// @brief True if a call to `View()` on a `T` compiles.
+template <typename T, typename = void>
+struct HasView : std::false_type
+{
+};
+
+template <typename T>
+struct HasView<T, std::void_t<decltype(std::declval<T>().View())>> : std::true_type
+{
+};
+
 }  // namespace
 
 static_assert(kConstexprTag.Size() == 3U);
@@ -102,6 +113,7 @@ static_assert(std::is_nothrow_move_constructible_v<MonitorTag>);
 static_assert(std::is_nothrow_move_assignable_v<MonitorTag>);
 static_assert(!std::is_copy_constructible_v<CountingMonitorTag>);
 static_assert(std::is_nothrow_move_constructible_v<CountingMonitorTag>);
+static_assert(std::is_nothrow_move_assignable_v<CountingMonitorTag>);
 static_assert(std::is_convertible_v<const MonitorTag&, MonitorTagView>);
 static_assert(std::is_convertible_v<const CountingMonitorTag&, MonitorTagView>);
 static_assert(std::is_convertible_v<const DeadlineTag&, DeadlineTagView>);
@@ -113,6 +125,14 @@ static_assert(!std::is_convertible_v<std::string_view, MonitorTag>);
 static_assert(std::is_constructible_v<MonitorTag, MonitorTagView>);
 static_assert(std::is_constructible_v<MonitorTag, std::string_view>);
 static_assert(!std::is_constructible_v<MonitorTag, DeadlineTagView>);
+
+// A view of a temporary tag would dangle at the end of the full expression.
+static_assert(!std::is_constructible_v<MonitorTagView, MonitorTag&&>);
+static_assert(!std::is_convertible_v<MonitorTag&&, MonitorTagView>);
+static_assert(!std::is_constructible_v<MonitorTagView, CountingMonitorTag&&>);
+static_assert(!std::is_convertible_v<CountingMonitorTag&&, MonitorTagView>);
+static_assert(HasView<const MonitorTag&>::value);
+static_assert(!HasView<MonitorTag>::value);
 
 TEST(TagTest, EqualityComparesTextNotPointer)
 {
@@ -253,11 +273,7 @@ TEST(TagTest, OwnedTagKeepsItsTextWhenTheSourceChanges)
 
 TEST(TagTest, OwnedTagOfPartOfBufferIsNullTerminated)
 {
-    RecordProperty(
-        "PartiallyVerifies",
-        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
-        "comp_req__health_monitor__state_id");
-    RecordProperty("TestType", "requirements-based");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty(
         "Description",
@@ -298,11 +314,7 @@ TEST(TagTest, OwnedTagComparesByTextWithTagsAndViews)
 
 TEST(TagTest, ViewOfOwnedTagRefersToItsText)
 {
-    RecordProperty(
-        "PartiallyVerifies",
-        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
-        "comp_req__health_monitor__state_id");
-    RecordProperty("TestType", "requirements-based");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty("Description", "Check that the view of a tag refers to the text of the tag without copying it.");
 
@@ -339,11 +351,7 @@ TEST(TagTest, OwnedTagUsesItsAllocator)
 
 TEST(TagTest, MovingAnOwnedTagDoesNotAllocate)
 {
-    RecordProperty(
-        "PartiallyVerifies",
-        "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, "
-        "comp_req__health_monitor__state_id");
-    RecordProperty("TestType", "requirements-based");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(
         "Description",
