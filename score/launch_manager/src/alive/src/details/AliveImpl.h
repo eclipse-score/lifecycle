@@ -21,6 +21,7 @@
 
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/DataStructures.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ipc/IpcClient.hpp"
+#include "score/mw/launch_manager/common/constants.hpp"
 
 namespace score::mw::lifecycle
 {
@@ -36,7 +37,7 @@ class AliveImpl
     using CheckpointBufferElement = score::mw::lifecycle::internal::saf::ifappl::CheckpointBufferElement;
     /// @brief The IPC Connection type
     using CheckpointIpcClient = score::mw::lifecycle::internal::saf::ipc::
-        IpcClient<CheckpointBufferElement, score::mw::lifecycle::internal::saf::ifappl::k_maxCheckpointBufferElements>;
+        IpcClient<CheckpointBufferElement, score::mw::lifecycle::internal::kMaxCheckpointsInSharedMemory>;
 
     /// @brief Non-parametric constructor is not supported
     AliveImpl() = delete;

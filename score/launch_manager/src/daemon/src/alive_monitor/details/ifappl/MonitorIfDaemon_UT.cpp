@@ -15,6 +15,8 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
+#include <future>
 #include <string>
 
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/Checkpoint.hpp"
@@ -45,6 +47,18 @@ class AliveMock : public common::Observer<ifappl::Checkpoint>
     MOCK_METHOD(void, updateData, (const ifappl::Checkpoint&), (noexcept));
     MOCK_METHOD(IdentifierHash, getIdentifier, (), (const, noexcept));
 };
+
+/// @brief Matches the data loss event pushed on a potential data loss of the IPC channel
+const Matcher<const ifappl::Checkpoint&> kDataLoss = Field(&ifappl::Checkpoint::isDataLossEvent, true);
+
+/// @brief Matches a checkpoint reported by the process
+const Matcher<const ifappl::Checkpoint&> kRegularCheckpoint = Field(&ifappl::Checkpoint::isDataLossEvent, false);
+
+/// @brief Matches a checkpoint reported by the process at @p timestamp
+Matcher<const ifappl::Checkpoint&> checkpointAt(std::chrono::nanoseconds timestamp)
+{
+    return AllOf(Field(&ifappl::Checkpoint::isDataLossEvent, false), Field(&ifappl::Checkpoint::timestamp, timestamp));
+}
 
 struct MonitorIfDaemonFixture
 {
@@ -92,13 +106,22 @@ struct MonitorIfDaemonFixture
     }
 
     /// @brief Fill the IPC ring buffer past its capacity to set the overflow flag.
-    void fillIpcBufferToTriggerOverflow()
+    /// @param first Timestamp of the first checkpoint, the following ones are 1ns apart. Must not be 0, which marks a
+    /// data loss.
+    void fillIpcBufferToTriggerOverflow(std::chrono::nanoseconds first = std::chrono::nanoseconds{1})
     {
         // Sending one element beyond capacity sets the ring-buffer overflow flag.
-        for (uint32_t i = 0U; i <= ifappl::k_maxCheckpointBufferElements; ++i)
+        for (uint32_t i = 0U; i <= kMaxCheckpointsInSharedMemory; ++i)
         {
-            ipcServer.sendEmplace(static_cast<std::chrono::nanoseconds>(i));
+            ipcServer.sendEmplace(first + std::chrono::nanoseconds{i});
         }
+    }
+
+    /// @brief Check whether the IPC ring buffer contains no checkpoint
+    bool isIpcEmpty()
+    {
+        ifappl::CheckpointBufferElement* elem_p{nullptr};
+        return ipcServer.peek(elem_p) == ifappl::CheckpointIpcServer::EIpcPeekResult::kNoDataToRead;
     }
 };
 
@@ -288,31 +311,33 @@ TEST_F(MonitorIfDaemonTest, Active_MultipleCheckpointsInOneCycle_AllForwarded)
     fix.monitor.checkForNewData(mockClock());
 }
 
-TEST_F(MonitorIfDaemonTest, Active_OverflowDetected_TransitionsToInactiveOverflow)
+TEST_F(MonitorIfDaemonTest, Active_OverflowDetected_ReportsDataLossAndDeactivates)
 {
     RecordProperty(
         "Description",
-        "When hasOverflow() is true while in kActive, handleOverflow must be "
-        "called: the checkpoint observer is notified with a data-loss event "
-        "and the monitor transitions to kInactiveOverflow.");
+        "When hasOverflow() is true while in kActive, the checkpoint observer is notified with a data-loss event "
+        "and the monitor stops reading the IPC channel until the next activation.");
 
     MonitorIfDaemonFixture fix;
-    EXPECT_CALL(fix.checkpointMock, updateData(Field(&ifappl::Checkpoint::isDataLossEvent, true)))
-        .Times(1);  // one overflow notification
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(1);
+    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(0);
     fix.initIpc();
     fix.activateProcess(mockClock());
     fix.monitor.checkForNewData(mockClock());  // -> kActive
 
     fix.fillIpcBufferToTriggerOverflow();
-    fix.monitor.checkForNewData(mockClock());  // overflow detected -> kInactiveOverflow
+    fix.monitor.checkForNewData(mockClock());  // overflow detected -> kInactive
+
+    fix.sendCheckpoint(mockClockOffset());
+    fix.monitor.checkForNewData(mockClock());  // not read anymore
 }
 
-TEST_F(MonitorIfDaemonTest, InactiveOverflow_NoProcessRestart_DoesNotRepeatNotification)
+TEST_F(MonitorIfDaemonTest, Active_OverflowDetected_DataLossReportedOnlyOnce)
 {
     RecordProperty(
         "Description",
-        "While in kInactiveOverflow, repeated checkForNewData calls without "
-        "a process restart must not push additional overflow notifications.");
+        "After a data loss was reported, repeated checkForNewData calls without a new activation must not push "
+        "additional data loss notifications.");
 
     MonitorIfDaemonFixture fix;
     EXPECT_CALL(fix.checkpointMock, updateData).Times(Exactly(1));
@@ -320,54 +345,254 @@ TEST_F(MonitorIfDaemonTest, InactiveOverflow_NoProcessRestart_DoesNotRepeatNotif
     fix.activateProcess(mockClock());
     fix.monitor.checkForNewData(mockClock());
     fix.fillIpcBufferToTriggerOverflow();
-    fix.monitor.checkForNewData(mockClock());  // -> kInactiveOverflow, mock notified once
-    fix.monitor.checkForNewData(mockClock());  // still kInactiveOverflow, no restart
+    fix.monitor.checkForNewData(mockClock());  // data loss reported once
+    fix.monitor.checkForNewData(mockClock());
     fix.monitor.checkForNewData(mockClock());
 }
 
-TEST_F(MonitorIfDaemonTest, InactiveOverflow_ProcessRestarts_PushesOverflowNotificationAgain)
+TEST_F(MonitorIfDaemonTest, Overflow_ChannelClearedForRestart_ResumesForwarding)
 {
     RecordProperty(
         "Description",
-        "When the supervised process restarts while the monitor is in "
-        "kInactiveOverflow, the observers must be notified again so that "
-        "supervisions remain aware the shared memory is still corrupted.");
+        "After a data loss, the process is deactivated, the channel is cleared for the restarted process and the "
+        "process is activated again. Checkpoints of the restarted process must be forwarded again.");
 
     MonitorIfDaemonFixture fix;
-    EXPECT_CALL(fix.checkpointMock, updateData).Times(Exactly(2));
+    fix.initIpc();
+    fix.activateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+
+    fix.fillIpcBufferToTriggerOverflow();
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(1);
+    fix.monitor.checkForNewData(mockClock());
+    Mock::VerifyAndClearExpectations(&fix.checkpointMock);
+
+    fix.deactivateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+
+    EXPECT_TRUE(fix.monitor.clearChannel());
+    fix.activateProcess(mockClock());
+    const auto checkpoint_time = mockClockOffset();
+    fix.sendCheckpoint(checkpoint_time);
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(checkpoint_time))).Times(1);
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(0);
+    fix.monitor.checkForNewData(mockClock());
+}
+
+TEST_F(MonitorIfDaemonTest, Overflow_ChannelClearedForRestartInOneCycle_ResumesForwarding)
+{
+    RecordProperty(
+        "Description",
+        "After a data loss, deactivation, clearing of the channel and activation of the restarted process happen "
+        "without an alive monitor cycle in between. Checkpoints of the restarted process must be forwarded again.");
+
+    MonitorIfDaemonFixture fix;
+    fix.initIpc();
+    fix.activateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+
+    fix.fillIpcBufferToTriggerOverflow();
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(1);
+    fix.monitor.checkForNewData(mockClock());
+    Mock::VerifyAndClearExpectations(&fix.checkpointMock);
+
+    fix.deactivateProcess(mockClock());
+    EXPECT_TRUE(fix.monitor.clearChannel());
+    fix.activateProcess(mockClock());
+    const auto checkpoint_time = mockClockOffset();
+    fix.sendCheckpoint(checkpoint_time);
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(checkpoint_time))).Times(1);
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(0);
+    fix.monitor.checkForNewData(mockClock());
+}
+
+TEST_F(MonitorIfDaemonTest, Overflow_ActivationWithoutClearingChannel_ReportsDataLossAgain)
+{
+    RecordProperty(
+        "Description",
+        "The overflow indication is only reset by clearing the channel. An activation without clearing the channel "
+        "must report the data loss again.");
+
+    MonitorIfDaemonFixture fix;
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(2);
+    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(0);
     fix.initIpc();
     fix.activateProcess(mockClock());
     fix.monitor.checkForNewData(mockClock());
     fix.fillIpcBufferToTriggerOverflow();
-    fix.monitor.checkForNewData(mockClock());  // -> kInactiveOverflow, mock notified once
-
-    // Simulate: process goes off, then comes back.
-    fix.deactivateProcess(mockClock());        // sets isDeactivateRequest
-    fix.activateProcess(mockClock());          // isProcessRestarted = true
-    fix.monitor.checkForNewData(mockClock());  // still kInactiveOverflow -> push again
-}
-
-TEST_F(MonitorIfDaemonTest, InactiveOverflow_ProcessRestartFlag_ClearedAfterNotification)
-{
-    RecordProperty(
-        "Description",
-        "isProcessRestarted must be cleared after the overflow notification "
-        "is re-sent, so that a further checkForNewData without a new restart "
-        "does not produce another notification.");
-
-    MonitorIfDaemonFixture fix;
-    EXPECT_CALL(fix.checkpointMock, updateData).Times(Exactly(2));
-    fix.initIpc();
-    fix.activateProcess(mockClock());
-    fix.monitor.checkForNewData(mockClock());
-    fix.fillIpcBufferToTriggerOverflow();
-    fix.monitor.checkForNewData(mockClock());
+    fix.monitor.checkForNewData(mockClock());  // first data loss
 
     fix.deactivateProcess(mockClock());
     fix.activateProcess(mockClock());
-    fix.monitor.checkForNewData(mockClock());  // restart handled, mock notified twice total
+    fix.monitor.checkForNewData(mockClock());  // overflow is still indicated
+}
 
-    fix.monitor.checkForNewData(mockClock());  // no new restart -> no additional notification
+TEST_F(MonitorIfDaemonTest, Active_OverflowInDeactivationCycle_NoDataLossReported)
+{
+    RecordProperty(
+        "Description",
+        "No data loss is reported in the cycle that delivers the deactivation of the process, as it is not "
+        "supervised anymore. The checkpoints in the channel are still forwarded, nothing after the deactivation.");
+
+    using std::chrono::nanoseconds;
+    MonitorIfDaemonFixture fix;
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(0);
+    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(kMaxCheckpointsInSharedMemory);
+    fix.initIpc();
+    fix.activateProcess(nanoseconds{100});
+    fix.monitor.checkForNewData(nanoseconds{200});
+
+    fix.fillIpcBufferToTriggerOverflow(nanoseconds{300});
+    fix.deactivateProcess(nanoseconds{1000});
+    fix.monitor.checkForNewData(nanoseconds{2000});
+
+    fix.sendCheckpoint(nanoseconds{2500});
+    fix.monitor.checkForNewData(nanoseconds{3000});
+}
+
+TEST_F(MonitorIfDaemonTest, ActivationAndDeactivationInOneCycle_ForwardsThenDeactivates)
+{
+    RecordProperty(
+        "Description",
+        "Activation and deactivation delivered in the same cycle: the checkpoints of that cycle are forwarded, then "
+        "the monitor is inactive.");
+
+    using std::chrono::nanoseconds;
+    MonitorIfDaemonFixture fix;
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(nanoseconds{150}))).Times(1);
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(nanoseconds{350}))).Times(0);
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(0);
+    fix.initIpc();
+    fix.activateProcess(nanoseconds{100});
+    fix.sendCheckpoint(nanoseconds{150});
+    fix.deactivateProcess(nanoseconds{200});
+    fix.monitor.checkForNewData(nanoseconds{300});
+
+    fix.sendCheckpoint(nanoseconds{350});
+    fix.monitor.checkForNewData(nanoseconds{400});
+}
+
+TEST_F(MonitorIfDaemonTest, Active_DeactivationAndActivationInOneCycle_KeepsForwarding)
+{
+    RecordProperty(
+        "Description",
+        "Deactivation and activation of a restart delivered in the same cycle: the monitor stays active and keeps "
+        "forwarding checkpoints.");
+
+    using std::chrono::nanoseconds;
+    MonitorIfDaemonFixture fix;
+    {
+        InSequence sequence;
+        EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(nanoseconds{160}))).Times(1);
+        EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(nanoseconds{190}))).Times(1);
+        EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(nanoseconds{250}))).Times(1);
+    }
+    fix.initIpc();
+    fix.activateProcess(nanoseconds{100});
+    fix.monitor.checkForNewData(nanoseconds{150});
+
+    fix.sendCheckpoint(nanoseconds{160});
+    fix.deactivateProcess(nanoseconds{170});
+    fix.activateProcess(nanoseconds{180});
+    fix.sendCheckpoint(nanoseconds{190});
+    fix.monitor.checkForNewData(nanoseconds{200});
+
+    fix.sendCheckpoint(nanoseconds{250});
+    fix.monitor.checkForNewData(nanoseconds{300});
+}
+
+TEST_F(MonitorIfDaemonTest, ClearChannel_RemovesCheckpointsAndOverflow)
+{
+    RecordProperty("Description", "clearChannel() removes all checkpoints and the overflow indication.");
+
+    MonitorIfDaemonFixture fix;
+    fix.initIpc();
+    fix.fillIpcBufferToTriggerOverflow();
+    ASSERT_TRUE(fix.ipcServer.hasOverflow());
+
+    EXPECT_TRUE(fix.monitor.clearChannel());
+    EXPECT_TRUE(fix.isIpcEmpty());
+    EXPECT_FALSE(fix.ipcServer.hasOverflow());
+}
+
+TEST_F(MonitorIfDaemonTest, ClearChannel_WhileActive_KeepsForwarding)
+{
+    RecordProperty(
+        "Description",
+        "clearChannel() does not change the state of the monitor: checkpoints reported afterwards are forwarded, "
+        "checkpoints reported before are removed.");
+
+    MonitorIfDaemonFixture fix;
+    fix.initIpc();
+    fix.activateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+
+    const auto removed_time = mockClock();
+    fix.sendCheckpoint(removed_time);
+    EXPECT_TRUE(fix.monitor.clearChannel());
+    const auto forwarded_time = mockClock();
+    fix.sendCheckpoint(forwarded_time);
+
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(removed_time))).Times(0);
+    EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(forwarded_time))).Times(1);
+    fix.monitor.checkForNewData(mockClock());
+}
+
+TEST_F(MonitorIfDaemonTest, ClearChannel_AfterDataLoss_MonitorStaysInactiveUntilActivation)
+{
+    RecordProperty(
+        "Description",
+        "Clearing the channel after a data loss does not activate the monitor; the channel is read only after the "
+        "next activation.");
+
+    MonitorIfDaemonFixture fix;
+    EXPECT_CALL(fix.checkpointMock, updateData(kDataLoss)).Times(1);
+    EXPECT_CALL(fix.checkpointMock, updateData(kRegularCheckpoint)).Times(0);
+    fix.initIpc();
+    fix.activateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+    fix.fillIpcBufferToTriggerOverflow();
+    fix.monitor.checkForNewData(mockClock());  // data loss
+
+    EXPECT_TRUE(fix.monitor.clearChannel());
+    fix.sendCheckpoint(mockClockOffset());
+    fix.monitor.checkForNewData(mockClock());
+}
+
+TEST_F(MonitorIfDaemonTest, ClearChannel_WaitsUntilCheckpointsOfCycleAreForwarded)
+{
+    RecordProperty(
+        "Description",
+        "clearChannel() called by another thread while the monitor forwards the checkpoints of a cycle waits until "
+        "all of them are forwarded (serialised by the channel mutex).");
+
+    MonitorIfDaemonFixture fix;
+    fix.initIpc();
+    fix.activateProcess(mockClock());
+    fix.monitor.checkForNewData(mockClock());
+
+    const auto first_time = mockClock();
+    const auto second_time = mockClock();
+    fix.sendCheckpoint(first_time);
+    fix.sendCheckpoint(second_time);
+
+    std::future<bool> clearing;
+    {
+        InSequence sequence;
+        EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(first_time)))
+            .WillOnce([&fix, &clearing](const ifappl::Checkpoint&) {
+                clearing = std::async(std::launch::async, [&fix]() {
+                    return fix.monitor.clearChannel();
+                });
+                EXPECT_EQ(clearing.wait_for(std::chrono::milliseconds{50}), std::future_status::timeout);
+            });
+        EXPECT_CALL(fix.checkpointMock, updateData(checkpointAt(second_time))).Times(1);
+    }
+    fix.monitor.checkForNewData(mockClock());
+
+    ASSERT_TRUE(clearing.valid());
+    EXPECT_TRUE(clearing.get());
+    EXPECT_TRUE(fix.isIpcEmpty());
 }
 
 }  // namespace score::mw::lifecycle::internal::saf

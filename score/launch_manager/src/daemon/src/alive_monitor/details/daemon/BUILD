@@ -95,6 +95,8 @@ lm_cc_test(
     linkstatic = True,
     deps = [
         ":cyclic_executor",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ifappl:data_structures",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ipc:ipc_if",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/timers:timers_os_clock",
         "//tests/utils/mocks:mock_syscalls",
         "@googletest//:gtest_main",

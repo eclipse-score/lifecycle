@@ -515,9 +515,10 @@ void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timest
         return;
     }
 
-    if (ready->supervision_start_ >= failure_timestamp)
+    if (ready->supervision_start_ > failure_timestamp)
     {
-        // The supervision failure is from a previous activation.
+        // The supervision failure is from a previous activation. A failure at the time of the activation may
+        // concern this activation, e.g. a data loss in the same alive monitor cycle, so it is not ignored.
         return;
     }
 
@@ -604,6 +605,14 @@ std::optional<std::chrono::nanoseconds> Component::activateSupervision() const
     if (!supervision_handle_)
     {
         return std::chrono::nanoseconds{0};
+    }
+
+    // Prepared before the activation timestamp is taken, so that everything the process reported before is older
+    // than its activation.
+    if (!supervision_handle_->prepare())
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name} << "failed to prepare supervision";
+        return std::nullopt;
     }
 
     timespec timestamp{};

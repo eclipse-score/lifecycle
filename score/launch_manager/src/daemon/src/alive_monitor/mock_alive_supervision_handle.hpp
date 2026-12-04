@@ -22,6 +22,13 @@ namespace score::mw::lifecycle
 class MockAliveSupervisionHandle : public IAliveSupervisionHandle
 {
   public:
+    MockAliveSupervisionHandle()
+    {
+        // Preparing succeeds unless a test expects otherwise
+        ON_CALL(*this, prepare()).WillByDefault(::testing::Return(true));
+    }
+
+    MOCK_METHOD(bool, prepare, (), (override, noexcept));
     MOCK_METHOD(bool, activateSupervision, (timespec time), (override, noexcept));
     MOCK_METHOD(bool, deactivateSupervision, (timespec time), (override, noexcept));
     MOCK_METHOD(std::string_view, getConnectionId, (), (const, override, noexcept));

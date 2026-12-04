@@ -2455,6 +2455,161 @@ TEST(ComponentTest, SupervisionFailureFromBeforeActivationIsIgnored)
     component.handleSupervisionFailure(std::chrono::nanoseconds{0});
 }
 
+/// @brief Convert a CLOCK_MONOTONIC timespec into nanoseconds
+std::chrono::nanoseconds toNanoseconds(const timespec& time)
+{
+    return std::chrono::seconds{time.tv_sec} + std::chrono::nanoseconds{time.tv_nsec};
+}
+
+TEST(ComponentTest, SupervisionPreparedBeforeActivationTimestamp)
+{
+    RecordProperty(
+        "Description",
+        "Given a supervised component whose ready condition is met. "
+        "When supervision is activated. "
+        "Then the supervision is prepared before the activation timestamp is taken, so that everything the process "
+        "reported before preparing is older than its activation.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    auto* const supervision = handle.get();
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedConfig());
+
+    timespec prepared_at{};
+    timespec activated_at{};
+    {
+        InSequence sequence;
+        EXPECT_CALL(*supervision, prepare()).WillOnce(Invoke([&prepared_at]() noexcept {
+            EXPECT_EQ(clock_gettime(CLOCK_MONOTONIC, &prepared_at), 0);
+            return true;
+        }));
+        EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(DoAll(SaveArg<0>(&activated_at), Return(true)));
+    }
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_GE(toNanoseconds(activated_at), toNanoseconds(prepared_at));
+}
+
+TEST(ComponentTest, SupervisionPreparationFailureStopsProcess)
+{
+    RecordProperty(
+        "Description",
+        "Given a supervised component whose ready condition is met. "
+        "When supervision cannot be prepared. "
+        "Then supervision is not activated, activation fails and the process is stopped, so it never runs without "
+        "supervision.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    auto* const supervision = handle.get();
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedConfig());
+
+    cpp::jthread termination_thread;
+    EXPECT_CALL(*supervision, activateSupervision(_)).Times(0);
+    {
+        InSequence sequence;
+        EXPECT_CALL(*supervision, prepare()).WillOnce(Return(false));
+        EXPECT_CALL(*stop_action_ptr, stop(_, _))
+            .WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
+    }
+
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component.active());
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+TEST(ComponentTest, SupervisionFailureAtActivationTimeStopsProcessForcefully)
+{
+    RecordProperty(
+        "Description",
+        "Given an active supervised component. "
+        "When a supervision failure is reported with exactly the activation timestamp, e.g. a data loss in the same "
+        "alive monitor cycle. "
+        "Then the process is stopped forcefully.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
+    EXPECT_CALL(*force_stop_action, forceStop(_, _))
+        .WillOnce(DoAll(WithArg<1>(Invoke(expect_mock_handle)), Return(IComponent::RequestResult::kSuccess)));
+
+    timespec activated_at{};
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    EXPECT_CALL(*handle, activateSupervision(_)).WillOnce(DoAll(SaveArg<0>(&activated_at), Return(true)));
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::move(force_stop_action),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedConfig());
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    component.handleSupervisionFailure(toNanoseconds(activated_at));
+}
+
+TEST(ComponentTest, SupervisionFailureJustBeforeActivationTimeIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Given an active supervised component. "
+        "When a supervision failure is reported 1ns before the activation timestamp. "
+        "Then it is ignored, as it is from a previous activation.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    timespec activated_at{};
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    EXPECT_CALL(*handle, activateSupervision(_)).WillOnce(DoAll(SaveArg<0>(&activated_at), Return(true)));
+    provideSupervision(factory, std::move(handle));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        supervisedConfig());
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    component.handleSupervisionFailure(toNanoseconds(activated_at) - std::chrono::nanoseconds{1});
+}
+
 TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
 {
     RecordProperty(
