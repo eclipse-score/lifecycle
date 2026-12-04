@@ -30,6 +30,17 @@ DFA (Dependent Failure Analysis)
 The DFA for the feature Lifecycle is performed. To show evidence that all failure initiators are considered, the applicability has to be filled out in the
 following tables. For all applicable failure initiators, the DFA has to be performed.
 
+.. attention::
+    **Draft:** the applicability assessment below is based on the feature architecture
+    (:need:`doc__lifecycle_module_architecture`) and the Health Monitor FMEA (:need:`doc__health_monitor_fmea`).
+    The ``feat_saf_dfa`` entries for the applicable rows follow once the feature AoU
+    (:need:`doc__lifecycle_feat_aou`) are reviewed, because they are the ``mitigated_by`` targets.
+
+The two elements below are the :need:`comp__health_monitor`, a library in the process of the monitored
+application, and the :need:`comp__lifecycle_launch_manager`, a separate daemon process. They communicate only
+via the Alive interface
+(:need:`logic_arc_int__lifecycle__alive_if`, see :need:`feat_arc_dyn__lifecycle__app_health_mon`).
+
 Dependent Failure Initiators
 ----------------------------
 
@@ -54,32 +65,42 @@ Receiving function is affected by information that is false, lost, sent multiple
     - Rationale
   * - CO_01_01
     - Information passed via argument through a function call, or via writing/reading a variable being global to the two software functions (data flow)
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - The two elements run in separate processes and share no variable or function call; their data
+      exchange is the Alive interface, see CO_01_02.
   * - CO_01_02
     - Data or message corruption / repetition / loss / delay / masquerading or incorrect addressing of information
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - Alive and failure notifications (``ReportAlive()``, ``ReportFailure()``, see
+      :need:`feat_arc_dyn__lifecycle__app_health_mon`) are exchanged via shared memory. Known instances:
+      pages mapped without read permission corrupted data on AArch64
+      (`#499 <https://github.com/eclipse-score/lifecycle/issues/499>`_, fixed), and a client could take
+      another file descriptor for the shared memory of the Launch Manager
+      (`#830 <https://github.com/eclipse-score/lifecycle/pull/830>`_, fixed).
   * - CO_01_03
     - Insertion / sequence of information
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - The protocol depends on order: a failure notification is handled before further alive notifications
+      count (see "Error Reactions" in :need:`doc__lifecycle_module_architecture`). A stale alive notification
+      after a failure could mask the failure.
   * - CO_01_04
     - Corruption of information, inconsistent data
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - Same channel as CO_01_02, including
+      `#499 <https://github.com/eclipse-score/lifecycle/issues/499>`_.
   * - CO_01_05
     - Asymmetric information sent from a sender to multiple receivers, so that not all defined receivers have the same information
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - The Health Monitor reports to one Launch Manager only.
   * - CO_01_06
     - Information from a sender received by only a subset of the receivers
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - As CO_01_05.
   * - CO_01_07
     - Blocking access to a communication channel
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - Access to the ring buffer of the Alive interface is guarded by a shared mutex, so a holder that stalls
+      blocks the other side, see UI_01_09.
 
 Shared information inputs
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -96,20 +117,23 @@ Same information input used by multiple functions.
     - Rationale
   * - SI_01_02
     - Configuration data
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - The alive supervision of the Launch Manager (see :need:`feat_arc_dyn__lifecycle__alive_monitor_start`)
+      and the notification cycle of the Health Monitor are configured separately and must stay consistent;
+      otherwise supervision failures are spurious or masked. The integrator keeps them consistent per
+      :need:`aou_req__health_monitor__lm_alive_cycle`.
   * - SI_01_03
     - Constants, or variables, being global to the two software functions
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - As CO_01_01.
   * - SI_01_04
     - Basic software passes data (read from hardware register and converted into logical information) to two application software functions
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - Not a specific lifecycle topic, therefore covered at platform DFA.
   * - SI_01_05
     - Data / function parameter arguments / messages delivered by software function to more than one other function
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - As CO_01_05.
 
 Unintended impact
 ^^^^^^^^^^^^^^^^^
@@ -126,52 +150,63 @@ Unintended impacts to function due to various failures.
     - Rationale
   * - UI_01_01
     - Memory misallocation and leaks
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - Not a specific lifecycle topic, therefore covered at platform DFA.
   * - UI_01_02
     - Read/Write access to memory allocated to another software element
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - Both elements access the shared memory of the Alive interface by design, see CO_01_02 and
+      `#499 <https://github.com/eclipse-score/lifecycle/issues/499>`_.
   * - UI_01_03
     - Stack/Buffer under-/overflow
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - Not a specific lifecycle topic, therefore covered at platform DFA.
   * - UI_01_04
     - Deadlocks
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - The notifications flow one way, from the Health Monitor to the Launch Manager, without a reply
+      (see :need:`feat_arc_dyn__lifecycle__app_health_mon`), so there is no wait cycle. A mutex left locked
+      by a terminated holder blocks without a cycle, see UI_01_09.
   * - UI_01_05
     - Livelocks
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - As UI_01_04: the protocol has no retry cycle between the two elements.
   * - UI_01_06
     - Blocking of execution
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - See CO_01_07 and UI_01_09.
   * - UI_01_07
     - Incorrect allocation of execution time
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - Wrong scheduling parameters of the monitored application delay the supervision thread of the Health
+      Monitor and its reports to the Launch Manager. This is ``HM_FMEA_001`` in
+      :need:`doc__health_monitor_fmea`, with the AoU :need:`aou_req__health_monitor__thread_sched`.
   * - UI_01_08
     - Incorrect execution flow
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - No scenario beyond CO_01_02 to CO_01_04 and UI_01_09.
   * - UI_01_09
     - Incorrect synchronization between software elements
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - The Alive client in the monitored application and the Launch Manager access the ring buffer of the
+      Alive interface under a process-shared, non-robust ``pthread`` mutex. If the application terminates
+      or stalls while holding it, the Launch Manager can block and stop supervising.
   * - UI_01_10
     - CPU time depletion
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - A CPU time depletion can starve the Health Monitor and the Launch Manager at the same time, so the
+      detecting element fails together with the monitored one. ``HM_FMEA_001`` covers the Health Monitor
+      only; the scheduling of the Launch Manager has no assumption of use yet.
   * - UI_01_11
     - Memory depletion
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - no
+    - Not a specific lifecycle topic, therefore covered at platform DFA.
   * - UI_01_12
     - Other HW unavailability
-    - <yes | no>
-    - <Rationale if not applicable, otherwise link to filled out DFA>
+    - yes
+    - The liveliness of the Launch Manager is supervised by an external watchdog
+      (:need:`feat_arc_dyn__lifecycle__watch`). If the hardware path to it is unavailable, the
+      supervision of the Launch Manager fails.
 
 
 DFA
