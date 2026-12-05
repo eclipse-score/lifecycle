@@ -157,7 +157,7 @@ class RingBuffer
         {
             return false;
         }
-        // codeql[c/cert/library-function-argument-out-of-bounds] False positive: CodeQL sizes &out as its first member only (e.g. the 8-byte IdentifierHash of SupervisionEvent), not as a whole T. The source holds sizeof(T) by the static_assert on ElementSize and the n.size_ check.
+        // codeql[c/cert/library-function-argument-out-of-bounds] False positive: CodeQL sizes &out as its first member only (e.g. the 4-byte IdentifierHash of SupervisionEvent), not as a whole T. The source holds sizeof(T) by the static_assert on ElementSize and the n.size_ check.
         std::memcpy(&out, n.storage, sizeof(T));
         // The slot must not be accessed after this store: it hands the slot back to the producer.
         read_.store(r + 1U, std::memory_order_release);

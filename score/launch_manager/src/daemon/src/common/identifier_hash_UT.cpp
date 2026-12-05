@@ -139,9 +139,9 @@ TEST_F(IdentifierHashTest, IdentifierHash_EqualityOperators)
 TEST_F(IdentifierHashTest, IdentifierHash_HashValueIsStableAcrossCompilersAndProcesses)
 {
     RecordProperty("Description", "Pins independently-computed FNV-1a values; runs on one target only.");
-    ASSERT_EQ(IdentifierHash("ProcessGroup1/Startup").data(), 8274850808357109446ULL);
-    ASSERT_EQ(IdentifierHash("MachineFG__Startup").data(), 15176715858869822476ULL);
-    ASSERT_EQ(IdentifierHash().data(), 14695981039346656037ULL);  // empty string
+    ASSERT_EQ(IdentifierHash("ProcessGroup1/Startup").data(), 4261122982U);
+    ASSERT_EQ(IdentifierHash("MachineFG__Startup").data(), 2350651372U);
+    ASSERT_EQ(IdentifierHash().data(), 2166136261U);  // empty string
 }
 
 TEST_F(IdentifierHashTest, IdentifierHash_ConstructorOverloadsAgreeOnTheSameContent)
