@@ -675,16 +675,16 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 <td><p>The new constructor is implicit.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AddDeadlineMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">deadline::DeadlineMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AddDeadlineMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">DeadlineMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
-<td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AddDeadlineMonitor(MonitorTagView,</span> <span class="pre">DeadlineMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of the tag. The caller can destroy the text when the call returns.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">AddHeartbeatMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">heartbeat::HeartbeatMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AddHeartbeatMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">HeartbeatMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
-<td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AddHeartbeatMonitor(MonitorTagView,</span> <span class="pre">HeartbeatMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of the tag. The caller can destroy the text when the call returns.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AddLogicMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">logic::LogicMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AddLogicMonitor(const</span> <span class="pre">MonitorTag&amp;,</span> <span class="pre">LogicMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
-<td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AddLogicMonitor(MonitorTagView,</span> <span class="pre">LogicMonitorBuilder&amp;&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of the tag. The caller can destroy the text when the call returns.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">WithSupervisorApiCycle(std::chrono::milliseconds)</span> <span class="pre">&amp;&amp;</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WithSupervisorApiCycle(std::chrono::milliseconds)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
@@ -721,15 +721,15 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 <td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorMock</span></code> implements it for tests.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;deadline::DeadlineMonitor,</span> <span class="pre">Error&gt;</span> <span class="pre">GetDeadlineMonitor(const</span> <span class="pre">MonitorTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;DeadlineMonitor&gt;&gt;</span> <span class="pre">GetDeadlineMonitor(const</span> <span class="pre">MonitorTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;DeadlineMonitor&gt;&gt;</span> <span class="pre">GetDeadlineMonitor(MonitorTagView)</span> <span class="pre">noexcept</span></code></p></td>
 <td></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;heartbeat::HeartbeatMonitor,</span> <span class="pre">Error&gt;</span> <span class="pre">GetHeartbeatMonitor(const</span> <span class="pre">MonitorTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;HeartbeatMonitor&gt;&gt;</span> <span class="pre">GetHeartbeatMonitor(const</span> <span class="pre">MonitorTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;HeartbeatMonitor&gt;&gt;</span> <span class="pre">GetHeartbeatMonitor(MonitorTagView)</span> <span class="pre">noexcept</span></code></p></td>
 <td></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;logic::LogicMonitor,</span> <span class="pre">Error&gt;</span> <span class="pre">GetLogicMonitor(const</span> <span class="pre">MonitorTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;LogicMonitor&gt;&gt;</span> <span class="pre">GetLogicMonitor(const</span> <span class="pre">MonitorTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;LogicMonitor&gt;&gt;</span> <span class="pre">GetLogicMonitor(MonitorTagView)</span> <span class="pre">noexcept</span></code></p></td>
 <td></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">void</span> <span class="pre">Start()</span></code></p></td>
@@ -755,15 +755,15 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 <td></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorBuilder::AddDeadline(const</span> <span class="pre">DeadlineTag&amp;,</span> <span class="pre">const</span> <span class="pre">TimeRange&amp;)</span> <span class="pre">&amp;&amp;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorBuilder::AddDeadline(const</span> <span class="pre">DeadlineTag&amp;,</span> <span class="pre">const</span> <span class="pre">TimeRange&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
-<td><p>A repeated deadline tag makes <code class="docutils literal notranslate"><span class="pre">Build()</span></code> fail. A monitor without deadlines makes <code class="docutils literal notranslate"><span class="pre">Build()</span></code> fail.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorBuilder::AddDeadline(DeadlineTagView,</span> <span class="pre">const</span> <span class="pre">TimeRange&amp;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of the tag. A repeated deadline tag makes <code class="docutils literal notranslate"><span class="pre">Build()</span></code> fail. A monitor without deadlines makes <code class="docutils literal notranslate"><span class="pre">Build()</span></code> fail.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">deadline::DeadlineMonitor</span> <span class="pre">final</span></code>, movable</p></td>
 <td><p>Abstract <code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">DeadlineMonitor</span></code>, not movable</p></td>
 <td><p>Held as <code class="docutils literal notranslate"><span class="pre">Taken&lt;DeadlineMonitor&gt;</span></code>. <code class="docutils literal notranslate"><span class="pre">DeadlineMonitorMock</span></code> implements it.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;Deadline,</span> <span class="pre">Error&gt;</span> <span class="pre">DeadlineMonitor::GetDeadline(const</span> <span class="pre">DeadlineTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;Deadline&gt;&gt;</span> <span class="pre">DeadlineMonitor::GetDeadline(const</span> <span class="pre">DeadlineTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;Taken&lt;Deadline&gt;&gt;</span> <span class="pre">DeadlineMonitor::GetDeadline(DeadlineTagView)</span> <span class="pre">noexcept</span></code></p></td>
 <td><p>Threads can call it concurrently.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">deadline::Deadline</span> <span class="pre">final</span></code>, movable</p></td>
@@ -785,6 +785,10 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">~Deadline()</span></code> asserts that no handle exists</p></td>
 <td><p>Precondition: the handle is destroyed before its <code class="docutils literal notranslate"><span class="pre">Taken&lt;Deadline&gt;</span></code></p></td>
 <td></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTagView</span> <span class="pre">GetTag()</span> <span class="pre">const</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.</p></td>
 </tr>
 </tbody>
 </table>
@@ -812,6 +816,10 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 <td><p><code class="docutils literal notranslate"><span class="pre">void</span> <span class="pre">HeartbeatMonitor::Heartbeat()</span> <span class="pre">noexcept</span></code></p></td>
 <td><p>Any thread can call it. More than one heartbeat in one internal cycle is a failure.</p></td>
 </tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTagView</span> <span class="pre">GetTag()</span> <span class="pre">const</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -827,24 +835,28 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic::LogicMonitorBuilder(const</span> <span class="pre">StateTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">LogicMonitorBuilder(const</span> <span class="pre">StateTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
-<td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">LogicMonitorBuilder(StateTagView)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of the tag.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">AddState(const</span> <span class="pre">StateTag&amp;,</span> <span class="pre">const</span> <span class="pre">std::vector&lt;StateTag&gt;&amp;)</span> <span class="pre">&amp;&amp;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AddState(const</span> <span class="pre">StateTag&amp;,</span> <span class="pre">score::cpp::span&lt;const</span> <span class="pre">StateTag&gt;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
-<td><p>A <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> or <code class="docutils literal notranslate"><span class="pre">std::array</span></code> converts to the span.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AddState(StateTagView,</span> <span class="pre">score::cpp::span&lt;const</span> <span class="pre">StateTagView&gt;)</span> <span class="pre">&amp;&amp;</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The builder keeps a copy of each tag. A <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> or <code class="docutils literal notranslate"><span class="pre">std::array</span></code> of views converts to the span.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">logic::LogicMonitor</span> <span class="pre">final</span></code>, movable</p></td>
 <td><p>Abstract <code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">LogicMonitor</span></code>, not movable</p></td>
 <td><p>Held as <code class="docutils literal notranslate"><span class="pre">Taken&lt;LogicMonitor&gt;</span></code>. <code class="docutils literal notranslate"><span class="pre">LogicMonitorMock</span></code> implements it.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;StateTag,</span> <span class="pre">Error&gt;</span> <span class="pre">LogicMonitor::Transition(const</span> <span class="pre">StateTag&amp;)</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;StateTag&gt;</span> <span class="pre">LogicMonitor::Transition(const</span> <span class="pre">StateTag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
-<td></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;StateTagView&gt;</span> <span class="pre">LogicMonitor::Transition(StateTagView)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The result refers to the copy of the state tag in the monitor. It is valid while the monitor exists.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">expected&lt;StateTag,</span> <span class="pre">Error&gt;</span> <span class="pre">LogicMonitor::State()</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;StateTag&gt;</span> <span class="pre">LogicMonitor::State()</span> <span class="pre">const</span> <span class="pre">noexcept</span></code></p></td>
-<td><p>Now <code class="docutils literal notranslate"><span class="pre">const</span></code>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;StateTagView&gt;</span> <span class="pre">LogicMonitor::State()</span> <span class="pre">const</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The new call is <code class="docutils literal notranslate"><span class="pre">const</span></code>. The result refers to the copy of the state tag in the monitor.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTagView</span> <span class="pre">GetTag()</span> <span class="pre">const</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The result refers to the copy of the monitor tag in the monitor. It is valid while the monitor exists.</p></td>
 </tr>
 </tbody>
 </table>
@@ -852,6 +864,9 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 </section>
 <section id="tags">
 <h2>Tags<a class="headerlink" href="#tags" title="Link to this heading">#</a></h2>
+<p>Each kind of tag has an owning type and a view type.
+Each parameter of the new API that takes a tag takes the view type.
+An owning tag converts implicitly to the view of its kind.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Old</p></th>
@@ -861,28 +876,54 @@ Access the health monitor through <code class="docutils literal notranslate"><sp
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">MonitorTag</span> <span class="pre">:</span> <span class="pre">public</span> <span class="pre">Tag&lt;MonitorTag&gt;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">MonitorTag</span> <span class="pre">=</span> <span class="pre">details::Tag&lt;details::MonitorTagKind&gt;</span></code></p></td>
-<td></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">DeadlineTag</span> <span class="pre">:</span> <span class="pre">public</span> <span class="pre">Tag&lt;DeadlineTag&gt;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">DeadlineTag</span> <span class="pre">=</span> <span class="pre">details::Tag&lt;details::DeadlineTagKind&gt;</span></code></p></td>
-<td></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">StateTag</span> <span class="pre">:</span> <span class="pre">public</span> <span class="pre">Tag&lt;StateTag&gt;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">StateTag</span> <span class="pre">=</span> <span class="pre">details::Tag&lt;details::StateTagKind&gt;</span></code></p></td>
-<td></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">Tag(const</span> <span class="pre">char</span> <span class="pre">(&amp;)[N])</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">constexpr</span> <span class="pre">explicit</span> <span class="pre">Tag(const</span> <span class="pre">char</span> <span class="pre">(&amp;)[N])</span> <span class="pre">noexcept</span></code></p></td>
-<td><p>Tags can be <code class="docutils literal notranslate"><span class="pre">constexpr</span></code>. A mutable <code class="docutils literal notranslate"><span class="pre">char</span></code> array is rejected at compile time.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (members)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (hidden friends, <code class="docutils literal notranslate"><span class="pre">constexpr</span></code>)</p></td>
-<td><p>Both compare the text.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">MonitorTag</span> <span class="pre">=</span> <span class="pre">BasicMonitorTag&lt;std::allocator&lt;char&gt;&gt;</span></code></p></td>
+<td><p>Owns a copy of its text. Move-only, because a copy allocates.</p></td>
 </tr>
 <tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">template</span> <span class="pre">&lt;typename</span> <span class="pre">Allocator&gt;</span> <span class="pre">using</span> <span class="pre">BasicMonitorTag</span> <span class="pre">=</span> <span class="pre">details::Tag&lt;details::MonitorTagKind,</span> <span class="pre">Allocator&gt;</span></code></p></td>
+<td><p>Owns a copy of its text in memory from <code class="docutils literal notranslate"><span class="pre">Allocator</span></code>, which allocates <code class="docutils literal notranslate"><span class="pre">char</span></code>.
+The allocator must propagate on move assignment or always compare equal, so a move never allocates.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">MonitorTagView</span> <span class="pre">=</span> <span class="pre">details::TagView&lt;details::MonitorTagKind&gt;</span></code></p></td>
+<td><p>Refers to text that it does not own. Trivially copyable.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">DeadlineTag</span> <span class="pre">:</span> <span class="pre">public</span> <span class="pre">Tag&lt;DeadlineTag&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicDeadlineTag&lt;Allocator&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">DeadlineTagView</span></code></p></td>
+<td><p>The same as the monitor tag types.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">class</span> <span class="pre">StateTag</span> <span class="pre">:</span> <span class="pre">public</span> <span class="pre">Tag&lt;StateTag&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">StateTag</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicStateTag&lt;Allocator&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">StateTagView</span></code></p></td>
+<td><p>The same as the monitor tag types.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">Tag(const</span> <span class="pre">char</span> <span class="pre">(&amp;)[N])</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">Tag(std::string_view,</span> <span class="pre">const</span> <span class="pre">Allocator&amp;</span> <span class="pre">=</span> <span class="pre">Allocator{})</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>Copies the text. An allocation failure terminates the process.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">explicit</span> <span class="pre">Tag(TagView,</span> <span class="pre">const</span> <span class="pre">Allocator&amp;</span> <span class="pre">=</span> <span class="pre">Allocator{})</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>Copies the text of the view. <code class="docutils literal notranslate"><span class="pre">Tag{other.View()}</span></code> copies a tag.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">constexpr</span> <span class="pre">explicit</span> <span class="pre">TagView(std::string_view)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>The text must outlive the view.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TagView(const</span> <span class="pre">Tag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
+<td><p>Implicit. The view refers to the text of the tag.
+A temporary tag does not convert, because the view would dangle at the end of the full expression.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (members)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (hidden friends)</p></td>
+<td><p>Both compare the text. A tag and a view of the same kind compare with each other.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Data()</span></code>, <code class="docutils literal notranslate"><span class="pre">Size()</span></code></p></td>
-<td></td>
+<td><p>The text of an owning tag ends with a null character. The text of a view does not in general.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Tag::View()</span></code></p></td>
+<td><p>A temporary tag has no view, because the view would dangle at the end of the full expression.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1223,6 +1264,8 @@ Destroying a <code class="docutils literal notranslate"><span class="pre">Taken&
 <code class="docutils literal notranslate"><span class="pre">HealthMonitor::Get*Monitor()</span></code> fails after a successful <code class="docutils literal notranslate"><span class="pre">Start()</span></code>.
 <code class="docutils literal notranslate"><span class="pre">HealthMonitor::Start()</span></code> connects to the supervisor, so call it before <code class="docutils literal notranslate"><span class="pre">report_running()</span></code>.
 The process terminates if the worker thread cannot start or cannot apply its <code class="docutils literal notranslate"><span class="pre">ThreadParameters</span></code>.
+An allocation failure before <code class="docutils literal notranslate"><span class="pre">Start()</span></code> returns terminates the process.
+The builders, <code class="docutils literal notranslate"><span class="pre">Build()</span></code> and <code class="docutils literal notranslate"><span class="pre">Start()</span></code> are <code class="docutils literal notranslate"><span class="pre">noexcept</span></code>.
 The health monitor does not allocate memory after <code class="docutils literal notranslate"><span class="pre">Start()</span></code>.
 The process terminates if a deadline would end later than 2^32 - 1 ms after the creation of its monitor.
 The worker stops the alive notifications at the first failure, so the supervisor detects it.</p>
@@ -1312,8 +1355,8 @@ The new <code class="docutils literal notranslate"><span class="pre">:mock</span
 <span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">score</span><span class="o">::</span><span class="nn">health_monitor</span><span class="p">;</span>
 
 <span class="k">auto</span><span class="w"> </span><span class="n">deadline_builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeadlineMonitorBuilder</span><span class="p">{}.</span><span class="n">AddDeadline</span><span class="p">(</span>
-<span class="w">    </span><span class="n">DeadlineTag</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">},</span><span class="w"> </span><span class="n">TimeRange</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">100</span><span class="p">)});</span>
-<span class="k">constexpr</span><span class="w"> </span><span class="n">MonitorTag</span><span class="w"> </span><span class="n">kDeadlineMonitor</span><span class="p">{</span><span class="s">"deadline_monitor"</span><span class="p">};</span>
+<span class="w">    </span><span class="n">DeadlineTagView</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">},</span><span class="w"> </span><span class="n">TimeRange</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">100</span><span class="p">)});</span>
+<span class="k">const</span><span class="w"> </span><span class="n">MonitorTag</span><span class="w"> </span><span class="n">kDeadlineMonitor</span><span class="p">{</span><span class="s">"deadline_monitor"</span><span class="p">};</span>
 
 <span class="k">auto</span><span class="w"> </span><span class="n">hm_res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HealthMonitorBuilder</span><span class="p">{}</span>
 <span class="w">                  </span><span class="p">.</span><span class="n">AddDeadlineMonitor</span><span class="p">(</span><span class="n">kDeadlineMonitor</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">deadline_builder</span><span class="p">))</span>
@@ -1323,7 +1366,7 @@ The new <code class="docutils literal notranslate"><span class="pre">:mock</span
 <span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">hm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">hm_res</span><span class="p">).</span><span class="n">value</span><span class="p">();</span>
 
 <span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline_mon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hm</span><span class="o">-&gt;</span><span class="n">GetDeadlineMonitor</span><span class="p">(</span><span class="n">kDeadlineMonitor</span><span class="p">).</span><span class="n">value</span><span class="p">();</span>
-<span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline_mon</span><span class="o">-&gt;</span><span class="n">GetDeadline</span><span class="p">(</span><span class="n">DeadlineTag</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">}).</span><span class="n">value</span><span class="p">();</span>
+<span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline_mon</span><span class="o">-&gt;</span><span class="n">GetDeadline</span><span class="p">(</span><span class="n">DeadlineTagView</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">}).</span><span class="n">value</span><span class="p">();</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">hm</span><span class="o">-&gt;</span><span class="n">Start</span><span class="p">().</span><span class="n">has_value</span><span class="p">())</span>
 <span class="p">{</span>
