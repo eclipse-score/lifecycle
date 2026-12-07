@@ -76,7 +76,7 @@ Static Architecture
    :security: NO
    :uses: logic_arc_int__lifecycle__alive_if[version==1]
    :belongs_to: comp__health_monitor[version==1]
-   :fulfils: comp_req__health_monitor__dummy
+   :fulfils: comp_req__health_monitor__monitor_id[version==1]
 
    .. needarch::
       :scale: 50

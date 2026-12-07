@@ -99,7 +99,16 @@ Static Architecture
    :safety: ASIL_B
    :security: NO
    :belongs_to: comp__lifecycle_launch_manager[version==1]
-   :fulfils: comp_req__launch_man__process_launch_args[version==1]
+   :fulfils: comp_req__launch_man__process_launch_args[version==1],
+             comp_req__launch_man__uid_gid_support[version==1],
+             comp_req__launch_man__supplementary_groups[version==1],
+             comp_req__launch_man__secpol_non_root[version==1],
+             comp_req__launch_man__cwd_support[version==1],
+             comp_req__launch_man__launch_priority_support[version==1],
+             comp_req__launch_man__scheduling_policy[version==1],
+             comp_req__launch_man__lazy_check[version==1],
+             comp_req__launch_man__rt_comp_dep[version==1],
+             comp_req__launch_man__rt_rt_dep[version==1]
 
    .. needarch::
       :scale: 50
