@@ -87,7 +87,8 @@ class Component final : public IComponent
 
     /// @brief Stop the resource and set the component to inactive.
     /// @details Waits for the termination of the resource. If it does not terminate within the shutdown
-    ///          timeout, it is stopped forcefully. The component is inactive afterwards in any case.
+    ///          timeout, it is stopped forcefully. With a shutdown timeout of zero the resource is stopped
+    ///          forcefully right away, without a stop request. The component is inactive afterwards in any case.
     /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
     /// @pre activate() is not running.
     /// @param stop_token Ignored: stopping the resource cannot be interrupted.
@@ -244,6 +245,11 @@ class Component final : public IComponent
     /// @param handle The resource to stop.
     /// @return True if the resource is gone, false if it could not be cleaned up.
     [[nodiscard]] bool stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle);
+
+    /// @brief Stops the resource forcefully and waits up to kMaxSigKillDelay for its termination.
+    /// @pre The state is TerminatingState and the resource is alive.
+    /// @return Whether the resource terminated. If not, the component gives up on it and is terminated.
+    [[nodiscard]] bool stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle);
 
     /// @brief Wait until the termination of the resource was handled, or the timeout expired.
     /// @pre @p lock holds the state lock.

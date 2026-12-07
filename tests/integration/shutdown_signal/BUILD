@@ -39,6 +39,7 @@ cc_binary(
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
         "//tests/utils/test_helper",
+        "//tests/utils/test_helper:arg_parser",
         "@googletest//:gtest_main",
     ],
 )
