@@ -350,6 +350,20 @@
     "FullyVerifies": null
   },
   {
+    "name": "test_component_activation_timeout",
+    "file": "tests/integration/component_activation_timeout/test.py",
+    "line": "19",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__launch_man__comp_activate_tout"
+  },
+  {
     "name": "test_recovery_action_complex_rep_failure",
     "file": "tests/integration/process_complex_rep_failure/test.py",
     "line": "19",
@@ -430,13 +444,13 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__secpol_non_root",
+    "PartiallyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__secpol_non_root, comp_req__launch_man__capability_support",
     "FullyVerifies": null
   },
   {
     "name": "test_bad_sandbox_options_non_root",
     "file": "tests/integration/sandbox_options/non_root/test.py",
-    "line": "97",
+    "line": "98",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -458,7 +472,7 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
-    "PartiallyVerifies": "feat_req__lifecycle__launch_support, feat_req__lifecycle__sandbox_options, feat_req__lifecycle__conditional_startup, comp_req__launch_man__process_launch_args",
+    "PartiallyVerifies": "feat_req__lifecycle__launch_support, feat_req__lifecycle__sandbox_options, feat_req__lifecycle__conditional_startup, comp_req__launch_man__process_launch_args, comp_req__launch_man__capability_support",
     "FullyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__launch_priority_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__cwd_support, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__rc_os_state, comp_req__launch_man__rt_comp_dep, comp_req__launch_man__runmask_support"
   },
   {

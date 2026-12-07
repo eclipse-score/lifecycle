@@ -4,10 +4,10 @@
   "overall_metrics": {
     "total": 157,
     "with_code_link": 2,
-    "with_test_link": 95,
+    "with_test_link": 97,
     "fully_linked": 2,
     "with_code_link_pct": 1.2738853503184715,
-    "with_test_link_pct": 60.509554140127385,
+    "with_test_link_pct": 61.78343949044586,
     "fully_linked_pct": 1.2738853503184715
   },
   "metrics_by_type": {
@@ -23,10 +23,10 @@
     "comp_req": {
       "total": 120,
       "with_code_link": 2,
-      "with_test_link": 84,
+      "with_test_link": 86,
       "fully_linked": 2,
       "with_code_link_pct": 1.6666666666666667,
-      "with_test_link_pct": 70.0,
+      "with_test_link_pct": 71.66666666666667,
       "fully_linked_pct": 1.6666666666666667
     },
     "feat_req": {
@@ -40,12 +40,38 @@
     }
   },
   "tests": {
-    "total": 1516,
-    "linked_to_requirements": 376,
-    "linked_to_requirements_pct": 24.80211081794195,
+    "total": 1517,
+    "linked_to_requirements": 377,
+    "linked_to_requirements_pct": 24.851680949241924,
     "broken_references": []
   },
   "verification_metrics": {
+    "comp__tracing": {
+      "requirements": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      },
+      "architecture": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      }
+    },
     "comp__os_libc": {
       "requirements": {
         "status": {
@@ -72,7 +98,7 @@
         }
       }
     },
-    "comp__orch_design_impl": {
+    "comp__orch_executor": {
       "requirements": {
         "status": {
           "valid": 0,
@@ -98,7 +124,7 @@
         }
       }
     },
-    "comp__os_libcpp": {
+    "comp__os_ebclfsa": {
       "requirements": {
         "status": {
           "valid": 0,
@@ -124,29 +150,55 @@
         }
       }
     },
-    "comp__feo_main": {
+    "comp__health_monitor": {
       "requirements": {
         "status": {
-          "valid": 26,
+          "valid": 41,
           "valid_inspected": 0,
-          "invalid": 0
+          "invalid": 1
         },
         "coverage": {
           "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 26
+          "partially_covered": 37,
+          "not_covered": 5
         }
       },
       "architecture": {
         "status": {
-          "valid": 2,
+          "valid": 11,
           "valid_inspected": 0,
           "invalid": 0
         },
         "coverage": {
           "fully_covered": 0,
           "partially_covered": 0,
-          "not_covered": 2
+          "not_covered": 11
+        }
+      }
+    },
+    "comp__lifecycle_launch_manager": {
+      "requirements": {
+        "status": {
+          "valid": 72,
+          "valid_inspected": 0,
+          "invalid": 6
+        },
+        "coverage": {
+          "fully_covered": 33,
+          "partially_covered": 16,
+          "not_covered": 29
+        }
+      },
+      "architecture": {
+        "status": {
+          "valid": 1,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 1
         }
       }
     },
@@ -202,136 +254,6 @@
         }
       }
     },
-    "comp__orch_deployment_impl": {
-      "requirements": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      },
-      "architecture": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      }
-    },
-    "comp__tracing": {
-      "requirements": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      },
-      "architecture": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      }
-    },
-    "comp__os_ebclfsa": {
-      "requirements": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      },
-      "architecture": {
-        "status": {
-          "valid": 0,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 0
-        }
-      }
-    },
-    "comp__lifecycle_launch_manager": {
-      "requirements": {
-        "status": {
-          "valid": 72,
-          "valid_inspected": 0,
-          "invalid": 6
-        },
-        "coverage": {
-          "fully_covered": 32,
-          "partially_covered": 15,
-          "not_covered": 31
-        }
-      },
-      "architecture": {
-        "status": {
-          "valid": 1,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 1
-        }
-      }
-    },
-    "comp__health_monitor": {
-      "requirements": {
-        "status": {
-          "valid": 41,
-          "valid_inspected": 0,
-          "invalid": 1
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 37,
-          "not_covered": 5
-        }
-      },
-      "architecture": {
-        "status": {
-          "valid": 11,
-          "valid_inspected": 0,
-          "invalid": 0
-        },
-        "coverage": {
-          "fully_covered": 0,
-          "partially_covered": 0,
-          "not_covered": 11
-        }
-      }
-    },
     "comp__orchestrator": {
       "requirements": {
         "status": {
@@ -358,7 +280,7 @@
         }
       }
     },
-    "comp__orch_executor": {
+    "comp__os_libcpp": {
       "requirements": {
         "status": {
           "valid": 0,
@@ -381,6 +303,84 @@
           "fully_covered": 0,
           "partially_covered": 0,
           "not_covered": 0
+        }
+      }
+    },
+    "comp__orch_deployment_impl": {
+      "requirements": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      },
+      "architecture": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      }
+    },
+    "comp__orch_design_impl": {
+      "requirements": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      },
+      "architecture": {
+        "status": {
+          "valid": 0,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 0
+        }
+      }
+    },
+    "comp__feo_main": {
+      "requirements": {
+        "status": {
+          "valid": 26,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 26
+        }
+      },
+      "architecture": {
+        "status": {
+          "valid": 2,
+          "valid_inspected": 0,
+          "invalid": 0
+        },
+        "coverage": {
+          "fully_covered": 0,
+          "partially_covered": 0,
+          "not_covered": 2
         }
       }
     }

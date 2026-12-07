@@ -600,6 +600,18 @@
     "url": ""
   },
   {
+    "name": "test_component_activation_timeout",
+    "file": "tests/integration/component_activation_timeout/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__comp_activate_tout",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_recovery_action_complex_rep_failure",
     "file": "tests/integration/process_complex_rep_failure/test.py",
     "line": 19,
@@ -912,6 +924,18 @@
     "url": ""
   },
   {
+    "name": "test_sandbox_options_non_root",
+    "file": "tests/integration/sandbox_options/non_root/test.py",
+    "line": 49,
+    "need": "comp_req__launch_man__capability_support",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_sandbox_options",
     "file": "tests/integration/sandbox_options/root/test.py",
     "line": 26,
@@ -952,6 +976,18 @@
     "file": "tests/integration/sandbox_options/root/test.py",
     "line": 26,
     "need": "comp_req__launch_man__process_launch_args",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_sandbox_options",
+    "file": "tests/integration/sandbox_options/root/test.py",
+    "line": 26,
+    "need": "comp_req__launch_man__capability_support",
     "verify_type": "partially",
     "result": "passed",
     "result_text": "",
