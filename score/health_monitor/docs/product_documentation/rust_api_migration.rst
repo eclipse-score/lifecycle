@@ -140,7 +140,7 @@ Deadline monitor
      - The builder keeps a copy of the text.
    * - ``DeadlineMonitor::get_deadline(&self, DeadlineTag) -> Result<Deadline, DeadlineMonitorError>``
      - ``DeadlineMonitor::get_deadline<'a>(&self, impl Into<DeadlineTagView<'a>>) -> Result<Deadline, ErrorCode>``
-     - ``Deadline`` is now exported, so code can name it.
+     - The crate exports ``Deadline``, so code can name it.
    * - ``Deadline::start(&mut self) -> Result<DeadlineHandle<'_>, DeadlineError>``
      - ``Deadline::start(&mut self) -> Result<DeadlineHandle<'_>, ErrorCode>``
      -
@@ -199,7 +199,8 @@ Tags
 ====
 
 Each kind of tag has a view type and an owned type.
-Each parameter that takes a tag takes ``impl Into<`` view ``>``, so a ``&str``, a view and a reference to an owned tag all work.
+A parameter that takes a monitor tag has the type ``impl Into<MonitorTagView<'a>>``, and the same applies to the other kinds.
+A ``&str``, a view and a reference to an owned tag all convert to a view.
 Views and owned tags of one kind compare and hash by text, with each other too.
 
 .. list-table::
@@ -210,7 +211,7 @@ Views and owned tags of one kind compare and hash by text, with each other too.
      - Notes
    * - ``MonitorTag``, ``Copy``, a pointer and a length
      - ``MonitorTagView<'a>``
-     - ``Copy``, with C layout. It refers to text that it does not own, and the lifetime ``'a`` keeps the text alive.
+     - ``Copy``, with C layout. It refers to text that it does not own. The text must outlive ``'a``.
    * - None
      - ``BasicMonitorTag<A: BasicAllocator = HeapAllocator>``
      - Owns a copy of its text in a baselibs ``FixedCapacityStringIn<A>``. Not ``Clone``, because a copy allocates.
@@ -247,7 +248,7 @@ TimeRange
      - Unchanged. Both panic if ``min > max``.
    * - ``pub min: Duration``, ``pub max: Duration``
      - ``min(&self) -> Duration``, ``max(&self) -> Duration``
-     - The fields are private, as in C++ ``Min()`` and ``Max()``.
+     - The fields are private. The getters match C++ ``Min()`` and ``Max()``.
    * - ``TimeRange::from_interval(Duration, TimeRange)``
      - ``TimeRange::from_interval(Duration, TimeRange)``
      - Unchanged. C++ has no counterpart.
@@ -267,15 +268,15 @@ One old value can map to more than one new code, so the table lists each call.
      - Old
      - New ``ErrorCode``
    * - ``HealthMonitorBuilder::build()``
-     - Supervisor cycle is not a multiple of the internal cycle
+     - The supervisor cycle is not a multiple of the internal cycle
      - ``HealthMonitorError::InvalidArgument``
      - ``InvalidArgument``
    * - ``HealthMonitorBuilder::build()``
-     - No monitor was added
+     - The builder has no monitor
      - ``HealthMonitorError::WrongState``
      - ``NoMonitors``
    * - ``HealthMonitorBuilder::build()``
-     - Heartbeat minimum is at most half the internal cycle
+     - The heartbeat minimum is at most half the internal cycle
      - ``HealthMonitorError::InvalidArgument``
      - ``InvalidArgument``
    * - ``HealthMonitorBuilder::build()``
@@ -283,7 +284,7 @@ One old value can map to more than one new code, so the table lists each call.
      - ``HealthMonitorError::WrongState``
      - ``InvalidArgument``
    * - ``HealthMonitorBuilder::build()``
-     - A transition target or the initial state is not added
+     - A transition target or the initial state is not a state of the logic monitor
      - ``HealthMonitorError::InvalidArgument``
      - ``InvalidArgument``
    * - ``HealthMonitor::get_*_monitor()``
@@ -361,10 +362,12 @@ The C interface of ``health_monitoring_lib_ffi`` keeps its functions and its ``F
 Differences from the C++ API
 ============================
 
-The Rust API returns owned values where the C++ API returns ``Taken<T>``, and it has no mocks.
-``HealthMonitor::start()`` panics if the supervisor client cannot be created, for example when the ``IDENTIFIER`` environment variable is not set.
+The Rust API returns owned values where the C++ API returns ``Taken<T>``.
+The Rust API has no mocks.
+``HealthMonitor::start()`` panics if it cannot create the supervisor client, for example when the ``IDENTIFIER`` environment variable is not set.
 The C++ ``Start()`` returns ``kSupervisorUnavailable`` instead.
-Thread parameters that the system rejects panic in baselibs ``thread``, where the C++ ``Build()`` returns ``kInvalidArgument``.
+If the system rejects the thread parameters, baselibs ``thread`` panics.
+The C++ ``Build()`` returns ``kInvalidArgument`` instead.
 ``build()`` checks the Rust rules in the error mapping, which differ from the C++ checks.
 
 Example

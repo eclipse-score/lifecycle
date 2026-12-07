@@ -57,12 +57,12 @@ impl TimeRange {
         Self { min, max }
     }
 
-    /// Lower bound.
+    /// Returns the lower bound.
     pub const fn min(&self) -> Duration {
         self.min
     }
 
-    /// Upper bound.
+    /// Returns the upper bound.
     pub const fn max(&self) -> Duration {
         self.max
     }

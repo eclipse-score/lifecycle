@@ -11,7 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-//! Tags that name monitors, deadlines and states, as C++ `TagView<Kind>` and `Tag<Kind, Allocator>`.
+//! Tags that name monitors, deadlines and states.
 
 use crate::log;
 use allocator::{BasicAllocator, HeapAllocator};
@@ -107,7 +107,8 @@ macro_rules! tag_kind {
         #[doc = $basic_doc]
         ///
         /// The tag owns a copy of its text, allocated by `A`.
-        /// It is not `Clone`, because a copy allocates: copy it explicitly with `new_in(&tag, allocator)`.
+        /// It is not `Clone`, because a copy allocates.
+        /// To copy a tag, call `new_in(&tag, allocator)`.
         /// Tags compare by text, not by pointer.
         pub struct $basic<A: BasicAllocator = HeapAllocator>(FixedCapacityStringIn<A>);
 
@@ -116,7 +117,7 @@ macro_rules! tag_kind {
             ///
             /// # Panics
             ///
-            /// Panics if the allocation fails, as C++ terminates.
+            /// Panics if the allocation fails.
             pub fn new_in<'a>(text: impl Into<$view<'a>>, allocator: A) -> Self {
                 let text = text.into().as_str();
                 let mut string = FixedCapacityStringIn::new(text.len(), allocator);
@@ -142,7 +143,7 @@ macro_rules! tag_kind {
             ///
             /// # Panics
             ///
-            /// Panics if the allocation fails, as C++ terminates.
+            /// Panics if the allocation fails.
             pub fn new<'a>(text: impl Into<$view<'a>>) -> Self {
                 Self::new_in(text, HeapAllocator)
             }
@@ -153,7 +154,7 @@ macro_rules! tag_kind {
 
         // SAFETY:
         // The tag gives out only shared access to its text through `&self`, and never mutates it after `new_in`.
-        // The allocator is used only in `new_in` and on drop, which have exclusive access.
+        // The tag uses the allocator only in `new_in` and on drop, which have exclusive access.
         unsafe impl<A: BasicAllocator + Sync> Sync for $basic<A> {}
 
         impl<A: BasicAllocator, B: BasicAllocator> PartialEq<$basic<B>> for $basic<A> {

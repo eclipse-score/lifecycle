@@ -82,7 +82,8 @@ pub extern "C" fn deadline_monitor_builder_add_deadline(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `DeadlineTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `DeadlineTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The monitor copies the text it keeps.
     let deadline_tag = unsafe { *deadline_tag };
@@ -118,7 +119,8 @@ pub extern "C" fn deadline_monitor_get_deadline(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `DeadlineTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `DeadlineTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The monitor copies the text it keeps.
     let deadline_tag = unsafe { *deadline_tag };

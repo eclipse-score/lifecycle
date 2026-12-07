@@ -268,7 +268,7 @@ impl HealthMonitor {
                 monitor_state.replace(MonitorState::Taken(handle));
                 Err(ErrorCode::AlreadyTaken)
             },
-            // `start` took the handle out.
+            // Only `start` removes the handle.
             None => Err(ErrorCode::AlreadyStarted),
         }
     }

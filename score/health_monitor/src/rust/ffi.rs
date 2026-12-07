@@ -177,7 +177,8 @@ pub extern "C" fn health_monitor_builder_add_deadline_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
@@ -213,7 +214,8 @@ pub extern "C" fn health_monitor_builder_add_heartbeat_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
@@ -249,7 +251,8 @@ pub extern "C" fn health_monitor_builder_add_logic_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
@@ -284,7 +287,8 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
@@ -319,7 +323,8 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
@@ -353,7 +358,8 @@ pub extern "C" fn health_monitor_get_logic_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `MonitorTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };

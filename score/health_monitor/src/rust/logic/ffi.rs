@@ -26,7 +26,8 @@ pub extern "C" fn logic_monitor_builder_create(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     let initial_state = unsafe { *initial_state };
 
@@ -71,13 +72,16 @@ pub extern "C" fn logic_monitor_builder_add_state(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     let state = unsafe { *state };
 
     // SAFETY:
     // `allowed_states` must contain a valid continuous array of views.
-    // Each view's text must be valid UTF-8 and outlive this call, and its `data` pointer must be non-null; the builder copies it.
+    // Each view's text must be valid UTF-8 and outlive this call.
+    // Each view's `data` pointer must be non-null.
+    // The builder copies the text.
     // Number of elements must match `num_allowed_states`.
     // Null is allowed when `num_allowed_states` equals 0.
     let allowed_states = if num_allowed_states > 0 {
@@ -125,7 +129,8 @@ pub extern "C" fn logic_monitor_transition(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
     // Its `data` pointer is non-null, also for an empty text.
     let target_state = unsafe { *target_state };
 
@@ -158,8 +163,9 @@ pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out
     match monitor.state() {
         Ok(state) => {
             // SAFETY:
-            // The text belongs to the logic monitor behind `logic_monitor_handle`, not to the local `monitor` wrapper,
-            // so it lives until `logic_monitor_destroy`. The C caller must not use the view after that.
+            // The text belongs to the logic monitor behind `logic_monitor_handle`, not to the local `monitor` wrapper.
+            // The text lives until `logic_monitor_destroy`.
+            // The C caller must not use the view after that.
             let state = StateTagView::new(unsafe { &*(state.as_str() as *const str) });
             unsafe {
                 *state_out = state;

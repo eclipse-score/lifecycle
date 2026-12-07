@@ -17,7 +17,7 @@ use crate::log::ScoreDebug;
 
 /// Error codes of the health monitor API.
 ///
-/// The values and messages are the ones of the C++ `score::health_monitor::ErrorCode`.
+/// The values and messages match the C++ `score::health_monitor::ErrorCode`.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, ScoreDebug)]
 pub enum ErrorCode {
@@ -35,8 +35,9 @@ pub enum ErrorCode {
     InvalidArgument,
     /// The deadline already has a handle.
     ///
-    /// Safe Rust never returns this code: a [`DeadlineHandle`](crate::deadline::DeadlineHandle) borrows its deadline,
-    /// so a running deadline cannot be started again.
+    /// Safe Rust never returns this code.
+    /// A [`DeadlineHandle`](crate::deadline::DeadlineHandle) borrows the running deadline.
+    /// The deadline cannot start again until the caller drops the handle.
     DeadlineRunning,
     /// The deadline missed its range earlier, so it cannot start again.
     DeadlineFailed,
