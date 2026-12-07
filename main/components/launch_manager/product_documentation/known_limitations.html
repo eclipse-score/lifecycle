@@ -515,35 +515,47 @@
                   
   <section id="known-limitations">
 <h1>Known Limitations<a class="headerlink" href="#known-limitations" title="Link to this heading">#</a></h1>
-<section id="configuration">
-<h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">#</a></h2>
-<section id="component">
-<h3>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h3>
+<section id="general">
+<h2>General<a class="headerlink" href="#general" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a></p></li>
-<li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> only supports the <code class="docutils literal notranslate"><span class="pre">run_target</span></code>
-set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
-<li><p>There is no limit on the number of <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery actions over time. Each
-unexpected termination outside of a Run Target activation triggers a new recovery with
-the full <code class="docutils literal notranslate"><span class="pre">activation_attempts</span></code> budget, so a component that reliably reaches
-the Ready State and then terminates is restarted indefinitely.</p></li>
+<li><p>The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
+In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.</p></li>
+</ul>
+</section>
+<section id="component">
+<h2>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The case where a process does not terminate in response to SIGKILL is not yet fully handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a>
+The intended behavior is subject to discussion.</p></li>
+<li><p>Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
+These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.</p></li>
 </ul>
 </section>
 <section id="run-target">
-<h3>Run Target<a class="headerlink" href="#run-target" title="Link to this heading">#</a></h3>
+<h2>Run Target<a class="headerlink" href="#run-target" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> only supports <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> with the
 <code class="docutils literal notranslate"><span class="pre">run_target</span></code> set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
 </ul>
 </section>
+<section id="recovery-actions">
+<h2>Recovery Actions<a class="headerlink" href="#recovery-actions" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> only supports the <code class="docutils literal notranslate"><span class="pre">run_target</span></code>
+set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>. The proper recovery action to switch to a different run target is not yet implemented.</p></li>
+<li><p>There is no limit on the number of <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery actions over time. Each
+unexpected termination outside of a Run Target activation triggers a new recovery with
+the full <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> budget, so a component that reliably reaches
+the Ready State and then terminates is restarted indefinitely.</p></li>
+</ul>
+</section>
 <section id="watchdog">
-<span id="lm-known-limitations-watchdog"></span><h3>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h3>
+<span id="lm-known-limitations-watchdog"></span><h2>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>The default watchdog implementation is a placeholder that does not service any watchdog. A proper default implementation will be provided later.</p></li>
 <li><p>Not all required health checks are implemented. A serviced watchdog merely means that the main loop of the Launch Manager works.</p></li>
 <li><p>The minimum watchdog servicing interval is not yet configurable, but hardcoded in <cite>score/launch_manager/src/daemon/src/common/constants.hpp</cite> with constant <cite>kMainLoopCycleTimeMs</cite>.</p></li>
 </ul>
-</section>
 </section>
 </section>
 
@@ -594,12 +606,11 @@ the Ready State and then terminates is restarted indefinitely.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration">Configuration</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component">Component</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a></li>
-</ul>
-</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#general">General</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component">Component</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#recovery-actions">Recovery Actions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a></li>
 </ul>
   </nav></div>
 
