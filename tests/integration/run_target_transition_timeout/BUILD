@@ -27,6 +27,7 @@ cc_binary(
 cc_binary(
     name = "slow_starting_process",
     srcs = ["slow_starting_process.cpp"],
+    visibility = ["//tests/integration/component_activation_timeout:__pkg__"],
     deps = [
         "//score/launch_manager:lifecycle_cc",
     ],
