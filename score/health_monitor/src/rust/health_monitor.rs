@@ -27,7 +27,6 @@ use std::collections::HashMap;
 use thread::ThreadParameters;
 
 /// Builder for the [`HealthMonitor`].
-#[derive(Default)]
 pub struct HealthMonitorBuilder {
     deadline_monitor_builders: HashMap<MonitorTag, DeadlineMonitorBuilder>,
     heartbeat_monitor_builders: HashMap<MonitorTag, HeartbeatMonitorBuilder>,
@@ -109,8 +108,8 @@ impl HealthMonitorBuilder {
     /// Set the monitoring thread parameters.
     ///
     /// - `thread_parameters` - monitoring thread parameters.
-    pub fn thread_parameters(mut self, thread_parameters: ThreadParameters) -> Self {
-        self.thread_parameters_internal(thread_parameters);
+    pub fn with_thread_parameters(mut self, thread_parameters: ThreadParameters) -> Self {
+        self.with_thread_parameters_internal(thread_parameters);
         self
     }
 
@@ -200,8 +199,14 @@ impl HealthMonitorBuilder {
         self.internal_processing_cycle = cycle_duration;
     }
 
-    pub(crate) fn thread_parameters_internal(&mut self, thread_parameters: ThreadParameters) {
+    pub(crate) fn with_thread_parameters_internal(&mut self, thread_parameters: ThreadParameters) {
         self.thread_parameters = thread_parameters;
+    }
+}
+
+impl Default for HealthMonitorBuilder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -373,6 +378,7 @@ mod tests {
     use crate::logic::LogicMonitorBuilder;
     use crate::tag::{MonitorTag, StateTag};
     use core::time::Duration;
+    use thread::ThreadParameters;
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
         let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
@@ -398,6 +404,26 @@ mod tests {
             health_monitor_builder.internal_processing_cycle,
             Duration::from_millis(100)
         );
+    }
+
+    #[test]
+    fn health_monitor_builder_default_is_new() {
+        let health_monitor_builder = HealthMonitorBuilder::default();
+        assert_eq!(health_monitor_builder.supervisor_api_cycle, Duration::from_millis(500));
+        assert_eq!(
+            health_monitor_builder.internal_processing_cycle,
+            Duration::from_millis(100)
+        );
+    }
+
+    #[test]
+    fn health_monitor_builder_with_thread_parameters_succeeds() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let result = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .with_thread_parameters(ThreadParameters::default())
+            .build();
+        assert!(result.is_ok());
     }
 
     #[test]

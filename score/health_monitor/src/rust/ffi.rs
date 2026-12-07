@@ -150,7 +150,7 @@ pub extern "C" fn health_monitor_builder_build(
     // It is assumed that the pointer was not consumed by a call to `thread_parameters_destroy`.
     if !thread_parameters_handle.is_null() {
         let thread_parameters = unsafe { Box::from_raw(thread_parameters_handle as *mut ThreadParametersCpp) };
-        health_monitor_builder.thread_parameters_internal(thread_parameters.build());
+        health_monitor_builder.with_thread_parameters_internal(thread_parameters.build());
     }
 
     // Build instance.
