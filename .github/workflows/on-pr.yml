@@ -66,6 +66,90 @@ jobs:
       # The Docs job selects the native x86_64 report by its fixed name.
       artifact-name: bazel-testlogs-${{ matrix.name }}
 
+  # TEMPORARY: diagnoses "No space left on device" in the asan_ubsan_lsan build.
+  # Not part of `ready`. Remove once the culprit is found.
+  disk-debug:
+    name: Disk debug (asan_ubsan_lsan)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Disks before cleanup
+        run: |
+          df -hT
+          df -i
+          lsblk || true
+          mount | grep -E '^/dev/' || true
+
+      - uses: eclipse-score/more-disk-space@beee38c3b4426a7c43fdfeb2495d1af812179c3e # v1.3.0
+        with:
+          level: 2
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Setup Bazel with shared caching
+        uses: eclipse-score/cicd-actions/setup-bazel-cache@ee1eb410c572e2a97ae27488f8401887ec331de3
+        with:
+          disk-cache-key: build-asan_ubsan_lsan
+          repository-cache-restore: auto
+          repository-cache-save: "false"
+          external-cache-restore: true
+          external-cache-save: false
+
+      - name: Disks and cache sizes after cache restore
+        run: |
+          df -h
+          du -sh ~/.cache/bazel* 2>/dev/null || true
+          du -h --max-depth=2 ~/.cache 2>/dev/null | sort -h | tail -15
+
+      - name: Start disk monitor
+        run: |
+          nohup bash -c '
+            while true; do
+              {
+                echo "=== $(date +%T) ==="
+                df -h / /mnt /tmp /dev/shm 2>/dev/null
+                df -i / 2>/dev/null | tail -1
+                du -sx ~/.cache/bazel* /tmp "$GITHUB_WORKSPACE" 2>/dev/null
+              } >> /tmp/disk-monitor.log
+              sleep 10
+            done
+          ' >/dev/null 2>&1 &
+
+      - name: Build (asan_ubsan_lsan)
+        run: >
+          bazel build --lockfile_mode=error --verbose_failures
+          --config=x86_64-linux --config=asan_ubsan_lsan
+          //examples/... //score/...
+
+      - name: Test (asan_ubsan_lsan)
+        run: >
+          bazel test --lockfile_mode=error --verbose_failures
+          --config=x86_64-linux --config=asan_ubsan_lsan
+          //...
+
+      - name: Disk report
+        if: always()
+        run: |
+          echo "##### monitor log (last 150 lines)"
+          tail -150 /tmp/disk-monitor.log || true
+          echo "##### df"
+          df -hT
+          df -i
+          echo "##### bazel dirs"
+          OB=$(bazel info output_base 2>/dev/null || true)
+          echo "output_base=$OB"
+          du -sh "$OB" "$OB"/* 2>/dev/null | sort -h | tail -20 || true
+          echo "##### biggest bazel-out dirs"
+          du -h --max-depth=3 "$OB/execroot" 2>/dev/null | sort -h | tail -25 || true
+          echo "##### biggest outputs"
+          find -L bazel-out -type f -size +100M -printf '%s %p\n' 2>/dev/null | sort -n | tail -25 || true
+          echo "##### disk cache"
+          du -sh ~/.cache/* 2>/dev/null | sort -h | tail -10 || true
+
   clippy:
     name: Clippy
     runs-on: ubuntu-24.04
