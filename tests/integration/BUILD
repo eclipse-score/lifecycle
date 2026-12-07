@@ -18,6 +18,7 @@ test_suite(
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
         "//tests/integration/complex_monitoring",
+        "//tests/integration/component_activation_timeout",
         "//tests/integration/component_order",
         "//tests/integration/component_restart/recovery_exhausted:component_restart_recovery_exhausted",
         "//tests/integration/component_restart/recovery_succeeds:component_restart_recovery_succeeds",
