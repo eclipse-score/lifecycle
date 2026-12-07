@@ -437,22 +437,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
     }
     else if (GraphState::kInTransition == graph_state)
     {
-        // If the fallback_run_target transition times out, escalate immediately rather than
-        // waiting for the drain to complete. A forced cancellation is exempted: a forced request
-        // stores its target in getPendingTransition() before calling cancel(), so a non-empty
-        // pending transition here means the timeout is due to intentional cancellation.
-        if (pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
-        {
-            const bool fallback_cancelled_by_forced_request =
-                pg.getPendingTransition().run_target != IdentifierHash("");
-            if (pg.getRequestedRunTarget() == Graph::fallback_run_target_id && !fallback_cancelled_by_forced_request)
-            {
-                LM_LOG_FATAL() << "Transition to " << Graph::recovery_state_name
-                               << " timed out. Triggering watchdog reset.";
-                watchdog::onCriticalError(
-                    watchdog::CriticalErrorType::kFallbackRunTarget, "Transition to fallback_run_target timed out");
-            }
-        }
+        static_cast<void>(pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
     }
 }
 

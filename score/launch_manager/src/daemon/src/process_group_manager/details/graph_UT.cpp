@@ -778,7 +778,8 @@ TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
 {
     RecordProperty(
         "Description",
-        "Test that the transition timeout configured for the fallback Run Target is used for its transition");
+        "The transition timeout configured for the fallback Run Target is used for its transition; "
+        "expiry triggers onCriticalError(kFallbackRunTarget).");
 
     completeTransition(IdentifierHash{run_target_name(2)});
 
@@ -789,8 +790,17 @@ TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
     ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
     const std::chrono::milliseconds timeout{kFallbackTimeoutMs};
 
+    // Before the deadline: no timeout fires, graph stays in kInTransition.
     EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
-    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+
+    // After the deadline: timeout fires and onCriticalError(kFallbackRunTarget) is called.
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
+            graph_->cancelTransitionIfTimedOut(after + timeout);
+        },
+        "onCriticalError\\(FallbackRunTarget\\)");
 }
 
 TEST_F(GraphTransitionTimeoutTest, zeroTimeoutDoesNotLimitActivation)
