@@ -110,7 +110,63 @@ Static Architecture
 Dynamic Architecture
 --------------------
 
-tbd
+.. comp_arc_dyn:: Run Target Switch
+   :id: comp_arc_dyn__launch_manager__rt_switch
+   :status: valid
+   :version: 1
+   :safety: ASIL_B
+   :security: NO
+   :belongs_to: comp__lifecycle_launch_manager[version==1]
+   :fulfils: comp_req__launch_man__switch_run_targets[version==1],
+             comp_req__launch_man__component_shutdown[version==1],
+             comp_req__launch_man__stop_process_dependents[version==1],
+             comp_req__launch_man__dep_based_startup_order[version==1],
+             comp_req__launch_man__launch_parallel[version==1],
+             comp_req__launch_man__rt_activate_tout[version==1]
+
+   .. uml:: assets/lm_run_target_switch.puml
+      :align: center
+
+.. comp_arc_dyn:: Component Start
+   :id: comp_arc_dyn__launch_manager__comp_start
+   :status: valid
+   :version: 1
+   :safety: ASIL_B
+   :security: NO
+   :belongs_to: comp__lifecycle_launch_manager[version==1]
+   :fulfils: comp_req__launch_man__retries_configurable[version==1],
+             comp_req__launch_man__rc_os_state[version==1],
+             comp_req__launch_man__ra_comp_switch_rt[version==1]
+
+   .. uml:: assets/lm_component_start.puml
+      :align: center
+
+.. comp_arc_dyn:: Component Stop
+   :id: comp_arc_dyn__launch_manager__comp_stop
+   :status: valid
+   :version: 1
+   :safety: ASIL_B
+   :security: NO
+   :belongs_to: comp__lifecycle_launch_manager[version==1]
+   :fulfils: comp_req__launch_man__graceful_p_shutd[version==1],
+             comp_req__launch_man__instant_p_shutd[version==1]
+
+   .. uml:: assets/lm_component_stop.puml
+      :align: center
+
+.. comp_arc_dyn:: Activation Request During Recovery
+   :id: comp_arc_dyn__launch_manager__recovery
+   :status: valid
+   :version: 1
+   :safety: ASIL_B
+   :security: NO
+   :belongs_to: comp__lifecycle_launch_manager[version==1]
+   :fulfils: comp_req__launch_man__cancel_rt_force[version==1],
+             comp_req__launch_man__ra_rt_queue[version==1],
+             comp_req__launch_man__rt_queue[version==1]
+
+   .. uml:: assets/lm_request_during_recovery.puml
+      :align: center
 
 Interfaces
 ----------
