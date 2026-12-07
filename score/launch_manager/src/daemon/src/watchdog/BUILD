@@ -14,15 +14,23 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
+    name = "critical_error",
+    hdrs = ["critical_error.hpp"],
+    include_prefix = "score/mw/launch_manager/watchdog",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/watchdog",
+    visibility = ["//score/launch_manager:__subpackages__"],
+)
+
+cc_library(
     name = "iwatchdog",
     hdrs = [
-        "critical_error.hpp",
         "iwatchdog.hpp",
         "watchdog_factory.hpp",
     ],
     include_prefix = "score/mw/launch_manager/watchdog",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/watchdog",
     visibility = ["//score/launch_manager:__subpackages__"],
+    deps = [":critical_error"],
 )
 
 cc_library(
@@ -47,7 +55,7 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/watchdog",
     visibility = ["//score/launch_manager:__subpackages__"],
     deps = [
-        ":iwatchdog",
+        ":critical_error",
         "@googletest//:gtest",
     ],
 )
@@ -70,7 +78,7 @@ lm_cc_test(
     name = "critical_error_UT",
     srcs = ["critical_error_UT.cpp"],
     deps = [
-        ":iwatchdog",
+        ":critical_error",
         "@googletest//:gtest_main",
     ],
 )

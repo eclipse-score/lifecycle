@@ -186,18 +186,8 @@ bool ProcessGroupManager::initializeProcessGroups()
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
 
-    graph_->registerUnrecoverableFailureCallback([this]() noexcept {
-        enterUnrecoverableState();
-    });
-
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;
-}
-
-void ProcessGroupManager::enterUnrecoverableState() noexcept
-{
-    LM_LOG_FATAL() << "Launch Manager encountered unrecoverable problem, triggering watchdog reset.";
-    watchdog_->fireWatchdogReaction();
 }
 
 void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_processes)
@@ -457,8 +447,10 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
                 pg.getPendingTransition().run_target != IdentifierHash("");
             if (pg.getRequestedRunTarget() == Graph::fallback_run_target_id && !fallback_cancelled_by_forced_request)
             {
-                LM_LOG_FATAL() << "Transition to " << Graph::recovery_state_name << " timed out.";
-                enterUnrecoverableState();
+                LM_LOG_FATAL() << "Transition to " << Graph::recovery_state_name
+                               << " timed out. Triggering watchdog reset.";
+                watchdog::onCriticalError(
+                    watchdog::CriticalErrorType::kFallbackRunTarget, "Transition to fallback_run_target timed out");
             }
         }
     }

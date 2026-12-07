@@ -44,6 +44,7 @@
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/process_group_manager/run_target.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 #include "score/mw/lifecycle/execution_error.h"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
@@ -170,8 +171,7 @@ Graph::Graph(
       configuration_(configuration),
       job_queue_(job_queue),
       process_handling_(std::move(process_handling)),
-      active_run_target_callback_(std::nullopt),
-      unrecoverable_failure_callback_(std::nullopt)
+      active_run_target_callback_(std::nullopt)
 {
     CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
 }
@@ -432,11 +432,10 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 if (getRequestedRunTarget() == fallback_run_target_id && getState() == GraphState::kInTransition)
                 {
                     LM_LOG_FATAL() << "Component" << data.node_identifier << "failed to activate during "
-                                   << recovery_state_name << " transition.";
-                    if (unrecoverable_failure_callback_.has_value())
-                    {
-                        (*unrecoverable_failure_callback_)();
-                    }
+                                   << recovery_state_name << " transition. Triggering watchdog reset.";
+                    watchdog::onCriticalError(
+                        watchdog::CriticalErrorType::kFallbackRunTarget,
+                        "Component activation failed during fallback_run_target transition");
                 }
                 nodeExecuted(data.node_identifier, data.reason);
             }
@@ -474,12 +473,11 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 if (getRequestedRunTarget() == fallback_run_target_id && fallback_is_active)
                 {
                     LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
-                                   << "terminated unexpectedly during " << recovery_state_name << ".";
-                    if (unrecoverable_failure_callback_.has_value())
-                    {
-                        (*unrecoverable_failure_callback_)();
-                    }
-                    cancel();
+                                   << "terminated unexpectedly during " << recovery_state_name
+                                   << ". Triggering watchdog reset.";
+                    watchdog::onCriticalError(
+                        watchdog::CriticalErrorType::kFallbackRunTarget,
+                        "Component terminated unexpectedly while fallback_run_target was active");
                 }
                 else
                 {
@@ -751,11 +749,6 @@ std::chrono::milliseconds Graph::getOffStateTransitionTimeout() const
 void Graph::registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept
 {
     active_run_target_callback_ = callback;
-}
-
-void Graph::registerUnrecoverableFailureCallback(UnrecoverableFailureCallbackT callback) noexcept
-{
-    unrecoverable_failure_callback_ = std::move(callback);
 }
 
 }  // namespace score::mw::lifecycle::internal
