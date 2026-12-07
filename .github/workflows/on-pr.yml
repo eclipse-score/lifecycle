@@ -56,7 +56,7 @@ jobs:
             test: true
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
     with:
       # Empty target inputs skip that phase; Bazel still builds selected tests.
       build-targets: ${{ matrix.build && '//examples/... //score/...' || '' }}
@@ -121,7 +121,7 @@ jobs:
     name: Bazel dependency check (DWYU)
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
     with:
       build-targets: //score/...
       bazel-configs: x86_64-linux dwyu
@@ -135,21 +135,17 @@ jobs:
 
   custom-watchdog-build:
     name: Build with custom watchdog
-    runs-on: ubuntu-24.04
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Bazel with shared caching
-        uses: eclipse-score/cicd-actions/setup-bazel-cache@cache
-        with:
-          disk-cache-key: ${{ github.job }}
-          enable-profiling: false
-
-      - name: Build Launch Manager with a custom watchdog implementation
-        working-directory: tests/integration/watchdog/custom_watchdog_build
-        run: bazel build //...
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
+    with:
+      # Build Launch Manager with a custom watchdog implementation.
+      build-targets: //...
+      working-directory: tests/integration/watchdog/custom_watchdog_build
+      # The workspace overrides score_lifecycle with this checkout and commits no
+      # lockfile, so keep its .bazelrc setting instead of bazel.yml's default.
+      bazel-args: --lockfile_mode=off
+      cache-key: custom-watchdog-build
 
   docs-check:
     name: Check documentation
@@ -174,7 +170,7 @@ jobs:
     needs:
       - build
       - coverage
-    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
+    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
     permissions:
       contents: read
     with:
