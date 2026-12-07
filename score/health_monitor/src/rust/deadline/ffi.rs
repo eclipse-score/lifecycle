@@ -12,7 +12,7 @@
 // *******************************************************************************
 use crate::common::TimeRange;
 use crate::deadline::deadline_monitor::Deadline;
-use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder, DeadlineMonitorError};
+use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
 use crate::ffi::{FFIBorrowed, FFICode, FFIHandle};
 use crate::tag::DeadlineTag;
 use core::time::Duration;
@@ -34,8 +34,7 @@ impl DeadlineMonitorCpp {
                 // Now we allocate at runtime. As next step we will add a memory pool for deadlines into self and this way we will not need allocate anymore
                 Ok(Box::into_raw(Box::new(deadline)).cast())
             },
-            Err(DeadlineMonitorError::DeadlineInUse) => Err(FFICode::AlreadyExists),
-            Err(DeadlineMonitorError::DeadlineNotFound) => Err(FFICode::NotFound),
+            Err(error) => Err(error.into()),
         }
     }
 }

@@ -13,8 +13,9 @@
 
 use crate::common::{Monitor, MonitorEvalHandle};
 use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
+use crate::error::ErrorCode;
 use crate::heartbeat::{HeartbeatMonitor, HeartbeatMonitorBuilder};
-use crate::log::{error, ScoreDebug};
+use crate::log::error;
 use crate::logic::{LogicMonitor, LogicMonitorBuilder};
 use crate::protected_memory::ProtectedMemoryAllocator;
 use crate::supervisor_api_client;
@@ -24,17 +25,6 @@ use containers::fixed_capacity::FixedCapacityVec;
 use core::time::Duration;
 use std::collections::HashMap;
 use thread::ThreadParameters;
-
-/// Health monitor errors.
-#[derive(PartialEq, Eq, Debug, ScoreDebug)]
-pub enum HealthMonitorError {
-    /// Requested entry not found.
-    NotFound,
-    /// Provided argument is invalid.
-    InvalidArgument,
-    /// Current state is invalid.
-    WrongState,
-}
 
 /// Builder for the [`HealthMonitor`].
 #[derive(Default)]
@@ -125,7 +115,7 @@ impl HealthMonitorBuilder {
     }
 
     /// Build a new [`HealthMonitor`] instance based on provided parameters.
-    pub fn build(self) -> Result<HealthMonitor, HealthMonitorError> {
+    pub fn build(self) -> Result<HealthMonitor, ErrorCode> {
         // Check cycle values.
         // `supervisor_api_cycle` must be a multiple of `internal_processing_cycle`.
         let supervisor_api_cycle_ms = self.supervisor_api_cycle.as_millis() as u64;
@@ -135,7 +125,7 @@ impl HealthMonitorBuilder {
                 "Supervisor API cycle duration ({} ms) must be a multiple of internal processing cycle interval ({} ms).",
                 supervisor_api_cycle_ms, internal_processing_cycle_ms
             );
-            return Err(HealthMonitorError::InvalidArgument);
+            return Err(ErrorCode::InvalidArgument);
         }
 
         // Check number of monitors.
@@ -144,7 +134,7 @@ impl HealthMonitorBuilder {
             + self.logic_monitor_builders.len();
         if num_monitors == 0 {
             error!("No monitors have been added. HealthMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(ErrorCode::NoMonitors);
         }
 
         // Create allocator.
@@ -291,14 +281,14 @@ impl HealthMonitor {
     fn collect_given_monitors<M>(
         monitors_to_collect: &mut HashMap<MonitorTag, MonitorContainer<M>>,
         collected_monitors: &mut FixedCapacityVec<MonitorEvalHandle>,
-    ) -> Result<(), HealthMonitorError> {
+    ) -> Result<(), ErrorCode> {
         for (tag, monitor) in monitors_to_collect.iter_mut() {
             match monitor.take() {
                 Some(MonitorState::Taken(handle)) => {
                     if collected_monitors.push(handle).is_err() {
                         // Should not fail - capacity was preallocated.
                         error!("Failed to push monitor handle.");
-                        return Err(HealthMonitorError::WrongState);
+                        return Err(ErrorCode::InvalidArgument);
                     }
                 },
                 Some(MonitorState::Available(m)) => {
@@ -308,14 +298,14 @@ impl HealthMonitor {
                         "All monitors must be taken before starting HealthMonitor but {:?} is not taken.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(ErrorCode::NotTaken);
                 },
                 None => {
                     error!(
                         "Invalid monitor ({:?}) state encountered while starting HealthMonitor.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(ErrorCode::AlreadyStarted);
                 },
             }
         }
@@ -340,7 +330,7 @@ impl HealthMonitor {
         self.start_internal().expect("Failed to start HealthMonitor");
     }
 
-    pub(crate) fn start_internal(&mut self) -> Result<(), HealthMonitorError> {
+    pub(crate) fn start_internal(&mut self) -> Result<(), ErrorCode> {
         // Collect all monitors.
         let num_monitors = self.deadline_monitors.len() + self.heartbeat_monitors.len() + self.logic_monitors.len();
         let mut collected_monitors = FixedCapacityVec::new(num_monitors);
@@ -370,7 +360,8 @@ impl HealthMonitor {
 mod tests {
     use crate::common::TimeRange;
     use crate::deadline::DeadlineMonitorBuilder;
-    use crate::health_monitor::{HealthMonitorBuilder, HealthMonitorError};
+    use crate::error::ErrorCode;
+    use crate::health_monitor::HealthMonitorBuilder;
     use crate::heartbeat::HeartbeatMonitorBuilder;
     use crate::logic::LogicMonitorBuilder;
     use crate::tag::{MonitorTag, StateTag};
@@ -425,13 +416,13 @@ mod tests {
             .with_supervisor_api_cycle(Duration::from_millis(123))
             .with_internal_processing_cycle(Duration::from_millis(100))
             .build();
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn health_monitor_builder_build_no_monitors() {
         let result = HealthMonitorBuilder::new().build();
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == ErrorCode::NoMonitors));
     }
 
     #[test]

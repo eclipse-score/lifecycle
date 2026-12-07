@@ -12,7 +12,8 @@
 // *******************************************************************************
 use crate::deadline::ffi::DeadlineMonitorCpp;
 use crate::deadline::DeadlineMonitorBuilder;
-use crate::health_monitor::{HealthMonitor, HealthMonitorBuilder, HealthMonitorError};
+use crate::error::ErrorCode;
+use crate::health_monitor::{HealthMonitor, HealthMonitorBuilder};
 use crate::heartbeat::HeartbeatMonitorBuilder;
 use crate::logic::LogicMonitorBuilder;
 use crate::tag::MonitorTag;
@@ -39,12 +40,17 @@ pub enum FFICode {
     Failed,
 }
 
-impl From<HealthMonitorError> for FFICode {
-    fn from(value: HealthMonitorError) -> Self {
+impl From<ErrorCode> for FFICode {
+    fn from(value: ErrorCode) -> Self {
         match value {
-            HealthMonitorError::NotFound => FFICode::NotFound,
-            HealthMonitorError::InvalidArgument => FFICode::InvalidArgument,
-            HealthMonitorError::WrongState => FFICode::WrongState,
+            ErrorCode::UnknownTag | ErrorCode::AlreadyStarted => FFICode::NotFound,
+            ErrorCode::AlreadyTaken => FFICode::AlreadyExists,
+            ErrorCode::NotTaken | ErrorCode::NoMonitors | ErrorCode::DeadlineRunning => FFICode::WrongState,
+            ErrorCode::InvalidArgument => FFICode::InvalidArgument,
+            ErrorCode::DeadlineFailed
+            | ErrorCode::InvalidTransition
+            | ErrorCode::InvalidState
+            | ErrorCode::SupervisorUnavailable => FFICode::Failed,
         }
     }
 }
@@ -394,6 +400,7 @@ mod tests {
     use crate::deadline::ffi::{
         deadline_monitor_builder_create, deadline_monitor_builder_destroy, deadline_monitor_destroy,
     };
+    use crate::error::ErrorCode;
     use crate::ffi::{
         health_monitor_builder_add_deadline_monitor, health_monitor_builder_add_heartbeat_monitor,
         health_monitor_builder_add_logic_monitor, health_monitor_builder_build, health_monitor_builder_create,
@@ -431,6 +438,21 @@ mod tests {
             logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
 
         logic_monitor_builder_handle
+    }
+
+    #[test]
+    fn ffi_code_from_error_code() {
+        assert_eq!(FFICode::from(ErrorCode::UnknownTag), FFICode::NotFound);
+        assert_eq!(FFICode::from(ErrorCode::AlreadyTaken), FFICode::AlreadyExists);
+        assert_eq!(FFICode::from(ErrorCode::NotTaken), FFICode::WrongState);
+        assert_eq!(FFICode::from(ErrorCode::AlreadyStarted), FFICode::NotFound);
+        assert_eq!(FFICode::from(ErrorCode::NoMonitors), FFICode::WrongState);
+        assert_eq!(FFICode::from(ErrorCode::InvalidArgument), FFICode::InvalidArgument);
+        assert_eq!(FFICode::from(ErrorCode::DeadlineRunning), FFICode::WrongState);
+        assert_eq!(FFICode::from(ErrorCode::DeadlineFailed), FFICode::Failed);
+        assert_eq!(FFICode::from(ErrorCode::InvalidTransition), FFICode::Failed);
+        assert_eq!(FFICode::from(ErrorCode::InvalidState), FFICode::Failed);
+        assert_eq!(FFICode::from(ErrorCode::SupervisorUnavailable), FFICode::Failed);
     }
 
     #[test]

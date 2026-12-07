@@ -14,7 +14,7 @@
 use crate::common::{
     duration_to_int, time_offset, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange,
 };
-use crate::health_monitor::HealthMonitorError;
+use crate::error::ErrorCode;
 use crate::heartbeat::heartbeat_state::HeartbeatState;
 use crate::log::{error, warn};
 use crate::protected_memory::ProtectedMemoryAllocator;
@@ -61,7 +61,7 @@ impl HeartbeatMonitorBuilder {
         monitor_tag: MonitorTag,
         internal_processing_cycle: Duration,
         _allocator: &ProtectedMemoryAllocator,
-    ) -> Result<HeartbeatMonitor, HealthMonitorError> {
+    ) -> Result<HeartbeatMonitor, ErrorCode> {
         // Check range is valid.
         let range_min_ms = self.range.min.as_millis() as u64;
         let internal_processing_cycle_ms = internal_processing_cycle.as_millis() as u64;
@@ -70,7 +70,7 @@ impl HeartbeatMonitorBuilder {
                 "Internal processing cycle duration ({} ms) must be shorter than two shortest allowed ranges ({} ms).",
                 internal_processing_cycle_ms, range_min_ms
             );
-            return Err(HealthMonitorError::InvalidArgument);
+            return Err(ErrorCode::InvalidArgument);
         }
 
         let inner = Arc::new(HeartbeatMonitorInner::new(monitor_tag, self.range));
@@ -275,7 +275,7 @@ mod test_common {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use crate::common::{Monitor, MonitorEvaluationError, MonitorEvaluator, TimeRange};
-    use crate::health_monitor::HealthMonitorError;
+    use crate::error::ErrorCode;
     use crate::heartbeat::heartbeat_monitor::test_common::{range_from_ms, sleep_until, TAG};
     use crate::heartbeat::{HeartbeatEvaluationError, HeartbeatMonitor, HeartbeatMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
@@ -303,7 +303,7 @@ mod tests {
         let internal_processing_cycle = Duration::from_millis(1000);
         let allocator = ProtectedMemoryAllocator {};
         let result = HeartbeatMonitorBuilder::new(range).build(monitor_tag, internal_processing_cycle, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     fn create_monitor_single_cycle(range: TimeRange) -> HeartbeatMonitor {

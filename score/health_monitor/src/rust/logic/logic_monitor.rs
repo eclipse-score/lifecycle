@@ -12,7 +12,7 @@
 // *******************************************************************************
 
 use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, PhantomUnsync};
-use crate::health_monitor::HealthMonitorError;
+use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
 use crate::protected_memory::ProtectedMemoryAllocator;
@@ -29,7 +29,7 @@ pub(super) const OK_STATE: u8 = 0;
 /// Logic evaluation errors.
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
-pub enum LogicEvaluationError {
+pub(crate) enum LogicEvaluationError {
     /// State is unknown or cannot be determined.
     InvalidState = OK_STATE + 1,
     /// Transition is invalid.
@@ -41,6 +41,15 @@ pub enum LogicEvaluationError {
 impl From<LogicEvaluationError> for u8 {
     fn from(value: LogicEvaluationError) -> Self {
         value as u8
+    }
+}
+
+impl From<LogicEvaluationError> for ErrorCode {
+    fn from(value: LogicEvaluationError) -> Self {
+        match value {
+            LogicEvaluationError::InvalidState | LogicEvaluationError::UnmappedError => ErrorCode::InvalidState,
+            LogicEvaluationError::InvalidTransition => ErrorCode::InvalidTransition,
+        }
     }
 }
 
@@ -103,11 +112,11 @@ impl LogicMonitorBuilder {
         self,
         monitor_tag: MonitorTag,
         _allocator: &ProtectedMemoryAllocator,
-    ) -> Result<LogicMonitor, HealthMonitorError> {
+    ) -> Result<LogicMonitor, ErrorCode> {
         // Check number of states.
         if self.state_graph.is_empty() {
             error!("No states have been added. LogicMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(ErrorCode::InvalidArgument);
         }
 
         // Check transitions are between defined states.
@@ -118,7 +127,7 @@ impl LogicMonitorBuilder {
                         "Undefined target state. Origin: {:?}, target: {:?}",
                         state, allowed_target
                     );
-                    return Err(HealthMonitorError::InvalidArgument);
+                    return Err(ErrorCode::InvalidArgument);
                 }
             }
         }
@@ -144,7 +153,7 @@ impl LogicMonitorBuilder {
             Some(index) => index,
             None => {
                 error!("Undefined requested initial state: {:?}", self.initial_state);
-                return Err(HealthMonitorError::InvalidArgument);
+                return Err(ErrorCode::InvalidArgument);
             },
         };
 
@@ -180,13 +189,13 @@ impl LogicMonitor {
 
     /// Perform transition to a new state.
     /// On success, current state is returned.
-    pub fn transition(&self, state: StateTag) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.transition(state)
+    pub fn transition(&self, state: StateTag) -> Result<StateTag, ErrorCode> {
+        self.inner.transition(state).map_err(ErrorCode::from)
     }
 
     /// Current monitor state.
-    pub fn state(&self) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.state()
+    pub fn state(&self) -> Result<StateTag, ErrorCode> {
+        self.inner.state().map_err(ErrorCode::from)
     }
 }
 
@@ -301,7 +310,7 @@ impl LogicMonitorInner {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use crate::common::MonitorEvaluator;
-    use crate::health_monitor::HealthMonitorError;
+    use crate::error::ErrorCode;
     use crate::logic::{LogicEvaluationError, LogicMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::{MonitorTag, StateTag};
@@ -334,7 +343,7 @@ mod tests {
         let monitor_tag = MonitorTag::from("logic_monitor");
         let initial_state = StateTag::from("initial");
         let result = LogicMonitorBuilder::new(initial_state).build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
@@ -346,7 +355,7 @@ mod tests {
         let result = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
@@ -360,7 +369,7 @@ mod tests {
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
             .build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
@@ -392,7 +401,7 @@ mod tests {
             .unwrap();
 
         let result = monitor.transition(StateTag::from("unknown"));
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidTransition));
     }
 
     #[test]
@@ -412,7 +421,7 @@ mod tests {
 
         // Try to move to known state.
         let result = monitor.transition(to_state);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidState));
     }
 
     #[test]
@@ -430,7 +439,7 @@ mod tests {
             .unwrap();
 
         let result = monitor.transition(state3);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidTransition));
     }
 
     #[test]
@@ -477,7 +486,7 @@ mod tests {
 
         // Try to check state.
         let result = monitor.state();
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidState));
     }
 
     #[test]

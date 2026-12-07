@@ -14,6 +14,7 @@
 //! Health monitoring library.
 
 mod common;
+mod error;
 mod ffi;
 mod health_monitor;
 mod log;
@@ -28,5 +29,6 @@ pub mod heartbeat;
 pub mod logic;
 
 pub use common::TimeRange;
-pub use health_monitor::{HealthMonitor, HealthMonitorBuilder, HealthMonitorError};
+pub use error::ErrorCode;
+pub use health_monitor::{HealthMonitor, HealthMonitorBuilder};
 pub use tag::{DeadlineTag, MonitorTag, StateTag};
