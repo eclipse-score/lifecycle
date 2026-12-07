@@ -540,11 +540,11 @@ This mechanism allows the <a class="reference internal" href="../glossary.html#t
 </ul>
 <p>The corresponding configuration parameters are shown as <cite>AliveSupervision</cite> in
 <a class="reference internal" href="index.html#lifecycle-configuration-structure"><span class="std std-ref">Configuration Structure</span></a>.</p>
-<p>The <a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch Manager</span></a> starts the Alive Supervision at the exact time when the Application reports its Running state via the Lifecycle Interface.
+<p>The <a class="reference internal" href="../glossary.html#term-Launch-Manager"><span class="xref std std-term">Launch Manager</span></a> starts the Alive Supervision when the component’s configured <a class="reference internal" href="../glossary.html#term-Ready-Condition"><span class="xref std std-term">Ready Condition</span></a> is fulfilled.
 As a consequence the Liveliness Reporting is only available to SCORE applications that also use the Lifecycle Interface.</p>
 <section id="dynamic-architecture">
 <h3>Dynamic architecture<a class="headerlink" href="#dynamic-architecture" title="Link to this heading">#</a></h3>
-<div class="need_container docutils container" id="SNCB-baa23537">
+<div class="need_container docutils container" id="SNCB-d321cc73">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_dyn table" id="feat_arc_dyn__lifecycle__alive_monitor_start">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -575,7 +575,7 @@ As a consequence the Liveliness Reporting is only available to SCORE application
 </tr>
 <tr class="content row-odd"><td class="content" colspan="6"><figure class="align-center">
 <p class="plantuml">
-<object data="../../../_images/plantuml-bd07cdf6f20bb553d71c0f5ae2aabdfac73e762f.svg" type="image/svg+xml" style="width:799px;height:723px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-85258acdd999fbd8970b83ee951ff93c7b2cc0bd.svg" type="image/svg+xml" style="width:799px;height:831px;background:#FFFFFF;"></object></p>
 </figure>
 <p>The Launch Manager reaction to supervision failure is depicted in the Recovery Action chapter, see <a class="reference internal" href="recovery_actions.html#feat_arc_dyn__lifecycle__sup_failure" title="feat_arc_dyn__lifecycle__sup_failure"><em class="xref need">Launch Manager - Supervisio... (feat_arc_dyn__lifecycle__sup_failure)</em></a>.</p>
 </td>
@@ -594,7 +594,7 @@ As a consequence the Liveliness Reporting is only available to SCORE application
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-50c2d78f">
+<div class="need_container docutils container" id="SNCB-26ddf3b6">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_dyn table" id="feat_arc_dyn__lifecycle__alive_monitor_stop">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -677,7 +677,7 @@ worst case reaction time calculations must be made on the monitoring rules speci
 </section>
 <section id="id1">
 <h4>Dynamic Architecture<a class="headerlink" href="#id1" title="Link to this heading">#</a></h4>
-<div class="need_container docutils container" id="SNCB-c8a306ee">
+<div class="need_container docutils container" id="SNCB-b6dddb11">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_dyn table" id="feat_arc_dyn__lifecycle__app_health_mon">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -774,7 +774,7 @@ worst case reaction time calculations must be made on the monitoring rules speci
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-9335e0f3">
+<div class="need_container docutils container" id="SNCB-8ee2b8fc">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_feat_arc_dyn table" id="feat_arc_dyn__lifecycle__app_ctrl_flow_mon">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
