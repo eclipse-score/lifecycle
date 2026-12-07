@@ -124,7 +124,13 @@ def integration_test(
         attributes = pkg_attributes(mode = "0644"),
     )
 
-    pkg_tar(name = test_tar_name, srcs = [":{}".format(bin_pkg_name), ":{}".format(lm_config_pkg_name), ":{}".format(mw_com_config_pkg_name), ":{}".format(files_pkg_name)])
+    pkg_tar(
+        name = test_tar_name,
+        srcs = [":{}".format(bin_pkg_name), ":{}".format(lm_config_pkg_name), ":{}".format(mw_com_config_pkg_name), ":{}".format(files_pkg_name)],
+        # tests are incompatible with sanitizers so also
+        # dont build the tars
+        target_compatible_with = NO_SANITIZER_CONSTRAINTS,
+    )
 
     # sanitizers make the CI fail https://github.com/eclipse-score/lifecycle/issues/1015
     # bazel rejects duplicate labels, so skip constraints the test already adds
