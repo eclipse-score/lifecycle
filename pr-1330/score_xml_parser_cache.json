@@ -1296,6 +1296,30 @@
     "url": ""
   },
   {
+    "name": "test_alive_overflow",
+    "file": "tests/integration/alive/alive_overflow/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__alive_failure",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_alive_overflow",
+    "file": "tests/integration/alive/alive_overflow/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__report_liveliness",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_recovery_action_simple_rep_failure",
     "file": "tests/integration/process_simple_rep_failure/test.py",
     "line": 19,
