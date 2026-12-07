@@ -137,7 +137,7 @@ impl Deadline {
     /// After this call You shall assure there's only a single owner of the `Deadline` instance and it does not call start before stopping.
     pub(super) unsafe fn start_internal(&mut self) -> Result<(), ErrorCode> {
         let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
-        let max_time = now + self.range.max.as_millis() as u32;
+        let max_time = now + self.range.max().as_millis() as u32;
 
         let mut is_broken = false;
         let _ = self.monitor.active_deadlines[*self.state_index].1.update(|current| {
@@ -162,8 +162,8 @@ impl Deadline {
 
     pub(super) fn stop_internal(&mut self) {
         let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
-        let max = self.range.max.as_millis() as u32;
-        let min = self.range.min.as_millis() as u32;
+        let max = self.range.max().as_millis() as u32;
+        let min = self.range.min().as_millis() as u32;
 
         let mut possible_err = (None, 0);
 

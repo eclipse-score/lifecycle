@@ -63,7 +63,7 @@ impl HeartbeatMonitorBuilder {
         _allocator: &ProtectedMemoryAllocator,
     ) -> Result<HeartbeatMonitor, ErrorCode> {
         // Check range is valid.
-        let range_min_ms = self.range.min.as_millis() as u64;
+        let range_min_ms = self.range.min().as_millis() as u64;
         let internal_processing_cycle_ms = internal_processing_cycle.as_millis() as u64;
         if range_min_ms * 2 <= internal_processing_cycle_ms {
             error!(
@@ -197,8 +197,8 @@ impl InternalRange {
 
 impl From<TimeRange> for InternalRange {
     fn from(value: TimeRange) -> Self {
-        let min = duration_to_int(value.min);
-        let max = duration_to_int(value.max);
+        let min = duration_to_int(value.min());
+        let max = duration_to_int(value.max());
         Self::new(min, max)
     }
 }
