@@ -11,219 +11,235 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
+//! Tags that name monitors, deadlines and states, as C++ `TagView<Kind>` and `Tag<Kind, Allocator>`.
+
 use crate::log;
+use allocator::{BasicAllocator, HeapAllocator};
+use containers::fixed_capacity::FixedCapacityStringIn;
+use core::borrow::Borrow;
 use core::fmt;
 use core::hash::{Hash, Hasher};
+use core::marker::PhantomData;
 
-/// Common string-based tag.
-#[derive(Clone, Copy, Eq)]
-#[repr(C)]
-struct Tag {
-    data: *const u8,
-    length: usize,
-}
-
-impl Tag {
-    const fn new(value: &str) -> Self {
-        Self {
-            data: value.as_ptr(),
-            length: value.len(),
+/// Defines the view, the owned tag and its heap alias of one tag kind.
+macro_rules! tag_kind {
+    (
+        name: $name:literal,
+        view: $view:ident, $view_doc:literal,
+        basic: $basic:ident, $basic_doc:literal,
+        alias: $alias:ident, $alias_doc:literal $(,)?
+    ) => {
+        #[doc = $view_doc]
+        ///
+        /// A view is a text pointer and a length with C layout, so the FFI passes it by value.
+        /// Views compare by text, not by pointer.
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        pub struct $view<'a> {
+            data: *const u8,
+            length: usize,
+            _text: PhantomData<&'a str>,
         }
-    }
-}
 
-unsafe impl Send for Tag {}
-unsafe impl Sync for Tag {}
+        impl<'a> $view<'a> {
+            /// Creates a view of `text`.
+            pub const fn new(text: &'a str) -> Self {
+                Self {
+                    data: text.as_ptr(),
+                    length: text.len(),
+                    _text: PhantomData,
+                }
+            }
 
-impl fmt::Debug for Tag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        write!(f, "Tag({})", s)
-    }
-}
-
-impl log::ScoreDebug for Tag {
-    fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        log::score_write!(f, "Tag({})", s)
-    }
-}
-
-impl Hash for Tag {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        bytes.hash(state);
-    }
-}
-
-impl PartialEq for Tag {
-    fn eq(&self, other: &Self) -> bool {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let self_bytes = unsafe { core::slice::from_raw_parts(self.data, self.length) };
-        let other_bytes = unsafe { core::slice::from_raw_parts(other.data, other.length) };
-        self_bytes == other_bytes
-    }
-}
-
-impl From<String> for Tag {
-    fn from(value: String) -> Self {
-        let leaked = value.leak();
-        Self {
-            data: leaked.as_ptr(),
-            length: leaked.len(),
+            /// Returns the text.
+            pub fn as_str(&self) -> &'a str {
+                // SAFETY:
+                // `data` and `length` come from a `&'a str` in `new`, so they describe valid UTF-8 that lives for `'a`.
+                // The FFI creates views from C data under the same contract.
+                unsafe { core::str::from_utf8_unchecked(core::slice::from_raw_parts(self.data, self.length)) }
+            }
         }
-    }
-}
 
-impl From<&str> for Tag {
-    fn from(value: &str) -> Self {
-        let leaked = value.to_string().leak();
-        Self {
-            data: leaked.as_ptr(),
-            length: leaked.len(),
+        // SAFETY: a view is a shared `&'a str`, which is `Send`.
+        unsafe impl Send for $view<'_> {}
+        // SAFETY: a view is a shared `&'a str`, which is `Sync`.
+        unsafe impl Sync for $view<'_> {}
+
+        impl<'a> From<&'a str> for $view<'a> {
+            fn from(text: &'a str) -> Self {
+                Self::new(text)
+            }
         }
-    }
+
+        impl<'a, A: BasicAllocator> From<&'a $basic<A>> for $view<'a> {
+            fn from(tag: &'a $basic<A>) -> Self {
+                tag.view()
+            }
+        }
+
+        impl PartialEq for $view<'_> {
+            fn eq(&self, other: &Self) -> bool {
+                self.as_str() == other.as_str()
+            }
+        }
+
+        impl Eq for $view<'_> {}
+
+        impl Hash for $view<'_> {
+            fn hash<H: Hasher>(&self, state: &mut H) {
+                self.as_str().hash(state);
+            }
+        }
+
+        impl fmt::Debug for $view<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "{}({})", $name, self.as_str())
+            }
+        }
+
+        impl log::ScoreDebug for $view<'_> {
+            fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
+                let name: &str = $name;
+                log::score_write!(f, "{}({})", name, self.as_str())
+            }
+        }
+
+        #[doc = $basic_doc]
+        ///
+        /// The tag owns a copy of its text, allocated by `A`.
+        /// It is not `Clone`, because a copy allocates: copy it explicitly with `new_in(&tag, allocator)`.
+        /// Tags compare by text, not by pointer.
+        pub struct $basic<A: BasicAllocator = HeapAllocator>(FixedCapacityStringIn<A>);
+
+        impl<A: BasicAllocator> $basic<A> {
+            /// Creates a tag with a copy of `text`, allocated by `allocator`.
+            ///
+            /// # Panics
+            ///
+            /// Panics if the allocation fails, as C++ terminates.
+            pub fn new_in<'a>(text: impl Into<$view<'a>>, allocator: A) -> Self {
+                let text = text.into().as_str();
+                let mut string = FixedCapacityStringIn::new(text.len(), allocator);
+                string
+                    .push_str(text)
+                    .expect("Tag text fits the capacity allocated for it");
+                Self(string)
+            }
+
+            /// Returns a view of the text of this tag.
+            pub fn view(&self) -> $view<'_> {
+                $view::new(self.as_str())
+            }
+
+            /// Returns the text.
+            pub fn as_str(&self) -> &str {
+                self.0.as_str()
+            }
+        }
+
+        impl $basic<HeapAllocator> {
+            /// Creates a tag with a copy of `text`, allocated on the heap.
+            ///
+            /// # Panics
+            ///
+            /// Panics if the allocation fails, as C++ terminates.
+            pub fn new<'a>(text: impl Into<$view<'a>>) -> Self {
+                Self::new_in(text, HeapAllocator)
+            }
+        }
+
+        #[doc = $alias_doc]
+        pub type $alias = $basic<HeapAllocator>;
+
+        // SAFETY:
+        // The tag gives out only shared access to its text through `&self`, and never mutates it after `new_in`.
+        // The allocator is used only in `new_in` and on drop, which have exclusive access.
+        unsafe impl<A: BasicAllocator + Sync> Sync for $basic<A> {}
+
+        impl<A: BasicAllocator, B: BasicAllocator> PartialEq<$basic<B>> for $basic<A> {
+            fn eq(&self, other: &$basic<B>) -> bool {
+                self.as_str() == other.as_str()
+            }
+        }
+
+        impl<A: BasicAllocator> Eq for $basic<A> {}
+
+        impl<A: BasicAllocator> PartialEq<$view<'_>> for $basic<A> {
+            fn eq(&self, other: &$view<'_>) -> bool {
+                self.as_str() == other.as_str()
+            }
+        }
+
+        impl<A: BasicAllocator> PartialEq<$basic<A>> for $view<'_> {
+            fn eq(&self, other: &$basic<A>) -> bool {
+                self.as_str() == other.as_str()
+            }
+        }
+
+        impl<A: BasicAllocator> Hash for $basic<A> {
+            fn hash<H: Hasher>(&self, state: &mut H) {
+                // Hashes as `str`, which `Borrow<str>` requires.
+                self.as_str().hash(state);
+            }
+        }
+
+        impl<A: BasicAllocator> Borrow<str> for $basic<A> {
+            fn borrow(&self) -> &str {
+                self.as_str()
+            }
+        }
+
+        impl<A: BasicAllocator> fmt::Debug for $basic<A> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt::Debug::fmt(&self.view(), f)
+            }
+        }
+
+        impl<A: BasicAllocator> log::ScoreDebug for $basic<A> {
+            fn fmt(&self, f: log::Writer, spec: &log::FormatSpec) -> Result<(), log::Error> {
+                log::ScoreDebug::fmt(&self.view(), f, spec)
+            }
+        }
+    };
 }
 
-/// Monitor tag.
-#[derive(Clone, Copy, Eq, Hash, PartialEq)]
-#[repr(C)]
-pub struct MonitorTag(Tag);
-
-impl MonitorTag {
-    /// Create a new monitor tag using provided string.
-    pub const fn new(value: &str) -> Self {
-        MonitorTag(Tag::new(value))
-    }
+tag_kind! {
+    name: "MonitorTag",
+    view: MonitorTagView, "Names a monitor in the health monitor, referring to text it does not own.",
+    basic: BasicMonitorTag, "Names a monitor, with its text allocated by `A`.",
+    alias: MonitorTag, "Names a monitor, with its text allocated on the heap.",
 }
 
-impl fmt::Debug for MonitorTag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        write!(f, "MonitorTag({})", s)
-    }
+tag_kind! {
+    name: "DeadlineTag",
+    view: DeadlineTagView, "Names a deadline in a deadline monitor, referring to text it does not own.",
+    basic: BasicDeadlineTag, "Names a deadline, with its text allocated by `A`.",
+    alias: DeadlineTag, "Names a deadline, with its text allocated on the heap.",
 }
 
-impl log::ScoreDebug for MonitorTag {
-    fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        log::score_write!(f, "MonitorTag({})", s)
-    }
-}
-
-impl From<String> for MonitorTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for MonitorTag {
-    fn from(value: &str) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-/// Deadline tag.
-#[derive(Clone, Copy, Eq, Hash, PartialEq)]
-#[repr(C)]
-pub struct DeadlineTag(Tag);
-
-impl DeadlineTag {
-    /// Create a new deadline tag using provided string.
-    pub const fn new(value: &str) -> Self {
-        DeadlineTag(Tag::new(value))
-    }
-}
-
-impl fmt::Debug for DeadlineTag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        write!(f, "DeadlineTag({})", s)
-    }
-}
-
-impl log::ScoreDebug for DeadlineTag {
-    fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        log::score_write!(f, "DeadlineTag({})", s)
-    }
-}
-
-impl From<String> for DeadlineTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for DeadlineTag {
-    fn from(value: &str) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-/// State tag.
-#[derive(Clone, Copy, Eq, Hash, PartialEq)]
-#[repr(C)]
-pub struct StateTag(Tag);
-
-impl StateTag {
-    /// Create a new state tag using provided string.
-    pub const fn new(value: &str) -> Self {
-        StateTag(Tag::new(value))
-    }
-}
-
-impl fmt::Debug for StateTag {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        write!(f, "StateTag({})", s)
-    }
-}
-
-impl log::ScoreDebug for StateTag {
-    fn fmt(&self, f: log::Writer, _spec: &log::FormatSpec) -> Result<(), log::Error> {
-        // SAFETY: the underlying data was created from a valid `&str`.
-        let bytes = unsafe { core::slice::from_raw_parts(self.0.data, self.0.length) };
-        let s = unsafe { core::str::from_utf8_unchecked(bytes) };
-        log::score_write!(f, "StateTag({})", s)
-    }
-}
-
-impl From<String> for StateTag {
-    fn from(value: String) -> Self {
-        Self(Tag::from(value))
-    }
-}
-
-impl From<&str> for StateTag {
-    fn from(value: &str) -> Self {
-        Self(Tag::from(value))
-    }
+tag_kind! {
+    name: "StateTag",
+    view: StateTagView, "Names a state in a logic monitor, referring to text it does not own.",
+    basic: BasicStateTag, "Names a state, with its text allocated by `A`.",
+    alias: StateTag, "Names a state, with its text allocated on the heap.",
 }
 
 #[cfg(all(test, not(loom)))]
 mod tests {
     use crate::log::score_write;
-    use crate::tag::{DeadlineTag, MonitorTag, StateTag, Tag};
+    use crate::tag::{
+        BasicMonitorTag, DeadlineTag, DeadlineTagView, MonitorTag, MonitorTagView, StateTag, StateTagView,
+    };
+    use allocator::{AllocationError, BasicAllocator, HeapAllocator};
+    use core::alloc::Layout;
     use core::fmt::Write;
-    use core::hash::{Hash, Hasher};
+    use core::hash::BuildHasher;
+    use core::ptr::NonNull;
+    use core::sync::atomic::{AtomicUsize, Ordering};
     use score_log::fmt::{Error, FormatSpec, Result as FmtResult, ScoreWrite};
-    use std::hash::DefaultHasher;
+    use std::collections::HashMap;
+    use std::hash::RandomState;
+    use std::sync::Arc;
 
     struct StringWriter {
         buffer: String,
@@ -289,209 +305,223 @@ mod tests {
         }
     }
 
-    fn compare_tag(tag: Tag, expected: &str) {
-        let tag_as_bytes = unsafe { core::slice::from_raw_parts(tag.data, tag.length) };
-        let tag_as_str = unsafe { core::str::from_utf8_unchecked(tag_as_bytes) };
-        assert_eq!(tag_as_str, expected);
+    /// Allocator that counts its allocations and deallocations.
+    #[derive(Clone, Default)]
+    struct CountingAllocator {
+        allocations: Arc<AtomicUsize>,
+        deallocations: Arc<AtomicUsize>,
     }
 
-    #[test]
-    fn tag_new() {
-        const EXAMPLE_STR: &str = "EXAMPLE";
-        const TAG: Tag = Tag::new(EXAMPLE_STR);
-        compare_tag(TAG, EXAMPLE_STR);
+    impl CountingAllocator {
+        fn allocations(&self) -> usize {
+            self.allocations.load(Ordering::Relaxed)
+        }
+
+        fn deallocations(&self) -> usize {
+            self.deallocations.load(Ordering::Relaxed)
+        }
     }
 
-    #[test]
-    fn tag_debug() {
-        let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
-        assert_eq!(format!("{:?}", tag), "Tag(EXAMPLE)");
+    impl BasicAllocator for CountingAllocator {
+        fn allocate(&self, layout: Layout) -> Result<NonNull<u8>, AllocationError> {
+            self.allocations.fetch_add(1, Ordering::Relaxed);
+            HeapAllocator.allocate(layout)
+        }
+
+        unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) {
+            self.deallocations.fetch_add(1, Ordering::Relaxed);
+            // SAFETY: the caller passes a pointer and layout of an earlier `allocate`, which used `HeapAllocator`.
+            unsafe { HeapAllocator.deallocate(ptr, layout) }
+        }
     }
 
-    #[test]
-    fn tag_score_debug() {
-        let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
+    fn score_debug_string(value: &impl score_log::fmt::ScoreDebug) -> String {
         let mut writer = StringWriter::new();
-        assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
-        assert_eq!(writer.get(), "Tag(EXAMPLE)");
+        assert!(score_write!(&mut writer, "{:?}", value).is_ok());
+        writer.get().to_string()
+    }
+
+    fn assert_send_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn view_refers_to_its_text() {
+        const TEXT: &str = "EXAMPLE";
+        const VIEW: MonitorTagView<'static> = MonitorTagView::new(TEXT);
+        assert_eq!(VIEW.as_str(), TEXT);
+        assert_eq!(VIEW.as_str().as_ptr(), TEXT.as_ptr());
     }
 
     #[test]
-    fn tag_hash_is_eq() {
-        let tag1 = Tag::from("same");
-        let hash1 = {
-            let mut hasher = DefaultHasher::new();
-            tag1.hash(&mut hasher);
-            hasher.finish()
-        };
-
-        let tag2 = Tag::from("same");
-        let hash2 = {
-            let mut hasher = DefaultHasher::new();
-            tag2.hash(&mut hasher);
-            hasher.finish()
-        };
-
-        assert_eq!(hash1, hash2);
+    fn view_equality_compares_text_not_pointer() {
+        let first = String::from("same");
+        let second = String::from("same");
+        assert_ne!(first.as_ptr(), second.as_ptr());
+        assert_eq!(MonitorTagView::new(&first), MonitorTagView::new(&second));
     }
 
     #[test]
-    fn tag_hash_is_ne() {
-        let tag1 = Tag::from("first");
-        let hash1 = {
-            let mut hasher = DefaultHasher::new();
-            tag1.hash(&mut hasher);
-            hasher.finish()
-        };
-
-        let tag2 = Tag::from("second");
-        let hash2 = {
-            let mut hasher = DefaultHasher::new();
-            tag2.hash(&mut hasher);
-            hasher.finish()
-        };
-
-        assert_ne!(hash1, hash2);
+    fn view_different_text_is_unequal() {
+        assert_ne!(MonitorTagView::new("first"), MonitorTagView::new("second"));
     }
 
     #[test]
-    fn tag_partial_eq_is_eq() {
-        let tag1 = Tag::from("same");
-        let tag2 = Tag::from("same");
-        assert_eq!(tag1, tag2);
+    fn view_prefix_is_unequal() {
+        assert_ne!(MonitorTagView::new("tag"), MonitorTagView::new("tag1"));
     }
 
     #[test]
-    fn tag_partial_eq_is_ne() {
-        let tag1 = Tag::from("first");
-        let tag2 = Tag::from("second");
-        assert_ne!(tag1, tag2);
+    fn view_of_part_of_buffer_has_only_that_text() {
+        let buffer = "monitor_a,monitor_b";
+        let view = MonitorTagView::new(&buffer[..9]);
+        assert_eq!(view.as_str(), "monitor_a");
+        assert_eq!(view, MonitorTagView::new("monitor_a"));
     }
 
     #[test]
-    fn test_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str.to_string());
-        compare_tag(tag, example_str);
+    fn view_from_str() {
+        let view: StateTagView = "state".into();
+        assert_eq!(view.as_str(), "state");
     }
 
     #[test]
-    fn test_from_str() {
-        let example_str = "EXAMPLE";
-        let tag = Tag::from(example_str);
-        compare_tag(tag, example_str);
+    fn owned_tag_keeps_its_text_when_the_source_changes() {
+        let mut source = String::from("before");
+        let tag = MonitorTag::new(source.as_str());
+        source.replace_range(.., "after!");
+        assert_eq!(tag.as_str(), "before");
     }
 
     #[test]
-    fn monitor_tag_new() {
-        const EXAMPLE_STR: &str = "EXAMPLE";
-        const TAG: MonitorTag = MonitorTag::new(EXAMPLE_STR);
-        compare_tag(TAG.0, EXAMPLE_STR);
+    fn owned_tag_equality_compares_text() {
+        assert_eq!(MonitorTag::new("same"), MonitorTag::new("same"));
+        assert_ne!(MonitorTag::new("first"), MonitorTag::new("second"));
+        assert_ne!(MonitorTag::new("tag"), MonitorTag::new("tag1"));
+    }
+
+    #[test]
+    fn owned_tag_compares_by_text_with_views() {
+        let tag = DeadlineTag::new("deadline");
+        assert_eq!(tag, DeadlineTagView::new("deadline"));
+        assert_eq!(DeadlineTagView::new("deadline"), tag);
+        assert_ne!(tag, DeadlineTagView::new("other"));
+        assert_eq!(tag.view(), DeadlineTagView::new("deadline"));
+    }
+
+    #[test]
+    fn owned_tag_compares_across_allocators() {
+        let allocator = CountingAllocator::default();
+        let counted = BasicMonitorTag::new_in("monitor", allocator);
+        assert_eq!(counted, MonitorTag::new("monitor"));
+    }
+
+    #[test]
+    fn view_of_owned_tag_refers_to_its_text() {
+        let tag = StateTag::new("state");
+        let view = tag.view();
+        assert_eq!(view.as_str().as_ptr(), tag.as_str().as_ptr());
+        let from_ref = StateTagView::from(&tag);
+        assert_eq!(from_ref.as_str().as_ptr(), tag.as_str().as_ptr());
+    }
+
+    #[test]
+    fn owned_tag_from_another_owned_tag_copies_the_text() {
+        let first = MonitorTag::new("monitor");
+        let second = MonitorTag::new(&first);
+        assert_eq!(first, second);
+        assert_ne!(first.as_str().as_ptr(), second.as_str().as_ptr());
+    }
+
+    #[test]
+    fn owned_tag_with_empty_text() {
+        let allocator = CountingAllocator::default();
+        let tag = BasicMonitorTag::new_in("", allocator.clone());
+        assert_eq!(tag.as_str(), "");
+        assert_eq!(tag, MonitorTagView::new(""));
+        assert_eq!(allocator.allocations(), 0);
+    }
+
+    #[test]
+    fn owned_tag_uses_its_allocator() {
+        let allocator = CountingAllocator::default();
+        let tag = BasicMonitorTag::new_in("monitor", allocator.clone());
+        assert_eq!(allocator.allocations(), 1);
+        assert_eq!(allocator.deallocations(), 0);
+
+        // A move does not allocate.
+        let moved = tag;
+        assert_eq!(moved.as_str(), "monitor");
+        assert_eq!(allocator.allocations(), 1);
+
+        drop(moved);
+        assert_eq!(allocator.deallocations(), 1);
+    }
+
+    #[test]
+    fn owned_tag_view_and_str_hash_alike() {
+        let state = RandomState::new();
+        let tag = MonitorTag::new("monitor");
+        assert_eq!(state.hash_one(&tag), state.hash_one("monitor"));
+        assert_eq!(state.hash_one(tag.view()), state.hash_one("monitor"));
+    }
+
+    #[test]
+    fn owned_tag_map_is_found_by_str() {
+        let mut map = HashMap::new();
+        map.insert(MonitorTag::new("monitor"), 1);
+        let view = MonitorTagView::new("monitor");
+        assert_eq!(map.get(view.as_str()), Some(&1));
+        assert_eq!(map.get("other"), None);
+    }
+
+    #[test]
+    fn tags_are_send_and_sync() {
+        assert_send_sync::<MonitorTagView>();
+        assert_send_sync::<DeadlineTagView>();
+        assert_send_sync::<StateTagView>();
+        assert_send_sync::<MonitorTag>();
+        assert_send_sync::<DeadlineTag>();
+        assert_send_sync::<StateTag>();
     }
 
     #[test]
     fn monitor_tag_debug() {
-        let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
+        let tag = MonitorTag::new("EXAMPLE");
         assert_eq!(format!("{:?}", tag), "MonitorTag(EXAMPLE)");
+        assert_eq!(format!("{:?}", tag.view()), "MonitorTag(EXAMPLE)");
     }
 
     #[test]
     fn monitor_tag_score_debug() {
-        let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
-        let mut writer = StringWriter::new();
-        assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
-        assert_eq!(writer.get(), "MonitorTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn monitor_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
-    }
-
-    #[test]
-    fn monitor_tag_from_str() {
-        let example_str = "EXAMPLE";
-        let tag = MonitorTag::from(example_str);
-        compare_tag(tag.0, example_str);
-    }
-
-    #[test]
-    fn deadline_tag_new() {
-        const EXAMPLE_STR: &str = "EXAMPLE";
-        const TAG: DeadlineTag = DeadlineTag::new(EXAMPLE_STR);
-        compare_tag(TAG.0, EXAMPLE_STR);
+        let tag = MonitorTag::new("EXAMPLE");
+        assert_eq!(score_debug_string(&tag), "MonitorTag(EXAMPLE)");
+        assert_eq!(score_debug_string(&tag.view()), "MonitorTag(EXAMPLE)");
     }
 
     #[test]
     fn deadline_tag_debug() {
-        let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
+        let tag = DeadlineTag::new("EXAMPLE");
         assert_eq!(format!("{:?}", tag), "DeadlineTag(EXAMPLE)");
+        assert_eq!(format!("{:?}", tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
     #[test]
     fn deadline_tag_score_debug() {
-        let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
-        let mut writer = StringWriter::new();
-        assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
-        assert_eq!(writer.get(), "DeadlineTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn deadline_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
-    }
-
-    #[test]
-    fn deadline_tag_from_str() {
-        let example_str = "EXAMPLE";
-        let tag = DeadlineTag::from(example_str);
-        compare_tag(tag.0, example_str);
-    }
-
-    #[test]
-    fn state_tag_new() {
-        const EXAMPLE_STR: &str = "EXAMPLE";
-        const TAG: StateTag = StateTag::new(EXAMPLE_STR);
-        compare_tag(TAG.0, EXAMPLE_STR);
+        let tag = DeadlineTag::new("EXAMPLE");
+        assert_eq!(score_debug_string(&tag), "DeadlineTag(EXAMPLE)");
+        assert_eq!(score_debug_string(&tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
     #[test]
     fn state_tag_debug() {
-        let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
+        let tag = StateTag::new("EXAMPLE");
         assert_eq!(format!("{:?}", tag), "StateTag(EXAMPLE)");
+        assert_eq!(format!("{:?}", tag.view()), "StateTag(EXAMPLE)");
     }
 
     #[test]
     fn state_tag_score_debug() {
-        let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
-        let mut writer = StringWriter::new();
-        assert!(score_write!(&mut writer, "{:?}", tag).is_ok());
-        assert_eq!(writer.get(), "StateTag(EXAMPLE)");
-    }
-
-    #[test]
-    fn state_tag_from_string() {
-        let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str.to_string());
-        compare_tag(tag.0, example_str);
-    }
-
-    #[test]
-    fn state_tag_from_str() {
-        let example_str = "EXAMPLE";
-        let tag = StateTag::from(example_str);
-        compare_tag(tag.0, example_str);
+        let tag = StateTag::new("EXAMPLE");
+        assert_eq!(score_debug_string(&tag), "StateTag(EXAMPLE)");
+        assert_eq!(score_debug_string(&tag.view()), "StateTag(EXAMPLE)");
     }
 }

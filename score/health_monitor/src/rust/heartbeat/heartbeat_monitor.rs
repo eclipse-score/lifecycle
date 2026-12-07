@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn heartbeat_monitor_builder_build_ok() {
         let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
-        let monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(100);
         let allocator = ProtectedMemoryAllocator {};
         let result = HeartbeatMonitorBuilder::new(range).build(monitor_tag, internal_processing_cycle, &allocator);
@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn heartbeat_monitor_builder_build_invalid_internal_processing_cycle() {
         let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
-        let monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(1000);
         let allocator = ProtectedMemoryAllocator {};
         let result = HeartbeatMonitorBuilder::new(range).build(monitor_tag, internal_processing_cycle, &allocator);
@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn create_monitor_single_cycle(range: TimeRange) -> HeartbeatMonitor {
-        let monitor_tag = MonitorTag::from(TAG);
+        let monitor_tag = MonitorTag::new(TAG);
         let internal_processing_cycle = Duration::from_millis(1);
         let allocator = ProtectedMemoryAllocator {};
         HeartbeatMonitorBuilder::new(range)
@@ -360,7 +360,7 @@ mod tests {
         monitor
             .get_eval_handle()
             .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                 assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
             });
     }
@@ -385,7 +385,7 @@ mod tests {
 
     fn beat_early_test(eval_time: Duration) {
         beat_eval_test(Duration::from_millis(25), eval_time, &mut |monitor_tag, error| {
-            assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+            assert_eq!(*monitor_tag, MonitorTag::new(TAG));
             assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
         });
     }
@@ -427,7 +427,7 @@ mod tests {
             Duration::from_millis(150),
             Duration::from_millis(200),
             &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                 assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
             },
         )
@@ -450,7 +450,7 @@ mod tests {
         monitor
             .get_eval_handle()
             .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                 assert_eq!(error, HeartbeatEvaluationError::MultipleHeartbeats.into());
             });
     }
@@ -487,7 +487,7 @@ mod tests {
 
     fn create_monitor_multiple_cycles(cycle: Duration) -> Arc<HeartbeatMonitor> {
         let range = range_from_ms(80, 120);
-        let monitor_tag = MonitorTag::from(TAG);
+        let monitor_tag = MonitorTag::new(TAG);
         let allocator = ProtectedMemoryAllocator {};
         let monitor = HeartbeatMonitorBuilder::new(range)
             .build(monitor_tag, cycle, &allocator)
@@ -530,7 +530,7 @@ mod tests {
             sleep(cycle);
             // Too early error is expected.
             eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                 assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
             });
         }
@@ -607,7 +607,7 @@ mod tests {
             sleep(cycle);
             // No heartbeat or too late error is expected.
             eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                 assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
             });
         }
@@ -687,7 +687,7 @@ mod loom_tests {
     use std::time::Instant;
 
     fn create_monitor_single_cycle(range: TimeRange) -> Arc<HeartbeatMonitor> {
-        let monitor_tag = MonitorTag::from(TAG);
+        let monitor_tag = MonitorTag::new(TAG);
         let internal_processing_cycle = Duration::from_millis(1);
         let allocator = ProtectedMemoryAllocator {};
         let monitor = HeartbeatMonitorBuilder::new(range)
@@ -711,7 +711,7 @@ mod loom_tests {
             monitor
                 .get_eval_handle()
                 .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                    assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                     assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
                 });
 
@@ -763,7 +763,7 @@ mod loom_tests {
             monitor
                 .get_eval_handle()
                 .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    assert_eq!(*monitor_tag, MonitorTag::from(TAG));
+                    assert_eq!(*monitor_tag, MonitorTag::new(TAG));
                     assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
                     error_detected = true;
                 });

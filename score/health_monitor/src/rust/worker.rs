@@ -178,7 +178,7 @@ mod tests {
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::supervisor_api_client::SupervisorAPIClient;
-    use crate::tag::{DeadlineTag, MonitorTag};
+    use crate::tag::{DeadlineTagView, MonitorTag};
     use crate::worker::{MonitoringLogic, UniqueThreadRunner};
     use containers::fixed_capacity::FixedCapacityVec;
     use core::sync::atomic::{AtomicUsize, Ordering};
@@ -212,14 +212,14 @@ mod tests {
 
     fn create_monitor_with_deadlines() -> DeadlineMonitor {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("deadline_monitor");
+        let monitor_tag = MonitorTag::new("deadline_monitor");
         DeadlineMonitorBuilder::new()
             .add_deadline(
-                DeadlineTag::from("deadline_long"),
+                DeadlineTagView::new("deadline_long"),
                 TimeRange::new(Duration::from_secs(1), Duration::from_secs(50)),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast"),
+                DeadlineTagView::new("deadline_fast"),
                 TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)),
             )
             .build(monitor_tag, &allocator)
@@ -242,7 +242,7 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let handle = deadline.start().unwrap();
 
@@ -269,7 +269,7 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let _handle = deadline.start().unwrap();
 
@@ -299,7 +299,7 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let _handle = deadline.start().unwrap();
 
@@ -344,7 +344,7 @@ mod tests {
         worker.start(logic);
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_fast"))
+            .get_deadline(DeadlineTagView::new("deadline_fast"))
             .unwrap();
 
         let handle = deadline.start().unwrap();

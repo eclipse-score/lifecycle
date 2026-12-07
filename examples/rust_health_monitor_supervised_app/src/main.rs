@@ -61,7 +61,7 @@ fn set_process_name() {
 fn main_logic(args: &Args, stop: Arc<AtomicBool>) -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = deadline::DeadlineMonitorBuilder::new();
     builder = builder.add_deadline(
-        DeadlineTag::from("deadline1"),
+        "deadline1",
         TimeRange::new(
             std::time::Duration::from_millis(50),
             std::time::Duration::from_millis(args.deadline_max),
@@ -69,15 +69,13 @@ fn main_logic(args: &Args, stop: Arc<AtomicBool>) -> Result<(), Box<dyn std::err
     );
 
     let mut hm = HealthMonitorBuilder::new()
-        .add_deadline_monitor(MonitorTag::from("mon1"), builder)
+        .add_deadline_monitor("mon1", builder)
         .with_supervisor_api_cycle(std::time::Duration::from_millis(50))
         .with_internal_processing_cycle(std::time::Duration::from_millis(50))
         .build()
         .expect("Failed to build health monitor");
 
-    let mon = hm
-        .get_deadline_monitor(MonitorTag::from("mon1"))
-        .expect("Failed to get monitor");
+    let mon = hm.get_deadline_monitor("mon1").expect("Failed to get monitor");
 
     hm.start().expect("Failed to start health monitor");
 
@@ -87,9 +85,7 @@ fn main_logic(args: &Args, stop: Arc<AtomicBool>) -> Result<(), Box<dyn std::err
     }
 
     while !stop.load(Ordering::Relaxed) {
-        let mut deadline = mon
-            .get_deadline(DeadlineTag::from("deadline1"))
-            .expect("Failed to get deadline");
+        let mut deadline = mon.get_deadline("deadline1").expect("Failed to get deadline");
 
         let _res = deadline.start();
         std::thread::sleep(std::time::Duration::from_millis(args.delay.into()));

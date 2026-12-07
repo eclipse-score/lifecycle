@@ -16,7 +16,7 @@ use crate::error::ErrorCode;
 use crate::health_monitor::{HealthMonitor, HealthMonitorBuilder};
 use crate::heartbeat::HeartbeatMonitorBuilder;
 use crate::logic::LogicMonitorBuilder;
-use crate::tag::MonitorTag;
+use crate::tag::MonitorTagView;
 use crate::thread_ffi::ThreadParametersCpp;
 use core::mem::ManuallyDrop;
 use core::ops::{Deref, DerefMut};
@@ -168,7 +168,7 @@ pub extern "C" fn health_monitor_builder_build(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_builder_add_deadline_monitor(
     health_monitor_builder_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     deadline_monitor_builder_handle: FFIHandle,
 ) -> FFICode {
     if health_monitor_builder_handle.is_null() || monitor_tag.is_null() || deadline_monitor_builder_handle.is_null() {
@@ -177,7 +177,9 @@ pub extern "C" fn health_monitor_builder_add_deadline_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -202,7 +204,7 @@ pub extern "C" fn health_monitor_builder_add_deadline_monitor(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_builder_add_heartbeat_monitor(
     health_monitor_builder_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     heartbeat_monitor_builder_handle: FFIHandle,
 ) -> FFICode {
     if health_monitor_builder_handle.is_null() || monitor_tag.is_null() || heartbeat_monitor_builder_handle.is_null() {
@@ -211,7 +213,9 @@ pub extern "C" fn health_monitor_builder_add_heartbeat_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -236,7 +240,7 @@ pub extern "C" fn health_monitor_builder_add_heartbeat_monitor(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_builder_add_logic_monitor(
     health_monitor_builder_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     logic_monitor_builder_handle: FFIHandle,
 ) -> FFICode {
     if health_monitor_builder_handle.is_null() || monitor_tag.is_null() || logic_monitor_builder_handle.is_null() {
@@ -245,7 +249,9 @@ pub extern "C" fn health_monitor_builder_add_logic_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -269,7 +275,7 @@ pub extern "C" fn health_monitor_builder_add_logic_monitor(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_get_deadline_monitor(
     health_monitor_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     deadline_monitor_handle_out: *mut FFIHandle,
 ) -> FFICode {
     if health_monitor_handle.is_null() || monitor_tag.is_null() || deadline_monitor_handle_out.is_null() {
@@ -278,7 +284,9 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -302,7 +310,7 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_get_heartbeat_monitor(
     health_monitor_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     heartbeat_monitor_handle_out: *mut FFIHandle,
 ) -> FFICode {
     if health_monitor_handle.is_null() || monitor_tag.is_null() || heartbeat_monitor_handle_out.is_null() {
@@ -311,7 +319,9 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -334,7 +344,7 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
 #[unsafe(no_mangle)]
 pub extern "C" fn health_monitor_get_logic_monitor(
     health_monitor_handle: FFIHandle,
-    monitor_tag: *const MonitorTag,
+    monitor_tag: *const MonitorTagView<'_>,
     logic_monitor_handle_out: *mut FFIHandle,
 ) -> FFICode {
     if health_monitor_handle.is_null() || monitor_tag.is_null() || logic_monitor_handle_out.is_null() {
@@ -343,7 +353,9 @@ pub extern "C" fn health_monitor_get_logic_monitor(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `MonitorTag` type must be compatible between C++ and Rust.
+    // `MonitorTagView` has C layout; the C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
+    // The builder or the health monitor copies the text it keeps.
     let monitor_tag = unsafe { *monitor_tag };
 
     // SAFETY:
@@ -419,27 +431,31 @@ mod tests {
         logic_monitor_builder_add_state, logic_monitor_builder_create, logic_monitor_builder_destroy,
         logic_monitor_destroy,
     };
-    use crate::tag::{MonitorTag, StateTag};
+    use crate::tag::{MonitorTagView, StateTagView};
     use crate::thread_ffi::thread_parameters_create;
     use core::ptr::null_mut;
 
     fn def_logic_monitor_builder() -> FFIHandle {
         let mut logic_monitor_builder_handle = null_mut();
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
 
         logic_monitor_builder_handle
     }
@@ -493,11 +509,11 @@ mod tests {
         let mut deadline_monitor_builder_handle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
 
@@ -524,11 +540,11 @@ mod tests {
         let mut deadline_monitor_builder_handle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
 
@@ -633,11 +649,11 @@ mod tests {
         let mut thread_parameters_handle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
 
@@ -664,12 +680,12 @@ mod tests {
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
 
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
 
         let health_monitor_builder_add_deadline_monitor_result = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         assert_eq!(health_monitor_builder_add_deadline_monitor_result, FFICode::Success);
@@ -682,12 +698,12 @@ mod tests {
     fn health_monitor_builder_add_deadline_monitor_null_hmon_builder() {
         let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
 
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
 
         let health_monitor_builder_add_deadline_monitor_result = health_monitor_builder_add_deadline_monitor(
             null_mut(),
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         assert_eq!(
@@ -727,11 +743,11 @@ mod tests {
         let mut health_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
 
         let health_monitor_builder_add_deadline_monitor_result = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(
@@ -750,12 +766,12 @@ mod tests {
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
 
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
 
         let health_monitor_builder_add_heartbeat_monitor_result = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         assert_eq!(health_monitor_builder_add_heartbeat_monitor_result, FFICode::Success);
@@ -768,12 +784,12 @@ mod tests {
     fn health_monitor_builder_add_heartbeat_monitor_null_hmon_builder() {
         let mut heartbeat_monitor_builder_handle: FFIHandle = null_mut();
 
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
 
         let health_monitor_builder_add_heartbeat_monitor_result = health_monitor_builder_add_heartbeat_monitor(
             null_mut(),
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         assert_eq!(
@@ -813,11 +829,11 @@ mod tests {
         let mut health_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
 
         let health_monitor_builder_add_heartbeat_monitor_result = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(
@@ -836,16 +852,16 @@ mod tests {
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
-        let initial_state = StateTag::from("initial_state");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
+        let initial_state = StateTagView::new("initial_state");
         let _ = logic_monitor_builder_create(
-            &initial_state as *const StateTag,
+            &initial_state as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
         let health_monitor_builder_add_logic_monitor_result = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         assert_eq!(health_monitor_builder_add_logic_monitor_result, FFICode::Success);
@@ -858,16 +874,16 @@ mod tests {
     fn health_monitor_builder_add_logic_monitor_null_hmon_builder() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
-        let initial_state = StateTag::from("initial_state");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
+        let initial_state = StateTagView::new("initial_state");
         let _ = logic_monitor_builder_create(
-            &initial_state as *const StateTag,
+            &initial_state as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
         let health_monitor_builder_add_logic_monitor_result = health_monitor_builder_add_logic_monitor(
             null_mut(),
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         assert_eq!(health_monitor_builder_add_logic_monitor_result, FFICode::NullParameter);
@@ -882,9 +898,9 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let initial_state = StateTag::from("initial_state");
+        let initial_state = StateTagView::new("initial_state");
         let _ = logic_monitor_builder_create(
-            &initial_state as *const StateTag,
+            &initial_state as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
@@ -905,11 +921,11 @@ mod tests {
         let mut health_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
 
         let health_monitor_builder_add_logic_monitor_result = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(health_monitor_builder_add_logic_monitor_result, FFICode::NullParameter);
@@ -926,11 +942,11 @@ mod tests {
         let mut deadline_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -943,7 +959,7 @@ mod tests {
 
         let health_monitor_get_deadline_monitor_result = health_monitor_get_deadline_monitor(
             health_monitor_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_handle as *mut FFIHandle,
         );
         assert!(!deadline_monitor_handle.is_null());
@@ -963,11 +979,11 @@ mod tests {
         let mut deadline_monitor_2_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -981,7 +997,7 @@ mod tests {
         // First get.
         let health_monitor_get_deadline_monitor_result_1 = health_monitor_get_deadline_monitor(
             health_monitor_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_1_handle as *mut FFIHandle,
         );
         assert!(!deadline_monitor_1_handle.is_null());
@@ -990,7 +1006,7 @@ mod tests {
         // Second get.
         let health_monitor_get_deadline_monitor_result_2 = health_monitor_get_deadline_monitor(
             health_monitor_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_2_handle as *mut FFIHandle,
         );
         assert!(deadline_monitor_2_handle.is_null());
@@ -1009,11 +1025,11 @@ mod tests {
         let mut deadline_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1026,7 +1042,7 @@ mod tests {
 
         let health_monitor_get_deadline_monitor_result = health_monitor_get_deadline_monitor(
             null_mut(),
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_handle as *mut FFIHandle,
         );
         assert!(deadline_monitor_handle.is_null());
@@ -1044,11 +1060,11 @@ mod tests {
         let mut deadline_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1078,11 +1094,11 @@ mod tests {
         let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1095,7 +1111,7 @@ mod tests {
 
         let health_monitor_get_deadline_monitor_result = health_monitor_get_deadline_monitor(
             health_monitor_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(health_monitor_get_deadline_monitor_result, FFICode::NullParameter);
@@ -1112,11 +1128,11 @@ mod tests {
         let mut heartbeat_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1129,7 +1145,7 @@ mod tests {
 
         let health_monitor_get_heartbeat_monitor_result = health_monitor_get_heartbeat_monitor(
             health_monitor_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             &mut heartbeat_monitor_handle as *mut FFIHandle,
         );
         assert!(!heartbeat_monitor_handle.is_null());
@@ -1149,11 +1165,11 @@ mod tests {
         let mut heartbeat_monitor_2_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1167,7 +1183,7 @@ mod tests {
         // First get.
         let health_monitor_get_heartbeat_monitor_result_1 = health_monitor_get_heartbeat_monitor(
             health_monitor_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             &mut heartbeat_monitor_1_handle as *mut FFIHandle,
         );
         assert!(!heartbeat_monitor_1_handle.is_null());
@@ -1176,7 +1192,7 @@ mod tests {
         // Second get.
         let health_monitor_get_heartbeat_monitor_result_2 = health_monitor_get_heartbeat_monitor(
             health_monitor_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             &mut heartbeat_monitor_2_handle as *mut FFIHandle,
         );
         assert!(heartbeat_monitor_2_handle.is_null());
@@ -1195,11 +1211,11 @@ mod tests {
         let mut heartbeat_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1212,7 +1228,7 @@ mod tests {
 
         let health_monitor_get_heartbeat_monitor_result = health_monitor_get_heartbeat_monitor(
             null_mut(),
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             &mut heartbeat_monitor_handle as *mut FFIHandle,
         );
         assert!(heartbeat_monitor_handle.is_null());
@@ -1230,11 +1246,11 @@ mod tests {
         let mut heartbeat_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1264,11 +1280,11 @@ mod tests {
         let mut heartbeat_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1281,7 +1297,7 @@ mod tests {
 
         let health_monitor_get_heartbeat_monitor_result = health_monitor_get_heartbeat_monitor(
             health_monitor_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(health_monitor_get_heartbeat_monitor_result, FFICode::NullParameter);
@@ -1297,11 +1313,11 @@ mod tests {
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder_handle = def_logic_monitor_builder();
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1314,7 +1330,7 @@ mod tests {
 
         let health_monitor_get_logic_monitor_result = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
         assert!(!logic_monitor_handle.is_null());
@@ -1333,11 +1349,11 @@ mod tests {
         let mut logic_monitor_2_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder_handle = def_logic_monitor_builder();
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1351,7 +1367,7 @@ mod tests {
         // First get.
         let health_monitor_get_logic_monitor_result_1 = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_1_handle as *mut FFIHandle,
         );
         assert!(!logic_monitor_1_handle.is_null());
@@ -1360,7 +1376,7 @@ mod tests {
         // Second get.
         let health_monitor_get_logic_monitor_result_2 = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_2_handle as *mut FFIHandle,
         );
         assert!(logic_monitor_2_handle.is_null());
@@ -1378,11 +1394,11 @@ mod tests {
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder_handle = def_logic_monitor_builder();
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1395,7 +1411,7 @@ mod tests {
 
         let health_monitor_get_logic_monitor_result = health_monitor_get_logic_monitor(
             null_mut(),
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
         assert!(logic_monitor_handle.is_null());
@@ -1412,11 +1428,11 @@ mod tests {
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder_handle = def_logic_monitor_builder();
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1445,11 +1461,11 @@ mod tests {
         let mut health_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder_handle = def_logic_monitor_builder();
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1462,7 +1478,7 @@ mod tests {
 
         let health_monitor_get_logic_monitor_result = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             null_mut(),
         );
         assert_eq!(health_monitor_get_logic_monitor_result, FFICode::NullParameter);
@@ -1480,11 +1496,11 @@ mod tests {
         let mut deadline_monitor_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -1497,7 +1513,7 @@ mod tests {
 
         let _ = health_monitor_get_deadline_monitor(
             health_monitor_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_handle as *mut FFIHandle,
         );
 
@@ -1516,11 +1532,11 @@ mod tests {
         let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
 
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
-            &deadline_monitor_tag as *const MonitorTag,
+            &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(

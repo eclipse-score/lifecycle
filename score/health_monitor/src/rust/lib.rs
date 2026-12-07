@@ -31,4 +31,7 @@ pub mod logic;
 pub use common::TimeRange;
 pub use error::ErrorCode;
 pub use health_monitor::{HealthMonitor, HealthMonitorBuilder};
-pub use tag::{DeadlineTag, MonitorTag, StateTag};
+pub use tag::{
+    BasicDeadlineTag, BasicMonitorTag, BasicStateTag, DeadlineTag, DeadlineTagView, MonitorTag, MonitorTagView,
+    StateTag, StateTagView,
+};

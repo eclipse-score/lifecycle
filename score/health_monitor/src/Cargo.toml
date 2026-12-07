@@ -18,6 +18,7 @@ thread.workspace = true
 score_log.workspace = true
 score_testing_macros.workspace = true
 containers.workspace = true
+allocator.workspace = true
 alive_rs = { workspace = true, optional = true }
 
 [dev-dependencies]
