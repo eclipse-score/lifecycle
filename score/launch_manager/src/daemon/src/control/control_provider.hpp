@@ -140,7 +140,7 @@ class BasicControlProvider
 
         const auto new_state = maybe_new_state.value();
         const score::Result<void> result =
-            graph_->setRequestedRunTarget(new_state, request.mode == ActivationMode::kForced);
+            graph_->setRequestedRunTarget(new_state, request.activation_type == ActivationType::Forced);
         if (!result.has_value())
         {
             LM_LOG_ERROR() << "Activation request failed:" << result.error().Message();

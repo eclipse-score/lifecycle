@@ -58,7 +58,7 @@ TEST_F(
 
     TEST_STEP("Forced request for Startup clears the queue")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

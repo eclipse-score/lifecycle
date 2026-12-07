@@ -59,7 +59,7 @@ class ActivationFixture : public ControlClientFixture
         {
             const std::string name = name_generator(i);
             const score::mw::lifecycle::RunTargetName run_target{name};
-            const auto result = client.activate_run_target(run_target, false);
+            const auto result = client.activate_run_target(run_target, score::mw::lifecycle::ActivationType::Queued);
             ASSERT_TRUE(result.has_value()) << "Request " << i << ": " << result.error().Message();
         }
     }
@@ -74,7 +74,8 @@ class ActivationFixture : public ControlClientFixture
         const score::mw::lifecycle::RunTargetName& blocking_run_target,
         std::string_view ready_file) const
     {
-        const auto result = client.activate_run_target(blocking_run_target, true);
+        const auto result =
+            client.activate_run_target(blocking_run_target, score::mw::lifecycle::ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << result.error().Message();
         ASSERT_TRUE(wait_for_activation_in_progress(client));
         ASSERT_TRUE(wait_for_file(gatedStartedPath(ready_file)));

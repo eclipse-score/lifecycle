@@ -20,8 +20,8 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:icomponent",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
     ],
@@ -61,7 +61,7 @@ lm_cc_test(
     srcs = ["empty_start_action_UT.cpp"],
     deps = [
         ":empty_start_action",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "@googletest//:gtest_main",
     ],
 )
@@ -80,10 +80,10 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/osal:return_types",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:icomponent",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:safe_process_map",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
     ],
@@ -95,9 +95,9 @@ lm_cc_test(
     deps = [
         ":process_start_action",
         "//score/launch_manager:error",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_safe_process_map_inserter",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_safe_process_map_inserter",
         "@googletest//:gtest_main",
     ],
 )

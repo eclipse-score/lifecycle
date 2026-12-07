@@ -38,9 +38,11 @@ def test_component_restart_recovery_succeeds(
     crashing components with SIGKILL at the same time. The crashing components are configured
     with activation_attempts = 1, 2 and 3 respectively, and each fails all but its last restart
     attempt, so every recovery needs its full retry budget to succeed.
+    crashing_c is additionally configured with activation_retry_delay_ms = 500.
 
     Expected Behaviour:
       - Each crashing component is restarted and reaches its Ready State again.
+      - The retries of crashing_c are started at least activation_retry_delay_ms apart.
       - The dependent component is neither stopped nor restarted.
       - Startup stays the active Run Target; the fallback Run Target (fail_test) is not activated.
     """

@@ -88,7 +88,7 @@ def generate(name: str, scheduling_priority: int) -> dict:
     }
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "defaults": {
             "deployment_config": {
                 "bin_dir": f"/tmp/tests/{name}",

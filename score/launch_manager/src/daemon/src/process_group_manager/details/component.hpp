@@ -20,10 +20,10 @@
 #include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/istart_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/istop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/result/result.h"
 #include <score/stop_token.hpp>
 #include <chrono>
@@ -74,12 +74,13 @@ class Component final : public IComponent
     /// @brief Start the resource and set the component to active.
     /// @details If an attempt fails, the resource is stopped and its termination is waited for, so that
     ///          nothing is left running. The resource is started up to `activation_attempts` times in
-    ///          total, each attempt with the full ready timeout. Retrying ends early if the stop token was stopped
-    ///          meanwhile, or if the resource could not be cleaned up, since another attempt could then
-    ///          start a second instance of it. The component is inactive after a failed activation.
+    ///          total, each attempt with the full ready timeout. Before each retry, `activation_retry_delay_ms`
+    ///          is waited. Retrying ends early if the stop token was stopped meanwhile, or if the resource could
+    ///          not be cleaned up, since another attempt could then start a second instance of it. The component
+    ///          is inactive after a failed activation.
     /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
     /// @pre deactivate() is not running.
-    /// @param stop_token Token which can be used to interrupt the wait for the ready condition.
+    /// @param stop_token Token which can be used to interrupt the wait for the ready condition or the retry delay.
     ///                   It does not interrupt stopping the resource after a failed activation.
     /// @return Whether the component activation succeeded, or the result of the last failed attempt.
     RequestResult activate(cpp::stop_token stop_token) override;

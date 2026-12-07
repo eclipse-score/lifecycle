@@ -51,7 +51,7 @@ void ExpectFallback(ILmControl& client, std::string_view run_target_name)
 
     TEST_STEP("Activate Run Target " + name)
     {
-        const auto result = client.activate_run_target(run_target, true);
+        const auto result = client.activate_run_target(run_target, ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -109,7 +109,7 @@ TEST_F(AliveSupervision, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target success")
     {
-        const auto result = client->activate_run_target("success", true);
+        const auto result = client->activate_run_target("success", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

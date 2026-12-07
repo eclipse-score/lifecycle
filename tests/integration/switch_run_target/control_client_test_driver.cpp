@@ -69,7 +69,7 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target A")
     {
-        const auto result = client->activate_run_target("run_target_a", true);
+        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -89,7 +89,7 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target Startup")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -114,14 +114,14 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
     // Regression test for #541: an unrecognized Run Target used to crash the whole daemon.
     TEST_STEP("Activate an unrecognized Run Target")
     {
-        const auto result = client->activate_run_target("not_a_real_run_target", true);
+        const auto result = client->activate_run_target("not_a_real_run_target", ActivationType::Forced);
         EXPECT_FALSE(result.has_value()) << "Should be rejected, not silently accepted";
     }
     TEST_STEP("Verify Launch Manager survived and remains responsive")
     {
         // Re-request "Startup" (already active) rather than switching again, to avoid restarting
         // component_a/component_b a second time.
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         ASSERT_FALSE(result.has_value()) << "Expected an already-in-state rejection, got success";
         EXPECT_NE(result.error().Message().find("already"), std::string_view::npos)
             << "Expected an 'already in state' rejection, got: " << result.error().Message();

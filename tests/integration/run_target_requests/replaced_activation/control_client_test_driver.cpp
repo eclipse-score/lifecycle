@@ -55,7 +55,7 @@ TEST_F(ReplacedActivationFixture, ReplacedActivation)
 
     TEST_STEP("Request Startup while run_target_gated is being activated")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

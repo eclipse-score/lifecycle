@@ -58,7 +58,7 @@ TEST_F(ParallelLaunch, ControlClientTestDriver)
 
     TEST_STEP("Launch parallel Run Target")
     {
-        const auto result = client->activate_run_target("run_target_parallel_launch", true);
+        const auto result = client->activate_run_target("run_target_parallel_launch", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -89,7 +89,7 @@ TEST_F(ParallelLaunch, ControlClientTestDriver)
     // files and its timestamps can be evaluated in the next test step.
     TEST_STEP("Activate Startup Run Target again")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

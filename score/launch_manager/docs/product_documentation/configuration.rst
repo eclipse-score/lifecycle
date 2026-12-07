@@ -261,7 +261,7 @@ activation_attempts (integer, optional)
     Default: 1
 
 activation_retry_delay_ms (integer, optional)
-    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry. This value is currently not evaluated by the **Launch Manager**.
+    Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry.
     Constraint: Must be between 0 and 4294967295 inclusive.
     Default: 0
 
@@ -354,7 +354,7 @@ schema_version (integer, required)
 **Description:**
   Specifies the schema version number that the **Launch Manager** uses to determine how to parse and validate this configuration file.
 **Allowed Value:**
-  ``2``
+  ``3``
 
 .. _lm_conf_defaults_object_optional_:
 

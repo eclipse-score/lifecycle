@@ -19,7 +19,8 @@
 #include <memory>
 #include <string_view>
 
-#include "score/mw/lifecycle/execution_error.h"  // IWYU pragma: export
+#include "score/mw/lifecycle/activation_type.hpp"  // IWYU pragma: export
+#include "score/mw/lifecycle/execution_error.h"    // IWYU pragma: export
 #include "score/mw/lifecycle/fixed_string.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/result.h"
@@ -141,10 +142,11 @@ class ILmControl
     /// and the request is discarded.
     ///
     /// @param[in] runTargetName  Name of a Run Target configured in the Launch Manager.
-    /// @param[in] force          If false (default), the request is queued behind any
-    ///                           in-progress activation and executed afterwards.
-    ///                           If true, any in-progress activation is cancelled, the
-    ///                           queue is cleared, and this activation starts immediately.
+    /// @param[in] activation_type  ActivationType::Queued (default): the request is queued behind
+    ///                             any in-progress activation and executed afterwards.
+    ///                             ActivationType::Forced: the queue is cleared, and an in-progress
+    ///                             activation of a different Run Target is cancelled, so that this
+    ///                             activation starts immediately.
     ///
     /// @returns void when the Launch Manager accepted the request.
     ///
@@ -153,7 +155,19 @@ class ILmControl
     /// @error kRunTargetDoesntExist Name of the requested Run Target does not exist in current configuration.
     /// @error kCommunicationError         Connection with Launch Manager could not be established and request cannot be
     /// sent.
-    virtual score::Result<void> activate_run_target(RunTargetName runTargetName, bool force = false) = 0;
+    virtual score::Result<void> activate_run_target(
+        RunTargetName runTargetName,
+        ActivationType activation_type = ActivationType::Queued) = 0;
+
+    /// @brief Request Run Target activation.
+    ///
+    /// @deprecated Use activate_run_target(RunTargetName, ActivationType) instead.
+    ///             `force == true` maps to ActivationType::Forced, `force == false` to ActivationType::Queued.
+    [[deprecated("Use activate_run_target(RunTargetName, ActivationType) instead.")]] score::Result<void>
+    activate_run_target(RunTargetName runTargetName, bool force)
+    {
+        return activate_run_target(runTargetName, force ? ActivationType::Forced : ActivationType::Queued);
+    }
 
     /// @brief Register a callback invoked whenever Launch Manager finishes a Run Target activation.
     ///

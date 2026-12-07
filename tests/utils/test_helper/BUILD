@@ -127,7 +127,7 @@ cc_binary(
     deps = [
         ":gated_process_helper",
         ":test_helper",
-        "//score/launch_manager/src/lifecycle_client:report_running",
+        "//score/launch_manager:lifecycle_cc",
     ],
 )
 

@@ -53,7 +53,7 @@ TEST_F(LazyCheck, ControlClientTestDriver)
 
     TEST_STEP("Activate RT with binaries that exist")
     {
-        const auto result = client->activate_run_target("run_target_with_available_binary", true);
+        const auto result = client->activate_run_target("run_target_with_available_binary", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -74,7 +74,8 @@ TEST_F(LazyCheck, ControlClientTestDriver)
 
     TEST_STEP("Activate RT with a binary created at runtime")
     {
-        const auto result = client->activate_run_target("run_target_with_runtime_created_binary", true);
+        const auto result =
+            client->activate_run_target("run_target_with_runtime_created_binary", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -85,7 +86,7 @@ TEST_F(LazyCheck, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target containing a component with a missing binary")
     {
-        const auto result = client->activate_run_target("run_target_with_missing_binary", true);
+        const auto result = client->activate_run_target("run_target_with_missing_binary", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

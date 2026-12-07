@@ -52,7 +52,8 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenR
 
     TEST_STEP("Attempt to queue another activation")
     {
-        const auto result = client->activate_run_target("run_target_overflow", false);
+        const auto result =
+            client->activate_run_target("run_target_overflow", score::mw::lifecycle::ActivationType::Queued);
         ASSERT_FALSE(result.has_value()) << "11th activation should be rejected when queue is full";
         EXPECT_EQ(result.error(), ExecErrc::kRequestQueueIsFull) << "Expected kQueueFull error";
     }

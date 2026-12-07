@@ -46,7 +46,7 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
 
     TEST_STEP("Send non-forced request for queued_run_target during recovery action")
     {
-        const auto result = client->activate_run_target("queued_run_target", false);
+        const auto result = client->activate_run_target("queued_run_target", ActivationType::Queued);
         ASSERT_TRUE(result.has_value()) << "Non-forced request during recovery action should be queued: "
                                         << result.error().Message();
     }
