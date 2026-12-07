@@ -25,7 +25,10 @@ class SupervisionControlClient_UT : public ::testing::Test
     {
         RecordProperty("TestType", "interface-test");
         buffer_ = std::make_shared<SupervisionBufferType>();
-        handle_ = std::make_unique<SupervisionHandle>(process_, buffer_);
+        handle_ = std::make_unique<SupervisionHandle>(process_, buffer_, [this]() noexcept {
+            ++clear_calls_;
+            return clear_result_;
+        });
     }
 
     void TearDown() override
@@ -37,6 +40,10 @@ class SupervisionControlClient_UT : public ::testing::Test
     const IdentifierHash process_{"Process"};
     std::shared_ptr<SupervisionBufferType> buffer_;
     std::unique_ptr<IAliveSupervisionHandle> handle_;
+    /// @brief Number of calls of the clear operation given to the handle
+    int clear_calls_{0};
+    /// @brief Result of the clear operation given to the handle
+    bool clear_result_{true};
 };
 
 TEST_F(SupervisionControlClient_UT, SupervisionControlClient_QueueOneEvent_Succeeds)
@@ -133,4 +140,28 @@ TEST_F(SupervisionControlClient_UT, SupervisionControlClient_QueueOneEventTooMan
 
     bool queued = handle_->activateSupervision(event.systemClockTimestamp);
     EXPECT_FALSE(queued) << "Expected queuing to fail due to full buffer";
+}
+
+TEST_F(SupervisionControlClient_UT, SupervisionControlClient_Prepare_ClearsChannelWithoutQueueingEvent)
+{
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "This test verifies that prepare() clears the IPC channel and does not queue a supervision event.");
+
+    EXPECT_TRUE(handle_->prepare());
+    EXPECT_EQ(clear_calls_, 1);
+
+    SupervisionEvent result;
+    EXPECT_FALSE(buffer_->tryDequeue(result));
+}
+
+TEST_F(SupervisionControlClient_UT, SupervisionControlClient_PrepareClearingFails_Fails)
+{
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "This test verifies that prepare() fails if the IPC channel cannot be cleared.");
+
+    clear_result_ = false;
+    EXPECT_FALSE(handle_->prepare());
+    EXPECT_EQ(clear_calls_, 1);
 }

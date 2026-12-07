@@ -171,7 +171,7 @@ bool AliveWorkerFactory::createAliveSupervision(
         component_config,
         recovery_client,
         interface,
-        kDefaultAliveSupCheckpointBufferElements);
+        kTimeSortingBufferSize);
 }
 
 }  // namespace score::mw::lifecycle::internal::saf::factory
