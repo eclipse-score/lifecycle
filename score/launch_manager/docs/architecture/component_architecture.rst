@@ -121,7 +121,9 @@ Interfaces
    :safety: ASIL_B
    :status: valid
    :version: 1
-   :fulfils: comp_req__launch_man__lifecycle_lang_support[version==1]
+   :fulfils: comp_req__launch_man__lifecycle_lang_support[version==1],
+             comp_req__launch_man__rc_lifecycle[version==1],
+             comp_req__launch_man__process_state_comm[version==1]
    :language: cpp
 
 .. real_arc_int:: Lifecycle Rust Interface
@@ -130,7 +132,9 @@ Interfaces
    :safety: ASIL_B
    :status: valid
    :version: 1
-   :fulfils: comp_req__launch_man__lifecycle_lang_support[version==1]
+   :fulfils: comp_req__launch_man__lifecycle_lang_support[version==1],
+             comp_req__launch_man__rc_lifecycle[version==1],
+             comp_req__launch_man__process_state_comm[version==1]
    :language: rust
 
 .. real_arc_int:: Alive C++ Interface
@@ -157,6 +161,9 @@ Interfaces
    :safety: ASIL_B
    :status: valid
    :version: 1
+   :fulfils: comp_req__launch_man__queue_rt_selection[version==1],
+             comp_req__launch_man__force_rt_selection[version==1],
+             comp_req__launch_man__ra_rt_sm_notify[version==1]
    :language: cpp
 
 Internal Components
