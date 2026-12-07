@@ -44,6 +44,25 @@ std::chrono::steady_clock::time_point CycleEnd(
     return start + cycle;
 }
 
+/// @brief Returns the cycle end that follows `previous_end`.
+/// @param wake Time at which the wait for `previous_end` returned.
+/// @return `previous_end + cycle`, so a wake less than one cycle late does not move the cycle grid.
+/// A `wake` at that time or later gives `wake + cycle`, so no catch-up cycles follow.
+/// A sum past the steady clock range gives `steady_clock::time_point::max()`.
+std::chrono::steady_clock::time_point NextCycleEnd(
+    const std::chrono::steady_clock::time_point previous_end,
+    const std::chrono::steady_clock::time_point wake,
+    const std::chrono::steady_clock::duration cycle) noexcept
+{
+    const std::chrono::steady_clock::time_point next_end{CycleEnd(previous_end, cycle)};
+    if (next_end <= wake)
+    {
+        return CycleEnd(wake, cycle);
+    }
+
+    return next_end;
+}
+
 }  // namespace
 
 // codeql[cpp/number-of-parameters-per-function] Deviation: All parameters are injected dependencies of the worker, and a parameter struct would add indirection without making the calls easier to read.
@@ -72,17 +91,20 @@ void Worker::Run(const score::cpp::stop_token& stop_token) noexcept
     ApplyThreadParameters(thread_parameters_);
 
     const std::chrono::steady_clock::time_point hmon_start{ReadMonotonicTime(time_)};
-    std::chrono::steady_clock::time_point cycle_start{hmon_start};
+    std::chrono::steady_clock::time_point cycle_end{CycleEnd(hmon_start, internal_processing_cycle_)};
     // The wait returns true on a stop request, also in the middle of a cycle.
     // A cycle that overruns its end starts the next one at once.
-    while (!score::concurrency::wait_until(stop_token, CycleEnd(cycle_start, internal_processing_cycle_)))
+    while (!score::concurrency::wait_until(stop_token, cycle_end))
     {
-        cycle_start = ReadMonotonicTime(time_);
+        // The read comes before the logic, so an overrun does not delay the next cycle by one more cycle.
+        const std::chrono::steady_clock::time_point wake{ReadMonotonicTime(time_)};
         if (!logic_.Run(hmon_start))
         {
             GetLogger().LogInfo() << "Monitoring logic failed, stopping thread.";
             break;
         }
+
+        cycle_end = NextCycleEnd(cycle_end, wake, internal_processing_cycle_);
     }
 
     GetLogger().LogInfo() << "Monitoring thread exiting.";
