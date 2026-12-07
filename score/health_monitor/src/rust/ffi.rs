@@ -287,13 +287,15 @@ pub extern "C" fn health_monitor_get_deadline_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(deadline_monitor) = health_monitor.get_deadline_monitor(monitor_tag) {
-        unsafe {
-            *deadline_monitor_handle_out = Box::into_raw(Box::new(DeadlineMonitorCpp::new(deadline_monitor))).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_deadline_monitor(monitor_tag) {
+        Ok(deadline_monitor) => {
+            unsafe {
+                *deadline_monitor_handle_out =
+                    Box::into_raw(Box::new(DeadlineMonitorCpp::new(deadline_monitor))).cast();
+            }
+            FFICode::Success
+        },
+        Err(error) => error.into(),
     }
 }
 
@@ -318,13 +320,14 @@ pub extern "C" fn health_monitor_get_heartbeat_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(heartbeat_monitor) = health_monitor.get_heartbeat_monitor(monitor_tag) {
-        unsafe {
-            *heartbeat_monitor_handle_out = Box::into_raw(Box::new(heartbeat_monitor)).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_heartbeat_monitor(monitor_tag) {
+        Ok(heartbeat_monitor) => {
+            unsafe {
+                *heartbeat_monitor_handle_out = Box::into_raw(Box::new(heartbeat_monitor)).cast();
+            }
+            FFICode::Success
+        },
+        Err(error) => error.into(),
     }
 }
 
@@ -349,13 +352,14 @@ pub extern "C" fn health_monitor_get_logic_monitor(
     // It is assumed that the pointer was not consumed by a call to `health_monitor_destroy`.
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
-    if let Some(logic_monitor) = health_monitor.get_logic_monitor(monitor_tag) {
-        unsafe {
-            *logic_monitor_handle_out = Box::into_raw(Box::new(logic_monitor)).cast();
-        }
-        FFICode::Success
-    } else {
-        FFICode::NotFound
+    match health_monitor.get_logic_monitor(monitor_tag) {
+        Ok(logic_monitor) => {
+            unsafe {
+                *logic_monitor_handle_out = Box::into_raw(Box::new(logic_monitor)).cast();
+            }
+            FFICode::Success
+        },
+        Err(error) => error.into(),
     }
 }
 
@@ -372,7 +376,7 @@ pub extern "C" fn health_monitor_start(health_monitor_handle: FFIHandle) -> FFIC
     let mut health_monitor = FFIBorrowed::new(unsafe { Box::from_raw(health_monitor_handle as *mut HealthMonitor) });
 
     // Start monitoring logic.
-    match health_monitor.start_internal() {
+    match health_monitor.start() {
         Ok(_) => FFICode::Success,
         Err(error) => error.into(),
     }
@@ -990,7 +994,7 @@ mod tests {
             &mut deadline_monitor_2_handle as *mut FFIHandle,
         );
         assert!(deadline_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::AlreadyExists);
 
         // Clean-up.
         deadline_monitor_destroy(deadline_monitor_1_handle);
@@ -1176,7 +1180,7 @@ mod tests {
             &mut heartbeat_monitor_2_handle as *mut FFIHandle,
         );
         assert!(heartbeat_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::AlreadyExists);
 
         // Clean-up.
         heartbeat_monitor_destroy(heartbeat_monitor_1_handle);
@@ -1360,7 +1364,7 @@ mod tests {
             &mut logic_monitor_2_handle as *mut FFIHandle,
         );
         assert!(logic_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::NotFound);
+        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::AlreadyExists);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_1_handle);

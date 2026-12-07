@@ -231,20 +231,21 @@ impl HealthMonitor {
     fn get_monitor<M: Monitor>(
         monitors: &mut HashMap<MonitorTag, MonitorContainer<M>>,
         monitor_tag: MonitorTag,
-    ) -> Option<M> {
-        let monitor_state = monitors.get_mut(&monitor_tag)?;
+    ) -> Result<M, ErrorCode> {
+        let monitor_state = monitors.get_mut(&monitor_tag).ok_or(ErrorCode::UnknownTag)?;
 
         match monitor_state.take() {
             Some(MonitorState::Available(monitor)) => {
                 monitor_state.replace(MonitorState::Taken(monitor.get_eval_handle()));
-                Some(monitor)
+                Ok(monitor)
             },
             Some(MonitorState::Taken(handle)) => {
                 // Taken handle is inserted back.
                 monitor_state.replace(MonitorState::Taken(handle));
-                None
+                Err(ErrorCode::AlreadyTaken)
             },
-            None => None,
+            // `start` took the handle out.
+            None => Err(ErrorCode::AlreadyStarted),
         }
     }
 
@@ -252,9 +253,12 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`DeadlineMonitor`].
     ///
-    /// Returns [`Some`] containing [`DeadlineMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_deadline_monitor(&mut self, monitor_tag: MonitorTag) -> Option<DeadlineMonitor> {
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no deadline monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_deadline_monitor(&mut self, monitor_tag: MonitorTag) -> Result<DeadlineMonitor, ErrorCode> {
         Self::get_monitor(&mut self.deadline_monitors, monitor_tag)
     }
 
@@ -262,9 +266,12 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`HeartbeatMonitor`].
     ///
-    /// Returns [`Some`] containing [`HeartbeatMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_heartbeat_monitor(&mut self, monitor_tag: MonitorTag) -> Option<HeartbeatMonitor> {
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no heartbeat monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_heartbeat_monitor(&mut self, monitor_tag: MonitorTag) -> Result<HeartbeatMonitor, ErrorCode> {
         Self::get_monitor(&mut self.heartbeat_monitors, monitor_tag)
     }
 
@@ -272,9 +279,12 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`LogicMonitor`].
     ///
-    /// Returns [`Some`] containing [`LogicMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_logic_monitor(&mut self, monitor_tag: MonitorTag) -> Option<LogicMonitor> {
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no logic monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_logic_monitor(&mut self, monitor_tag: MonitorTag) -> Result<LogicMonitor, ErrorCode> {
         Self::get_monitor(&mut self.logic_monitors, monitor_tag)
     }
 
@@ -323,14 +333,11 @@ impl HealthMonitor {
     ///
     /// Health monitoring logic stops when the [`HealthMonitor`] is dropped.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Method panics if [`HealthMonitor`] is unable to start.
-    pub fn start(&mut self) {
-        self.start_internal().expect("Failed to start HealthMonitor");
-    }
-
-    pub(crate) fn start_internal(&mut self) -> Result<(), ErrorCode> {
+    /// - [`ErrorCode::NotTaken`] - a monitor was not taken.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was already started.
+    pub fn start(&mut self) -> Result<(), ErrorCode> {
         // Collect all monitors.
         let num_monitors = self.deadline_monitors.len() + self.heartbeat_monitors.len() + self.logic_monitors.len();
         let mut collected_monitors = FixedCapacityVec::new(num_monitors);
@@ -435,7 +442,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
@@ -449,7 +456,7 @@ mod tests {
 
         let _ = health_monitor.get_deadline_monitor(deadline_monitor_tag);
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
@@ -461,7 +468,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_deadline_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
@@ -473,11 +480,11 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
+        // Inject the state that `start` leaves.
         health_monitor.deadline_monitors.insert(deadline_monitor_tag, None);
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
@@ -490,7 +497,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
@@ -504,7 +511,7 @@ mod tests {
 
         let _ = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
@@ -516,7 +523,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_heartbeat_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
@@ -528,11 +535,11 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
+        // Inject the state that `start` leaves.
         health_monitor.heartbeat_monitors.insert(heartbeat_monitor_tag, None);
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
@@ -545,7 +552,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
@@ -559,7 +566,7 @@ mod tests {
 
         let _ = health_monitor.get_logic_monitor(logic_monitor_tag);
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
@@ -571,7 +578,7 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_logic_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
@@ -583,11 +590,11 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
+        // Inject the state that `start` leaves.
         health_monitor.logic_monitors.insert(logic_monitor_tag, None);
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
@@ -611,11 +618,40 @@ mod tests {
         let _heartbeat_monitor = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag).unwrap();
         let _logic_monitor = health_monitor.get_logic_monitor(logic_monitor_tag).unwrap();
 
-        health_monitor.start();
+        assert!(health_monitor.start().is_ok());
     }
 
     #[test]
-    #[should_panic(expected = "Failed to start HealthMonitor")]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_twice() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start().unwrap();
+
+        let result = health_monitor.start();
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_get_monitor_after_start() {
+        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start().unwrap();
+
+        let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+    }
+
+    #[test]
     fn health_monitor_start_monitors_not_taken() {
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
@@ -628,6 +664,7 @@ mod tests {
             .build()
             .unwrap();
 
-        health_monitor.start();
+        let result = health_monitor.start();
+        assert!(result.is_err_and(|e| e == ErrorCode::NotTaken));
     }
 }
