@@ -130,19 +130,23 @@ Build all components for different platforms:
 
 **QNX**
 
-Building and testing for QNX requires a QNX license and a myQNX account.
+Building and testing for QNX requires a QNX license.
 If you don't have a QNX license, you can get a free non-commercial license by following [this guide](https://qnx.github.io/codelabs/get-non-commercial-qnx-license/index.html#0).
 
-Either use a `.netrc` file to provide the login credentials for your myQNX account or provide them as environment variables `SCORE_QNX_USER` and `SCORE_QNX_PASSWORD`.
-Example `~/.netrc`:
+The QNX toolchain (QNX SDP 8.0.5) is automatically downloaded when building for QNX.
+SDP 8.0.5 is hosted as a private GitHub release asset in [eclipse-score/qnx_sdp_pkg](https://github.com/eclipse-score/qnx_sdp_pkg), so the download needs a GitHub token with read access to that repository.
+Provide it via one of the environment variables `SCORE_GITHUB_TOKEN`, `GITHUB_TOKEN` or `GH_TOKEN`, or via a `~/.netrc` entry:
 
 ```
-machine qnx.com
-login <myQNX user>
-password <myQNX password>
+machine api.github.com
+login <GitHub user>
+password <GitHub token>
 ```
 
-The QNX toolchain is automatically downloaded when building for QNX.
+For details see [Authenticate QNX package downloads](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_authentication.md).
+If you can't get access to the private package, build and provide your own SDP as described in [Use your own SDP](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_integration.md#use-your-own-sdp).
+Downloads from `qnx.com` (e.g. when using your own SDP hosted there) additionally need your myQNX credentials, either in `~/.netrc` (`machine qnx.com`) or as environment variables `SCORE_QNX_USER` and `SCORE_QNX_PASSWORD`.
+
 If the automatic download via Bazel fails for some reason you can also provide the manually downloaded file in a directory which you then pass via the `--distdir` command line option.
 
 Make sure your QNX license file is available as /opt/score_qnx/license/licenses (e.g. by copying it from your ~/.qnx/license/licenses)
