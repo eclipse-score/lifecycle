@@ -29,7 +29,7 @@ namespace score::health_monitor::details
 class MonitoringLogic final
 {
   public:
-    /// @brief Reads `CLOCK_MONOTONIC` through `time` as the time of the last alive notification.
+    /// @brief Reads `CLOCK_MONOTONIC` through `time` as the start of the first supervisor cycle.
     /// @param evaluators Monitors to evaluate. The view and each monitor must outlive the logic.
     /// @param client Connected client. It must outlive the logic.
     /// @pre `time` outlives the logic.
@@ -48,7 +48,8 @@ class MonitoringLogic final
 
     /// @brief Evaluates every monitor, then notifies alive if no monitor failed and a supervisor cycle passed.
     /// @return `false` if a monitor failed. The worker then stops, so no later notification follows.
-    /// @note A notification needs strictly more than one supervisor cycle since the last one.
+    /// @note A notification needs strictly more than one supervisor cycle after the start of the current cycle.
+    /// A notification less than one cycle late does not delay the start of the next cycle.
     /// @note A failing monitor logs during its evaluation, and the run logs once more after the last one.
     /// A run in which every monitor passes logs nothing itself.
     bool Run(const std::chrono::steady_clock::time_point hmon_start) noexcept;
@@ -57,10 +58,11 @@ class MonitoringLogic final
     score::cpp::span<MonitorEvaluator* const> evaluators_;
     std::chrono::milliseconds supervisor_api_cycle_;
     SupervisorClient& client_;
-    /// @brief OS interface for clock reads, declared before `last_notification_`, whose initializer reads it.
+    /// @brief OS interface for clock reads, declared before `supervisor_cycle_start_`, whose initializer reads it.
     const score::os::Time& time_;
-    /// @brief Time of the last alive notification, or of the construction before the first one.
-    std::chrono::steady_clock::time_point last_notification_;
+    /// @brief Start of the current supervisor cycle.
+    /// @note After a notification more than one cycle late, the next cycle starts at the time of that notification.
+    std::chrono::steady_clock::time_point supervisor_cycle_start_;
 };
 
 }  // namespace score::health_monitor::details
