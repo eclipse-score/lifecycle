@@ -54,9 +54,7 @@ using namespace configuration;
 using namespace watchdog;
 using saf::daemon::MockAliveMonitor;
 
-Config makeMinimalConfig(
-    ApplicationType application_type = ApplicationType::Native,
-    std::vector<std::string> fallback_depends_on = {})
+Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
 {
     ComponentConfig component;
     component.name = "comp_a";
@@ -80,7 +78,6 @@ Config makeMinimalConfig(
 
     FallbackRunTargetConfig fallback;
     fallback.transition_timeout_ms = 1500U;
-    fallback.depends_on = std::move(fallback_depends_on);
 
     AliveSupervisionConfig alive;
     alive.evaluation_cycle_ms = 500U;
@@ -116,14 +113,6 @@ class ProcessGroupManagerWatchdogTest : public Test
     virtual ApplicationType applicationType() const
     {
         return ApplicationType::Native;
-    }
-
-    /// @brief Components the fallback_run_target depends on.
-    /// @details Empty by default (fallback activates nothing). Overridden by tests that need the
-    ///          fallback transition to activate - and potentially fail on - a component.
-    virtual std::vector<std::string> fallbackDependsOn() const
-    {
-        return {};
     }
 
     void expectNormalStartup()
@@ -176,7 +165,7 @@ class ProcessGroupManagerWatchdogTest : public Test
         ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
         ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
 
-        auto config = makeMinimalConfig(applicationType(), fallbackDependsOn());
+        auto config = makeMinimalConfig(applicationType());
 
         process_group_manager_ = std::make_unique<ProcessGroupManager>(
             config.takeGraph(),
