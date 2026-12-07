@@ -56,7 +56,7 @@ class MonitoringLogicTest : public ::testing::Test
         }
     }
 
-    /// @brief Builds the logic at the current fake time, so `last_notification` is that time.
+    /// @brief Builds the logic at the current fake time, so the first supervisor cycle starts at that time.
     MonitoringLogic MakeLogic(const std::chrono::milliseconds supervisor_api_cycle)
     {
         evaluator_pointers_.clear();
@@ -313,14 +313,15 @@ TEST_F(MonitoringLogicTest, NotifiesAliveWhenElapsedTimeExceedsSupervisorCycle)
     EXPECT_TRUE(logic.Run(hmon_start_));
 }
 
-TEST_F(MonitoringLogicTest, NotificationRestartsTheSupervisorCycle)
+TEST_F(MonitoringLogicTest, NotificationLessThanOneCycleLateKeepsTheGrid)
 {
     RecordProperty("PartiallyVerifies", "comp_req__health_monitor__alive_notify");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty(
         "Description",
-        "Check that the supervisor cycle is measured from the last notification and not from the construction.");
+        "Check that a notification 1 ms late does not delay the next one, which is due two supervisor cycles "
+        "after the start.");
 
     for (auto& evaluator : evaluators_)
     {
@@ -330,11 +331,37 @@ TEST_F(MonitoringLogicTest, NotificationRestartsTheSupervisorCycle)
     auto logic = MakeLogic(30ms);
 
     Advance(31ms);
-    EXPECT_TRUE(logic.Run(hmon_start_));  // notifies
-    Advance(30ms);
-    EXPECT_TRUE(logic.Run(hmon_start_));  // 30 ms since the notification: none
-    Advance(1ms);
     EXPECT_TRUE(logic.Run(hmon_start_));  // 31 ms: notifies
+    Advance(29ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 60 ms, exactly two cycles: none
+    Advance(1ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 61 ms, 30 ms after the notification: notifies
+}
+
+TEST_F(MonitoringLogicTest, NotificationSeveralCyclesLateStartsANewGrid)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__alive_notify");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "Check that a run several supervisor cycles late notifies alive once and starts a new grid at that run.");
+
+    for (auto& evaluator : evaluators_)
+    {
+        EXPECT_CALL(evaluator, Evaluate(_)).Times(4);
+    }
+    EXPECT_CALL(client_, NotifyAlive()).Times(3);
+    auto logic = MakeLogic(30ms);
+
+    Advance(31ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 31 ms: notifies
+    Advance(100ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 131 ms, more than one cycle late: notifies once
+    Advance(30ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 161 ms, one cycle after the new grid start: none
+    Advance(1ms);
+    EXPECT_TRUE(logic.Run(hmon_start_));  // 162 ms: notifies
 }
 
 TEST_F(MonitoringLogicTest, NotifiesAliveAgainAfterAnErrorFreeRunFollowingAFailedOne)
