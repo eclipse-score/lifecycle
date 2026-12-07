@@ -487,6 +487,39 @@ mod tests {
     }
 
     #[test]
+    fn deadline_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor("deadline_monitor", DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_deadline_monitor("deadline_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("deadline_monitor"));
+    }
+
+    #[test]
+    fn heartbeat_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_heartbeat_monitor("heartbeat_monitor", def_heartbeat_monitor_builder())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_heartbeat_monitor("heartbeat_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("heartbeat_monitor"));
+    }
+
+    #[test]
+    fn logic_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_logic_monitor("logic_monitor", def_logic_monitor_builder())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_logic_monitor("logic_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("logic_monitor"));
+    }
+
+    #[test]
     fn health_monitor_get_deadline_monitor_available() {
         let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();

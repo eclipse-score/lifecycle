@@ -16,7 +16,7 @@ use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::tag::{MonitorTag, StateTag, StateTagView};
+use crate::tag::{MonitorTag, MonitorTagView, StateTag, StateTagView};
 use core::hash::Hash;
 use core::marker::PhantomData;
 use std::collections::HashMap;
@@ -197,6 +197,11 @@ impl LogicMonitor {
     /// Current monitor state.
     pub fn state(&self) -> Result<StateTagView<'_>, ErrorCode> {
         self.inner.state().map_err(ErrorCode::from)
+    }
+
+    /// Tag of this monitor, as given to the health monitor builder.
+    pub fn tag(&self) -> MonitorTagView<'_> {
+        self.inner.monitor_tag.view()
     }
 }
 

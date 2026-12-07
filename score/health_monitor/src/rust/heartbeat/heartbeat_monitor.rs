@@ -18,7 +18,7 @@ use crate::error::ErrorCode;
 use crate::heartbeat::heartbeat_state::HeartbeatState;
 use crate::log::{error, warn};
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::tag::MonitorTag;
+use crate::tag::{MonitorTag, MonitorTagView};
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::time::Duration;
 use score_log::ScoreDebug;
@@ -92,6 +92,11 @@ impl HeartbeatMonitor {
     /// Provide a heartbeat.
     pub fn heartbeat(&self) {
         self.inner.heartbeat()
+    }
+
+    /// Tag of this monitor, as given to the health monitor builder.
+    pub fn tag(&self) -> MonitorTagView<'_> {
+        self.inner.monitor_tag.view()
     }
 }
 

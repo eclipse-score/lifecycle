@@ -16,7 +16,7 @@ use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
 use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::tag::{DeadlineTag, DeadlineTagView, MonitorTag};
+use crate::tag::{DeadlineTag, DeadlineTagView, MonitorTag, MonitorTagView};
 use core::hash::Hash;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -82,6 +82,11 @@ impl DeadlineMonitor {
     ///  - Err(ErrorCode::UnknownTag) - if the deadline tag is not registered
     pub fn get_deadline<'a>(&self, deadline_tag: impl Into<DeadlineTagView<'a>>) -> Result<Deadline, ErrorCode> {
         self.inner.get_deadline(deadline_tag.into())
+    }
+
+    /// Tag of this monitor, as given to the health monitor builder.
+    pub fn tag(&self) -> MonitorTagView<'_> {
+        self.inner.monitor_tag.view()
     }
 }
 
