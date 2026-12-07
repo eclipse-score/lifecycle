@@ -75,7 +75,7 @@ TEST(RunTargetTransitionTimeout, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target run_target_slow_activation")
     {
-        const auto result = client->activate_run_target("run_target_slow_activation", true);
+        const auto result = client->activate_run_target("run_target_slow_activation", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
