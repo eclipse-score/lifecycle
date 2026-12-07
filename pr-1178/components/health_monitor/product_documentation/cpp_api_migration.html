@@ -881,7 +881,8 @@ An owning tag converts implicitly to the view of its kind.</p>
 </tr>
 <tr class="row-odd"><td><p>None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">template</span> <span class="pre">&lt;typename</span> <span class="pre">Allocator&gt;</span> <span class="pre">using</span> <span class="pre">BasicMonitorTag</span> <span class="pre">=</span> <span class="pre">details::Tag&lt;details::MonitorTagKind,</span> <span class="pre">Allocator&gt;</span></code></p></td>
-<td><p>Owns a copy of its text in memory from <code class="docutils literal notranslate"><span class="pre">Allocator</span></code>.</p></td>
+<td><p>Owns a copy of its text in memory from <code class="docutils literal notranslate"><span class="pre">Allocator</span></code>, which allocates <code class="docutils literal notranslate"><span class="pre">char</span></code>.
+The allocator must propagate on move assignment or always compare equal, so a move never allocates.</p></td>
 </tr>
 <tr class="row-even"><td><p>None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">MonitorTagView</span> <span class="pre">=</span> <span class="pre">details::TagView&lt;details::MonitorTagKind&gt;</span></code></p></td>
@@ -909,7 +910,8 @@ An owning tag converts implicitly to the view of its kind.</p>
 </tr>
 <tr class="row-even"><td><p>None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TagView(const</span> <span class="pre">Tag&amp;)</span> <span class="pre">noexcept</span></code></p></td>
-<td><p>Implicit. The view refers to the text of the tag.</p></td>
+<td><p>Implicit. The view refers to the text of the tag.
+A temporary tag does not convert, because the view would dangle at the end of the full expression.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (members)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">operator==</span></code>, <code class="docutils literal notranslate"><span class="pre">operator!=</span></code> (hidden friends)</p></td>
@@ -921,7 +923,7 @@ An owning tag converts implicitly to the view of its kind.</p>
 </tr>
 <tr class="row-odd"><td><p>None</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Tag::View()</span></code></p></td>
-<td></td>
+<td><p>A temporary tag has no view, because the view would dangle at the end of the full expression.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1262,6 +1264,8 @@ Destroying a <code class="docutils literal notranslate"><span class="pre">Taken&
 <code class="docutils literal notranslate"><span class="pre">HealthMonitor::Get*Monitor()</span></code> fails after a successful <code class="docutils literal notranslate"><span class="pre">Start()</span></code>.
 <code class="docutils literal notranslate"><span class="pre">HealthMonitor::Start()</span></code> connects to the supervisor, so call it before <code class="docutils literal notranslate"><span class="pre">report_running()</span></code>.
 The process terminates if the worker thread cannot start or cannot apply its <code class="docutils literal notranslate"><span class="pre">ThreadParameters</span></code>.
+An allocation failure before <code class="docutils literal notranslate"><span class="pre">Start()</span></code> returns terminates the process.
+The builders, <code class="docutils literal notranslate"><span class="pre">Build()</span></code> and <code class="docutils literal notranslate"><span class="pre">Start()</span></code> are <code class="docutils literal notranslate"><span class="pre">noexcept</span></code>.
 The health monitor does not allocate memory after <code class="docutils literal notranslate"><span class="pre">Start()</span></code>.
 The process terminates if a deadline would end later than 2^32 - 1 ms after the creation of its monitor.
 The worker stops the alive notifications at the first failure, so the supervisor detects it.</p>
@@ -1351,7 +1355,7 @@ The new <code class="docutils literal notranslate"><span class="pre">:mock</span
 <span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">score</span><span class="o">::</span><span class="nn">health_monitor</span><span class="p">;</span>
 
 <span class="k">auto</span><span class="w"> </span><span class="n">deadline_builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DeadlineMonitorBuilder</span><span class="p">{}.</span><span class="n">AddDeadline</span><span class="p">(</span>
-<span class="w">    </span><span class="n">DeadlineTag</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">},</span><span class="w"> </span><span class="n">TimeRange</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">100</span><span class="p">)});</span>
+<span class="w">    </span><span class="n">DeadlineTagView</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">},</span><span class="w"> </span><span class="n">TimeRange</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">milliseconds</span><span class="p">(</span><span class="mi">100</span><span class="p">)});</span>
 <span class="k">const</span><span class="w"> </span><span class="n">MonitorTag</span><span class="w"> </span><span class="n">kDeadlineMonitor</span><span class="p">{</span><span class="s">"deadline_monitor"</span><span class="p">};</span>
 
 <span class="k">auto</span><span class="w"> </span><span class="n">hm_res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HealthMonitorBuilder</span><span class="p">{}</span>
@@ -1362,7 +1366,7 @@ The new <code class="docutils literal notranslate"><span class="pre">:mock</span
 <span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">hm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">hm_res</span><span class="p">).</span><span class="n">value</span><span class="p">();</span>
 
 <span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline_mon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hm</span><span class="o">-&gt;</span><span class="n">GetDeadlineMonitor</span><span class="p">(</span><span class="n">kDeadlineMonitor</span><span class="p">).</span><span class="n">value</span><span class="p">();</span>
-<span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline_mon</span><span class="o">-&gt;</span><span class="n">GetDeadline</span><span class="p">(</span><span class="n">DeadlineTag</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">}).</span><span class="n">value</span><span class="p">();</span>
+<span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline_mon</span><span class="o">-&gt;</span><span class="n">GetDeadline</span><span class="p">(</span><span class="n">DeadlineTagView</span><span class="p">{</span><span class="s">"deadline_1"</span><span class="p">}).</span><span class="n">value</span><span class="p">();</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">hm</span><span class="o">-&gt;</span><span class="n">Start</span><span class="p">().</span><span class="n">has_value</span><span class="p">())</span>
 <span class="p">{</span>
