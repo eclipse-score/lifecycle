@@ -173,7 +173,8 @@ jobs:
     name: Build documentation
     needs:
       - build
-    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@8d80e8df150cae21d53cbc8031d0f970648f7a67 # v0.0.3
+      - coverage
+    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
     permissions:
       contents: read
     with:
@@ -186,6 +187,8 @@ jobs:
         --github_repo=${{ github.event.repository.name }}
       retention-days: 3
       tests-report-artifact: bazel-testlogs-x86_64-linux
+      # Plain LCOV (coverage_report.dat) for the coverage in the verification report.
+      coverage-report-artifact: coverage-html
 
   gitlint:
     name: Check commit messages
