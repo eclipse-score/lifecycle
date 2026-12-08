@@ -27,6 +27,8 @@ The new API follows the shape of the C++ API in ``score::health_monitor``: one e
 The behaviour does not change, except that ``HealthMonitorBuilder::build()`` rejects some configurations that the old API accepted.
 It rejects zero cycles, repeated monitor, deadline or state tags, and deadline monitors without deadlines.
 It also rejects cycles and ranges that are not whole milliseconds or do not fit the Rust types.
+``HealthMonitor::start()`` returns an error where the old API panicked.
+A failed call can be repeated.
 For some conditions the Rust API returns a different error code than the C++ API.
 The build targets, the Cargo package and the crate name stay the same.
 
@@ -309,6 +311,10 @@ One old value can map to more than one new code, so the table lists each call.
      - The health monitor was already started
      - Panic
      - ``AlreadyStarted``
+   * - ``HealthMonitor::start()``
+     - The supervisor cannot be reached (``IDENTIFIER`` is not set or the alive interface does not initialize)
+     - Panic
+     - ``SupervisorUnavailable``
    * - ``DeadlineMonitor::get_deadline()``
      - No deadline has the tag
      - ``DeadlineMonitorError::DeadlineNotFound``
@@ -332,12 +338,14 @@ One old value can map to more than one new code, so the table lists each call.
 
 To check an error, compare it with an ``ErrorCode`` value, for example ``matches!(result, Err(ErrorCode::AlreadyTaken))``.
 ``ErrorCode::message()``, ``Display`` and ``core::error::Error`` give the C++ message.
-The Rust API never returns ``DeadlineRunning`` or ``SupervisorUnavailable``.
+The Rust API never returns ``DeadlineRunning``.
 
 C interface
 ===========
 
-The C interface of ``health_monitoring_lib_ffi`` keeps its functions and its ``FFICode`` values.
+The C interface of ``health_monitoring_lib_ffi`` keeps its functions.
+Its ``FFICode`` values are now the values of the C++ ``ErrorCode``.
+``Success`` is 0 and ``NullParameter`` is 12.
 
 .. list-table::
    :header-rows: 1
@@ -351,23 +359,87 @@ The C interface of ``health_monitoring_lib_ffi`` keeps its functions and its ``F
    * - ``logic_monitor_state(handle, StateTag*)``
      - ``logic_monitor_state(handle, StateTagView*)``
      - The view refers to the state tag in the monitor and is valid until ``logic_monitor_destroy()``.
-   * - ``health_monitor_get_*_monitor()`` for a taken monitor returns ``NotFound``
-     - Returns ``AlreadyExists``
-     - As ``deadline_monitor_get_deadline()`` for a taken deadline.
-   * - ``health_monitor_start()`` after a start returns ``WrongState``
-     - Returns ``NotFound``
-     -
-   * - ``health_monitor_builder_build()`` with a logic monitor without states returns ``WrongState``
-     - Returns ``InvalidArgument``
-     -
+
+The old codes are those of release v0.12.0.
+The return codes change as follows.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Function
+     - Condition
+     - Old
+     - New
+   * - Every function
+     - A pointer parameter is null
+     - ``NullParameter`` (1)
+     - ``NullParameter`` (12)
+   * - ``health_monitor_get_*_monitor()``
+     - No monitor of this kind has the tag
+     - ``NotFound`` (2)
+     - ``UnknownTag`` (1)
+   * - ``health_monitor_get_*_monitor()``
+     - The monitor was already taken
+     - ``NotFound`` (2)
+     - ``AlreadyTaken`` (2)
+   * - ``health_monitor_get_*_monitor()``
+     - The health monitor was started
+     - ``NotFound`` (2)
+     - ``AlreadyStarted`` (4)
+   * - ``deadline_monitor_get_deadline()``
+     - No deadline has the tag
+     - ``NotFound`` (2)
+     - ``UnknownTag`` (1)
+   * - ``deadline_monitor_get_deadline()``
+     - A deadline for the tag exists
+     - ``AlreadyExists`` (3)
+     - ``AlreadyTaken`` (2)
+   * - ``heartbeat_monitor_builder_create()``, ``deadline_monitor_builder_add_deadline()``, ``thread_parameters_scheduler_parameters()``
+     - An argument is invalid
+     - ``InvalidArgument`` (4)
+     - ``InvalidArgument`` (6)
+   * - ``health_monitor_builder_build()``
+     - The configuration is invalid
+     - ``InvalidArgument`` (4)
+     - ``InvalidArgument`` (6)
+   * - ``health_monitor_builder_build()``
+     - No monitor was added
+     - ``WrongState`` (5)
+     - ``NoMonitors`` (5)
+   * - ``health_monitor_builder_build()``
+     - A logic monitor has no states
+     - ``WrongState`` (5)
+     - ``InvalidArgument`` (6)
+   * - ``health_monitor_start()``
+     - A monitor was not taken
+     - ``WrongState`` (5)
+     - ``NotTaken`` (3)
+   * - ``health_monitor_start()``
+     - The health monitor was already started
+     - ``WrongState`` (5)
+     - ``AlreadyStarted`` (4)
+   * - ``health_monitor_start()``
+     - The supervisor cannot be reached
+     - Panic
+     - ``SupervisorUnavailable`` (11)
+   * - ``deadline_start()``
+     - The deadline runs or missed its range earlier
+     - ``Failed`` (6)
+     - ``DeadlineFailed`` (8)
+   * - ``logic_monitor_transition()``
+     - The current state does not allow the target
+     - ``Failed`` (6)
+     - ``InvalidTransition`` (9)
+   * - ``logic_monitor_transition()``, ``logic_monitor_state()``
+     - An earlier transition failed
+     - ``Failed`` (6)
+     - ``InvalidState`` (10)
 
 Differences from the C++ API
 ============================
 
 The Rust API returns owned values where the C++ API returns ``Taken<T>``.
 The Rust API has no mocks.
-``HealthMonitor::start()`` panics if it cannot create the supervisor client, for example when the ``IDENTIFIER`` environment variable is not set.
-The C++ ``Start()`` returns ``kSupervisorUnavailable`` instead.
 If the system rejects the thread parameters, baselibs ``thread`` panics.
 The C++ ``Build()`` returns ``kInvalidArgument`` instead.
 ``build()`` checks what the C++ ``Build()`` checks, in the same order, except the thread parameters and the C++ cycle limit.

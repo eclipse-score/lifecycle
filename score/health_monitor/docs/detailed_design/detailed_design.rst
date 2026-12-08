@@ -75,6 +75,10 @@ Implementation approach for multi language
 The Health Monitor has two independent implementations with the same monitoring behaviour: `Rust` in ``src/rust`` and `C++` in ``src/cpp``.
 An application uses the implementation of its own language and links no code of the other.
 The `Rust` implementation also provides a C-compatible Foreign Function Interface (FFI); no `C++` code uses it.
+The `Rust` implementation does not check the `C++` cycle limit.
+The `Rust` API never returns ``DeadlineRunning``, because a running deadline cannot be started again in safe `Rust`.
+The `Rust` implementation passes the thread parameters to the ``thread`` library without a check.
+The ``thread`` library panics on an invalid setting or a failed thread creation instead of returning an error.
 
 Rationale Behind Decomposition into Units
 ******************************************

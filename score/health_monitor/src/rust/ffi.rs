@@ -26,31 +26,42 @@ use score_log::ScoreDebug;
 pub type FFIHandle = *mut core::ffi::c_void;
 
 /// FFI return codes.
-/// Must be aligned with `score::hm::Error` with additional success value.
+///
+/// Codes 1 to 11 are the values of [`ErrorCode`] and of the C++ `ErrorCode`.
+/// `Success` and `NullParameter` exist only in the C interface.
 #[repr(u8)]
 #[allow(dead_code)]
 #[derive(PartialEq, Eq, Debug, ScoreDebug)]
 pub enum FFICode {
     Success = 0,
-    NullParameter,
-    NotFound,
-    AlreadyExists,
-    InvalidArgument,
-    WrongState,
-    Failed,
+    UnknownTag = 1,
+    AlreadyTaken = 2,
+    NotTaken = 3,
+    AlreadyStarted = 4,
+    NoMonitors = 5,
+    InvalidArgument = 6,
+    DeadlineRunning = 7,
+    DeadlineFailed = 8,
+    InvalidTransition = 9,
+    InvalidState = 10,
+    SupervisorUnavailable = 11,
+    NullParameter = 12,
 }
 
 impl From<ErrorCode> for FFICode {
     fn from(value: ErrorCode) -> Self {
         match value {
-            ErrorCode::UnknownTag | ErrorCode::AlreadyStarted => FFICode::NotFound,
-            ErrorCode::AlreadyTaken => FFICode::AlreadyExists,
-            ErrorCode::NotTaken | ErrorCode::NoMonitors | ErrorCode::DeadlineRunning => FFICode::WrongState,
+            ErrorCode::UnknownTag => FFICode::UnknownTag,
+            ErrorCode::AlreadyTaken => FFICode::AlreadyTaken,
+            ErrorCode::NotTaken => FFICode::NotTaken,
+            ErrorCode::AlreadyStarted => FFICode::AlreadyStarted,
+            ErrorCode::NoMonitors => FFICode::NoMonitors,
             ErrorCode::InvalidArgument => FFICode::InvalidArgument,
-            ErrorCode::DeadlineFailed
-            | ErrorCode::InvalidTransition
-            | ErrorCode::InvalidState
-            | ErrorCode::SupervisorUnavailable => FFICode::Failed,
+            ErrorCode::DeadlineRunning => FFICode::DeadlineRunning,
+            ErrorCode::DeadlineFailed => FFICode::DeadlineFailed,
+            ErrorCode::InvalidTransition => FFICode::InvalidTransition,
+            ErrorCode::InvalidState => FFICode::InvalidState,
+            ErrorCode::SupervisorUnavailable => FFICode::SupervisorUnavailable,
         }
     }
 }
@@ -500,19 +511,52 @@ mod tests {
         assert_eq!(result, FFICode::Success);
     }
 
+    /// Builds a health monitor with one deadline monitor of tag `deadline_monitor_tag`.
+    fn build_with_deadline_monitor(deadline_monitor_tag: &MonitorTagView) -> FFIHandle {
+        let mut health_monitor_builder_handle: FFIHandle = null_mut();
+        let mut health_monitor_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
+
+        let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
+        let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        add_test_deadline(deadline_monitor_builder_handle);
+        let _ = health_monitor_builder_add_deadline_monitor(
+            health_monitor_builder_handle,
+            deadline_monitor_tag as *const MonitorTagView,
+            deadline_monitor_builder_handle,
+        );
+        let result = health_monitor_builder_build(
+            health_monitor_builder_handle,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut health_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(result, FFICode::Success);
+        health_monitor_handle
+    }
+
     #[test]
-    fn ffi_code_from_error_code() {
-        assert_eq!(FFICode::from(ErrorCode::UnknownTag), FFICode::NotFound);
-        assert_eq!(FFICode::from(ErrorCode::AlreadyTaken), FFICode::AlreadyExists);
-        assert_eq!(FFICode::from(ErrorCode::NotTaken), FFICode::WrongState);
-        assert_eq!(FFICode::from(ErrorCode::AlreadyStarted), FFICode::NotFound);
-        assert_eq!(FFICode::from(ErrorCode::NoMonitors), FFICode::WrongState);
-        assert_eq!(FFICode::from(ErrorCode::InvalidArgument), FFICode::InvalidArgument);
-        assert_eq!(FFICode::from(ErrorCode::DeadlineRunning), FFICode::WrongState);
-        assert_eq!(FFICode::from(ErrorCode::DeadlineFailed), FFICode::Failed);
-        assert_eq!(FFICode::from(ErrorCode::InvalidTransition), FFICode::Failed);
-        assert_eq!(FFICode::from(ErrorCode::InvalidState), FFICode::Failed);
-        assert_eq!(FFICode::from(ErrorCode::SupervisorUnavailable), FFICode::Failed);
+    fn ffi_codes_match_error_values() {
+        let codes = [
+            (ErrorCode::UnknownTag, FFICode::UnknownTag),
+            (ErrorCode::AlreadyTaken, FFICode::AlreadyTaken),
+            (ErrorCode::NotTaken, FFICode::NotTaken),
+            (ErrorCode::AlreadyStarted, FFICode::AlreadyStarted),
+            (ErrorCode::NoMonitors, FFICode::NoMonitors),
+            (ErrorCode::InvalidArgument, FFICode::InvalidArgument),
+            (ErrorCode::DeadlineRunning, FFICode::DeadlineRunning),
+            (ErrorCode::DeadlineFailed, FFICode::DeadlineFailed),
+            (ErrorCode::InvalidTransition, FFICode::InvalidTransition),
+            (ErrorCode::InvalidState, FFICode::InvalidState),
+            (ErrorCode::SupervisorUnavailable, FFICode::SupervisorUnavailable),
+        ];
+        for (code, expected) in codes {
+            assert_eq!(FFICode::from(code), expected);
+            assert_eq!(expected as u32, code as u32);
+        }
+        assert_eq!(FFICode::Success as u8, 0);
+        assert_eq!(FFICode::NullParameter as u8, 12);
     }
 
     #[test]
@@ -644,7 +688,7 @@ mod tests {
             null_mut(),
             &mut health_monitor_handle as *mut FFIHandle,
         );
-        assert_eq!(health_monitor_builder_build_result, FFICode::WrongState);
+        assert_eq!(health_monitor_builder_build_result, FFICode::NoMonitors);
 
         // Clean-up not needed - health monitor builder was already consumed by the `build`.
     }
@@ -1090,7 +1134,7 @@ mod tests {
             &mut deadline_monitor_2_handle as *mut FFIHandle,
         );
         assert!(deadline_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::AlreadyExists);
+        assert_eq!(health_monitor_get_deadline_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         deadline_monitor_destroy(deadline_monitor_1_handle);
@@ -1279,7 +1323,7 @@ mod tests {
             &mut heartbeat_monitor_2_handle as *mut FFIHandle,
         );
         assert!(heartbeat_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::AlreadyExists);
+        assert_eq!(health_monitor_get_heartbeat_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         heartbeat_monitor_destroy(heartbeat_monitor_1_handle);
@@ -1463,7 +1507,7 @@ mod tests {
             &mut logic_monitor_2_handle as *mut FFIHandle,
         );
         assert!(logic_monitor_2_handle.is_null());
-        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::AlreadyExists);
+        assert_eq!(health_monitor_get_logic_monitor_result_2, FFICode::AlreadyTaken);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_1_handle);
@@ -1633,7 +1677,7 @@ mod tests {
         );
 
         let health_monitor_start_result = health_monitor_start(health_monitor_handle);
-        assert_eq!(health_monitor_start_result, FFICode::WrongState);
+        assert_eq!(health_monitor_start_result, FFICode::NotTaken);
 
         // Clean-up.
         health_monitor_destroy(health_monitor_handle);
@@ -1649,5 +1693,87 @@ mod tests {
     fn health_monitor_destroy_null_hmon() {
         let health_monitor_destroy_result = health_monitor_destroy(null_mut());
         assert_eq!(health_monitor_destroy_result, FFICode::NullParameter);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_get_after_start_returns_already_started() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let health_monitor_handle = build_with_deadline_monitor(&deadline_monitor_tag);
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let _ = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTagView,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+
+        let unknown_tag = MonitorTagView::new("unknown");
+        for tag in [deadline_monitor_tag, unknown_tag] {
+            let mut monitor_handle: FFIHandle = null_mut();
+            let result = health_monitor_get_deadline_monitor(
+                health_monitor_handle,
+                &tag as *const MonitorTagView,
+                &mut monitor_handle as *mut FFIHandle,
+            );
+            assert_eq!(result, FFICode::AlreadyStarted);
+            let result = health_monitor_get_heartbeat_monitor(
+                health_monitor_handle,
+                &tag as *const MonitorTagView,
+                &mut monitor_handle as *mut FFIHandle,
+            );
+            assert_eq!(result, FFICode::AlreadyStarted);
+            let result = health_monitor_get_logic_monitor(
+                health_monitor_handle,
+                &tag as *const MonitorTagView,
+                &mut monitor_handle as *mut FFIHandle,
+            );
+            assert_eq!(result, FFICode::AlreadyStarted);
+            assert!(monitor_handle.is_null());
+        }
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_twice() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let health_monitor_handle = build_with_deadline_monitor(&deadline_monitor_tag);
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let _ = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTagView,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::AlreadyStarted);
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_retried_after_not_taken() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let health_monitor_handle = build_with_deadline_monitor(&deadline_monitor_tag);
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::NotTaken);
+
+        let mut deadline_monitor_handle: FFIHandle = null_mut();
+        let _ = health_monitor_get_deadline_monitor(
+            health_monitor_handle,
+            &deadline_monitor_tag as *const MonitorTagView,
+            &mut deadline_monitor_handle as *mut FFIHandle,
+        );
+        assert_eq!(health_monitor_start(health_monitor_handle), FFICode::Success);
+
+        // Clean-up.
+        deadline_monitor_destroy(deadline_monitor_handle);
+        health_monitor_destroy(health_monitor_handle);
     }
 }
