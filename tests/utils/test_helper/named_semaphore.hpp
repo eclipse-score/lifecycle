@@ -18,18 +18,20 @@
 #include <string_view>
 
 /// @file
-/// Counting through a named POSIX semaphore, shared by the test helper processes.
+/// A library to provide the ability to:
+/// - post to a named semaphore in order to count
+/// - wait for a named sempahore to reach a certain value
+/// and wait for a named semaphore in order to count.
 ///
-/// Any number of processes post to the same named semaphore, and another process waits until a given number of
-/// posts has been made. This is how tests learn that an expected number of processes have started.
+/// Any number of processes can post to the same named semaphore, and another process waits until a given number of
+/// posts has been made. This is used to allow a test to check the number of processes that were started.
 /// The semaphore is identified by name only; the first process to open it creates it with the value 0.
-/// Failures are reported on stderr, because these are used by small test processes without a logging setup.
 
 namespace score::mw::lifecycle::test
 {
 
 /// @brief Checks that `name` can be used as a POSIX named semaphore name.
-/// @return true if the name is non-empty and starts with '/'.
+/// @return true if the name is a valid semaphore name.
 [[nodiscard]] bool IsValidSemaphoreName(std::string_view name);
 
 /// @brief Posts once to the named semaphore, creating it with the value 0 if it does not exist yet.

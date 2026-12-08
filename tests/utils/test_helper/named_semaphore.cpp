@@ -27,10 +27,11 @@ namespace
 constexpr mode_t kSemaphoreMode = 0666;
 constexpr unsigned int kInitialValue = 0U;
 
-/// Opens (creating if necessary) the named semaphore. Returns SEM_FAILED on failure, after reporting it.
+/// @brief Opens the named semaphore, creating the semaphore if neccesary.
+/// @returns Pointer to created semaphore, SEM_FAILED on error.
 sem_t* OpenSemaphore(const std::string& name, const char* operation)
 {
-    // O_CREAT with an initial value of 0: the first process to get here creates the semaphore, every later one just
+    // The first process to get here creates the semaphore, every later one just
     // re-opens the same one by name.
     sem_t* const semaphore = ::sem_open(name.c_str(), O_CREAT, kSemaphoreMode, kInitialValue);
     if (semaphore == SEM_FAILED)
