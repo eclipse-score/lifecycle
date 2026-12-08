@@ -17,7 +17,9 @@ from attribute_plugin import add_test_properties
 
 
 @add_test_properties(
-    fully_verifies=[],
+    fully_verifies=[
+        "comp_req__launch_man__ra_comp_reactivate",
+    ],
     partially_verifies=[
         "feat_req__lifecycle__monitor_processes",
         "comp_req__launch_man__failure_detect",
