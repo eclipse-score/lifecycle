@@ -33,6 +33,9 @@ pub extern "C" fn heartbeat_monitor_builder_create(
     };
 
     let heartbeat_monitor_builder = HeartbeatMonitorBuilder::new(range);
+    // SAFETY:
+    // `heartbeat_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *heartbeat_monitor_builder_handle_out = Box::into_raw(Box::new(heartbeat_monitor_builder)).cast();
     }
