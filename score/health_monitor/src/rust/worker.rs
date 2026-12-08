@@ -84,13 +84,11 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
         true
     }
 
-    /// Notifies alive if more than one supervisor cycle passed since the start of the current cycle.
-    /// A notification less than one cycle late does not delay the start of the next cycle.
-    /// A notification one cycle late or more starts a new cycle at `now`, so no catch-up notifications follow.
+    /// Notifies alive once per supervisor cycle.
     fn notify_alive_if_due(&mut self, now: Instant) {
         if now.saturating_duration_since(self.supervisor_cycle_start) > self.supervisor_api_cycle {
-            // No overflow: the sum is before `now`.
             self.supervisor_cycle_start += self.supervisor_api_cycle;
+            // A run at least one cycle late starts a new grid at `now`, so no catch-up notifications follow.
             if now.saturating_duration_since(self.supervisor_cycle_start) >= self.supervisor_api_cycle {
                 self.supervisor_cycle_start = now;
             }
@@ -100,9 +98,8 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
 }
 
 /// Returns the cycle end that follows `previous_end`.
-/// Returns `previous_end + cycle` if that is after `wake`, so a wake less than one cycle late keeps the grid.
-/// Otherwise returns `wake + cycle`, so no catch-up cycles follow.
-/// Returns `None` where the sum is beyond the clock range.
+/// A `wake` at `previous_end + cycle` or later gives `wake + cycle`, so no catch-up cycles follow.
+/// A sum past the clock range gives `None`.
 fn next_cycle_end(previous_end: Instant, wake: Instant, cycle: Duration) -> Option<Instant> {
     match previous_end.checked_add(cycle) {
         Some(next_end) if next_end > wake => Some(next_end),
@@ -112,7 +109,6 @@ fn next_cycle_end(previous_end: Instant, wake: Instant, cycle: Duration) -> Opti
 }
 
 /// Stop request of the worker thread.
-/// A request wakes the thread, even in the middle of a cycle.
 #[derive(Default)]
 struct StopSignal {
     stop_requested: Mutex<bool>,
@@ -125,8 +121,8 @@ impl StopSignal {
         self.condvar.notify_all();
     }
 
-    /// Waits until `cycle_end` or a stop request and returns `true` on a stop request.
-    /// Without a cycle end, it waits only for the stop request.
+    /// Waits until `cycle_end` or a stop request, and returns `true` on a stop request.
+    /// `None` waits only for the stop request.
     fn wait_until(&self, cycle_end: Option<Instant>) -> bool {
         let mut stop_requested = self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
         // The loop also covers spurious wake-ups.
@@ -154,7 +150,7 @@ impl StopSignal {
     }
 }
 
-/// Runs monitoring logic periodically on one dedicated thread.
+/// A struct that manages a unique thread for running monitoring logic periodically.
 pub struct UniqueThreadRunner {
     handle: Option<JoinHandle<()>>,
     stop: Option<Arc<StopSignal>>,
@@ -187,11 +183,10 @@ impl UniqueThreadRunner {
                 let mut cycle_end = hmon_starting_point.checked_add(interval);
 
                 // TODO Add some checks and log if cyclicly here is not met.
-                // The wait ends at the cycle end or on a stop request, even in the middle of a cycle.
-                // A cycle that overruns its end does not wait, so the next one starts at once.
-                // Without a cycle end (beyond the clock range), the wait lasts until a stop request.
+                // The wait returns `true` on a stop request, also in the middle of a cycle.
+                // A cycle that overruns its end starts the next one at once.
                 while !stop.wait_until(cycle_end) {
-                    // The clock is read before the logic runs, so an overrun does not add a second cycle of delay.
+                    // The read comes before the logic, so an overrun does not delay the next cycle by one more cycle.
                     let wake = Instant::now();
                     if !monitoring_logic.run(hmon_starting_point) {
                         info!("Monitoring logic failed, stopping thread.");
@@ -491,7 +486,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         worker.join();
 
-        // Each cycle overruns its 5 ms. A thread that exited at the first overrun evaluates once.
+        // A thread that exits at the first overrun evaluates once.
         assert!(evaluator.calls.load(Ordering::Acquire) >= 3);
     }
 
