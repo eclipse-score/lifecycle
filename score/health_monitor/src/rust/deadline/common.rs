@@ -76,6 +76,11 @@ mod tests {
     use core::time::Duration;
     use std::sync::Arc;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__dl_cfg")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a deadline template holds its configured range and state index and starts unused.")]
     #[test]
     fn new_and_fields() {
         let range = TimeRange::new(Duration::from_secs(1), Duration::from_secs(2));
@@ -87,6 +92,11 @@ mod tests {
         assert!(!tmpl.is_in_use.load(Ordering::Relaxed));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a deadline can be acquired once, a second acquire fails and a released deadline can be acquired again.")]
     #[test]
     fn acquire_and_release_deadline() {
         let range = TimeRange::new(Duration::from_secs(3), Duration::from_secs(4));
@@ -103,6 +113,11 @@ mod tests {
         assert_eq!(tmpl.acquire_deadline(), Some(range));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that when two threads acquire one deadline at the same time, exactly one succeeds.")]
     #[test]
     fn concurrent_acquire() {
         use std::thread;

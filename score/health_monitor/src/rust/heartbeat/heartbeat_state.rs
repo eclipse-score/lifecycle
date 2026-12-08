@@ -111,6 +111,11 @@ mod tests {
     use core::cmp::min;
     use core::sync::atomic::Ordering;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a new snapshot holds no timestamp and no heartbeat.")]
     #[test]
     fn snapshot_new_succeeds() {
         let state = HeartbeatStateSnapshot::new();
@@ -120,6 +125,11 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a snapshot from the packed value 0 holds no timestamp and no heartbeat.")]
     #[test]
     fn snapshot_from_u64_zero() {
         let state = HeartbeatStateSnapshot::from(0);
@@ -129,6 +139,11 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a snapshot reads the timestamp above the counter bits of a packed value.")]
     #[test]
     fn snapshot_from_u64_valid() {
         let state = HeartbeatStateSnapshot::from(0xDEADBEEF_DEADBEEF);
@@ -138,6 +153,11 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that the largest packed value reads as the largest timestamp and the largest counter.")]
     #[test]
     fn snapshot_from_u64_max() {
         let state = HeartbeatStateSnapshot::from(u64::MAX);
@@ -147,6 +167,11 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a default snapshot holds no timestamp and no heartbeat.")]
     #[test]
     fn snapshot_default() {
         let state = HeartbeatStateSnapshot::default();
@@ -156,6 +181,11 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that setting the timestamp keeps the counter.")]
     #[test]
     fn snapshot_set_heartbeat_timestamp_valid() {
         let mut state = HeartbeatStateSnapshot::from(0xDEADBEEF_DEADBEEF);
@@ -167,6 +197,11 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a timestamp one above the 62-bit maximum panics.")]
     #[test]
     #[should_panic(expected = "provided heartbeat offset is out of range")]
     fn snapshot_set_heartbeat_timestamp_out_of_range() {
@@ -174,6 +209,11 @@ mod tests {
         state.set_heartbeat_timestamp(0x40000000_00000000);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that the counter stays at its maximum when incremented beyond it and the timestamp is kept.")]
     #[test]
     fn snapshot_counter_increment() {
         let mut state = HeartbeatStateSnapshot::from(0xDEADBEEF_DEADBEEC);
@@ -188,18 +228,33 @@ mod tests {
         assert_eq!(state.heartbeat_timestamp(), 0xDEADBEEF_DEADBEEC >> BEAT_OFFSET);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a new state holds no heartbeat.")]
     #[test]
     fn state_new() {
         let state = HeartbeatState::new();
         assert_eq!(state.0.load(Ordering::Relaxed), 0x00);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a default state holds no heartbeat.")]
     #[test]
     fn state_default() {
         let state = HeartbeatState::default();
         assert_eq!(state.0.load(Ordering::Relaxed), 0x00);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a snapshot reads the value stored by an update.")]
     #[test]
     fn state_snapshot() {
         let state = HeartbeatState::new();
@@ -207,6 +262,11 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0xDEADBEEF_DEADBEEF);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that an update receives the current snapshot and stores the new one.")]
     #[test]
     fn state_update_some() {
         let state = HeartbeatState::new();
@@ -231,6 +291,11 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that an update without a new snapshot keeps the state.")]
     #[test]
     fn state_update_none() {
         let state = HeartbeatState::new();
@@ -240,6 +305,11 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0xDEADBEEF_DEADBEEF);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a reset returns the previous snapshot and leaves the state without a heartbeat.")]
     #[test]
     fn state_reset() {
         let state = HeartbeatState::new();

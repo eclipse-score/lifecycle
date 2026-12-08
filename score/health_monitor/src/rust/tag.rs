@@ -344,6 +344,11 @@ mod tests {
 
     fn assert_send_sync<T: Send + Sync>() {}
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the text of a view points to the string that the view was made from.")]
     #[test]
     fn view_refers_to_its_text() {
         const TEXT: &str = "EXAMPLE";
@@ -352,6 +357,11 @@ mod tests {
         assert_eq!(VIEW.as_str().as_ptr(), TEXT.as_ptr());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that two views of equal text at different addresses are equal.")]
     #[test]
     fn view_equality_compares_text_not_pointer() {
         let first = String::from("same");
@@ -360,16 +370,31 @@ mod tests {
         assert_eq!(MonitorTagView::new(&first), MonitorTagView::new(&second));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that views with different text are unequal.")]
     #[test]
     fn view_different_text_is_unequal() {
         assert_ne!(MonitorTagView::new("first"), MonitorTagView::new("second"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a view is unequal to a view whose text extends it by one character.")]
     #[test]
     fn view_prefix_is_unequal() {
         assert_ne!(MonitorTagView::new("tag"), MonitorTagView::new("tag1"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a view of the first characters of a longer string has only those characters.")]
     #[test]
     fn view_of_part_of_buffer_has_only_that_text() {
         let buffer = "monitor_a,monitor_b";
@@ -378,12 +403,22 @@ mod tests {
         assert_eq!(view, MonitorTagView::new("monitor_a"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a view converted from a string slice has the text of that slice.")]
     #[test]
     fn view_from_str() {
         let view: StateTagView = "state".into();
         assert_eq!(view.as_str(), "state");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag copies its text, so changing the source string after construction leaves the tag unchanged.")]
     #[test]
     fn owned_tag_keeps_its_text_when_the_source_changes() {
         let mut source = String::from("before");
@@ -392,6 +427,11 @@ mod tests {
         assert_eq!(tag.as_str(), "before");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that tags are equal when their texts are equal, and unequal for a different text and for a longer text.")]
     #[test]
     fn owned_tag_equality_compares_text() {
         assert_eq!(MonitorTag::new("same"), MonitorTag::new("same"));
@@ -399,6 +439,11 @@ mod tests {
         assert_ne!(MonitorTag::new("tag"), MonitorTag::new("tag1"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag and a view of the same kind compare equal in both orders when their texts are equal.")]
     #[test]
     fn owned_tag_compares_by_text_with_views() {
         let tag = DeadlineTag::new("deadline");
@@ -408,6 +453,11 @@ mod tests {
         assert_eq!(tag.view(), DeadlineTagView::new("deadline"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag with a custom allocator compares by text with a tag that uses the heap allocator.")]
     #[test]
     fn owned_tag_compares_across_allocators() {
         let allocator = CountingAllocator::default();
@@ -415,6 +465,10 @@ mod tests {
         assert_eq!(counted, MonitorTag::new("monitor"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the view of a tag refers to the text of the tag without copying it.")]
     #[test]
     fn view_of_owned_tag_refers_to_its_text() {
         let tag = StateTag::new("state");
@@ -424,6 +478,11 @@ mod tests {
         assert_eq!(from_ref.as_str().as_ptr(), tag.as_str().as_ptr());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag made from another tag is equal to it and holds its own copy of the text.")]
     #[test]
     fn owned_tag_from_another_owned_tag_copies_the_text() {
         let first = MonitorTag::new("monitor");
@@ -432,6 +491,11 @@ mod tests {
         assert_ne!(first.as_str().as_ptr(), second.as_str().as_ptr());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a tag with empty text equals an empty view and allocates nothing.")]
     #[test]
     fn owned_tag_with_empty_text() {
         let allocator = CountingAllocator::default();
@@ -441,6 +505,11 @@ mod tests {
         assert_eq!(allocator.allocations(), 0);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag allocates its text through its allocator, does not allocate when moved and frees the text when dropped.")]
     #[test]
     fn owned_tag_uses_its_allocator() {
         let allocator = CountingAllocator::default();
@@ -457,6 +526,11 @@ mod tests {
         assert_eq!(allocator.deallocations(), 1);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a tag, its view and its text have the same hash.")]
     #[test]
     fn owned_tag_view_and_str_hash_alike() {
         let state = RandomState::new();
@@ -465,6 +539,11 @@ mod tests {
         assert_eq!(state.hash_one(tag.view()), state.hash_one("monitor"));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a map keyed by tags finds an entry by the text of its tag and finds no entry for another text.")]
     #[test]
     fn owned_tag_map_is_found_by_str() {
         let mut map = HashMap::new();
@@ -484,6 +563,11 @@ mod tests {
         assert_send_sync::<StateTag>();
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a monitor tag and of its view shows the text.")]
     #[test]
     fn monitor_tag_debug() {
         let tag = MonitorTag::new("EXAMPLE");
@@ -491,6 +575,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "MonitorTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a monitor tag and of its view shows the text.")]
     #[test]
     fn monitor_tag_score_debug() {
         let tag = MonitorTag::new("EXAMPLE");
@@ -498,6 +587,11 @@ mod tests {
         assert_eq!(score_debug_string(&tag.view()), "MonitorTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a deadline tag and of its view shows the text.")]
     #[test]
     fn deadline_tag_debug() {
         let tag = DeadlineTag::new("EXAMPLE");
@@ -505,6 +599,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a deadline tag and of its view shows the text.")]
     #[test]
     fn deadline_tag_score_debug() {
         let tag = DeadlineTag::new("EXAMPLE");
@@ -512,6 +611,11 @@ mod tests {
         assert_eq!(score_debug_string(&tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the debug format of a state tag and of its view shows the text.")]
     #[test]
     fn state_tag_debug() {
         let tag = StateTag::new("EXAMPLE");
@@ -519,6 +623,11 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "StateTag(EXAMPLE)");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that the score debug format of a state tag and of its view shows the text.")]
     #[test]
     fn state_tag_score_debug() {
         let tag = StateTag::new("EXAMPLE");

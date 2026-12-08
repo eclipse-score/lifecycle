@@ -80,6 +80,11 @@ impl core::error::Error for ErrorCode {}
 mod tests {
     use crate::error::ErrorCode;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that every error code has its fixed integer value.")]
     #[test]
     fn error_code_integer_values_are_stable() {
         assert_eq!(ErrorCode::UnknownTag as u32, 1);
@@ -95,6 +100,11 @@ mod tests {
         assert_eq!(ErrorCode::SupervisorUnavailable as u32, 11);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state, comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that every error code returns its message.")]
     #[test]
     fn error_code_message_for_every_code() {
         assert_eq!(ErrorCode::UnknownTag.message(), "Unknown tag");
@@ -110,12 +120,22 @@ mod tests {
         assert_eq!(ErrorCode::SupervisorUnavailable.message(), "Supervisor unavailable");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that an error code displays as its message.")]
     #[test]
     fn error_code_display_is_message() {
         assert_eq!(ErrorCode::NotTaken.to_string(), "Monitor not taken");
         assert_eq!(ErrorCode::InvalidArgument.to_string(), "Invalid argument");
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that an error code is usable as a core error with its message and no source.")]
     #[test]
     fn error_code_is_an_error() {
         let error: &dyn core::error::Error = &ErrorCode::AlreadyStarted;
@@ -123,6 +143,11 @@ mod tests {
         assert!(error.source().is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor, comp_req__health_monitor__monitor_once, comp_req__health_monitor__dl_failed_reuse, comp_req__health_monitor__lg_invalid_trans, comp_req__health_monitor__lg_unknown_state")]
+    // #[record_property("TestType", "interface-test")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that error codes compare equal by value and unequal across values.")]
     #[test]
     fn error_codes_of_different_values_are_unequal() {
         assert_eq!(ErrorCode::NoMonitors, ErrorCode::NoMonitors);

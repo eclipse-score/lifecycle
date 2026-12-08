@@ -177,6 +177,11 @@ mod tests {
     use core::time::Duration;
     use std::time::Instant;
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__time_granularity")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that a range of 100 ms to 200 ms keeps its minimum and maximum.")]
     #[test]
     fn time_range_new_valid() {
         let min = Duration::from_millis(100);
@@ -186,6 +191,11 @@ mod tests {
         assert_eq!(range.max(), max);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that creating a time range with a minimum above its maximum panics.")]
     #[test]
     #[should_panic(expected = "TimeRange min must be less than or equal to max")]
     fn time_range_new_wrong_order() {
@@ -211,6 +221,11 @@ mod tests {
         let _ = TimeRange::from_interval(interval, tolerance);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monotonic_time")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "equivalence-classes")]
+    // #[record_property("Description", "Check that the offset from a monitor start to a later health monitor start is below 10 ms.")]
     #[test]
     fn time_offset_valid() {
         let monitor_starting_point = Instant::now();
@@ -220,6 +235,11 @@ mod tests {
         assert!(result.is_some_and(|o| o < 10));
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monotonic_time")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "error-guessing")]
+    // #[record_property("Description", "Check that a health monitor start before the monitor start gives no offset.")]
     #[test]
     fn time_offset_wrong_order() {
         let hmon_starting_point = Instant::now();
@@ -228,6 +248,11 @@ mod tests {
         assert!(result.is_none());
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that an offset of 100 days, which does not fit 32 bits of milliseconds, panics.")]
     #[test]
     #[should_panic(expected = "Duration is too big for the integer of this type")]
     fn time_offset_diff_too_large() {
@@ -239,12 +264,22 @@ mod tests {
         let _ = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__time_granularity")]
+    // #[record_property("TestType", "requirements-based")]
+    // #[record_property("DerivationTechnique", "design-analysis")]
+    // #[record_property("Description", "Check that a duration converts to its number of whole milliseconds.")]
     #[test]
     fn duration_to_int_valid() {
         let result: u32 = duration_to_int(Duration::from_millis(1234));
         assert_eq!(result, 1234);
     }
 
+    // TODO: enable once test_properties is available.
+    // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
+    // #[record_property("TestType", "fault-injection")]
+    // #[record_property("DerivationTechnique", "boundary-values")]
+    // #[record_property("Description", "Check that a duration of 100 days, which does not fit 32 bits of milliseconds, panics.")]
     #[test]
     #[should_panic(expected = "Duration is too big for the integer of this type")]
     fn duration_to_int_too_large() {
