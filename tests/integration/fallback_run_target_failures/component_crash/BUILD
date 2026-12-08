@@ -59,4 +59,7 @@ integration_test(
         "//score/launch_manager",
     ],
     config = ":config.json",
+    # TSan reports a data race in the communication dependency (ClientConnection::SwitchToStopState vs.
+    # SendWaitReply on client_fd_): https://github.com/eclipse-score/communication/issues/1641
+    target_compatible_with = ["@score_cpp_policies//sanitizers/constraints:no_tsan"],
 )
