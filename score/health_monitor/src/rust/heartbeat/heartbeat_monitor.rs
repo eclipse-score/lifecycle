@@ -11,7 +11,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::common::{duration_to_int, time_offset, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
+use crate::common::{
+    duration_to_int, is_whole_millis, time_offset, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange,
+};
 use crate::error::ErrorCode;
 use crate::heartbeat::heartbeat_state::HeartbeatState;
 use crate::log::{error, warn};
@@ -32,7 +34,7 @@ pub struct HeartbeatMonitorBuilder {
 impl HeartbeatMonitorBuilder {
     /// Create a new [`HeartbeatMonitorBuilder`].
     ///
-    /// - `range` - time range between heartbeats.
+    /// - `range` - time range between heartbeats, in whole milliseconds and at most `u64::MAX` milliseconds.
     pub fn new(range: TimeRange) -> Self {
         Self { range }
     }
@@ -48,13 +50,34 @@ impl HeartbeatMonitorBuilder {
         internal_processing_cycle: Duration,
         _allocator: &ProtectedMemoryAllocator,
     ) -> Result<HeartbeatMonitor, ErrorCode> {
-        // Check range is valid.
-        let range_min_ms = self.range.min().as_millis() as u64;
-        let internal_processing_cycle_ms = internal_processing_cycle.as_millis() as u64;
-        if range_min_ms * 2 <= internal_processing_cycle_ms {
+        // `as_millis()` would truncate parts of a millisecond.
+        if !is_whole_millis(self.range.min()) || !is_whole_millis(self.range.max()) {
             error!(
-                "Internal processing cycle duration ({} ms) must be shorter than two shortest allowed ranges ({} ms).",
-                internal_processing_cycle_ms, range_min_ms
+                "Heartbeat monitor {:?} range {:?} to {:?} must be whole milliseconds.",
+                monitor_tag,
+                self.range.min(),
+                self.range.max()
+            );
+            return Err(ErrorCode::InvalidArgument);
+        }
+        // The monitor holds the range in `u64` milliseconds.
+        let largest_range = Duration::from_millis(u64::MAX);
+        if self.range.max() > largest_range {
+            error!(
+                "Heartbeat monitor {:?} range maximum {:?} must be at most {:?}",
+                monitor_tag,
+                self.range.max(),
+                largest_range
+            );
+            return Err(ErrorCode::InvalidArgument);
+        }
+        // Same as 2 * min <= cycle, without a multiplication that overflows for a large minimum.
+        if self.range.min() <= internal_processing_cycle / 2 {
+            error!(
+                "Heartbeat monitor {:?} Internal processing cycle duration {:?} must be shorter than two shortest allowed ranges {:?}",
+                monitor_tag,
+                internal_processing_cycle,
+                self.range.min()
             );
             return Err(ErrorCode::InvalidArgument);
         }
@@ -181,16 +204,9 @@ impl InternalRange {
     }
 
     /// Create range with values offset by timestamp.
+    /// A bound beyond `u64::MAX` milliseconds saturates, because the monitor time never reaches it.
     fn offset(&self, timestamp: u64) -> Self {
-        let min = self
-            .min
-            .checked_add(timestamp)
-            .expect("offset min overflow in InternalRange");
-        let max = self
-            .max
-            .checked_add(timestamp)
-            .expect("offset max overflow in InternalRange");
-        Self::new(min, max)
+        Self::new(self.min.saturating_add(timestamp), self.max.saturating_add(timestamp))
     }
 }
 
@@ -297,6 +313,53 @@ mod tests {
         let allocator = ProtectedMemoryAllocator {};
         let result = HeartbeatMonitorBuilder::new(range).build(monitor_tag, internal_processing_cycle, &allocator);
         assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
+    }
+
+    fn build_with_cycle(range: TimeRange, internal_processing_cycle: Duration) -> Result<HeartbeatMonitor, ErrorCode> {
+        let allocator = ProtectedMemoryAllocator {};
+        HeartbeatMonitorBuilder::new(range).build(MonitorTag::new(TAG), internal_processing_cycle, &allocator)
+    }
+
+    #[test]
+    fn heartbeat_builder_accepts_cycle_shorter_than_twice_range_min() {
+        assert!(build_with_cycle(range_from_ms(500, 1000), Duration::from_millis(999)).is_ok());
+    }
+
+    #[test]
+    fn heartbeat_builder_rejects_cycle_longer_than_twice_range_min() {
+        let result = build_with_cycle(range_from_ms(500, 1000), Duration::from_millis(1001));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
+    }
+
+    #[test]
+    fn heartbeat_builder_accepts_largest_range_min_without_overflow() {
+        let largest = u64::MAX;
+        let monitor = build_with_cycle(range_from_ms(largest - 1, largest), Duration::from_millis(1)).unwrap();
+
+        // The evaluation adds the time since the monitor start to the range.
+        MockClock::advance(Duration::from_millis(2));
+        assert!(monitor.get_eval_handle().evaluate(Instant::now()));
+    }
+
+    #[test]
+    fn heartbeat_builder_rejects_range_max_beyond_the_largest_milliseconds() {
+        let largest = Duration::from_millis(u64::MAX);
+        let cycle = Duration::from_millis(1);
+        for range in [
+            TimeRange::new(largest, largest + Duration::from_millis(1)),
+            TimeRange::new(Duration::from_secs(u64::MAX), Duration::from_secs(u64::MAX)),
+        ] {
+            assert!(build_with_cycle(range, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
+        }
+    }
+
+    #[test]
+    fn heartbeat_builder_rejects_sub_millisecond_range() {
+        let cycle = Duration::from_millis(100);
+        let min_with_fraction = TimeRange::new(Duration::from_micros(500_500), Duration::from_millis(1000));
+        assert!(build_with_cycle(min_with_fraction, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
+        let max_with_fraction = TimeRange::new(Duration::from_millis(500), Duration::from_micros(1_000_500));
+        assert!(build_with_cycle(max_with_fraction, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     fn create_monitor_single_cycle(range: TimeRange) -> HeartbeatMonitor {

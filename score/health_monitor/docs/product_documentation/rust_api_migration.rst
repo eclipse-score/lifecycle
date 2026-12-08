@@ -24,7 +24,9 @@ This page maps the old Rust health monitor API to the new one.
 Both are in crate ``health_monitoring_lib``.
 The old API is the API of release v0.12.0 and earlier.
 The new API follows the shape of the C++ API in ``score::health_monitor``: one error code type, tag views and owned tags, and the C++ names.
-The behaviour does not change.
+The behaviour does not change, except that ``HealthMonitorBuilder::build()`` rejects some configurations that the old API accepted.
+It rejects zero cycles, repeated monitor, deadline or state tags, and deadline monitors without deadlines.
+It also rejects cycles and ranges that are not whole milliseconds or do not fit the Rust types.
 For some conditions the Rust API returns a different error code than the C++ API.
 The build targets, the Cargo package and the crate name stay the same.
 
@@ -368,7 +370,8 @@ The Rust API has no mocks.
 The C++ ``Start()`` returns ``kSupervisorUnavailable`` instead.
 If the system rejects the thread parameters, baselibs ``thread`` panics.
 The C++ ``Build()`` returns ``kInvalidArgument`` instead.
-``build()`` checks the Rust rules in the error mapping, which differ from the C++ checks.
+``build()`` checks what the C++ ``Build()`` checks, in the same order, except the thread parameters and the C++ cycle limit.
+A Rust ``Duration`` can hold parts of a millisecond, so ``build()`` also rejects cycles and ranges that are not whole milliseconds.
 
 Example
 =======
