@@ -22,5 +22,6 @@ exports_files(
         "//examples/demo_verification:__subpackages__",
         "//score/launch_manager:__subpackages__",
         "//tests/integration:__subpackages__",
+        "//tests/utils/environments:__subpackages__",
     ],
 )
