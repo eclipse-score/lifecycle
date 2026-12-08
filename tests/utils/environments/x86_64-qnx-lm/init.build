@@ -33,22 +33,24 @@
     echo "---> Starting slogger2"
     slogger2 -m -s 253952 -G 7 -V -g 486
     waitfor /dev/slog2
+
     # mw::com's inotify reader uses POSIX pipes, which require the pipe manager
     echo "---> Starting Pipe"
     pipe
-    waitfor /dev/pipe
     # mw::com Service discovery depends on inotify, which requires fsevmgr
     echo "---> Starting fsevmgr"
     fsevmgr
-    waitfor /dev/fsnotify
     # mw::com Service discovery requires /tmp_discovery
     echo "---> Starting devb-ram"
     devb-ram ram capacity=1 blk ramdisk=10m,cache=512k,vnode=256 2>/dev/null
+
+    waitfor /dev/fsnotify
     waitfor /dev/ram0
     echo "---> Mounting discovery RAM disk"
     mkqnx6fs -q /dev/ram0
     mount /dev/ram0 /tmp_discovery
     chmod 777 /tmp_discovery
+    waitfor /dev/pipe
 
     # Start Launch Manager
     [pri=30r +critical] /proc/boot/launch_manager -c /proc/boot/launch_manager_config.bin
