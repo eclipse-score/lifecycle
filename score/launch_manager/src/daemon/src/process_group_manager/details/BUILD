@@ -201,7 +201,6 @@ cc_library(
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":completion_slot",
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
@@ -346,9 +345,8 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
-        "//score/launch_manager/src/daemon/src/process_group_manager",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager:mockable_process_group_manager",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/recovery_client:mock_recovery_client",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
