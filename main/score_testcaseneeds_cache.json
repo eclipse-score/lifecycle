@@ -7682,13 +7682,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithPermissionDeniedReturnsInsufficientPermission",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "698",
+    "line": "699",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7696,13 +7696,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithGenericErrorReturnsGeneralError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "710",
+    "line": "712",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7710,13 +7710,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "FlatbufferConfigLoaderTest__CorruptedBufferReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "722",
+    "line": "725",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7724,13 +7724,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "FlatbufferConfigLoaderTest__WrongSchemaVersionReturnsUnsupportedVersion",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "732",
+    "line": "736",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7738,13 +7738,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "FlatbufferConfigLoaderTest__MissingSchemaVersionReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "746",
+    "line": "751",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7752,13 +7752,13 @@
     "TestType": "interface-test",
     "DerivationTechnique": "explorative-testing",
     "result_text": "",
-    "PartiallyVerifies": null,
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/0",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7772,7 +7772,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/1",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7786,7 +7786,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/2",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7800,7 +7800,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/3",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7814,7 +7814,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/4",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7828,7 +7828,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/5",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "782",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -18953,6 +18953,20 @@
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
     "PartiallyVerifies": "comp_req__launch_man__ra_log",
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_invalid_config",
+    "file": "tests/integration/invalid_config/test.py",
+    "line": "20",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "error-guessing",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__launch_man__comp_dep_ver_run_time",
     "FullyVerifies": null
   },
   {
