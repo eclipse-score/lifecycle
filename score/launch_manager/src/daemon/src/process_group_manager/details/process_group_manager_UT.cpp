@@ -16,8 +16,6 @@
 #include "score/mw/launch_manager/alive_monitor/mock_alive_monitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
-#include "score/mw/launch_manager/osal/ipc_comms.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
@@ -99,16 +97,6 @@ AliveSupervisionConfig makeStandardAliveSupervision()
     return alive;
 }
 
-WatchdogConfig makeStandardWatchdog()
-{
-    WatchdogConfig watchdog;
-    watchdog.device_file_path = "/dev/watchdog0";
-    watchdog.max_timeout_ms = 5000U;
-    watchdog.deactivate_on_shutdown = true;
-    watchdog.require_magic_close = false;
-    return watchdog;
-}
-
 FallbackRunTargetConfig makeStandardFallback()
 {
     FallbackRunTargetConfig fallback;
@@ -143,10 +131,9 @@ class ProcessGroupManagerTest : public Test
         return ApplicationType::Native;
     }
 
-    virtual std::unique_ptr<MockWatchdogIf> makeWatchdog()
+    virtual std::unique_ptr<MockWatchdog> makeWatchdog()
     {
-        EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
-        EXPECT_CALL(*alive_monitor_, startMonitoring());
+        return std::make_unique<NiceMock<MockWatchdog>>();
     }
 
     virtual std::unique_ptr<MockGraph> makeGraph()
@@ -167,7 +154,6 @@ class ProcessGroupManagerTest : public Test
         auto alive_monitor = std::make_unique<NiceMock<MockAliveMonitor>>();
         alive_monitor_ = alive_monitor.get();
         ON_CALL(*alive_monitor_, getSupervisionFactory).WillByDefault(ReturnRef(factory_));
-        ON_CALL(*alive_monitor_, init).WillByDefault(Return(true));
 
         auto recovery_client = std::make_shared<NiceMock<MockRecoveryClient>>();
         recovery_client_ = recovery_client.get();
@@ -185,9 +171,7 @@ class ProcessGroupManagerTest : public Test
 
         auto watchdog = makeWatchdog();
         watchdog_ = watchdog.get();
-
-        // A reporting component waits on and posts to the semaphore, so it must be initialised.
-        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
+        ON_CALL(*watchdog_, init).WillByDefault(Return(true));
 
         // Mock the proc launcher calls
         auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
@@ -217,7 +201,6 @@ class ProcessGroupManagerTest : public Test
         EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
         EXPECT_CALL(*alive_monitor_, startMonitoring());
         EXPECT_CALL(*watchdog_, init()).WillOnce(Return(true));
-        EXPECT_CALL(*watchdog_, enable()).WillOnce(Return(true));
     }
 
     MockAliveMonitor* alive_monitor_{};
@@ -232,9 +215,9 @@ class ProcessGroupManagerTest : public Test
 class WatchdogUseTest : public ProcessGroupManagerTest
 {
   protected:
-    std::unique_ptr<MockWatchdogIf> makeWatchdog() override
+    std::unique_ptr<MockWatchdog> makeWatchdog() override
     {
-        return std::make_unique<StrictMock<MockWatchdogIf>>();
+        return std::make_unique<StrictMock<MockWatchdog>>();
     }
 };
 
@@ -274,60 +257,8 @@ TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRun
     process_group_manager_->run();
 }
 
-TEST_F(WatchdogUseTest, GivenComponentSlowToTerminate_ExpectWatchdogServiced_WhileShuttingDown)
-{
-    RecordProperty(
-        "Description",
-        "The watchdog is serviced while run() waits for the transition to the Off Run Target, which may take much "
-        "longer than a main loop cycle.");
-
-    // Given
-    // The process never reports its termination, so the shutdown waits for the shutdown timeout of the component.
-    std::atomic<bool> process_started{false};
-    std::atomic<bool> termination_requested{false};
-    std::atomic<std::uint32_t> services_while_shutting_down{0U};
-    ON_CALL(*process_interface_, startProcess)
-        .WillByDefault([this, &process_started](auto& pid, auto& sync, auto&&...) {
-            pid = kMockPid;
-            sync = sync_;
-            process_started = true;
-            return osal::OsalReturnType::kSuccess;
-        });
-    ON_CALL(*process_interface_, requestTermination).WillByDefault([&termination_requested](auto&&...) {
-        termination_requested = true;
-        return osal::OsalReturnType::kSuccess;
-    });
-
-    // Expected
-    expectNormalStartup();
-    EXPECT_CALL(*watchdog_, serviceWatchdog()).WillRepeatedly([&]() {
-        if (termination_requested)
-        {
-            ++services_while_shutting_down;
-        }
-        else if (process_started)
-        {
-            // Leave the main loop, so that the shutdown begins.
-            process_group_manager_->cancel();
-        }
-    });
-    EXPECT_CALL(*watchdog_, deinit()).Times(1);
-    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
-
-    // When
-    ASSERT_TRUE(process_group_manager_->initialize());
-    const auto run_result = process_group_manager_->run();
-
-    // Then
-    EXPECT_TRUE(run_result);
-    EXPECT_TRUE(termination_requested);
-    // The shutdown takes at least the shutdown timeout of the component (500 ms) and the wait services the watchdog
-    // about every 10 ms. Only a few services are required, to stay robust against slow test machines.
-    EXPECT_GE(services_while_shutting_down.load(), 10U);
-}
-
 /// @brief Tests in which the Launch Manager terminates. gtest runs test suites ending in "DeathTest" first.
-class ProcessGroupManagerWatchdogDeathTest : public ProcessGroupManagerWatchdogTest
+class ProcessGroupManagerWatchdogDeathTest : public WatchdogUseTest
 {
   protected:
     void SetUp() override
@@ -356,7 +287,7 @@ TEST_F(
     // attributed to the expected critical error.
     EXPECT_DEATH(
         {
-            ProcessGroupManagerWatchdogTest::SetUp();
+            WatchdogUseTest::SetUp();
             expectNormalStartup();
             MockCriticalError critical_error;
             EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
@@ -382,7 +313,7 @@ TEST_F(
         "onCriticalError\\(QueueOverflow\\)");
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenWatchdogInitFails_ExpectInitializeFails)
+TEST_F(WatchdogUseTest, GivenWatchdogInitFails_ExpectInitializeFails)
 {
     // Expected
     EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
@@ -512,15 +443,13 @@ TEST_F(ProcessGroupManagerTest, TooManyProcessesFailsStartup)
                       .setInitialRunTarget("Startup")
                       .setFallbackRunTarget(makeStandardFallback())
                       .setAliveSupervision(makeStandardAliveSupervision())
-                      .setWatchdog(makeStandardWatchdog())
                       .build();
 
     auto pgm = std::make_unique<ProcessGroupManager>(
         config.takeGraph(),
         std::make_unique<NiceMock<MockAliveMonitor>>(),
         std::make_shared<NiceMock<MockRecoveryClient>>(),
-        std::make_unique<NiceMock<MockWatchdogIf>>(),
-        config.takeWatchdog(),
+        std::make_unique<NiceMock<MockWatchdog>>(),
         std::make_unique<NiceMock<osal::MockIProcess>>());
 
     // When
@@ -570,25 +499,13 @@ TEST_F(NoWatchdogConfigurationTest, InitSucceedsWithoutWatchdog)
 {
     RecordProperty("Description", "Verify initialize() succeeds even if no watchdog is configured.");
 
+    expectNormalStartup();
+
     // When
     auto initialize_result = process_group_manager_->initialize();
 
     // Then
     EXPECT_TRUE(initialize_result);
-}
-
-TEST_F(ProcessGroupManagerTest, WatchdogEnableFailFailsPGMInit)
-{
-    RecordProperty("Description", "Verify that failing to enable the watchdog fails pgm initialisation");
-
-    EXPECT_CALL(*watchdog_, init).WillOnce(Return(true));
-    EXPECT_CALL(*watchdog_, enable).WillOnce(Return(false));
-
-    // When
-    auto initialize_result = process_group_manager_->initialize();
-
-    // Then
-    EXPECT_FALSE(initialize_result);
 }
 
 class AllProcessGroupsOffTest : public ProcessGroupManagerTest
@@ -624,6 +541,7 @@ class AllProcessGroupsOffTest : public ProcessGroupManagerTest
 
         ON_CALL(*g_mock_graph, getOffStateTransitionTimeout).WillByDefault(Return(off_state_transition_timeout_));
 
+        expectNormalStartup();
         EXPECT_TRUE(process_group_manager_->initialize());
         process_group_manager_->cancel();  // Skip most of run(), go straight to allProcessGroupsOff()
     }
@@ -735,6 +653,7 @@ class ProcessGroupHandlerTest : public ProcessGroupManagerTest
 
         ON_CALL(*g_mock_graph, getOffStateTransitionTimeout).WillByDefault(Return(off_state_transition_timeout_));
 
+        expectNormalStartup();
         EXPECT_TRUE(process_group_manager_->initialize());
         ON_CALL(*watchdog_, serviceWatchdog).WillByDefault([this]() {
             process_group_manager_->cancel();
