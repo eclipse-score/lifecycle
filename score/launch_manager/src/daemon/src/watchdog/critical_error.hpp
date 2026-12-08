@@ -23,8 +23,9 @@ namespace score::mw::lifecycle::watchdog
 /// @brief Type of a critical error of the Launch Manager.
 enum class CriticalErrorType : std::uint8_t
 {
-    kGeneralError,  ///< Unrecoverable error without a more specific type.
-    kQueueOverflow  ///< An internal event queue overflowed; events were lost.
+    kGeneralError,      ///< Unrecoverable error without a more specific type.
+    kQueueOverflow,     ///< An internal event queue overflowed; events were lost.
+    kFallbackRunTarget  ///< The fallback_run_target failed to activate or a component failed while it was active.
 };
 
 /// @brief Returns the name of the error type, for logging.
@@ -38,6 +39,8 @@ constexpr std::string_view toString(CriticalErrorType type) noexcept
             return "GeneralError";
         case CriticalErrorType::kQueueOverflow:
             return "QueueOverflow";
+        case CriticalErrorType::kFallbackRunTarget:
+            return "FallbackRunTarget";
         default:
             return "Unknown";
     }

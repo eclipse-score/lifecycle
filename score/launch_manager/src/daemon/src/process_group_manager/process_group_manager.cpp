@@ -415,23 +415,23 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
         if (GraphState::kUndefinedState == pg.getState())
         {
-            // at the moment graph is not running...
+            // At the moment graph is not running...
             // i.e. it is not in kInTransition or kAborting state
             //
-            // in short, graph is in an error state (kUndefinedState)
+            // In short, graph is in an error state (kUndefinedState)
             // and there is no valid request from outside, to change this situation...
             //
-            // we will try to perform recovery action
+            // We will try to perform recovery action
 
             // req-id: comp_req__launch_man__ra_log
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
 
-            // no point checking errors here...
-            // nobody requested this transition, so there is nowhere to communicate an error
-            // if we failed and there is no external request, we will try again next time
+            // No point checking errors here: nobody requested this transition, so there is nowhere
+            // to communicate an error. If the transition fails, the unrecoverable failure callback
+            // registered with the graph fires immediately at the point of detection.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(
-                IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+            const bool started =
+                pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
     }

@@ -284,6 +284,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_handling",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
@@ -302,6 +303,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/osal:mock_ifile_waiter",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
     ],
 )
