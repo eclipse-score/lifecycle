@@ -1452,6 +1452,48 @@ TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersC
         "onCriticalError\\(FallbackRunTarget\\)");
 }
 
+TEST_F(GraphUnrecoverableFailureTest, activationFailureAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "An activation failure received after forced fallback cancellation does not trigger a critical error.");
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    const auto job = job_queue_->pop(1ms);
+    ASSERT_TRUE(job.has_value());
+    ASSERT_EQ(job->value().type, ComponentTaskType::kActivate);
+    static_cast<void>(graph_->setPendingState(active_run_target_));
+    graph_->setRequestStartTime();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_TRUE(job->value().stop_token.stop_requested());
+    // No MockCriticalError: an unexpected critical error would abort the test.
+    graph_->handleComponentEvent(
+        ActivationFailed{job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+}
+TEST_F(GraphUnrecoverableFailureTest, componentCrashAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A component crash received after forced fallback cancellation does not trigger a critical error.");
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    static_cast<void>(graph_->setPendingState(active_run_target_));
+    graph_->setRequestStartTime();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    // No MockCriticalError: an unexpected critical error would abort the test.
+    crash(0);
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    while (const auto job = job_queue_->pop(1ms))
+    {
+        graph_->handleComponentEvent(JobSkipped{job->value().component.get().getIdentifier()});
+    }
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+}
+
 TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTriggerCriticalError)
 {
     RecordProperty(
