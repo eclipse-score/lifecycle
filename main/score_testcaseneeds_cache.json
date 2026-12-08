@@ -2,7 +2,7 @@
   {
     "name": "test_examples",
     "file": "examples/demo_verification/test_examples.py",
-    "line": "62",
+    "line": "79",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
