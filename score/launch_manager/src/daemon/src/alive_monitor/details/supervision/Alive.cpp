@@ -579,16 +579,23 @@ void Alive::logExpiredFailedStateDetails() const noexcept(true)
 
 std::chrono::nanoseconds Alive::getTimestampOfUpdateEvent(const TimeSortedUpdateEvent f_updateEvent) noexcept(true)
 {
-    if (const auto* snapshot = std::get_if<SupervisionEventSnapshot>(&f_updateEvent))
-    {
-        return snapshot->timestamp;
-    }
-    if (const auto* snapshot = std::get_if<CheckpointSnapshot>(&f_updateEvent))
-    {
-        return snapshot->timestamp;
-    }
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(std::holds_alternative<SyncSnapshot>(f_updateEvent));
-    return std::get<SyncSnapshot>(f_updateEvent);
+    return std::visit(
+        [](const auto& event) {
+            using T = std::decay_t<decltype(event)>;
+            if constexpr (std::is_same_v<T, SupervisionEventSnapshot>)
+            {
+                return event.timestamp;
+            }
+            else if constexpr (std::is_same_v<T, CheckpointSnapshot>)
+            {
+                return event.timestamp;
+            }
+            else if constexpr (std::is_same_v<T, SyncSnapshot>)
+            {
+                return event;
+            }
+        },
+        f_updateEvent);
 }
 
 IdentifierHash Alive::getIdentifier() const noexcept
