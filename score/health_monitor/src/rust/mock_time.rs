@@ -99,6 +99,7 @@ impl Sub<Instant> for Instant {
 /// Mock of [`std::thread::sleep`].
 /// It sleeps for real, then advances the clock of the current thread by `duration`.
 /// The real sleep keeps threads that run in a loop at their real pace.
+#[cfg(not(loom))]
 pub(crate) fn sleep(duration: Duration) {
     std::thread::sleep(duration);
     MockClock::advance(duration);

@@ -171,9 +171,15 @@ pub use core::sync::atomic::{AtomicU64, Ordering};
 pub use loom::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(test)]
-pub(crate) use crate::mock_time::{sleep, Instant};
+pub(crate) use crate::mock_time::{timed_wait, Instant};
 #[cfg(not(test))]
-pub(crate) use std::{thread::sleep, time::Instant};
+pub(crate) use std::time::Instant;
+
+/// Runs `wait`, a timed wait of at most `timeout`.
+#[cfg(not(test))]
+pub(crate) fn timed_wait<R>(timeout: Duration, wait: impl FnOnce(Duration) -> R) -> R {
+    wait(timeout)
+}
 
 #[cfg(all(test, not(loom)))]
 mod tests {
