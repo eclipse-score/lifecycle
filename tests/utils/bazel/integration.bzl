@@ -126,7 +126,9 @@ def integration_test(
 
     pkg_tar(
         name = test_tar_name,
-        srcs = [":{}".format(bin_pkg_name), ":{}".format(lm_config_pkg_name), ":{}".format(mw_com_config_pkg_name), ":{}".format(files_pkg_name)],
+        srcs = [":{}".format(bin_pkg_name)] +
+               ([":{}".format(lm_config_pkg_name)] if config else []) +
+               [":{}".format(mw_com_config_pkg_name), ":{}".format(files_pkg_name)],
         # tests are incompatible with sanitizers so also
         # dont build the tars
         target_compatible_with = NO_SANITIZER_CONSTRAINTS,

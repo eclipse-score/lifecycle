@@ -686,6 +686,7 @@ TEST_F(FlatbufferConfigLoaderTest, OptionalReadyConditionAbsent)
 TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithNoSuchFileReturnsFileNotFound)
 {
     RecordProperty("Description", "When LoadBuffer fails with ENOENT, returns FileNotFound error.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     MockBufferLoader::result_ = score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOENT));
 
@@ -698,6 +699,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithNoSuchFileReturnsFileNotFo
 TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithPermissionDeniedReturnsInsufficientPermission)
 {
     RecordProperty("Description", "When LoadBuffer fails with EACCES, returns InsufficientPermission error.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     MockBufferLoader::result_ = score::cpp::make_unexpected(score::os::Error::createFromErrno(EACCES));
 
@@ -710,6 +712,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithPermissionDeniedReturnsIns
 TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithGenericErrorReturnsGeneralError)
 {
     RecordProperty("Description", "When LoadBuffer fails with a generic OS error, returns GeneralError.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     MockBufferLoader::result_ = score::cpp::make_unexpected(score::os::Error::createFromErrno(EIO));
 
@@ -722,6 +725,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadBufferFailsWithGenericErrorReturnsGeneral
 TEST_F(FlatbufferConfigLoaderTest, CorruptedBufferReturnsInvalidFormat)
 {
     RecordProperty("Description", "Corrupted binary data returns InvalidFormat error.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     auto result = loadBuffer({0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01, 0x02, 0x03});
 
@@ -732,6 +736,7 @@ TEST_F(FlatbufferConfigLoaderTest, CorruptedBufferReturnsInvalidFormat)
 TEST_F(FlatbufferConfigLoaderTest, WrongSchemaVersionReturnsUnsupportedVersion)
 {
     RecordProperty("Description", "A config with an unexpected schema_version returns UnsupportedVersion.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     auto result = loadBuffer(buildMinimalConfig(FlatbufferConfigLoader::kExpectedSchemaVersion + 1, "Startup"));
 
@@ -746,6 +751,7 @@ TEST_F(FlatbufferConfigLoaderTest, WrongSchemaVersionReturnsUnsupportedVersion)
 TEST_F(FlatbufferConfigLoaderTest, MissingSchemaVersionReturnsInvalidFormat)
 {
     RecordProperty("Description", "A config without schema_version returns InvalidFormat.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
 
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
