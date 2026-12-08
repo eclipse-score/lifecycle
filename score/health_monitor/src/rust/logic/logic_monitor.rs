@@ -12,11 +12,11 @@
 // *******************************************************************************
 
 use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, PhantomUnsync};
-use crate::health_monitor::HealthMonitorError;
+use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::tag::{MonitorTag, StateTag};
+use crate::tag::{MonitorTag, MonitorTagView, StateTag, StateTagView};
 use core::hash::Hash;
 use core::marker::PhantomData;
 use std::collections::HashMap;
@@ -29,7 +29,7 @@ pub(super) const OK_STATE: u8 = 0;
 /// Logic evaluation errors.
 #[repr(u8)]
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
-pub enum LogicEvaluationError {
+pub(crate) enum LogicEvaluationError {
     /// State is unknown or cannot be determined.
     InvalidState = OK_STATE + 1,
     /// Transition is invalid.
@@ -41,6 +41,15 @@ pub enum LogicEvaluationError {
 impl From<LogicEvaluationError> for u8 {
     fn from(value: LogicEvaluationError) -> Self {
         value as u8
+    }
+}
+
+impl From<LogicEvaluationError> for ErrorCode {
+    fn from(value: LogicEvaluationError) -> Self {
+        match value {
+            LogicEvaluationError::InvalidState | LogicEvaluationError::UnmappedError => ErrorCode::InvalidState,
+            LogicEvaluationError::InvalidTransition => ErrorCode::InvalidTransition,
+        }
     }
 }
 
@@ -81,17 +90,17 @@ impl LogicMonitorBuilder {
     /// Create a new [`LogicMonitorBuilder`].
     ///
     /// - `initial_state` - starting point.
-    pub fn new(initial_state: StateTag) -> Self {
+    pub fn new<'a>(initial_state: impl Into<StateTagView<'a>>) -> Self {
         Self {
-            initial_state,
+            initial_state: StateTag::new(initial_state),
             state_graph: HashMap::new(),
         }
     }
 
     /// Add state along with allowed transitions.
     /// If state already exists - it is overwritten.
-    pub fn add_state(mut self, state: StateTag, allowed_targets: &[StateTag]) -> Self {
-        self.add_state_internal(state, allowed_targets);
+    pub fn add_state<'a>(mut self, state: impl Into<StateTagView<'a>>, allowed_targets: &[StateTagView<'_>]) -> Self {
+        self.add_state_internal(state.into(), allowed_targets);
         self
     }
 
@@ -103,22 +112,22 @@ impl LogicMonitorBuilder {
         self,
         monitor_tag: MonitorTag,
         _allocator: &ProtectedMemoryAllocator,
-    ) -> Result<LogicMonitor, HealthMonitorError> {
+    ) -> Result<LogicMonitor, ErrorCode> {
         // Check number of states.
         if self.state_graph.is_empty() {
             error!("No states have been added. LogicMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(ErrorCode::InvalidArgument);
         }
 
         // Check transitions are between defined states.
         for (state, allowed_targets) in self.state_graph.iter() {
             for allowed_target in allowed_targets.iter() {
-                if !self.state_graph.contains_key(allowed_target) {
+                if !self.state_graph.contains_key(allowed_target.as_str()) {
                     error!(
                         "Undefined target state. Origin: {:?}, target: {:?}",
                         state, allowed_target
                     );
-                    return Err(HealthMonitorError::InvalidArgument);
+                    return Err(ErrorCode::InvalidArgument);
                 }
             }
         }
@@ -144,7 +153,7 @@ impl LogicMonitorBuilder {
             Some(index) => index,
             None => {
                 error!("Undefined requested initial state: {:?}", self.initial_state);
-                return Err(HealthMonitorError::InvalidArgument);
+                return Err(ErrorCode::InvalidArgument);
             },
         };
 
@@ -158,8 +167,9 @@ impl LogicMonitorBuilder {
 
     // FFI internals.
 
-    pub(crate) fn add_state_internal(&mut self, state: StateTag, allowed_targets: &[StateTag]) {
-        self.state_graph.insert(state, allowed_targets.to_vec());
+    pub(crate) fn add_state_internal(&mut self, state: StateTagView<'_>, allowed_targets: &[StateTagView<'_>]) {
+        let allowed_targets = allowed_targets.iter().map(|target| StateTag::new(*target)).collect();
+        self.state_graph.insert(StateTag::new(state), allowed_targets);
     }
 }
 
@@ -180,13 +190,18 @@ impl LogicMonitor {
 
     /// Perform transition to a new state.
     /// On success, current state is returned.
-    pub fn transition(&self, state: StateTag) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.transition(state)
+    pub fn transition<'a>(&self, state: impl Into<StateTagView<'a>>) -> Result<StateTagView<'_>, ErrorCode> {
+        self.inner.transition(state.into()).map_err(ErrorCode::from)
     }
 
     /// Current monitor state.
-    pub fn state(&self) -> Result<StateTag, LogicEvaluationError> {
-        self.inner.state()
+    pub fn state(&self) -> Result<StateTagView<'_>, ErrorCode> {
+        self.inner.state().map_err(ErrorCode::from)
+    }
+
+    /// Tag of this monitor, as given to the health monitor builder.
+    pub fn tag(&self) -> MonitorTagView<'_> {
+        self.inner.monitor_tag.view()
     }
 }
 
@@ -235,7 +250,7 @@ impl LogicMonitorInner {
         }
     }
 
-    fn find_index_by_tag(&self, state_tag: StateTag) -> Result<usize, LogicEvaluationError> {
+    fn find_index_by_tag(&self, state_tag: StateTagView<'_>) -> Result<usize, LogicEvaluationError> {
         for (index, state_node) in self.state_graph.iter().enumerate() {
             if state_node.tag == state_tag {
                 return Ok(index);
@@ -245,7 +260,7 @@ impl LogicMonitorInner {
         Err(LogicEvaluationError::InvalidState)
     }
 
-    fn transition(&self, target_state: StateTag) -> Result<StateTag, LogicEvaluationError> {
+    fn transition(&self, target_state: StateTagView<'_>) -> Result<StateTagView<'_>, LogicEvaluationError> {
         // Load current monitor state.
         let mut snapshot = self.logic_state.snapshot();
 
@@ -260,7 +275,11 @@ impl LogicMonitorInner {
         let current_state_node = self.find_node_by_index(current_state_index)?;
 
         // Check transition to a target state is valid.
-        if !current_state_node.allowed_targets.contains(&target_state) {
+        if !current_state_node
+            .allowed_targets
+            .iter()
+            .any(|allowed_target| *allowed_target == target_state)
+        {
             // Move to `InvalidTransition` if requested target state is not known.
             warn!(
                 "Requested state transition is invalid: {:?} -> {:?}",
@@ -278,10 +297,10 @@ impl LogicMonitorInner {
         snapshot.set_current_state_index(target_state_index);
         let _ = self.logic_state.swap(snapshot);
 
-        Ok(target_state)
+        self.find_node_by_index(target_state_index).map(|node| node.tag.view())
     }
 
-    fn state(&self) -> Result<StateTag, LogicEvaluationError> {
+    fn state(&self) -> Result<StateTagView<'_>, LogicEvaluationError> {
         // Load current monitor state.
         let snapshot = self.logic_state.snapshot();
 
@@ -293,7 +312,7 @@ impl LogicMonitorInner {
 
         // Find current state.
         self.find_node_by_index(snapshot.current_state_index())
-            .map(|node| node.tag)
+            .map(|node| node.tag.view())
     }
 }
 
@@ -301,15 +320,15 @@ impl LogicMonitorInner {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use crate::common::MonitorEvaluator;
-    use crate::health_monitor::HealthMonitorError;
+    use crate::error::ErrorCode;
     use crate::logic::{LogicEvaluationError, LogicMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
-    use crate::tag::{MonitorTag, StateTag};
+    use crate::tag::{MonitorTag, StateTagView};
     use std::time::Instant;
 
     #[test]
     fn logic_monitor_builder_new_succeeds() {
-        let initial_state = StateTag::from("initial");
+        let initial_state = StateTagView::new("initial");
         let builder = LogicMonitorBuilder::new(initial_state);
         assert_eq!(builder.initial_state, initial_state);
         assert!(builder.state_graph.is_empty())
@@ -318,9 +337,9 @@ mod tests {
     #[test]
     fn logic_monitor_builder_build_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let result = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
@@ -331,44 +350,44 @@ mod tests {
     #[test]
     fn logic_monitor_builder_build_no_states() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let initial_state = StateTag::from("initial");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let initial_state = StateTagView::new("initial");
         let result = LogicMonitorBuilder::new(initial_state).build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn logic_monitor_builder_build_undefined_target() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let result = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn logic_monitor_builder_build_undefined_initial_state() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let initial_state = StateTag::from("initial");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let initial_state = StateTagView::new("initial");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let result = LogicMonitorBuilder::new(initial_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
             .build(monitor_tag, &allocator);
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn logic_monitor_transition_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
@@ -382,25 +401,25 @@ mod tests {
     #[test]
     fn logic_monitor_transition_unknown_node() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
             .build(monitor_tag, &allocator)
             .unwrap();
 
-        let result = monitor.transition(StateTag::from("unknown"));
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        let result = monitor.transition(StateTagView::new("unknown"));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidTransition));
     }
 
     #[test]
     fn logic_monitor_transition_indeterminate_current_state() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
@@ -408,20 +427,20 @@ mod tests {
             .unwrap();
 
         // Trying to transition into unknown state causes monitor to move into indeterminate state.
-        let _ = monitor.transition(StateTag::from("unknown"));
+        let _ = monitor.transition(StateTagView::new("unknown"));
 
         // Try to move to known state.
         let result = monitor.transition(to_state);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidState));
     }
 
     #[test]
     fn logic_monitor_transition_invalid_transition() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let state1 = StateTag::from("state1");
-        let state2: StateTag = StateTag::from("state2");
-        let state3 = StateTag::from("state3");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let state1 = StateTagView::new("state1");
+        let state2: StateTagView = StateTagView::new("state2");
+        let state3 = StateTagView::new("state3");
         let monitor = LogicMonitorBuilder::new(state1)
             .add_state(state1, &[state2])
             .add_state(state2, &[state3])
@@ -430,16 +449,16 @@ mod tests {
             .unwrap();
 
         let result = monitor.transition(state3);
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidTransition));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidTransition));
     }
 
     #[test]
     fn logic_monitor_state_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let state1 = StateTag::from("state1");
-        let state2: StateTag = StateTag::from("state2");
-        let state3 = StateTag::from("state3");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let state1 = StateTagView::new("state1");
+        let state2: StateTagView = StateTagView::new("state2");
+        let state3 = StateTagView::new("state3");
         let monitor = LogicMonitorBuilder::new(state1)
             .add_state(state1, &[state2])
             .add_state(state2, &[state3])
@@ -463,9 +482,9 @@ mod tests {
     #[test]
     fn logic_monitor_state_indeterminate_current_state() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
@@ -473,19 +492,19 @@ mod tests {
             .unwrap();
 
         // Trying to transition into unknown state causes monitor to move into indeterminate state.
-        let _ = monitor.transition(StateTag::from("unknown"));
+        let _ = monitor.transition(StateTagView::new("unknown"));
 
         // Try to check state.
         let result = monitor.state();
-        assert!(result.is_err_and(|e| e == LogicEvaluationError::InvalidState));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidState));
     }
 
     #[test]
     fn logic_monitor_evaluate_succeeds() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
@@ -507,13 +526,13 @@ mod tests {
     #[test]
     fn logic_monitor_evaluate_invalid_state() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let from_state = StateTag::from("from");
-        let to_state = StateTag::from("to");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
         let monitor = LogicMonitorBuilder::new(from_state)
             .add_state(from_state, &[to_state])
             .add_state(to_state, &[])
-            .build(monitor_tag, &allocator)
+            .build(MonitorTag::new(&monitor_tag), &allocator)
             .unwrap();
         let hmon_starting_point = Instant::now();
 
@@ -521,7 +540,7 @@ mod tests {
             panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
         });
 
-        let _ = monitor.transition(StateTag::from("unknown"));
+        let _ = monitor.transition(StateTagView::new("unknown"));
 
         let mut error_happened = false;
         monitor
@@ -537,15 +556,15 @@ mod tests {
     #[test]
     fn logic_monitor_evaluate_invalid_transition() {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("logic_monitor");
-        let state1 = StateTag::from("state1");
-        let state2: StateTag = StateTag::from("state2");
-        let state3 = StateTag::from("state3");
+        let monitor_tag = MonitorTag::new("logic_monitor");
+        let state1 = StateTagView::new("state1");
+        let state2: StateTagView = StateTagView::new("state2");
+        let state3 = StateTagView::new("state3");
         let monitor = LogicMonitorBuilder::new(state1)
             .add_state(state1, &[state2])
             .add_state(state2, &[state3])
             .add_state(state3, &[])
-            .build(monitor_tag, &allocator)
+            .build(MonitorTag::new(&monitor_tag), &allocator)
             .unwrap();
         let hmon_starting_point = Instant::now();
 

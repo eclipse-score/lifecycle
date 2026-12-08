@@ -13,9 +13,10 @@
 use crate::common::{duration_to_int, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange};
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
+use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::tag::{DeadlineTag, MonitorTag};
+use crate::tag::{DeadlineTag, DeadlineTagView, MonitorTag, MonitorTagView};
 use core::hash::Hash;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,25 +29,6 @@ pub(crate) enum DeadlineEvaluationError {
     TooEarly,
     /// Finished too late.
     TooLate,
-}
-
-///
-/// Errors that can occur when working with DeadlineMonitor
-///
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
-pub enum DeadlineMonitorError {
-    /// The requested deadline is already in use (someone keeps the Deadline instance)
-    DeadlineInUse,
-
-    /// The requested deadline was not registered during builder phase
-    DeadlineNotFound,
-}
-
-/// Errors that can occur when working with Deadline instances
-#[derive(Debug, PartialEq, ScoreDebug, Eq, Clone, Copy, Hash)]
-pub enum DeadlineError {
-    /// Deadline already failed.
-    DeadlineAlreadyFailed,
 }
 
 /// Builder for [`DeadlineMonitor`].
@@ -64,8 +46,8 @@ impl DeadlineMonitorBuilder {
     }
 
     /// Adds a deadline with the given tag and duration range to the monitor.
-    pub fn add_deadline(mut self, deadline_tag: DeadlineTag, range: TimeRange) -> Self {
-        self.add_deadline_internal(deadline_tag, range);
+    pub fn add_deadline<'a>(mut self, deadline_tag: impl Into<DeadlineTagView<'a>>, range: TimeRange) -> Self {
+        self.add_deadline_internal(deadline_tag.into(), range);
         self
     }
 
@@ -77,8 +59,8 @@ impl DeadlineMonitorBuilder {
 
     // Used by FFI and config parsing code which prefer not to move builder instance
 
-    pub(super) fn add_deadline_internal(&mut self, deadline_tag: DeadlineTag, range: TimeRange) {
-        self.deadlines.insert(deadline_tag, range);
+    pub(super) fn add_deadline_internal(&mut self, deadline_tag: DeadlineTagView<'_>, range: TimeRange) {
+        self.deadlines.insert(DeadlineTag::new(deadline_tag), range);
     }
 }
 
@@ -96,10 +78,15 @@ impl DeadlineMonitor {
     /// Acquires a deadline instance for the given tag.
     /// # Returns
     ///  - Ok(Deadline) - if the deadline was acquired successfully.
-    ///  - Err(DeadlineMonitorError::DeadlineInUse) - if the deadline is already in use
-    ///  - Err(DeadlineMonitorError::DeadlineNotFound) - if the deadline tag is not registered
-    pub fn get_deadline(&self, deadline_tag: DeadlineTag) -> Result<Deadline, DeadlineMonitorError> {
-        self.inner.get_deadline(deadline_tag)
+    ///  - Err(ErrorCode::AlreadyTaken) - if the deadline is already in use
+    ///  - Err(ErrorCode::UnknownTag) - if the deadline tag is not registered
+    pub fn get_deadline<'a>(&self, deadline_tag: impl Into<DeadlineTagView<'a>>) -> Result<Deadline, ErrorCode> {
+        self.inner.get_deadline(deadline_tag.into())
+    }
+
+    /// Tag of this monitor, as given to the health monitor builder.
+    pub fn tag(&self) -> MonitorTagView<'_> {
+        self.inner.monitor_tag.view()
     }
 }
 
@@ -112,7 +99,6 @@ impl Monitor for DeadlineMonitor {
 /// Represents a deadline that can be started and stopped.
 pub struct Deadline {
     range: TimeRange,
-    deadline_tag: DeadlineTag,
     state_index: StateIndex,
     monitor: Arc<DeadlineMonitorInner>,
 }
@@ -134,14 +120,19 @@ impl Drop for DeadlineHandle<'_> {
 }
 
 impl Deadline {
+    /// Tag of this deadline, kept by the monitor.
+    fn tag(&self) -> &DeadlineTag {
+        &self.monitor.active_deadlines[*self.state_index].0
+    }
+
     ///
     /// Starts the deadline - it will be monitored by health monitoring system.
     ///
     /// # Returns
     ///  - Ok(DeadlineHandle) - if the deadline was started successfully.
-    ///  - Err(DeadlineError::DeadlineAlreadyFailed) - if the deadline was already missed before
+    ///  - Err(ErrorCode::DeadlineFailed) - if the deadline was already missed before
     ///
-    pub fn start(&mut self) -> Result<DeadlineHandle<'_>, DeadlineError> {
+    pub fn start(&mut self) -> Result<DeadlineHandle<'_>, ErrorCode> {
         // Safety: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
@@ -153,9 +144,9 @@ impl Deadline {
     ///
     /// Caller must ensure that deadline is not used until it's stopped.
     /// After this call You shall assure there's only a single owner of the `Deadline` instance and it does not call start before stopping.
-    pub(super) unsafe fn start_internal(&mut self) -> Result<(), DeadlineError> {
+    pub(super) unsafe fn start_internal(&mut self) -> Result<(), ErrorCode> {
         let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
-        let max_time = now + self.range.max.as_millis() as u32;
+        let max_time = now + self.range.max().as_millis() as u32;
 
         let mut is_broken = false;
         let _ = self.monitor.active_deadlines[*self.state_index].1.update(|current| {
@@ -171,8 +162,8 @@ impl Deadline {
         });
 
         if is_broken {
-            warn!("Trying to start deadline {:?} that already failed", self.deadline_tag);
-            Err(DeadlineError::DeadlineAlreadyFailed)
+            warn!("Trying to start deadline {:?} that already failed", self.tag());
+            Err(ErrorCode::DeadlineFailed)
         } else {
             Ok(())
         }
@@ -180,8 +171,8 @@ impl Deadline {
 
     pub(super) fn stop_internal(&mut self) {
         let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
-        let max = self.range.max.as_millis() as u32;
-        let min = self.range.min.as_millis() as u32;
+        let max = self.range.max().as_millis() as u32;
+        let min = self.range.min().as_millis() as u32;
 
         let mut possible_err = (None, 0);
 
@@ -191,7 +182,7 @@ impl Deadline {
                 debug_assert!(
                     current.is_running(),
                     "Deadline({:?}) is not running when trying to stop",
-                    self.deadline_tag
+                    self.tag()
                 );
 
                 let expected = current.timestamp_ms();
@@ -216,10 +207,10 @@ impl Deadline {
 
         match possible_err {
             (Some(DeadlineEvaluationError::TooEarly), val) => {
-                error!("Deadline {:?} stopped too early by {} ms", self.deadline_tag, val);
+                error!("Deadline {:?} stopped too early by {} ms", self.tag(), val);
             },
             (Some(DeadlineEvaluationError::TooLate), val) => {
-                error!("Deadline {:?} stopped too late by {} ms", self.deadline_tag, val);
+                error!("Deadline {:?} stopped too late by {} ms", self.tag(), val);
             },
             (None, _) => {},
         }
@@ -232,7 +223,7 @@ impl core::fmt::Debug for Deadline {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Deadline")
             .field("range", &self.range)
-            .field("tag", &self.deadline_tag)
+            .field("tag", self.tag())
             .field("state_index", &self.state_index)
             .finish()
     }
@@ -240,7 +231,7 @@ impl core::fmt::Debug for Deadline {
 
 impl Drop for Deadline {
     fn drop(&mut self) {
-        self.monitor.release_deadline(self.deadline_tag);
+        self.monitor.release_deadline(self.tag().view());
     }
 }
 
@@ -301,7 +292,7 @@ impl DeadlineMonitorInner {
             .into_iter()
             .enumerate()
             .map(|(index, (deadline_tag, range))| {
-                active_deadlines.push((deadline_tag, DeadlineState::new()));
+                active_deadlines.push((DeadlineTag::new(&deadline_tag), DeadlineState::new()));
                 (deadline_tag, DeadlineTemplate::new(range, StateIndex::new(index)))
             })
             .collect();
@@ -314,27 +305,26 @@ impl DeadlineMonitorInner {
         }
     }
 
-    fn release_deadline(&self, deadline_tag: DeadlineTag) {
-        if let Some(template) = self.deadlines.get(&deadline_tag) {
+    fn release_deadline(&self, deadline_tag: DeadlineTagView<'_>) {
+        if let Some(template) = self.deadlines.get(deadline_tag.as_str()) {
             template.release_deadline();
         } else {
             unreachable!("Releasing unknown deadline tag: {:?}", deadline_tag);
         }
     }
 
-    pub(crate) fn get_deadline(self: &Arc<Self>, deadline_tag: DeadlineTag) -> Result<Deadline, DeadlineMonitorError> {
-        if let Some(template) = self.deadlines.get(&deadline_tag) {
+    pub(crate) fn get_deadline(self: &Arc<Self>, deadline_tag: DeadlineTagView<'_>) -> Result<Deadline, ErrorCode> {
+        if let Some(template) = self.deadlines.get(deadline_tag.as_str()) {
             match template.acquire_deadline() {
                 Some(range) => Ok(Deadline {
                     range,
-                    deadline_tag,
                     monitor: self.clone(),
                     state_index: template.assigned_state_index,
                 }),
-                None => Err(DeadlineMonitorError::DeadlineInUse),
+                None => Err(ErrorCode::AlreadyTaken),
             }
         } else {
-            Err(DeadlineMonitorError::DeadlineNotFound)
+            Err(ErrorCode::UnknownTag)
         }
     }
 }
@@ -343,17 +333,18 @@ impl DeadlineMonitorInner {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use super::*;
+    use crate::error::ErrorCode;
 
     fn create_monitor_with_deadlines() -> DeadlineMonitor {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("deadline_monitor");
+        let monitor_tag = MonitorTag::new("deadline_monitor");
         DeadlineMonitorBuilder::new()
             .add_deadline(
-                DeadlineTag::from("deadline_long"),
+                DeadlineTagView::new("deadline_long"),
                 TimeRange::new(core::time::Duration::from_secs(1), core::time::Duration::from_secs(50)),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast"),
+                DeadlineTagView::new("deadline_fast"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
@@ -364,28 +355,28 @@ mod tests {
 
     fn create_monitor_with_multiple_running_deadlines() -> DeadlineMonitor {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("deadline_monitor");
+        let monitor_tag = MonitorTag::new("deadline_monitor");
         DeadlineMonitorBuilder::new()
             .add_deadline(
-                DeadlineTag::from("slow"),
+                DeadlineTagView::new("slow"),
                 TimeRange::new(core::time::Duration::from_secs(0), core::time::Duration::from_secs(50)),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast1"),
+                DeadlineTagView::new("deadline_fast1"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
                 ),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast2"),
+                DeadlineTagView::new("deadline_fast2"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(34),
                 ),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast3"),
+                DeadlineTagView::new("deadline_fast3"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(10),
@@ -397,15 +388,23 @@ mod tests {
     #[test]
     fn get_deadline_unknown_tag() {
         let monitor = create_monitor_with_deadlines();
-        let result = monitor.get_deadline(DeadlineTag::from("unknown"));
-        assert_eq!(result.err(), Some(DeadlineMonitorError::DeadlineNotFound));
+        let result = monitor.get_deadline(DeadlineTagView::new("unknown"));
+        assert_eq!(result.err(), Some(ErrorCode::UnknownTag));
+    }
+
+    #[test]
+    fn get_deadline_already_taken() {
+        let monitor = create_monitor_with_deadlines();
+        let _deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
+        let result = monitor.get_deadline(DeadlineTagView::new("deadline_long"));
+        assert_eq!(result.err(), Some(ErrorCode::AlreadyTaken));
     }
 
     #[test]
     fn start_stop_deadline_within_range_works() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
         std::thread::sleep(core::time::Duration::from_millis(1001)); // Sleep to simulate work within the deadline range
@@ -426,7 +425,7 @@ mod tests {
     fn start_stop_deadline_outside_ranges_is_error_when_dropped_before_evaluate() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
         drop(handle); // stop the deadline
@@ -448,7 +447,7 @@ mod tests {
     fn deadline_outside_time_range_is_error_when_dropped_after_evaluate() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
         // So deadline stop happens after evaluate, still it should be reported as failed
@@ -472,15 +471,15 @@ mod tests {
     fn deadline_failed_on_first_run_and_then_restarted_is_evaluated_as_error() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
         // So deadline failed, then we start it again so it shall be already expired and also evaluation shall work
         drop(handle); // stop the deadline
         drop(deadline); // drop the deadline to release it
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_long")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start();
-        assert_eq!(handle.err(), Some(DeadlineError::DeadlineAlreadyFailed));
+        assert_eq!(handle.err(), Some(ErrorCode::DeadlineFailed));
 
         monitor
             .inner
@@ -499,7 +498,7 @@ mod tests {
     fn start_stop_deadline_outside_ranges_is_evaluated_as_error() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_fast")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast")).unwrap();
         let handle = deadline.start().unwrap();
 
         drop(handle); // stop the deadline
@@ -522,13 +521,13 @@ mod tests {
         let monitor = create_monitor_with_multiple_running_deadlines();
         let hmon_starting_point = Instant::now();
 
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_fast1")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast1")).unwrap();
         let _handle1 = deadline.start().unwrap();
 
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_fast2")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast2")).unwrap();
         let _handle2 = deadline.start().unwrap();
 
-        let mut deadline = monitor.get_deadline(DeadlineTag::from("deadline_fast3")).unwrap();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast3")).unwrap();
         let _handle3 = deadline.start().unwrap();
 
         std::thread::sleep(core::time::Duration::from_millis(51)); // Sleep to simulate work within the deadline range

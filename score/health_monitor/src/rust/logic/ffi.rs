@@ -13,11 +13,11 @@
 
 use crate::ffi::{FFIBorrowed, FFICode, FFIHandle};
 use crate::logic::{LogicMonitor, LogicMonitorBuilder};
-use crate::tag::StateTag;
+use crate::tag::StateTagView;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn logic_monitor_builder_create(
-    initial_state: *const StateTag,
+    initial_state: *const StateTagView<'_>,
     logic_monitor_builder_handle_out: *mut FFIHandle,
 ) -> FFICode {
     if initial_state.is_null() || logic_monitor_builder_handle_out.is_null() {
@@ -26,7 +26,9 @@ pub extern "C" fn logic_monitor_builder_create(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTag` type must be compatible between C++ and Rust.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
     let initial_state = unsafe { *initial_state };
 
     let logic_monitor_builder = LogicMonitorBuilder::new(initial_state);
@@ -56,8 +58,8 @@ pub extern "C" fn logic_monitor_builder_destroy(logic_monitor_builder_handle: FF
 #[unsafe(no_mangle)]
 pub extern "C" fn logic_monitor_builder_add_state(
     logic_monitor_builder_handle: FFIHandle,
-    state: *const StateTag,
-    allowed_states: *const StateTag,
+    state: *const StateTagView<'_>,
+    allowed_states: *const StateTagView<'_>,
     num_allowed_states: usize,
 ) -> FFICode {
     if logic_monitor_builder_handle.is_null() || state.is_null() {
@@ -70,11 +72,16 @@ pub extern "C" fn logic_monitor_builder_add_state(
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTag` type must be compatible between C++ and Rust.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
     let state = unsafe { *state };
 
     // SAFETY:
-    // `allowed_states` must contain a valid continuous array.
+    // `allowed_states` must contain a valid continuous array of views.
+    // Each view's text must be valid UTF-8 and outlive this call.
+    // Each view's `data` pointer must be non-null.
+    // The builder copies the text.
     // Number of elements must match `num_allowed_states`.
     // Null is allowed when `num_allowed_states` equals 0.
     let allowed_states = if num_allowed_states > 0 {
@@ -112,14 +119,19 @@ pub extern "C" fn logic_monitor_destroy(logic_monitor_handle: FFIHandle) -> FFIC
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn logic_monitor_transition(logic_monitor_handle: FFIHandle, target_state: *const StateTag) -> FFICode {
+pub extern "C" fn logic_monitor_transition(
+    logic_monitor_handle: FFIHandle,
+    target_state: *const StateTagView<'_>,
+) -> FFICode {
     if logic_monitor_handle.is_null() || target_state.is_null() {
         return FFICode::NullParameter;
     }
 
     // SAFETY:
     // Validity of the pointer is ensured.
-    // `StateTag` type must be compatible between C++ and Rust.
+    // `StateTagView` has C layout.
+    // The C caller passes a view whose text is valid UTF-8 and outlives this call.
+    // Its `data` pointer is non-null, also for an empty text.
     let target_state = unsafe { *target_state };
 
     // SAFETY:
@@ -137,7 +149,7 @@ pub extern "C" fn logic_monitor_transition(logic_monitor_handle: FFIHandle, targ
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out: *mut StateTag) -> FFICode {
+pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out: *mut StateTagView<'_>) -> FFICode {
     if logic_monitor_handle.is_null() || state_out.is_null() {
         return FFICode::NullParameter;
     }
@@ -150,6 +162,11 @@ pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out
 
     match monitor.state() {
         Ok(state) => {
+            // SAFETY:
+            // The text belongs to the logic monitor behind `logic_monitor_handle`, not to the local `monitor` wrapper.
+            // The text lives until `logic_monitor_destroy`.
+            // The C caller must not use the view after that.
+            let state = StateTagView::new(unsafe { &*(state.as_str() as *const str) });
             unsafe {
                 *state_out = state;
             }
@@ -170,7 +187,7 @@ mod tests {
         logic_monitor_builder_add_state, logic_monitor_builder_create, logic_monitor_builder_destroy,
         logic_monitor_destroy, logic_monitor_state, logic_monitor_transition,
     };
-    use crate::tag::{MonitorTag, StateTag};
+    use crate::tag::{MonitorTagView, StateTagView};
     use core::mem::MaybeUninit;
     use core::ptr::null_mut;
 
@@ -178,9 +195,9 @@ mod tests {
     fn logic_monitor_builder_create_succeeds() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let initial_state = StateTag::from("initial_state");
+        let initial_state = StateTagView::new("initial_state");
         let logic_monitor_builder_create_result = logic_monitor_builder_create(
-            &initial_state as *const StateTag,
+            &initial_state as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         assert!(!logic_monitor_builder_handle.is_null());
@@ -194,9 +211,9 @@ mod tests {
 
     #[test]
     fn logic_monitor_builder_create_null_builder() {
-        let initial_state = StateTag::from("initial_state");
+        let initial_state = StateTagView::new("initial_state");
         let logic_monitor_builder_create_result =
-            logic_monitor_builder_create(&initial_state as *const StateTag, null_mut());
+            logic_monitor_builder_create(&initial_state as *const StateTagView, null_mut());
         assert_eq!(logic_monitor_builder_create_result, FFICode::NullParameter);
     }
 
@@ -222,17 +239,17 @@ mod tests {
     fn logic_monitor_builder_add_state_succeeds() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let state1 = StateTag::from("state1");
+        let state1 = StateTagView::new("state1");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
-        let state2 = StateTag::from("state2");
+        let state2 = StateTagView::new("state2");
         let allowed_states = [state2];
         let result = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             allowed_states.as_ptr(),
             allowed_states.len(),
         );
@@ -244,11 +261,11 @@ mod tests {
 
     #[test]
     fn logic_monitor_builder_add_state_null_builder() {
-        let state = StateTag::from("state");
+        let state = StateTagView::new("state");
         let allowed_states = [];
         let result = logic_monitor_builder_add_state(
             null_mut(),
-            &state as *const StateTag,
+            &state as *const StateTagView,
             allowed_states.as_ptr(),
             allowed_states.len(),
         );
@@ -259,9 +276,9 @@ mod tests {
     fn logic_monitor_builder_add_state_null_tag() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let state1 = StateTag::from("state1");
+        let state1 = StateTagView::new("state1");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
@@ -282,14 +299,18 @@ mod tests {
     fn logic_monitor_builder_add_state_null_allowed_states_zero_elements() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let state1 = StateTag::from("state1");
+        let state1 = StateTagView::new("state1");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
-        let result =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state1 as *const StateTag, null_mut(), 0);
+        let result = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state1 as *const StateTagView,
+            null_mut(),
+            0,
+        );
         assert_eq!(result, FFICode::Success);
 
         // Clean-up.
@@ -300,14 +321,18 @@ mod tests {
     fn logic_monitor_builder_add_state_null_allowed_states_many_elements() {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
 
-        let state1 = StateTag::from("state1");
+        let state1 = StateTagView::new("state1");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
 
-        let result =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state1 as *const StateTag, null_mut(), 2);
+        let result = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state1 as *const StateTagView,
+            null_mut(),
+            2,
+        );
         assert_eq!(result, FFICode::NullParameter);
 
         // Clean-up.
@@ -327,25 +352,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -357,11 +386,11 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
-        let result = logic_monitor_transition(logic_monitor_handle, &state2 as *const StateTag);
+        let result = logic_monitor_transition(logic_monitor_handle, &state2 as *const StateTagView);
         assert_eq!(result, FFICode::Success);
 
         // Clean-up.
@@ -376,25 +405,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -406,12 +439,12 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
-        let state3 = StateTag::from("state3");
-        let result = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTag);
+        let state3 = StateTagView::new("state3");
+        let result = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTagView);
         assert_eq!(result, FFICode::Failed);
 
         // Clean-up.
@@ -421,8 +454,8 @@ mod tests {
 
     #[test]
     fn logic_monitor_transition_null_monitor() {
-        let state1 = StateTag::from("state1");
-        let result = logic_monitor_transition(null_mut(), &state1 as *const StateTag);
+        let state1 = StateTagView::new("state1");
+        let result = logic_monitor_transition(null_mut(), &state1 as *const StateTagView);
         assert_eq!(result, FFICode::NullParameter);
     }
 
@@ -433,25 +466,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -463,7 +500,7 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
@@ -482,25 +519,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -512,7 +553,7 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
@@ -533,25 +574,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -563,12 +608,12 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
-        let state3 = StateTag::from("state3");
-        let _ = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTag);
+        let state3 = StateTagView::new("state3");
+        let _ = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTagView);
 
         let mut current_state = MaybeUninit::uninit();
         let result = logic_monitor_state(logic_monitor_handle, current_state.as_mut_ptr());
@@ -593,25 +638,29 @@ mod tests {
         let mut logic_monitor_builder_handle: FFIHandle = null_mut();
         let mut logic_monitor_handle: FFIHandle = null_mut();
 
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         let _ = logic_monitor_builder_create(
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             &mut logic_monitor_builder_handle as *mut FFIHandle,
         );
         let _ = logic_monitor_builder_add_state(
             logic_monitor_builder_handle,
-            &state1 as *const StateTag,
+            &state1 as *const StateTagView,
             [state2].as_ptr(),
             1,
         );
-        let _ =
-            logic_monitor_builder_add_state(logic_monitor_builder_handle, &state2 as *const StateTag, [].as_ptr(), 0);
+        let _ = logic_monitor_builder_add_state(
+            logic_monitor_builder_handle,
+            &state2 as *const StateTagView,
+            [].as_ptr(),
+            0,
+        );
         let _ = health_monitor_builder_add_logic_monitor(
             health_monitor_builder_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             logic_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -623,7 +672,7 @@ mod tests {
         );
         let _ = health_monitor_get_logic_monitor(
             health_monitor_handle,
-            &logic_monitor_tag as *const MonitorTag,
+            &logic_monitor_tag as *const MonitorTagView,
             &mut logic_monitor_handle as *mut FFIHandle,
         );
 
