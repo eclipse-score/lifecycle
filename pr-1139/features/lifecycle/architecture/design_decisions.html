@@ -519,7 +519,7 @@
 <span id="lifecycle-design-decisions"></span><h1>Design Decisions<a class="headerlink" href="#design-decisions" title="Link to this heading">#</a></h1>
 <section id="in-process-health-monitor">
 <h2>In-Process Health Monitor<a class="headerlink" href="#in-process-health-monitor" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-25083ace">
+<div class="need_container docutils container" id="SNCB-e0bff490">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__in_process_health_monitor">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -653,7 +653,7 @@ counter (or some more complex mathematical function), further checkpoints for de
 </section>
 <section id="launch-manager-starts-processes-on-a-thread-pool">
 <h2>Launch Manager starts processes on a thread pool<a class="headerlink" href="#launch-manager-starts-processes-on-a-thread-pool" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-07571ccb">
+<div class="need_container docutils container" id="SNCB-11caea39">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__thread_pool_process">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -715,7 +715,7 @@ Fast startup is an important performance goal for the Launch Manager.</p>
 </section>
 <section id="launch-manager-alive-monitoring-is-polling-based">
 <h2>Launch Manager Alive Monitoring is polling-based<a class="headerlink" href="#launch-manager-alive-monitoring-is-polling-based" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-dc8f6feb">
+<div class="need_container docutils container" id="SNCB-843b85ef">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__lm_alive_polling">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -779,7 +779,7 @@ Configure the cycle time to balance the desired detection time against acceptabl
 </section>
 <section id="flatbuffer-configuration">
 <h2>Flatbuffer configuration<a class="headerlink" href="#flatbuffer-configuration" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-4c1522db">
+<div class="need_container docutils container" id="SNCB-00d0253e">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__flatbuffer_config">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -840,7 +840,7 @@ Compared with a textual format such as JSON, the FlatBuffers binary configuratio
 </section>
 <section id="kill-process-after-supervision-failure">
 <h2>Kill process after supervision failure<a class="headerlink" href="#kill-process-after-supervision-failure" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-76debc64">
+<div class="need_container docutils container" id="SNCB-67fee073">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__kill_supervision_fail">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -939,7 +939,7 @@ Data that has to survive such a failure must be persisted during normal operatio
 </section>
 <section id="launch-manager-uses-posix-spawn-to-start-processes-on-qnx">
 <h2>Launch Manager uses posix_spawn() to start processes on QNX<a class="headerlink" href="#launch-manager-uses-posix-spawn-to-start-processes-on-qnx" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-2b59299b">
+<div class="need_container docutils container" id="SNCB-913549c8">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__posix_spawn">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -1065,6 +1065,116 @@ The difference is hidden behind a common interface in the OSAL layer of the Laun
 so the rest of the Launch Manager is not affected.</p>
 </section>
 </section>
+<section id="forced-activation-can-cancel-ongoing-recovery">
+<h2>Forced activation can cancel ongoing recovery<a class="headerlink" href="#forced-activation-can-cancel-ongoing-recovery" title="Link to this heading">#</a></h2>
+<div class="need_container docutils container" id="SNCB-5adad393">
+<div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_dec_rec table" id="dec_rec__lifecycle__force_can_cancel_recovery">
+<tbody>
+<tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
+<div class="line"><span><span class="needs_title"><span class="needs_data">Forced activation can cancel ongoing recovery</span></span></span></div>
+</div>
+</td>
+<td class="head_center" colspan="2"><div class="needs_head line-block">
+<div class="line"><span><span class="needs_status"><span class="needs_label">status: </span><span class="needs_data">accepted</span></span></span></div>
+<div class="line"><span></span></div>
+<div class="line"><span></span></div>
+</div>
+</td>
+<td class="head_right" colspan="2"><div class="needs_head_right line-block">
+<div class="line"><span><span class="needs needs_collapse" id="target__show__meta"><span class="needs collapsed"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-arrow-down-circle"><circle cx="12" cy="12" r="10"></circle><polyline points="8 12 12 16 16 12"></polyline><line x1="12" y1="8" x2="12" y2="16"></line></svg></span><span class="needs visible collapse_is_hidden"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-arrow-right-circle"><circle cx="12" cy="12" r="10"></circle><polyline points="12 16 16 12 12 8"></polyline><line x1="8" y1="12" x2="16" y2="12"></line></svg></span></span></span></div>
+</div>
+</td>
+</tr>
+<tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
+<div class="line"><span><span><div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
+<div class="line"><span class="needs_consequences"><span class="needs_label">consequences: </span><span class="needs_data">The State Manager stays in control of the Launch Manager at all times and can use a forced activation as a recovery method, at the cost of potentially interrupting a recovery that would have succeeded</span></span></div>
+<div class="line"><span class="needs_context"><span class="needs_label">context: </span><span class="needs_data">Architecture</span></span></div>
+<div class="line"><span class="needs_decision"><span class="needs_label">decision: </span><span class="needs_data">A forced Run Target activation requested by the State Manager can cancel any ongoing recovery</span></span></div>
+<div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
+</span></span></div>
+<div class="line"><span><div class="line">affects: <span class="affects"><span><a class="reference internal" href="../../../components/launch_manager/architecture/component_architecture.html#comp__lifecycle_launch_manager" title="dec_rec__lifecycle__force_can_cancel_recovery">comp__lifecycle_launch_manager</a></span></span></div>
+</span></div>
+</div>
+</td>
+<td class="meta" colspan="3"></td>
+</tr>
+<tr class="content row-odd"><td class="content" colspan="6"></td>
+</tr>
+<tr class="footer row-even"><td class="footer_left" colspan="2"><div class="needs_footer_left line-block">
+<div class="line"><span><span class="needs-id"><a class="reference internal" href="#dec_rec__lifecycle__force_can_cancel_recovery" title="dec_rec__lifecycle__force_can_cancel_recovery">dec_rec__lifecycle__force_can_cancel_recovery</a></span></span></div>
+</div>
+</td>
+<td class="footer" colspan="2"><div class="needs_footer line-block">
+<div class="line"><span><span class="needs_type_name"><span class="needs_data">Decision Record</span></span></span></div>
+</div>
+</td>
+<td class="footer_right" colspan="2"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>A forced Run Target activation cancels any ongoing recovery and starts immediately.</p>
+<section id="id13">
+<h3>Context<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<p>The Launch Manager can start a recovery action on its own, for example when a
+reporting component fails to report running. A recovery action activates a Run
+Target without a request from the State Manager.</p>
+<p>A State Manager requests activations using the Control API.
+A queued request is queued behind the in-progress activation.
+A forced request cancels the in-progress activation, discards the
+queued requests and starts immediately.
+It had to be decided whether a forced activation also applies when the
+in-progress activation is a recovery action.</p>
+</section>
+<section id="id14">
+<h3>Options Considered<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<section id="option-a-a-recovery-action-cannot-be-overridden">
+<h4>Option A: A recovery action cannot be overridden<a class="headerlink" href="#option-a-a-recovery-action-cannot-be-overridden" title="Link to this heading">#</a></h4>
+<p>Pros:</p>
+<ul class="simple">
+<li><p>A recovery action always runs to completion.</p></li>
+</ul>
+<p>Cons:</p>
+<ul class="simple">
+<li><p>The State Manager has no way to influence the Launch Manager while a recovery
+is ongoing.</p></li>
+<li><p>If the recovery does not lead to a usable state, the State Manager cannot
+intervene.</p></li>
+</ul>
+</section>
+<section id="option-b-a-forced-activation-cancels-an-ongoing-recovery">
+<h4>Option B: A forced activation cancels an ongoing recovery<a class="headerlink" href="#option-b-a-forced-activation-cancels-an-ongoing-recovery" title="Link to this heading">#</a></h4>
+<p>Pros:</p>
+<ul class="simple">
+<li><p>The State Manager can control the Launch Manager at all times.</p></li>
+<li><p>The State Manager can use a forced activation as its own recovery method.</p></li>
+</ul>
+<p>Cons:</p>
+<ul class="simple">
+<li><p>A recovery that would have succeeded may be interrupted by the State Manager.</p></li>
+</ul>
+</section>
+</section>
+<section id="id15">
+<h3>Decision<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<p>Option B: A forced activation cancels any ongoing recovery.</p>
+<p>The State Manager is responsible for the state of the system and must be able to
+control the behavior of the Launch Manager at all times, even while a recovery is
+in progress.</p>
+</section>
+<section id="id16">
+<h3>Consequences<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<p>A State Manager that requests a forced activation during a recovery cancels that
+recovery and the requested Run Target is activated instead.
+The activation callback then reports the activation with the source
+<code class="docutils literal notranslate"><span class="pre">kStateManagerRequest</span></code>.
+A State Manager can use this to implement its own recovery strategy.
+A State Manager must be aware that a forced activation can interrupt a recovery
+that would otherwise have succeeded.</p>
+<p>This decision was discussed in <a class="github reference external" href="https://github.com/orgs/eclipse-score/discussions/2386">orgs/eclipse-score#2386</a>.</p>
+</section>
+</section>
 </section>
 
 
@@ -1161,6 +1271,17 @@ so the rest of the Launch Manager is not affected.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluation">Evaluation</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id11">Decision</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id12">Consequences</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forced-activation-can-cancel-ongoing-recovery">Forced activation can cancel ongoing recovery</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id13">Context</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id14">Options Considered</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#option-a-a-recovery-action-cannot-be-overridden">Option A: A recovery action cannot be overridden</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#option-b-a-forced-activation-cancels-an-ongoing-recovery">Option B: A forced activation cancels an ongoing recovery</a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id15">Decision</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id16">Consequences</a></li>
 </ul>
 </li>
 </ul>
