@@ -1,0 +1,69 @@
+' *******************************************************************************
+' Copyright (c) 2026 Contributors to the Eclipse Foundation
+'
+' See the NOTICE file(s) distributed with this work for additional
+' information regarding copyright ownership.
+'
+' This program and the accompanying materials are made available under the
+' terms of the Apache License Version 2.0 which is available at
+' https://www.apache.org/licenses/LICENSE-2.0
+'
+' SPDX-License-Identifier: Apache-2.0
+' *******************************************************************************
+
+@startuml
+
+participant "State Manager" as sm
+participant "LaunchManager" as lm
+
+box "Run Target X" #LightGray
+participant "Component 1\n(depends on Component 2)" as c1
+participant "Component 2" as c2
+end box
+
+box "Run Targets X and Y" #LightGray
+participant "Component 3" as c3
+end box
+
+box "Run Target Y" #LightGray
+participant "Component 4\n(depends on Component 5)" as c4
+participant "Component 5" as c5
+participant "Component 6" as c6
+end box
+
+note over lm : Run Target X is active
+
+sm -> lm : Activate Run Target Y (Control Interface)
+
+== Stop the components that Run Target Y does not depend on ==
+
+lm -> c1 : Stop
+note right : A component is stopped only after\nall components depending on it are stopped
+c1 --> lm : Stopped
+lm -> c2 : Stop
+c2 --> lm : Stopped
+note over c3 : Not stopped, Run Target Y\nalso depends on it
+
+== Start the components of Run Target Y ==
+
+par Components without dependencies are started in parallel
+lm -> c5 : Start
+c5 --> lm : Ready
+else
+lm -> c6 : Start
+c6 --> lm : Ready
+end
+
+lm -> c4 : Start
+note right : Started only after all its\ndependencies are ready
+c4 --> lm : Ready
+
+alt Run Target Y reached within transition_timeout_ms
+lm --> sm : Run Target Y active
+else transition_timeout_ms exceeded during the transition
+lm -> lm : Activation failed
+lm -> lm : Switch to fallback
+lm --> sm : Fallback Run Target active (recovery action)
+end
+
+@enduml
