@@ -23,21 +23,21 @@
  * - Exit code 1: usage error.
  * - Exit code 2: Failure posting to semaphore or waiting for termination.
  */
-#include <fcntl.h>
 #include <score/mw/lifecycle/report_running.h>
-#include <semaphore.h>
 #include <signal.h>
-#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <string_view>
 
 #include "tests/utils/test_helper/arg_parser.hpp"
+#include "tests/utils/test_helper/named_semaphore.hpp"
 
 namespace
 {
+using score::mw::lifecycle::test::IsValidSemaphoreName;
 using score::mw::lifecycle::test::ParseArgs;
+using score::mw::lifecycle::test::PostToNamedSemaphore;
 
 struct HelpArg
 {
@@ -63,43 +63,6 @@ struct WaitForTerminationArg
     static constexpr std::string_view name = "--wait-for-termination";
     using type = bool;
 };
-
-/**
- * @brief Posts to a named POSIX semaphore, creating it if it doesn't exist
- * @param semaphore_name The name of the semaphore to post to
- */
-[[nodiscard]] int post_to_named_semaphore(const std::string& semaphore_name)
-{
-    // O_CREAT with an initial value of 0: the first process to get here
-    // creates the semaphore, every later one just re-opens the same one by
-    // name. 0666 permissions so any process (regardless of which user the
-    // supervisor configures it to run as) can post to and wait on it.
-    sem_t* const semaphore = ::sem_open(semaphore_name.c_str(), O_CREAT, 0666, 0);
-    if (semaphore == SEM_FAILED)
-    {
-        std::fprintf(
-            stderr,
-            "post_to_named_semaphore: sem_open(\"%s\") failed: %s\n",
-            semaphore_name.c_str(),
-            std::strerror(errno));
-        return 2;
-    }
-
-    if (::sem_post(semaphore) != 0)
-    {
-        std::fprintf(
-            stderr,
-            "post_to_named_semaphore: sem_post(\"%s\") failed: %s\n",
-            semaphore_name.c_str(),
-            std::strerror(errno));
-        static_cast<void>(::sem_close(semaphore));
-        return 2;
-    }
-
-    static_cast<void>(::sem_close(semaphore));
-
-    return 0;
-}
 
 /**
  * @brief Blocks SIGTERM and SIGINT, so that they can only be received through wait_for_termination()
@@ -159,7 +122,7 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    if (post_to_semaphore && (semaphore_name.empty() || semaphore_name[0] != '/'))
+    if (post_to_semaphore && !IsValidSemaphoreName(semaphore_name))
     {
         std::fprintf(stderr, "Invalid semaphore name! Must be non-empty and start with '/'\n");
         return 1;
@@ -185,13 +148,9 @@ int main(int argc, char* argv[])
         score::mw::lifecycle::report_running();
     }
 
-    if (post_to_semaphore)
+    if (post_to_semaphore && !PostToNamedSemaphore(semaphore_name))
     {
-        const int post_result = post_to_named_semaphore(semaphore_name);
-        if (post_result != 0)
-        {
-            return post_result;
-        }
+        return 2;
     }
 
     if (wait_for_termination_requested)

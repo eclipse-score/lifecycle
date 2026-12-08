@@ -26,23 +26,22 @@
  *   number of posts actually observed so far is printed to stderr.
  */
 
-#include <fcntl.h>
-#include <semaphore.h>
-#include <sys/stat.h>
-#include <time.h>
-#include <cerrno>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <string_view>
 
 #include "tests/utils/test_helper/arg_parser.hpp"
+#include "tests/utils/test_helper/named_semaphore.hpp"
 
 namespace
 {
+using score::mw::lifecycle::test::IsValidSemaphoreName;
 using score::mw::lifecycle::test::ParseArgs;
+using score::mw::lifecycle::test::RemoveNamedSemaphore;
+using score::mw::lifecycle::test::WaitForNamedSemaphore;
+using score::mw::lifecycle::test::WaitResult;
 
 struct HelpArg
 {
@@ -82,90 +81,6 @@ struct SucceedOnTimeoutArg
     static constexpr std::string_view name = "--succeed-on-timeout";
     using type = bool;
 };
-
-/**
- * @brief Adds seconds to a timespec.
- * @param ts Pointer to the timespec structure to modify
- * @param seconds Number of seconds to add
- */
-void add_seconds(timespec* ts, std::uint64_t seconds)
-{
-    ts->tv_sec += static_cast<time_t>(seconds);
-}
-
-/**
- * @brief Waits for a named semaphore to reach an expected count within a timeout period.
- * @param semaphore_name Name of the POSIX named semaphore to wait on
- * @param expected_count Number of posts to wait for
- * @param timeout_seconds Maximum time to wait in seconds
- * @return 0 if expected_count posts were observed, 1 on error, 2 on timeout
- */
-[[nodiscard]] int wait_for_named_semaphore(
-    const std::string& semaphore_name,
-    const std::uint64_t expected_count,
-    const std::uint64_t timeout_seconds,
-    const bool succeed_on_timeout)
-{
-    sem_t* const semaphore = ::sem_open(semaphore_name.c_str(), O_CREAT, 0666, 0);
-    if (semaphore == SEM_FAILED)
-    {
-        std::fprintf(
-            stderr, "wait_for_semaphore: sem_open(\"%s\") failed: %s\n", semaphore_name.c_str(), std::strerror(errno));
-        return 1;
-    }
-
-    timespec deadline{};
-    if (::clock_gettime(CLOCK_REALTIME, &deadline) != 0)
-    {
-        std::fprintf(stderr, "wait_for_semaphore: clock_gettime failed: %s\n", std::strerror(errno));
-        static_cast<void>(::sem_close(semaphore));
-        return 1;
-    }
-    add_seconds(&deadline, timeout_seconds);
-
-    std::uint64_t observed = 0;
-    while (observed < expected_count)
-    {
-        if (::sem_timedwait(semaphore, &deadline) != 0)
-        {
-            if (errno == ETIMEDOUT)
-            {
-                std::fprintf(
-                    stderr,
-                    "wait_for_semaphore: timed out after %llus waiting for \"%s\" to reach "
-                    "%llu (observed %llu)\n",
-                    static_cast<unsigned long long>(timeout_seconds),
-                    semaphore_name.c_str(),
-                    static_cast<unsigned long long>(expected_count),
-                    static_cast<unsigned long long>(observed));
-                static_cast<void>(::sem_close(semaphore));
-
-                if (succeed_on_timeout)
-                {
-                    return 0;
-                }
-
-                return 2;
-            }
-            else if (errno == EINTR)
-            {
-                continue;
-            }
-            else
-            {
-                std::fprintf(stderr, "wait_for_semaphore: sem_timedwait failed: %s\n", std::strerror(errno));
-                static_cast<void>(::sem_close(semaphore));
-                return 1;
-            }
-        }
-        ++observed;
-    }
-
-    static_cast<void>(::sem_close(semaphore));
-    static_cast<void>(::sem_unlink(semaphore_name.c_str()));
-
-    return 0;
-}
 
 }  // namespace
 
@@ -207,7 +122,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (semaphore_name[0] != '/')
+    if (!IsValidSemaphoreName(semaphore_name))
     {
         std::fprintf(stderr, "Invalid semaphore name! POSIX named semaphores must start with '/'\n");
         return 1;
@@ -215,12 +130,20 @@ int main(int argc, char** argv)
 
     if (start_from_zero)
     {
-        static_cast<void>(::sem_unlink(semaphore_name.c_str()));
+        RemoveNamedSemaphore(semaphore_name);
     }
 
-    return wait_for_named_semaphore(
-        semaphore_name,
-        static_cast<std::uint64_t>(expected_count_arg),
-        static_cast<std::uint64_t>(timeout_seconds_arg),
-        succeed_on_timeout);
+    const WaitResult result = WaitForNamedSemaphore(
+        semaphore_name, static_cast<std::uint64_t>(expected_count_arg), std::chrono::seconds{timeout_seconds_arg});
+
+    switch (result)
+    {
+        case WaitResult::kReached:
+            return 0;
+        case WaitResult::kTimedOut:
+            return succeed_on_timeout ? 0 : 2;
+        case WaitResult::kError:
+        default:
+            return 1;
+    }
 }
