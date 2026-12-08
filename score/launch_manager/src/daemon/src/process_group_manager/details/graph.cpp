@@ -738,11 +738,11 @@ bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono
     LM_LOG_WARN() << "Activation of Run Target" << getRequestedRunTarget()
                   << "exceeded its configured transition timeout; failing the transition";
 
-    // If the fallback_run_target itself timed out and the cancellation is not due to a forced
-    // state manager request, there is no further recovery possible — escalate immediately.
-    // A forced request stores its target in pending_ before calling cancel(), so a non-empty
-    // pending_ here means the timeout is due to intentional cancellation.
-    if (getRequestedRunTarget() == fallback_run_target_id && pending_.run_target == IdentifierHash(""))
+    // A timeout of the fallback_run_target activation is unrecoverable, so escalate immediately.
+    // This only runs while the graph is in kInTransition (checked above), which already excludes a
+    // forced cancellation: a forced state manager request cancels the transition via cancel(), moving
+    // the graph to kAborting, so we would have returned early rather than reach this point.
+    if (getRequestedRunTarget() == fallback_run_target_id)
     {
         LM_LOG_FATAL() << "Transition to " << recovery_state_name << " timed out. Triggering watchdog reset.";
         watchdog::onCriticalError(
