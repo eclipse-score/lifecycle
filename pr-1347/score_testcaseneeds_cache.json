@@ -1256,8 +1256,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "boundary-values",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__cfg_cycle_multiple",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__cfg_cycle_multiple"
   },
   {
     "name": "HealthMonitorBuilderTest__RejectsSupervisorCycleShorterThanInternalCycle",
@@ -1396,8 +1396,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__cfg_no_monitor",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__cfg_no_monitor"
   },
   {
     "name": "HealthMonitorBuilderTest__CycleErrorComesBeforeNoMonitors",
@@ -1494,8 +1494,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "equivalence-classes",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__lg_cfg_undef_target",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__lg_cfg_undef_target"
   },
   {
     "name": "HealthMonitorBuilderTest__AcceptsHeartbeatAndLogicMonitorWithDistinctTags",
@@ -3454,8 +3454,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__lg_initial",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__lg_initial"
   },
   {
     "name": "LogicMonitorImplCreateTest__RejectsNoStates",
@@ -3468,8 +3468,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "boundary-values",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__lg_cfg_no_state",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__lg_cfg_no_state"
   },
   {
     "name": "LogicMonitorImplCreateTest__RejectsRepeatedStateWithEqualTargets",
@@ -3524,8 +3524,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "equivalence-classes",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__health_monitor__lg_cfg_no_initial",
-    "FullyVerifies": null
+    "PartiallyVerifies": null,
+    "FullyVerifies": "comp_req__health_monitor__lg_cfg_no_initial"
   },
   {
     "name": "LogicMonitorImplTransitionTest__AllowedTransitionReturnsTargetAndMovesTheState",
@@ -19112,7 +19112,7 @@
   {
     "name": "test_component_restart_recovery_exhausted",
     "file": "tests/integration/component_restart/recovery_exhausted/test.py",
-    "line": "19",
+    "line": "22",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19121,7 +19121,7 @@
     "DerivationTechnique": "design-analysis",
     "result_text": "",
     "PartiallyVerifies": "feat_req__lifecycle__monitor_processes, comp_req__launch_man__failure_detect",
-    "FullyVerifies": null
+    "FullyVerifies": "comp_req__launch_man__ra_log"
   },
   {
     "name": "test_incorrect_config_non_reporting",
@@ -19176,8 +19176,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "error-guessing",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__launch_man__report_lang_support, comp_req__launch_man__alive_failure, comp_req__launch_man__report_liveliness",
-    "FullyVerifies": null
+    "PartiallyVerifies": "comp_req__launch_man__report_lang_support, comp_req__launch_man__alive_failure",
+    "FullyVerifies": "comp_req__launch_man__report_liveliness"
   },
   {
     "name": "test_cpp_alive",
@@ -19190,8 +19190,8 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "error-guessing",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__launch_man__report_lang_support, comp_req__launch_man__alive_failure, comp_req__launch_man__report_liveliness",
-    "FullyVerifies": null
+    "PartiallyVerifies": "comp_req__launch_man__report_lang_support, comp_req__launch_man__alive_failure",
+    "FullyVerifies": "comp_req__launch_man__report_liveliness"
   },
   {
     "name": "test_alive_overflow",
