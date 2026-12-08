@@ -206,6 +206,7 @@ int run(int argc, const char* argv[])
             {
                 control_provider = std::move(control_provider_result).value();
                 process_group_manager->run();
+                exit_code = EXIT_SUCCESS;
             }
         }
 
