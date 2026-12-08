@@ -214,7 +214,7 @@ cc_library(
     hdrs = ["component_event_queue.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":component_event",
         ":icomponent_event_publisher_consumer",
@@ -259,7 +259,7 @@ cc_library(
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = [
-        "//score/launch_manager/src/daemon/src/process_group_manager:__pkg__",
+        "//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__",
     ],
     deps = [
         ":component",
@@ -311,7 +311,7 @@ cc_library(
     hdrs = ["transition.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":component_of",
         ":dependency_graph",
@@ -327,7 +327,7 @@ cc_library(
     hdrs = ["component_of.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":component",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
@@ -345,13 +345,12 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
-        "//score/launch_manager/src/daemon/src/process_group_manager",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mockable_process_group_manager",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/recovery_client:mock_recovery_client",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
-        "@score_baselibs//score/os/mocklib:sys_wait_mock",
     ],
 )
 
@@ -362,7 +361,7 @@ cc_library(
     ],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common/concurrency:fixed_size_queue",
         "@score_baselibs//score/language/futurecpp",

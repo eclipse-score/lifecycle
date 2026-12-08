@@ -127,7 +127,7 @@ cc_library(
     hdrs = ["process_monitor.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details/process",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details/process",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
         "//score/launch_manager/src/daemon/src/common:log",

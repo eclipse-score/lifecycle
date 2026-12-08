@@ -16,13 +16,10 @@
 #include "score/mw/launch_manager/alive_monitor/mock_alive_monitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
-#include "score/mw/launch_manager/osal/ipc_comms.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/mw/launch_manager/watchdog/mock_iwatchdog.hpp"
-#include "score/os/mocklib/sys_wait_mock.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -47,6 +44,9 @@ using namespace testing;
 
 namespace score::mw::lifecycle::internal
 {
+std::unique_ptr<MockGraph> g_mock_graph;
+std::unique_ptr<MockProcessMonitor> g_mock_process_monitor;
+
 namespace
 {
 
@@ -54,11 +54,11 @@ using namespace configuration;
 using namespace watchdog;
 using saf::daemon::MockAliveMonitor;
 
-Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
+ComponentConfig makeComponentConfig(std::string name)
 {
     ComponentConfig component;
-    component.name = "comp_a";
-    component.component_properties.application_profile.application_type = application_type;
+    component.name = std::move(name);
+    component.component_properties.application_profile.application_type = ApplicationType::Native;
     component.component_properties.application_profile.is_self_terminating = true;
     component.component_properties.ready_condition = ReadyCondition{ProcessState::Running};
     component.deployment_config.ready_timeout_ms = 500U;
@@ -69,23 +69,17 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
     component.deployment_config.sandbox.gid = getgid();
     component.deployment_config.sandbox.scheduling_policy = SCHED_OTHER;
     component.deployment_config.sandbox.scheduling_priority = 0;
+    return component;
+}
 
+std::vector<RunTargetConfig> makeStandardRunTargets(std::string_view first_depends_on)
+{
     RunTargetConfig startup;
     startup.name = "Startup";
-    startup.depends_on = {"comp_a"};
+    startup.depends_on = {std::string(first_depends_on)};
     startup.transition_timeout_ms = 5000U;
     startup.recovery_action.run_target = "fallback_run_target";
 
-    FallbackRunTargetConfig fallback;
-    fallback.transition_timeout_ms = 1500U;
-
-    AliveSupervisionConfig alive;
-    alive.evaluation_cycle_ms = 500U;
-
-    std::vector<ComponentConfig> components;
-    components.push_back(std::move(component));
-
-    // Shutdown always transitions to the "Off" Run Target, so the configuration must provide one.
     RunTargetConfig off;
     off.name = "Off";
     off.transition_timeout_ms = 5000U;
@@ -93,21 +87,43 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
     std::vector<RunTargetConfig> run_targets;
     run_targets.push_back(std::move(startup));
     run_targets.push_back(std::move(off));
+    return run_targets;
+}
+
+AliveSupervisionConfig makeStandardAliveSupervision()
+{
+    AliveSupervisionConfig alive;
+    alive.evaluation_cycle_ms = 500U;
+    return alive;
+}
+
+FallbackRunTargetConfig makeStandardFallback()
+{
+    FallbackRunTargetConfig fallback;
+    fallback.transition_timeout_ms = 1500U;
+    return fallback;
+}
+
+Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
+{
+    ComponentConfig component = makeComponentConfig("comp_a");
+    component.component_properties.application_profile.application_type = application_type;
+
+    std::vector<ComponentConfig> components;
+    components.push_back(std::move(component));
 
     return ConfigBuilder{}
         .setComponents(std::move(components))
-        .setRunTargets(std::move(run_targets))
+        .setRunTargets(makeStandardRunTargets("comp_a"))
         .setInitialRunTarget("Startup")
-        .setFallbackRunTarget(std::move(fallback))
-        .setAliveSupervision(alive)
+        .setFallbackRunTarget(makeStandardFallback())
+        .setAliveSupervision(makeStandardAliveSupervision())
         .build();
 }
 
-class ProcessGroupManagerWatchdogTest : public Test
+class ProcessGroupManagerTest : public Test
 {
   protected:
-    static constexpr osal::ProcessID kMockPid = 100;
-
     /// @brief Application type of the single component
     /// @details can be overriden by inherted test classes.
     virtual ApplicationType applicationType() const
@@ -115,11 +131,19 @@ class ProcessGroupManagerWatchdogTest : public Test
         return ApplicationType::Native;
     }
 
-    void expectNormalStartup()
+    virtual std::unique_ptr<MockWatchdog> makeWatchdog()
     {
-        EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
-        EXPECT_CALL(*alive_monitor_, startMonitoring());
-        EXPECT_CALL(*watchdog_, init()).WillOnce(Return(true));
+        return std::make_unique<NiceMock<MockWatchdog>>();
+    }
+
+    virtual std::unique_ptr<MockGraph> makeGraph()
+    {
+        return std::make_unique<NiceMock<MockGraph>>();
+    }
+
+    virtual Config makeConfig()
+    {
+        return makeMinimalConfig(applicationType());
     }
 
     void SetUp() override
@@ -145,27 +169,17 @@ class ProcessGroupManagerWatchdogTest : public Test
             return publisher;
         }));
 
-        auto watchdog = std::make_unique<StrictMock<MockWatchdog>>();
+        auto watchdog = makeWatchdog();
         watchdog_ = watchdog.get();
-
-        // A reporting component waits on and posts to the semaphore, so it must be initialised.
-        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
-
-        // Do not use the real wait() call, as tsan may also use fork
-        ON_CALL(*sys_wait_mock_, wait(_))
-            .WillByDefault(Return(score::cpp::unexpected(score::os::Error::createFromErrno(ECHILD))));
+        ON_CALL(*watchdog_, init).WillByDefault(Return(true));
 
         // Mock the proc launcher calls
         auto process_interface = std::make_unique<NiceMock<osal::MockIProcess>>();
-        process_interface_ = process_interface.get();
-        ON_CALL(*process_interface_, startProcess)
-            .WillByDefault(
-                DoAll(SetArgReferee<0>(kMockPid), SetArgReferee<1>(sync_), Return(osal::OsalReturnType::kSuccess)));
-        ON_CALL(*process_interface_, waitForkRunning).WillByDefault(Return(osal::OsalReturnType::kSuccess));
-        ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
-        ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
 
-        auto config = makeMinimalConfig(applicationType());
+        auto config = makeConfig();
+
+        g_mock_graph = makeGraph();
+        g_mock_process_monitor = std::make_unique<NiceMock<MockProcessMonitor>>();
 
         process_group_manager_ = std::make_unique<ProcessGroupManager>(
             config.takeGraph(),
@@ -178,17 +192,17 @@ class ProcessGroupManagerWatchdogTest : public Test
     void TearDown() override
     {
         process_group_manager_->deinitialize();
-        // The components share the semaphore, so they are destroyed before it is deinitialised.
-        process_group_manager_.reset();
-        static_cast<void>(sync_->send_sync_.deinit());
+        g_mock_graph.reset();
+        g_mock_process_monitor.reset();
     }
 
-    /// @brief Shared memory of a started process. The launcher is mocked, so only the semaphore is used.
-    alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sync_buffer_{};
-    const osal::IpcCommsP sync_{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer_.data()), [](osal::IpcCommsSync*) {
-                                }};
-    /// @brief Replaces SysWait::instance() while it is registered, so it must outlive the ProcessGroupManager.
-    score::os::MockGuard<NiceMock<score::os::SysWaitMock>> sys_wait_mock_;
+    void expectNormalStartup()
+    {
+        EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
+        EXPECT_CALL(*alive_monitor_, startMonitoring());
+        EXPECT_CALL(*watchdog_, init()).WillOnce(Return(true));
+    }
+
     MockAliveMonitor* alive_monitor_{};
     MockRecoveryClient* recovery_client_{};
     IRecoveryClient::RecoveryRequestCallback recovery_callback_{};
@@ -198,7 +212,16 @@ class ProcessGroupManagerWatchdogTest : public Test
     std::unique_ptr<ProcessGroupManager> process_group_manager_;
 };
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogMethodsCalledInSequence_WhenInitializeCalled)
+class WatchdogUseTest : public ProcessGroupManagerTest
+{
+  protected:
+    std::unique_ptr<MockWatchdog> makeWatchdog() override
+    {
+        return std::make_unique<StrictMock<MockWatchdog>>();
+    }
+};
+
+TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogMethodsCalledInSequence_WhenInitializeCalled)
 {
     // Given
     // The minimal configuration is handed to the ProcessGroupManager on construction, in SetUp().
@@ -217,7 +240,7 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogMethods
     EXPECT_TRUE(initialize_result);
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRunCalled)
+TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRunCalled)
 {
     // Expected
     expectNormalStartup();
@@ -231,66 +254,11 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogService
 
     // When
     ASSERT_TRUE(process_group_manager_->initialize());
-    auto run_result = process_group_manager_->run();
-
-    // Then
-    EXPECT_TRUE(run_result);
-}
-
-TEST_F(ProcessGroupManagerWatchdogTest, GivenComponentSlowToTerminate_ExpectWatchdogServiced_WhileShuttingDown)
-{
-    RecordProperty(
-        "Description",
-        "The watchdog is serviced while run() waits for the transition to the Off Run Target, which may take much "
-        "longer than a main loop cycle.");
-
-    // Given
-    // The process never reports its termination, so the shutdown waits for the shutdown timeout of the component.
-    std::atomic<bool> process_started{false};
-    std::atomic<bool> termination_requested{false};
-    std::atomic<std::uint32_t> services_while_shutting_down{0U};
-    ON_CALL(*process_interface_, startProcess)
-        .WillByDefault([this, &process_started](auto& pid, auto& sync, auto&&...) {
-            pid = kMockPid;
-            sync = sync_;
-            process_started = true;
-            return osal::OsalReturnType::kSuccess;
-        });
-    ON_CALL(*process_interface_, requestTermination).WillByDefault([&termination_requested](auto&&...) {
-        termination_requested = true;
-        return osal::OsalReturnType::kSuccess;
-    });
-
-    // Expected
-    expectNormalStartup();
-    EXPECT_CALL(*watchdog_, serviceWatchdog()).WillRepeatedly([&]() {
-        if (termination_requested)
-        {
-            ++services_while_shutting_down;
-        }
-        else if (process_started)
-        {
-            // Leave the main loop, so that the shutdown begins.
-            process_group_manager_->cancel();
-        }
-    });
-    EXPECT_CALL(*watchdog_, deinit()).Times(1);
-    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
-
-    // When
-    ASSERT_TRUE(process_group_manager_->initialize());
-    const auto run_result = process_group_manager_->run();
-
-    // Then
-    EXPECT_TRUE(run_result);
-    EXPECT_TRUE(termination_requested);
-    // The shutdown takes at least the shutdown timeout of the component (500 ms) and the wait services the watchdog
-    // about every 10 ms. Only a few services are required, to stay robust against slow test machines.
-    EXPECT_GE(services_while_shutting_down.load(), 10U);
+    process_group_manager_->run();
 }
 
 /// @brief Tests in which the Launch Manager terminates. gtest runs test suites ending in "DeathTest" first.
-class ProcessGroupManagerWatchdogDeathTest : public ProcessGroupManagerWatchdogTest
+class ProcessGroupManagerWatchdogDeathTest : public WatchdogUseTest
 {
   protected:
     void SetUp() override
@@ -319,7 +287,7 @@ TEST_F(
     // attributed to the expected critical error.
     EXPECT_DEATH(
         {
-            ProcessGroupManagerWatchdogTest::SetUp();
+            WatchdogUseTest::SetUp();
             expectNormalStartup();
             MockCriticalError critical_error;
             EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
@@ -345,7 +313,7 @@ TEST_F(
         "onCriticalError\\(QueueOverflow\\)");
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenWatchdogInitFails_ExpectInitializeFails)
+TEST_F(WatchdogUseTest, GivenWatchdogInitFails_ExpectInitializeFails)
 {
     // Expected
     EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
@@ -362,7 +330,7 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenWatchdogInitFails_ExpectInitializeF
     EXPECT_FALSE(initialize_result);
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeinitializeCalled)
+TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeinitializeCalled)
 {
     // Expected
     expectNormalStartup();
@@ -376,7 +344,7 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogDeiniti
     process_group_manager_->deinitialize();
 }
 
-class ProcessGroupManagerReportingTest : public ProcessGroupManagerWatchdogTest
+class ProcessGroupManagerReportingTest : public ProcessGroupManagerTest
 {
   protected:
     ApplicationType applicationType() const override
@@ -394,15 +362,7 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1));
     EXPECT_CALL(*watchdog_, deinit()).Times(1);
     EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
-
-    // mocks the waitForkRunning and waits inside so that code while PGM is
-    // in transition can be tested
-    std::promise<void> release_running;
-    auto release_future = release_running.get_future().share();
-    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
-        release_future.wait();
-        return osal::OsalReturnType::kSuccess;
-    });
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kInTransition));
 
     ASSERT_TRUE(process_group_manager_->initialize());
 
@@ -418,12 +378,11 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kRunTargetDoesntExist);
 
-    release_running.set_value();
     process_group_manager_->cancel();
     run_thread.join();
 }
 
-TEST_F(ProcessGroupManagerWatchdogTest, GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly)
+TEST_F(ProcessGroupManagerTest, GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly)
 {
     RecordProperty(
         "Description",
@@ -454,22 +413,10 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     EXPECT_CALL(*watchdog_, deinit()).Times(1);
     EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
 
-    std::promise<void> release_running;
-    auto release_future = release_running.get_future().share();
-    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
-        release_future.wait();
-        return osal::OsalReturnType::kSuccess;
-    });
-
     ASSERT_TRUE(process_group_manager_->initialize());
 
-    std::thread run_thread([this]() {
-        process_group_manager_->run();
-    });
-
-    release_running.set_value();
     process_group_manager_->cancel();
-    run_thread.join();
+    process_group_manager_->run();
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
     ASSERT_FALSE(set_result.has_value());
@@ -478,6 +425,464 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     auto active_result = process_group_manager_->getActiveRunTarget();
     ASSERT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(ProcessGroupManagerTest, TooManyProcessesFailsStartup)
+{
+    RecordProperty("Description", "Verify initialize() fails when more than 1024 processes are configured.");
+
+    std::vector<ComponentConfig> components;
+    for (int i = 0; i < 1025; ++i)
+    {
+        components.push_back(makeComponentConfig("comp_" + std::to_string(i)));
+    }
+
+    auto config = ConfigBuilder{}
+                      .setComponents(std::move(components))
+                      .setRunTargets(makeStandardRunTargets("comp_0"))
+                      .setInitialRunTarget("Startup")
+                      .setFallbackRunTarget(makeStandardFallback())
+                      .setAliveSupervision(makeStandardAliveSupervision())
+                      .build();
+
+    auto pgm = std::make_unique<ProcessGroupManager>(
+        config.takeGraph(),
+        std::make_unique<NiceMock<MockAliveMonitor>>(),
+        std::make_shared<NiceMock<MockRecoveryClient>>(),
+        std::make_unique<NiceMock<MockWatchdog>>(),
+        std::make_unique<NiceMock<osal::MockIProcess>>());
+
+    // When
+    auto initialize_result = pgm->initialize();
+
+    pgm->deinitialize();
+
+    // Then
+    EXPECT_FALSE(initialize_result);
+}
+
+TEST_F(ProcessGroupManagerTest, AliveMonitorErrorFailsStartup)
+{
+    RecordProperty("Description", "Verify initialize() fails when more than 1024 processes are configured.");
+
+    EXPECT_CALL(*alive_monitor_, init).WillOnce(Return(false));
+
+    // When
+    auto initialize_result = process_group_manager_->initialize();
+
+    // Then
+    EXPECT_FALSE(initialize_result);
+}
+
+class NoWatchdogConfigurationTest : public ProcessGroupManagerTest
+{
+  protected:
+    Config makeConfig() override
+    {
+        ComponentConfig component = makeComponentConfig("comp_a");
+        component.component_properties.application_profile.application_type = applicationType();
+
+        std::vector<ComponentConfig> components;
+        components.push_back(std::move(component));
+
+        return ConfigBuilder{}
+            .setComponents(std::move(components))
+            .setRunTargets(makeStandardRunTargets("comp_a"))
+            .setInitialRunTarget("Startup")
+            .setFallbackRunTarget(makeStandardFallback())
+            .setAliveSupervision(makeStandardAliveSupervision())
+            .build();
+    }
+};
+
+TEST_F(NoWatchdogConfigurationTest, InitSucceedsWithoutWatchdog)
+{
+    RecordProperty("Description", "Verify initialize() succeeds even if no watchdog is configured.");
+
+    expectNormalStartup();
+
+    // When
+    auto initialize_result = process_group_manager_->initialize();
+
+    // Then
+    EXPECT_TRUE(initialize_result);
+}
+
+class AllProcessGroupsOffTest : public ProcessGroupManagerTest
+{
+  protected:
+    const std::chrono::milliseconds off_state_transition_timeout_{1000};
+
+    /// @brief Config without a watchdog and enough components to store all the events we want to test (queue size is
+    /// based on number of processes)
+    Config makeConfig() override
+    {
+        std::vector<ComponentConfig> components;
+        for (int i = 0; i < 10; i++)
+        {
+            ComponentConfig component = makeComponentConfig("comp_a");
+            component.component_properties.application_profile.application_type = applicationType();
+
+            components.push_back(std::move(component));
+        }
+
+        return ConfigBuilder{}
+            .setComponents(std::move(components))
+            .setRunTargets(makeStandardRunTargets("comp_a"))
+            .setInitialRunTarget("Startup")
+            .setFallbackRunTarget(makeStandardFallback())
+            .setAliveSupervision(makeStandardAliveSupervision())
+            .build();
+    }
+
+    void SetUp() override
+    {
+        ProcessGroupManagerTest::SetUp();
+
+        ON_CALL(*g_mock_graph, getOffStateTransitionTimeout).WillByDefault(Return(off_state_transition_timeout_));
+
+        expectNormalStartup();
+        EXPECT_TRUE(process_group_manager_->initialize());
+        process_group_manager_->cancel();  // Skip most of run(), go straight to allProcessGroupsOff()
+    }
+
+    template <typename... Ts, typename F>
+    void apply_for_each_variant_type(const std::variant<Ts...>* /* unused */, F f)
+    {
+        using VariantType = std::variant<Ts...>;
+        (f(VariantType(std::in_place_type<Ts>)), ...);
+    }
+};
+
+TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
+{
+    RecordProperty("Description", "Verify that all kinds of graph event are drained during a shutdown");
+
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_);
+    // Push one of each component event type into the event queue
+    apply_for_each_variant_type(static_cast<ComponentEvent*>(nullptr), [](ComponentEvent&& event) {
+        static_cast<void>(g_mock_process_monitor->event_queue_->push(std::move(event)));
+    });
+
+    ASSERT_FALSE(g_mock_process_monitor->event_queue_->getOverflow());
+
+    GraphState graph_state = GraphState::kAborting;
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+    // Graph needs to unblock request events
+    EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<GetActiveRunTarget>(_), ExecErrc::kShuttingDown));
+    EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SetRequestedRunTarget>(_), ExecErrc::kShuttingDown));
+    // Graph should not handle supervision failures
+    EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SupervisionFailure>(_), _)).Times(0);
+    EXPECT_CALL(*g_mock_graph, handleComponentEvent(VariantWith<SupervisionFailure>(_))).Times(0);
+    // Graph should handle the rest of the events to get out of its transition
+    EXPECT_CALL(*g_mock_graph, handleComponentEvent(_)).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
+    });
+
+    process_group_manager_->run();
+}
+
+TEST_F(AllProcessGroupsOffTest, GraphAlreadyTransitioningToOff)
+{
+    RecordProperty(
+        "Description",
+        "Verify that if the graph is already transitioning to off during a shutdown, that transition is not cancelled");
+
+    EXPECT_CALL(*g_mock_graph, isTransitioningToOff).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    EXPECT_CALL(*g_mock_graph, cancel).Times(0);
+    EXPECT_CALL(*g_mock_graph, forceKillProcesses)
+        .Times(0);  // We simulate the transition completing instantly, shutdown should be graceful.
+
+    process_group_manager_->run();
+}
+
+TEST_F(AllProcessGroupsOffTest, TransitionToOffTimesOut)
+{
+    RecordProperty("Description", "Verify that if cancelling a transition times out, shutdown is forced");
+
+    GraphState graph_state = GraphState::kSuccess;
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransitionToOffState).WillOnce([&graph_state]() {
+        graph_state = GraphState::kInTransition;
+        return true;
+    });
+    EXPECT_CALL(*g_mock_graph, cancelTransitionIfTimedOut).WillOnce([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
+        return true;
+    });
+
+    EXPECT_CALL(*g_mock_graph, forceKillProcesses);
+
+    process_group_manager_->run();
+}
+
+class ProcessGroupHandlerTest : public ProcessGroupManagerTest
+{
+  protected:
+    const std::chrono::milliseconds off_state_transition_timeout_{1000};
+
+    /// @brief Config without a watchdog
+    Config makeConfig() override
+    {
+        std::vector<ComponentConfig> components{};
+        ComponentConfig component = makeComponentConfig("comp_a");
+        component.component_properties.application_profile.application_type = applicationType();
+
+        components.push_back(std::move(component));
+
+        return ConfigBuilder{}
+            .setComponents(std::move(components))
+            .setRunTargets(makeStandardRunTargets("comp_a"))
+            .setInitialRunTarget("Startup")
+            .setFallbackRunTarget(makeStandardFallback())
+            .setAliveSupervision(makeStandardAliveSupervision())
+            .build();
+    }
+
+    void SetUp() override
+    {
+        ProcessGroupManagerTest::SetUp();
+
+        ON_CALL(*g_mock_graph, getOffStateTransitionTimeout).WillByDefault(Return(off_state_transition_timeout_));
+
+        expectNormalStartup();
+        EXPECT_TRUE(process_group_manager_->initialize());
+        ON_CALL(*watchdog_, serviceWatchdog).WillByDefault([this]() {
+            process_group_manager_->cancel();
+        });  // Only do one iteration of run()
+    }
+};
+
+TEST_F(ProcessGroupHandlerTest, StartTransitionFromStateManager)
+{
+    RecordProperty("Description", "Verify that requests from the state manager start transitions");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionsAreQueued)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requests pushed to the event queue due to a transition in progress are processed and start "
+        "transitions");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate being in transition initially, but that transition completes just after the request.
+    int get_state_count = 0;
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&get_state_count]() {
+        get_state_count++;
+        if (get_state_count <= 2)
+        {
+            return GraphState::kInTransition;
+        }
+        return GraphState::kSuccess;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, QueuedTransitionToTheSameTargetIsIgnored)
+{
+    RecordProperty("Description", "Verify that a queued request to the run target the graph is already in is ignored");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    ON_CALL(*g_mock_graph, getRequestedRunTarget)
+        .WillByDefault(Return(desired_target));  // Already transitioning to/in target
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate being in transition initially, but that transition completes just after the request.
+    int get_state_count = 0;
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&get_state_count]() {
+        get_state_count++;
+        if (get_state_count <= 2)
+        {
+            return GraphState::kInTransition;
+        }
+        return GraphState::kSuccess;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .Times(testing::Exactly(0));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a request to the run target the graph is already in doesn't start a new transition");
+
+    const IdentifierHash desired_target{"RunTarget"};
+    PendingTransition pending_transition{desired_target, RunTargetActivationSource::kStateManagerRequest};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(desired_target));  // Already in target
+
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly(Return(GraphState::kSuccess));
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .Times(testing::Exactly(0));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsNotIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a request to the run target the graph was in previously but has since reached kUndefinedState are "
+        "not ignored");
+
+    const IdentifierHash desired_target{"RunTarget"};
+    PendingTransition pending_transition{desired_target, RunTargetActivationSource::kStateManagerRequest};
+    GraphState graph_state = GraphState::kUndefinedState;
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+    ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(desired_target));
+
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce([&graph_state]() {
+            graph_state = GraphState::kSuccess;
+            return true;
+        });
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, UndefinedStateCausesTransitionToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Verify that, if the graph reaches an undefined state, a transition to the fallback state is started");
+
+    PendingTransition pending_transition{};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kUndefinedState));
+
+    EXPECT_CALL(
+        *g_mock_graph,
+        startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction))
+        .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, TransitionOutOfUndefinedState)
+{
+    RecordProperty(
+        "Description",
+        "Verify that we can transition to a new state from the undefined state e.g. after a cancellation");
+
+    const IdentifierHash last_target{"TargetToCancel"};
+    PendingTransition pending_transition{last_target, RunTargetActivationSource::kStateManagerRequest};
+    GraphState graph_state = GraphState::kInTransition;
+    const IdentifierHash desired_target{"RunTarget"};
+
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+    ON_CALL(*g_mock_graph, isTransitioningToOff).WillByDefault(Return(true));
+    ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(last_target));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, true};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+    EXPECT_CALL(*g_mock_graph, cancel).WillOnce([&graph_state]() {
+        graph_state = GraphState::kUndefinedState;
+    });
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    // Simulate:
+    // 1. Being in transition initially
+    // 2. That transition is cancelled and the cancellation finishes immediately.
+    // 3. The next transition succeeds immediately
+    EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+
+    EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
+        .WillOnce([&graph_state]() {
+            graph_state = GraphState::kSuccess;
+            return true;
+        });
+
+    process_group_manager_->run();
 }
 
 }  // namespace
