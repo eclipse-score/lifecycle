@@ -46,6 +46,9 @@ pub extern "C" fn deadline_monitor_builder_create(deadline_monitor_builder_handl
     }
 
     let deadline_monitor_builder = DeadlineMonitorBuilder::new();
+    // SAFETY:
+    // `deadline_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *deadline_monitor_builder_handle_out = Box::into_raw(Box::new(deadline_monitor_builder)).cast();
     }
@@ -134,6 +137,9 @@ pub extern "C" fn deadline_monitor_get_deadline(
 
     match deadline_monitor.get_deadline(deadline_tag) {
         Ok(handle) => {
+            // SAFETY:
+            // `deadline_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
             unsafe {
                 *deadline_handle_out = handle;
             }
