@@ -5892,6 +5892,18 @@
     "url": ""
   },
   {
+    "name": "test_component_failure_during_switch",
+    "file": "tests/integration/component_failure_during_switch/test.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__recovery_action_support",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_fallback_to_same_target_restarts",
     "file": "tests/integration/fallback_to_same_target_restarts/test.py",
     "line": 19,

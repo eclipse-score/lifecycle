@@ -18774,6 +18774,20 @@
     "FullyVerifies": "comp_req__launch_man__queue_rt_selection"
   },
   {
+    "name": "test_component_failure_during_switch",
+    "file": "tests/integration/component_failure_during_switch/test.py",
+    "line": "19",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "feat_req__lifecycle__recovery_action_support",
+    "FullyVerifies": null
+  },
+  {
     "name": "test_fallback_to_same_target_restarts",
     "file": "tests/integration/fallback_to_same_target_restarts/test.py",
     "line": "19",
