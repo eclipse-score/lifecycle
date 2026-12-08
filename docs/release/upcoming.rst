@@ -54,8 +54,7 @@ Improvements
 Bug Fixes
 ~~~~~~~~~
 
-- Introduces proper handling of shared memory overflow for Launch Manager Alive Suipervision (see `PR #1185 <https://github.com/eclipse-score/lifecycle/pull/1185>`__).
-  The component can now recover from this failure with a restart. Previously, this permanently failed the alive supervision.
+- None
 
 Other Changes by Label
 ~~~~~~~~~~~~~~~~~~~~~~
