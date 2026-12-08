@@ -30,7 +30,6 @@ cc_library(
     include_prefix = "score/mw/launch_manager/watchdog",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/watchdog",
     visibility = ["//score/launch_manager:__subpackages__"],
-    deps = [":critical_error"],
 )
 
 cc_library(

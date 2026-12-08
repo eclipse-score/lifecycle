@@ -28,6 +28,7 @@ cc_library(
     ],
     deps = [
         "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/watchdog:critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
     ],
     # onCriticalError() is only referenced by libraries that are linked before this one. Without alwayslink, its

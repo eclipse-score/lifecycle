@@ -46,6 +46,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_monitor",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "//score/launch_manager/src/daemon/src/recovery_client:irecovery_client",
+        "//score/launch_manager/src/daemon/src/watchdog:critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/language/futurecpp",
