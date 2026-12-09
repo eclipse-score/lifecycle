@@ -12,10 +12,6 @@
     "url": "https://eclipse-score.github.io/lifecycle/pr-1119/"
   },
   {
-    "version": "pr-1139",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1139/"
-  },
-  {
     "version": "pr-1152",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1152/"
   },
@@ -84,24 +80,16 @@
     "url": "https://eclipse-score.github.io/lifecycle/pr-1326/"
   },
   {
-    "version": "pr-1332",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1332/"
+    "version": "pr-1346",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1346/"
   },
   {
-    "version": "pr-1335",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1335/"
+    "version": "pr-1347",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1347/"
   },
   {
-    "version": "pr-1336",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1336/"
-  },
-  {
-    "version": "pr-1338",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1338/"
-  },
-  {
-    "version": "pr-823",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-823/"
+    "version": "pr-1348",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1348/"
   },
   {
     "version": "pr-902",
@@ -154,45 +142,5 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
-  },
-  {
-    "version": "pr-1339",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1339/"
-  },
-  {
-    "version": "pr-1341",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1341/"
-  },
-  {
-    "version": "pr-1347",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1347/"
-  },
-  {
-    "version": "pr-1346",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1346/"
-  },
-  {
-    "version": "pr-1348",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1348/"
-  },
-  {
-    "version": "pr-1349",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1349/"
-  },
-  {
-    "version": "pr-1350",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1350/"
-  },
-  {
-    "version": "pr-1351",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1351/"
-  },
-  {
-    "version": "pr-1131",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1131/"
-  },
-  {
-    "version": "pr-1353",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1353/"
   }
 ]
