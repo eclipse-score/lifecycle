@@ -116,6 +116,15 @@ struct StopSignal {
 }
 
 impl StopSignal {
+    /// Creates the signal and uses its mutex and condition variable once.
+    /// Where std has no futex backend, such as on QNX, this first use allocates.
+    fn new() -> Self {
+        let signal = Self::default();
+        let guard = signal.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(signal.condvar.wait_timeout(guard, Duration::ZERO));
+        signal
+    }
+
     fn request_stop(&self) {
         *self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.condvar.notify_all();
@@ -124,36 +133,30 @@ impl StopSignal {
     /// Waits until `cycle_end` or a stop request, and returns `true` on a stop request.
     /// `None` waits only for the stop request.
     fn wait_until(&self, cycle_end: Option<Instant>) -> bool {
-        let mut stop_requested = self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
-        // The loop also covers spurious wake-ups.
-        while !*stop_requested {
-            stop_requested = match cycle_end {
-                None => self
-                    .condvar
-                    .wait(stop_requested)
-                    .unwrap_or_else(PoisonError::into_inner),
-                Some(cycle_end) => {
-                    let now = Instant::now();
-                    if now >= cycle_end {
-                        return false;
-                    }
-                    timed_wait(cycle_end - now, |timeout| {
-                        self.condvar
-                            .wait_timeout(stop_requested, timeout)
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .0
-                    })
-                },
-            };
-        }
-        true
+        let guard = self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
+        let stop_requested = match cycle_end {
+            None => self
+                .condvar
+                .wait_while(guard, |stop_requested| !*stop_requested)
+                .unwrap_or_else(PoisonError::into_inner),
+            Some(cycle_end) => {
+                let timeout = cycle_end.saturating_duration_since(Instant::now());
+                timed_wait(timeout, |timeout| {
+                    self.condvar
+                        .wait_timeout_while(guard, timeout, |stop_requested| !*stop_requested)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                })
+            },
+        };
+        *stop_requested
     }
 }
 
 /// A struct that manages a unique thread for running monitoring logic periodically.
 pub struct UniqueThreadRunner {
     handle: Option<JoinHandle<()>>,
-    stop: Option<Arc<StopSignal>>,
+    stop: Arc<StopSignal>,
     internal_duration_cycle: Duration,
     thread_parameters: ThreadParameters,
 }
@@ -162,7 +165,8 @@ impl UniqueThreadRunner {
     pub(super) fn new(internal_duration_cycle: Duration, thread_parameters: ThreadParameters) -> Self {
         Self {
             handle: None,
-            stop: None,
+            // The signal is created here, so its first use does not happen on the worker thread.
+            stop: Arc::new(StopSignal::new()),
             internal_duration_cycle,
             thread_parameters,
         }
@@ -172,8 +176,7 @@ impl UniqueThreadRunner {
     where
         T: SupervisorAPIClient + Send + 'static,
     {
-        let stop = Arc::new(StopSignal::default());
-        self.stop = Some(Arc::clone(&stop));
+        let stop = Arc::clone(&self.stop);
         let interval = self.internal_duration_cycle;
 
         self.handle = Some(spawn(
@@ -202,9 +205,7 @@ impl UniqueThreadRunner {
     }
 
     pub fn join(&mut self) {
-        if let Some(stop) = self.stop.take() {
-            stop.request_stop();
-        }
+        self.stop.request_stop();
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
