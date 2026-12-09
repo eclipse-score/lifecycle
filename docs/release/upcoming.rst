@@ -49,21 +49,17 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- The Rust health monitor API follows the C++ API (see `PR #1336 <https://github.com/eclipse-score/lifecycle/pull/1336>`_).
-  See upgrade instructions below.
+- None
 
 Bug Fixes
 ~~~~~~~~~
 
-- The C++ health monitor worker keeps a fixed cycle grid (see `PR #1337 <https://github.com/eclipse-score/lifecycle/pull/1337>`_).
-  A late wake does not delay the next cycles or cause a burst of catch-up cycles.
+- None
 
 Other Changes by Label
 ~~~~~~~~~~~~~~~~~~~~~~
 
-- QNX builds use QNX SDP 8.0.5 (see `PR #1327 <https://github.com/eclipse-score/lifecycle/pull/1327>`_).
-  The SDP download needs a GitHub token, which the README describes.
-- The examples QEMU test waits up to 10 s for the control daemon (see `PR #1339 <https://github.com/eclipse-score/lifecycle/pull/1339>`_).
+- None
 
 Compatibility
 ~~~~~~~~~~~~~
@@ -94,7 +90,6 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- The Rust health monitor API has breaking changes in error codes, tags, getters and ``TimeRange``.
-  The :ref:`hm_rust_api_migration` page maps the v0.12.0 Rust API to the new one.
+- None
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
