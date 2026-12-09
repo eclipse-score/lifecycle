@@ -19,10 +19,10 @@ from attribute_plugin import add_test_properties
 @add_test_properties(
     fully_verifies=[
         "comp_req__launch_man__report_liveliness",
+        "comp_req__launch_man__alive_failure",
     ],
     partially_verifies=[
         "comp_req__launch_man__report_lang_support",
-        "comp_req__launch_man__alive_failure",
     ],
     test_type="requirements-based",
     derivation_technique="error-guessing",
@@ -34,14 +34,19 @@ def test_cpp_alive(target, setup_test, assert_test_results, remote_test_dir):
 
     1: A C++ component reports alive 5 times and then stops reporting, while
        staying alive (too few notifications).
-       Expected Behaviour: Alive supervision fails, the fallback
-       Run Target is activated.
+       Expected Behaviour: Alive supervision fails, the component is stopped
+       forcefully: it neither receives SIGTERM nor reaches its cleanup code.
+       This is a Component Failure, so the fallback Run Target is activated.
     2: A C++ component reports alive much more often than max_indications allows
        (too many notifications).
-       Expected Behaviour: Alive supervision fails, the fallback Run Target is
-       activated again.
+       Expected Behaviour: Alive supervision fails, the component is stopped
+       forcefully: it neither receives SIGTERM nor reaches its cleanup code.
+       This is a Component Failure, so the fallback Run Target is activated
+       again.
     3: A C++ component keeps reporting alive within min/max_indications.
-       Expected Behaviour: The fallback Run Target is not activated.
+       Expected Behaviour: The fallback Run Target is not activated. When the
+       Launch Manager shuts down, the component receives SIGTERM and runs its
+       cleanup code, which shows that both are recorded when they happen.
     """
 
     run_test(
@@ -52,3 +57,28 @@ def test_cpp_alive(target, setup_test, assert_test_results, remote_test_dir):
     )
 
     assert_test_results({"control_client_test_driver.xml"})
+
+    # Each cpp_alive_process creates, in its working directory,
+    # <component>_sigterm_received when it receives SIGTERM, and
+    # <component>_cleanup_done when it reaches its cleanup code after its main loop.
+    def marker_exists(component, marker):
+        exit_code, _ = target.execute(f"test -e {remote_test_dir}/{component}_{marker}")
+        return exit_code == 0
+
+    for component in ("too_few_component", "too_many_component"):
+        assert not marker_exists(component, "sigterm_received"), (
+            f"{component} received SIGTERM, but an alive supervision failure "
+            "shall stop it without notifying it"
+        )
+        assert not marker_exists(component, "cleanup_done"), (
+            f"{component} ran its cleanup code, but an alive supervision failure "
+            "shall stop it without allowing any cleanup"
+        )
+
+    # Control: the markers are written when the component is stopped gracefully.
+    assert marker_exists("success_component", "sigterm_received"), (
+        "success_component did not record the SIGTERM of the Launch Manager shutdown"
+    )
+    assert marker_exists("success_component", "cleanup_done"), (
+        "success_component did not run its cleanup code at the Launch Manager shutdown"
+    )
