@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <unistd.h>
+#include <cerrno>
 #include <chrono>
 #include <csignal>
 #include <fstream>
@@ -45,12 +46,19 @@ long read_pid(const std::string& path)
     return pid;
 }
 
-/// @return True if this process was reparented away from `original_ppid` within `timeout`, i.e. the
-/// Launch Manager (our parent) terminated.
+/// @return True if the process `original_ppid` (our original parent) has terminated.
+bool parent_terminated(const pid_t original_ppid)
+{
+    // Linux reparents orphans, so getppid() changes. On QNX getppid() keeps returning the dead
+    // parent's pid, so additionally check whether that pid still exists.
+    return (getppid() != original_ppid) || ((kill(original_ppid, 0) == -1) && (errno == ESRCH));
+}
+
+/// @return True if the Launch Manager (our parent, `original_ppid`) terminated within `timeout`.
 bool wait_for_parent_death(const pid_t original_ppid, const std::chrono::milliseconds timeout)
 {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
-    while (getppid() == original_ppid)
+    while (!parent_terminated(original_ppid))
     {
         if (std::chrono::steady_clock::now() >= deadline)
         {
