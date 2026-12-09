@@ -111,7 +111,7 @@ mod tests {
     use core::cmp::min;
     use core::sync::atomic::Ordering;
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -139,7 +139,7 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -167,7 +167,7 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(state.counter(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(state.counter(), 3);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -209,7 +209,7 @@ mod tests {
         state.set_heartbeat_timestamp(0x40000000_00000000);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(state.heartbeat_timestamp(), 0xDEADBEEF_DEADBEEC >> BEAT_OFFSET);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(state.0.load(Ordering::Relaxed), 0x00);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -250,7 +250,7 @@ mod tests {
         assert_eq!(state.0.load(Ordering::Relaxed), 0x00);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0xDEADBEEF_DEADBEEF);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -291,7 +291,7 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -305,7 +305,7 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), 0xDEADBEEF_DEADBEEF);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]

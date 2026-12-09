@@ -101,7 +101,7 @@ mod tests {
     use crate::logic::LogicEvaluationError;
     use core::sync::atomic::Ordering;
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -116,7 +116,7 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -130,7 +130,7 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -146,7 +146,7 @@ mod tests {
             .is_err_and(|e| e == LogicEvaluationError::InvalidState));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "error-guessing")]
@@ -162,7 +162,7 @@ mod tests {
             .is_err_and(|e| e == LogicEvaluationError::UnmappedError));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -178,7 +178,7 @@ mod tests {
         assert!(state.monitor_status().is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -190,7 +190,7 @@ mod tests {
         state.set_current_state_index(0x01000000_00000000);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -208,7 +208,7 @@ mod tests {
         assert_eq!(state.current_state_index(), 0xDEADBEEF_DEADBEEF >> u8::BITS);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -223,7 +223,7 @@ mod tests {
         );
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(state.snapshot().as_u64(), (initial_state_index as u64) << u8::BITS);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__lg_initial, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]

@@ -421,7 +421,7 @@ mod tests {
             .add_state(state2, &[state1])
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -439,7 +439,7 @@ mod tests {
         );
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -454,7 +454,7 @@ mod tests {
         );
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -469,7 +469,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -491,7 +491,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -505,7 +505,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -516,7 +516,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::NoMonitors));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -532,7 +532,7 @@ mod tests {
         assert_eq!(monitor.tag(), MonitorTagView::new("deadline_monitor"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -548,7 +548,7 @@ mod tests {
         assert_eq!(monitor.tag(), MonitorTagView::new("heartbeat_monitor"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -564,7 +564,7 @@ mod tests {
         assert_eq!(monitor.tag(), MonitorTagView::new("logic_monitor"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -582,7 +582,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -601,7 +601,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -618,7 +618,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -641,7 +641,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -659,7 +659,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -678,7 +678,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -695,7 +695,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -718,7 +718,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -736,7 +736,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -755,7 +755,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -772,7 +772,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -795,7 +795,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -824,7 +824,7 @@ mod tests {
         assert!(health_monitor.start().is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -844,7 +844,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -864,7 +864,7 @@ mod tests {
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_once")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]

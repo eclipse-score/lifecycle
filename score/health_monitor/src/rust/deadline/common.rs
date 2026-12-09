@@ -76,7 +76,7 @@ mod tests {
     use core::time::Duration;
     use std::sync::Arc;
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__dl_cfg")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -92,7 +92,7 @@ mod tests {
         assert!(!tmpl.is_in_use.load(Ordering::Relaxed));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -113,7 +113,7 @@ mod tests {
         assert_eq!(tmpl.acquire_deadline(), Some(range));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]

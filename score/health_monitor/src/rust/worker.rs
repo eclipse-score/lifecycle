@@ -225,7 +225,7 @@ mod tests {
             .build(monitor_tag, &allocator)
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_withhold")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -257,7 +257,7 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -336,7 +336,7 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__alive_notify, comp_req__health_monitor__cyclic_eval, comp_req__health_monitor__failure_latch, comp_req__health_monitor__alive_withhold")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]

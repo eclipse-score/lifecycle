@@ -291,7 +291,7 @@ mod tests {
     use std::thread::{sleep, spawn};
     use std::time::Instant;
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_cfg")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -306,7 +306,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_cfg")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -330,7 +330,7 @@ mod tests {
             .unwrap()
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -349,7 +349,7 @@ mod tests {
             });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -372,7 +372,7 @@ mod tests {
             });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__detect_latency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -420,7 +420,7 @@ mod tests {
         });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -430,7 +430,7 @@ mod tests {
         beat_early_test(Duration::from_millis(50));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -440,7 +440,7 @@ mod tests {
         beat_early_test(Duration::from_millis(100));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -456,7 +456,7 @@ mod tests {
         });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -466,7 +466,7 @@ mod tests {
         beat_in_range_test(Duration::from_millis(100));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -476,7 +476,7 @@ mod tests {
         beat_in_range_test(Duration::from_millis(150));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__time_range_bounds")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -515,7 +515,7 @@ mod tests {
             });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -525,7 +525,7 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(50))
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -535,7 +535,7 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(100))
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -545,7 +545,7 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(25), Duration::from_millis(150))
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -555,7 +555,7 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(100))
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -565,7 +565,7 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(90), Duration::from_millis(150))
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_multiple")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -585,7 +585,7 @@ mod tests {
         Arc::new(monitor)
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -633,7 +633,7 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "requirements-analysis")]
@@ -672,7 +672,7 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -720,7 +720,7 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
@@ -761,7 +761,7 @@ mod tests {
         heartbeat_thread.join().unwrap();
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__hb_too_late")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -811,7 +811,7 @@ mod loom_tests {
         Arc::new(monitor)
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_early, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
@@ -839,7 +839,7 @@ mod loom_tests {
         });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
@@ -869,7 +869,7 @@ mod loom_tests {
         });
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__hb_too_late, comp_req__health_monitor__concurrency")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]

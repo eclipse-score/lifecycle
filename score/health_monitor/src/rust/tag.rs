@@ -344,7 +344,7 @@ mod tests {
 
     fn assert_send_sync<T: Send + Sync>() {}
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -357,7 +357,7 @@ mod tests {
         assert_eq!(VIEW.as_str().as_ptr(), TEXT.as_ptr());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -370,7 +370,7 @@ mod tests {
         assert_eq!(MonitorTagView::new(&first), MonitorTagView::new(&second));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -380,7 +380,7 @@ mod tests {
         assert_ne!(MonitorTagView::new("first"), MonitorTagView::new("second"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -390,7 +390,7 @@ mod tests {
         assert_ne!(MonitorTagView::new("tag"), MonitorTagView::new("tag1"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -403,7 +403,7 @@ mod tests {
         assert_eq!(view, MonitorTagView::new("monitor_a"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(view.as_str(), "state");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -427,7 +427,7 @@ mod tests {
         assert_eq!(tag.as_str(), "before");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -439,7 +439,7 @@ mod tests {
         assert_ne!(MonitorTag::new("tag"), MonitorTag::new("tag1"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -453,7 +453,7 @@ mod tests {
         assert_eq!(tag.view(), DeadlineTagView::new("deadline"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -465,7 +465,7 @@ mod tests {
         assert_eq!(counted, MonitorTag::new("monitor"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("TestType", "interface-test")]
     // #[record_property("DerivationTechnique", "design-analysis")]
     // #[record_property("Description", "Check that the view of a tag refers to the text of the tag without copying it.")]
@@ -478,7 +478,7 @@ mod tests {
         assert_eq!(from_ref.as_str().as_ptr(), tag.as_str().as_ptr());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -491,7 +491,7 @@ mod tests {
         assert_ne!(first.as_str().as_ptr(), second.as_str().as_ptr());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(allocator.allocations(), 0);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -526,7 +526,7 @@ mod tests {
         assert_eq!(allocator.deallocations(), 1);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(state.hash_one(tag.view()), state.hash_one("monitor"));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monitor_id, comp_req__health_monitor__deadline_id, comp_req__health_monitor__state_id")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -563,7 +563,7 @@ mod tests {
         assert_send_sync::<StateTag>();
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -575,7 +575,7 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "MonitorTag(EXAMPLE)");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -587,7 +587,7 @@ mod tests {
         assert_eq!(score_debug_string(&tag.view()), "MonitorTag(EXAMPLE)");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -599,7 +599,7 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -611,7 +611,7 @@ mod tests {
         assert_eq!(score_debug_string(&tag.view()), "DeadlineTag(EXAMPLE)");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -623,7 +623,7 @@ mod tests {
         assert_eq!(format!("{:?}", tag.view()), "StateTag(EXAMPLE)");
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__failure_log")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]

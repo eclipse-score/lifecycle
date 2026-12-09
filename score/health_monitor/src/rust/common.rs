@@ -177,7 +177,7 @@ mod tests {
     use core::time::Duration;
     use std::time::Instant;
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__time_granularity")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(range.max(), max);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -221,7 +221,7 @@ mod tests {
         let _ = TimeRange::from_interval(interval, tolerance);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monotonic_time")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "equivalence-classes")]
@@ -235,7 +235,7 @@ mod tests {
         assert!(result.is_some_and(|o| o < 10));
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__monotonic_time")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "error-guessing")]
@@ -248,7 +248,7 @@ mod tests {
         assert!(result.is_none());
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "boundary-values")]
@@ -264,7 +264,7 @@ mod tests {
         let _ = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__time_granularity")]
     // #[record_property("TestType", "requirements-based")]
     // #[record_property("DerivationTechnique", "design-analysis")]
@@ -275,7 +275,7 @@ mod tests {
         assert_eq!(result, 1234);
     }
 
-    // TODO: enable once test_properties is available.
+    // TODO(#1356): enable once test_properties is available.
     // #[record_property("PartiallyVerifies", "comp_req__health_monitor__fail_silent")]
     // #[record_property("TestType", "fault-injection")]
     // #[record_property("DerivationTechnique", "boundary-values")]
