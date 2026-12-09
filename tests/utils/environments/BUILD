@@ -12,6 +12,8 @@
 # *******************************************************************************
 
 load("//tests/utils/bazel:secpol.bzl", "secpol_compile")
+load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("//tests/utils/bazel:constants.bzl", "SCORE_TEST_UID")
 
 exports_files(
     ["ecu_logging_config.json"],
@@ -27,6 +29,14 @@ exports_files(
     ],
 )
 
+# secpol.txt with the test uid (SCORE_TEST_UID) filled in.
+expand_template(
+    name = "secpol_src",
+    out = "secpol_src.txt",
+    substitutions = {"@SCORE_TEST_UID@": SCORE_TEST_UID},
+    template = "secpol.txt",
+)
+
 # Single compiled policy: system rules for the test environment plus the
 # launch manager rules, which are kept in their own source file.
 secpol_compile(
@@ -35,8 +45,8 @@ secpol_compile(
     # declared before it is used, so score_lifecycle_t (declared in the launch
     # manager policy) comes first.
     srcs = [
-        "//config:secpol",
-        "secpol.txt",
+        "//tests:secpol",
+        ":secpol_src",
     ],
     out = "secpol.bin",
     visibility = ["//tests:__subpackages__"],

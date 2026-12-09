@@ -77,24 +77,21 @@ def pytest_addoption(parser):
         action="store",
         default=None,
         help="QNX security type to start the Launch Manager as (via `on -T`) and to check with "
-        "--secpolgenerate. Only used with --score-system=qnx. Overrides --score-secpol-type-file.",
+        "--secpolgenerate. Only used with --score-system=qnx. Set by the integration_test bazel "
+        "macro from SCORE_SECPOL_TYPE in tests/utils/bazel/constants.bzl. Defaults to score_lifecycle_t.",
     )
     parser.addoption(
-        "--score-secpol-type-file",
+        "--score-test-uid",
         action="store",
         default=None,
-        help="File holding the QNX security type to start the Launch Manager as. Set by the "
-        "integration_test bazel macro from //config:secpol_type. Defaults to score_lifecycle_t.",
+        help="Uid/gid of the unprivileged user the tests start the Launch Manager as. "
+        "Set by the integration_test bazel macro from SCORE_TEST_UID in tests/utils/bazel/constants.bzl.",
     )
 
 
 def _launch_manager_type(config) -> str:
     """The QNX security type the Launch Manager runs as."""
-    lm_type = config.getoption("--launch-manager-type")
-    type_file = config.getoption("--score-secpol-type-file")
-    if lm_type is None and type_file is not None:
-        lm_type = Path(type_file).read_text().strip()
-    return lm_type or "score_lifecycle_t"
+    return config.getoption("--launch-manager-type") or "score_lifecycle_t"
 
 
 @pytest.fixture
@@ -173,6 +170,10 @@ def pytest_configure(config):
         os.environ["SCORE_TEST_SYSTEM"] = system
     if system == "qnx":
         os.environ["SCORE_LAUNCH_MANAGER_TYPE"] = _launch_manager_type(config)
+
+    test_uid = config.getoption("--score-test-uid", default=None)
+    if test_uid is not None:
+        os.environ["SCORE_TEST_UID"] = test_uid
 
     test_runner = config.getoption("--test_runner", default=None)
     if test_runner is not None:

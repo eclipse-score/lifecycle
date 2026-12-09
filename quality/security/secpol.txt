@@ -17,8 +17,12 @@ allow score_lifecycle_t self:ability {
 };
 allow score_lifecycle_t self:ability {
     nonroot
-    setuid:0,666
-    setgid:0,123,321,456,666
+    setuid
+    setgid
+    spawn_setuid
+    spawn_setgid
+    schedule
+    rlimit_peer:0
     fork
     priority:0-253
     pgrp

@@ -17,8 +17,14 @@ from typing import Optional
 # File touched if a test has failed.
 TEST_FAILED_FILE = "test_failed"
 
-# Unprivileged uid/gid the Launch Manager is started as on QNX.
-QNX_NON_ROOT_ID = 1000
+
+def get_test_uid() -> int:
+    """Uid/gid of the unprivileged user the Launch Manager is started as.
+
+    Set by the integration_test bazel macro (--score-test-uid) from SCORE_TEST_UID in
+    tests/utils/bazel/constants.bzl.
+    """
+    return int(environ["SCORE_TEST_UID"])
 
 
 def _default_system() -> str:
@@ -28,7 +34,7 @@ def _default_system() -> str:
 
 def _default_non_root_id() -> Optional[int]:
     """The Launch Manager runs as non-root on QNX. Other systems keep the current user."""
-    return QNX_NON_ROOT_ID if _default_system() == "qnx" else None
+    return get_test_uid() if _default_system() == "qnx" else None
 
 
 def _default_security_type() -> Optional[str]:
@@ -42,7 +48,7 @@ class RunAs:
 
     On Linux the identity is applied with `setpriv`, on QNX with `on`.
 
-    @param uid user Id to run as. Defaults to QNX_NON_ROOT_ID on QNX and the current user
+    @param uid user Id to run as. Defaults to get_test_uid() on QNX and the current user
                on other systems. Use 0 to run as root on QNX.
     @param gid group Id to run as. Same defaults as uid.
     @param capabilities Capability names, set as inheritable and ambient. Linux only,

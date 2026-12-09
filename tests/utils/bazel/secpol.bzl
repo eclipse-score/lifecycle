@@ -12,8 +12,6 @@
 # *******************************************************************************
 """Rules for QNX security policies."""
 
-load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
-
 _SDP_HOST_DIR = "host/linux/x86_64"
 _SDP_TARGET_DIR = "target/qnx"
 
@@ -90,21 +88,4 @@ secpol_compile = rule(
 secpolcompile performs a QNX license check. Like rules_imagefs, the action uses
 QNX_CONFIGURATION_EXCLUSIVE=/var/tmp/.qnx and the shared license file
 /opt/score_qnx/license/licenses, so no HOME / --action_env is needed.""",
-)
-
-def _secpol_type_file_impl(ctx):
-    out = ctx.actions.declare_file(ctx.label.name + ".txt")
-    ctx.actions.write(out, ctx.attr.setting[BuildSettingInfo].value)
-    return [DefaultInfo(files = depset([out]))]
-
-secpol_type_file = rule(
-    implementation = _secpol_type_file_impl,
-    attrs = {
-        "setting": attr.label(
-            mandatory = True,
-            providers = [BuildSettingInfo],
-            doc = "string_flag holding the security type name.",
-        ),
-    },
-    doc = "Writes the value of a string_flag (a QNX security type name) to a file.",
 )

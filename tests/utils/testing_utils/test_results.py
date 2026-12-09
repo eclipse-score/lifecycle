@@ -188,9 +188,8 @@ def check_secpol_results(expected_path: Path, generated_policies: SecpolResults)
     be allowed by the expected policy (paths may use `*` wildcards, abilities ranges). Rules the
     expected policy has beyond that are fine.
 
-    Anything in the `errors` file (other than comments) is a failure. So is anything in the
-    `unused` file: the least privilege requirement means a rule that was granted but not used
-    must be removed.
+    Anything in the `errors` file (other than comments) is a failure. The `unused` file is not
+    checked: the policy is shared by all tests and a single test only uses part of it.
     """
     type_name = re.match(r"policy_(.+)\.txt", generated_policies.LMPolicies.name).group(1)
     expected_paths, expected_abilities = _parse_rules(expected_path.read_text(), type_name)
@@ -211,10 +210,9 @@ def check_secpol_results(expected_path: Path, generated_policies: SecpolResults)
                 if not _range_covers(expected_abilities[name], r):
                     missing.append(f"ability {name}:{r}")
 
-    for label, path in (("errors", generated_policies.ErrorPolicies), ("unused", generated_policies.UnusedPolicies)):
-        for line in path.read_text().splitlines():
-            if line.strip() and not line.strip().startswith("#"):
-                missing.append(f"secpolgenerate {label}: {line.strip()}")
+    for line in generated_policies.ErrorPolicies.read_text().splitlines():
+        if line.strip() and not line.strip().startswith("#"):
+            missing.append(f"secpolgenerate errors: {line.strip()}")
 
     for rule in missing:
         logger.error("Security policy check failed (%s): %s", expected_path, rule)

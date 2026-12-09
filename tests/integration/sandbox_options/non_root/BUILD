@@ -13,15 +13,13 @@
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
 load("//tests/integration/sandbox_options:qnx_rlimits.bzl", "QNX_UNSUPPORTED_RLIMITS")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
-
-# UID to start lcm with, given to test in env vars.
-_NON_ROOT_ID = "1000"
+load("//tests/utils/bazel:constants.bzl", "SCORE_TEST_UID")
 
 _SUBSTITUTIONS = {
-    '"uid": 0,': '"uid": {},'.format(_NON_ROOT_ID),
-    '"gid": 0,': '"gid": {},'.format(_NON_ROOT_ID),
-    '"--uid=0"': '"--uid={}"'.format(_NON_ROOT_ID),
-    '"--gid=0"': '"--gid={}"'.format(_NON_ROOT_ID),
+    '"uid": 0,': '"uid": {},'.format(SCORE_TEST_UID),
+    '"gid": 0,': '"gid": {},'.format(SCORE_TEST_UID),
+    '"--uid=0"': '"--uid={}"'.format(SCORE_TEST_UID),
+    '"--gid=0"': '"--gid={}"'.format(SCORE_TEST_UID),
     # The test is installed under its own name, so paths into the install directory change too.
     '/tmp/tests/sandbox_options"': '/tmp/tests/sandbox_options_non_root"',
 }
@@ -55,7 +53,6 @@ integration_test(
     data = ["//quality/security:capabilities.txt"],
     env = {
         "CAPABILITIES_FILE": "$(execpath //quality/security:capabilities.txt)",
-        "NON_ROOT_ID": _NON_ROOT_ID,
     },
     # Sanitizers cannot reserve their shadow memory under the RLIMIT_AS configured for the processes.
     target_compatible_with = [
