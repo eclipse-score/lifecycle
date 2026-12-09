@@ -14,7 +14,7 @@ import logging
 import os
 import pytest
 from tests.utils.testing_utils.setup_test import setup_test
-from tests.utils.testing_utils.run_test import RunAs, run_test
+from tests.utils.testing_utils.run_test import RunAs, get_test_uid, run_test
 from tests.utils.testing_utils.test_results import assert_test_results
 from tests.utils.testing_utils.realtime_docker import (  # noqa: F401
     docker_configuration,
@@ -24,16 +24,23 @@ from attribute_plugin import add_test_properties
 
 logger = logging.getLogger(__name__)
 
-# Set from _NON_ROOT_ID in BUILD, which also writes it into the launch manager configuration.
-NON_ROOT_ID = int(os.environ["NON_ROOT_ID"])
+# SCORE_TEST_UID from constants.bzl, which BUILD also writes into the launch manager configuration.
+NON_ROOT_ID = get_test_uid()
 
-# The only capabilities the launch manager needs to apply the sandbox options (see
-# ProcessLauncher::setSchedulingAndSecurity) and to signal the components it started:
-#   CAP_SETUID / CAP_SETGID - setuid(), setgid(), setgroups() to the configured identity
-#   CAP_KILL                - kill() components running under a different uid
-#   CAP_SYS_NICE            - sched_setscheduler() with SCHED_FIFO / SCHED_RR
-# RLIMIT_* values in the config only lower hard limits, so CAP_SYS_RESOURCE is deliberately absent.
-LAUNCH_MANAGER_CAPS = ["setuid", "setgid", "kill", "sys_nice"]
+# The capabilities (and why each is needed) are documented in quality/security/capabilities.txt, which
+# BUILD passes in via CAPABILITIES_FILE. Entries are written as CAP_SETUID etc.; setpriv wants "setuid".
+def _read_capabilities(path):
+    with open(path) as f:
+        lines = (line.strip() for line in f)
+        return [
+            line.removeprefix("CAP_").lower()
+            for line in lines
+            if line and not line.startswith("#")
+        ]
+
+
+LAUNCH_MANAGER_CAPS = _read_capabilities(os.environ["CAPABILITIES_FILE"])
+assert "setuid" in LAUNCH_MANAGER_CAPS, "capabilities.txt must list CAP_SETUID"
 
 
 @pytest.fixture(autouse=True)
@@ -63,9 +70,9 @@ def test_sandbox_options_non_root(
 ):
     """
     Objective: Verifies the launch manager can apply sandbox options when it is not root, holding only
-    the capabilities listed in LAUNCH_MANAGER_CAPS.
+    the capabilities listed in quality/security/capabilities.txt (LAUNCH_MANAGER_CAPS).
 
-    The launch manager is started as uid/gid 1000 (via run_test with run_as, which uses 'setpriv'), with those capabilities set as
+    The launch manager is started as the test uid/gid (SCORE_TEST_UID, via run_test with run_as, which uses 'setpriv' on Linux), with those capabilities set as
     ambient so they survive the exec. It then launches the same components as the sandbox_options test.
     Expected Behaviour: All components start with the configured uid, gid, supplementary groups,
     scheduling policy, resource limits and affinity, and the Run Target transition completes.
@@ -78,6 +85,8 @@ def test_sandbox_options_non_root(
     run_test(
         target=target,
         binary_path=str(remote_test_dir / "launch_manager"),
+        # Linux: setpriv with the capabilities from capabilities.txt. QNX ignores the capabilities,
+        # the abilities come from the security policy of the type the test runs as.
         run_as=RunAs(
             uid=NON_ROOT_ID, gid=NON_ROOT_ID, capabilities=LAUNCH_MANAGER_CAPS
         ),
@@ -95,12 +104,17 @@ def test_sandbox_options_non_root(
     )
 
 
+@pytest.mark.skipif(
+    RunAs().system == "qnx",
+    reason="QNX has no per-process capabilities to withhold: the launch manager's abilities come from "
+    "the security policy of its type, which cannot be reduced per test.",
+)
 def test_bad_sandbox_options_non_root(target, setup_test, remote_test_dir):
     """
     Objective: Verifies the launch manager fails when it is not root and is
     missing CAP_SETUID.
 
-    The launch manager is started as uid/gid 1000 (via run_test with run_as and expect_failure) with
+    The launch manager is started as the test uid/gid (SCORE_TEST_UID, via run_test with run_as and expect_failure) with
     LAUNCH_MANAGER_CAPS minus "setuid".
     Expected Behaviour: The launch manager falls back and runs fail_test, which creates the test_failed file.
     """
