@@ -65,7 +65,7 @@ fn main_logic(args: &Args, stop: Arc<AtomicBool>) -> Result<(), Box<dyn std::err
         TimeRange::new(
             std::time::Duration::from_millis(50),
             std::time::Duration::from_millis(args.deadline_max),
-        ),
+        )?,
     );
 
     let mut hm = HealthMonitorBuilder::new()

@@ -409,7 +409,7 @@ mod tests {
     use thread::ThreadParameters;
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
+        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         HeartbeatMonitorBuilder::new(range)
     }
 
