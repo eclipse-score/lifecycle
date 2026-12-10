@@ -100,6 +100,7 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
         .setInitialRunTarget("Startup")
         .setFallbackRunTarget(std::move(fallback))
         .setAliveSupervision(alive)
+        .setWorkerThreads(4U)
         .build();
 }
 

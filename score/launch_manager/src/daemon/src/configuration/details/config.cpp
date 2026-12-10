@@ -54,6 +54,12 @@ ConfigBuilder& ConfigBuilder::setAliveSupervision(AliveSupervisionConfig alive_s
     return *this;
 }
 
+ConfigBuilder& ConfigBuilder::setWorkerThreads(std::uint32_t worker_threads)
+{
+    worker_threads_ = worker_threads;
+    return *this;
+}
+
 Config ConfigBuilder::build()
 {
     return Config(
@@ -61,7 +67,8 @@ Config ConfigBuilder::build()
             std::move(components_),
             std::move(run_targets_),
             std::move(fallback_run_target_),
-            std::move(initial_run_target_)},
+            std::move(initial_run_target_),
+            worker_threads_},
         std::move(alive_supervision_));
 }
 

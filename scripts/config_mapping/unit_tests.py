@@ -314,6 +314,27 @@ def test_preprocessing_alive_evaluation_cycle_ms():
     assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 250
 
 
+def test_preprocessing_worker_threads():
+    """
+    launch_manager.worker_threads falls back to the score default when not set,
+    and the configured value is kept when set.
+    """
+    config = {
+        "schema_version": 4,
+        "run_targets": {"Startup": {}},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
+    }
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["worker_threads"] == 16
+
+    config["launch_manager"]["worker_threads"] = 8
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["worker_threads"] == 8
+
+
 def test_preprocessing_alive_supervision_presence_based_on_app_type():
     """
     Supervised application types (Reporting_And_Supervised, State_Manager)
@@ -897,6 +918,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
                 "transition_timeout_ms": 1500,
             },
             "alive_evaluation_cycle_ms": 250,
+            "worker_threads": 8,
         },
     }
     gen_config(str(tmp_path), config, "test_input.json")
@@ -909,6 +931,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
         "depends_on": ["Running"],
     }
     assert output["alive_supervision"] == {"evaluation_cycle_ms": 250}
+    assert output["worker_threads"] == 8
 
 
 def test_gen_config_with_alive_supervision(tmp_path):
@@ -1859,4 +1882,17 @@ def test_schema_validation_alive_evaluation_cycle_ms_range(schema_file, value, v
 
     config = _minimal_config_with_ready_timeout_ms(500)
     config["launch_manager"]["alive_evaluation_cycle_ms"] = value
+    assert schema_validation(config, schema) is valid
+
+
+@pytest.mark.parametrize(
+    "value, valid",
+    [(4, True), (64, True), (3, False), (65, False), (8.5, False)],
+)
+def test_schema_validation_worker_threads_range(schema_file, value, valid):
+    """launch_manager.worker_threads accepts integers from 4 to 64."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["worker_threads"] = value
     assert schema_validation(config, schema) is valid

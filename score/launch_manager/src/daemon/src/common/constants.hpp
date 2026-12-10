@@ -49,9 +49,6 @@ enum class ProcessLimits : std::uint32_t
 {
     /// @brief Maximum number of processes allowed
     kMaxProcesses = 1024U,
-
-    /// @brief Size of the used thread pool
-    kNumWorkerThreads = 16U,
 };
 
 /// @brief Stack size of each worker thread in the thread pool, in bytes.

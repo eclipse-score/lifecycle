@@ -323,7 +323,7 @@ A significant portion of the configuration is dedicated to defining default beha
 
 Beyond these core sections, two other properties govern the overall operation of the **Launch Manager**:
 * The ``schema_version`` property ensures compatibility by indicating the schema version used for the configuration file.
-* The ``launch_manager`` section contains the settings of the **Launch Manager** itself, which exist only once: the ``initial_run_target`` that the **Launch Manager** activates upon startup, the ``fallback_run_target`` that it activates when all other recovery attempts have been exhausted, and the ``alive_evaluation_cycle_ms`` used for monitoring the processes it launches.
+* The ``launch_manager`` section contains the settings of the **Launch Manager** itself, which exist only once: the ``initial_run_target`` that the **Launch Manager** activates upon startup, the ``fallback_run_target`` that it activates when all other recovery attempts have been exhausted, the ``alive_evaluation_cycle_ms`` used for monitoring the processes it launches, and the number of ``worker_threads`` that start and stop components in parallel.
 
 With this overview in mind, let us now examine each root configuration property in detail.
 
@@ -435,6 +435,10 @@ alive_evaluation_cycle_ms (integer, optional)
     Description: Specifies the length, in milliseconds, of the time window used by the **Launch Manager** to assess incoming alive supervision reports from components.
     Constraint: Must be greater than 0.
 
+worker_threads (integer, optional)
+    Description: Specifies the number of worker threads of the **Launch Manager**, i.e. how many components it can start or stop in parallel. A worker thread stays blocked until its component is ready, so this value limits how many components can wait for their ready condition at the same time.
+    Constraint: Must be between 4 and 64.
+
 .. _lm_conf_default_values:
 
 Default values
@@ -459,7 +463,7 @@ The **Launch Manager** guarantees the availability of these specific default val
 The full, canonical definitions for these S-CORE standard defaults are provided in separate JSON files, shown below:
 
 launch_manager
-  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_evaluation_cycle_ms``.
+  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_evaluation_cycle_ms`` and ``worker_threads``.
 
   .. dropdown:: launch_manager_defaults.json
 

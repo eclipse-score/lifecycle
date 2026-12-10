@@ -348,6 +348,14 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "config_filename": "invalid_alive_evaluation_cycle_ms.json",
         "test_id": "invalid_alive_evaluation_cycle_ms",
     },
+    {
+        "config_filename": "too_few_worker_threads.json",
+        "test_id": "too_few_worker_threads",
+    },
+    {
+        "config_filename": "too_many_worker_threads.json",
+        "test_id": "too_many_worker_threads",
+    },
 ]
 
 

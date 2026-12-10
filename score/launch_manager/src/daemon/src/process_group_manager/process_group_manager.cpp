@@ -89,6 +89,8 @@ ProcessGroupManager::ProcessGroupManager(
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(recovery_client_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
+        configuration_.worker_threads_ > 0U, "GraphConfig::worker_threads_ must be set before construction");
 }
 
 bool ProcessGroupManager::initialize()
@@ -212,9 +214,9 @@ void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_proce
     LM_LOG_DEBUG() << "Creating job queue with capacity" << static_cast<std::size_t>(ProcessLimits::kMaxProcesses);
     worker_jobs_ = std::make_shared<WorkerQueue>();
 
-    LM_LOG_DEBUG() << "Creating worker threads...";
-    thread_pool_ = std::make_unique<ThreadPool<ComponentTask>>(
-        worker_jobs_, static_cast<uint32_t>(ProcessLimits::kNumWorkerThreads), *process_monitor_);
+    LM_LOG_DEBUG() << "Creating" << configuration_.worker_threads_ << "worker threads...";
+    thread_pool_ =
+        std::make_unique<ThreadPool<ComponentTask>>(worker_jobs_, configuration_.worker_threads_, *process_monitor_);
 }
 
 bool ProcessGroupManager::run()

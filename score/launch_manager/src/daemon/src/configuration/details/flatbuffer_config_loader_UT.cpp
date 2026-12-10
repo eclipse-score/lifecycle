@@ -125,7 +125,14 @@ std::vector<uint8_t> buildConfigWithComponents(
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup);
+        fbb,
+        FlatbufferConfigLoader::kExpectedSchemaVersion,
+        comps,
+        rts,
+        irt,
+        fallback,
+        alive_sup,
+        16U /*worker_threads*/);
     return finishBuffer(fbb, config);
 }
 
@@ -138,7 +145,14 @@ std::vector<uint8_t> buildConfigWithRunTargets(
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup);
+        fbb,
+        FlatbufferConfigLoader::kExpectedSchemaVersion,
+        comps,
+        rts,
+        irt,
+        fallback,
+        alive_sup,
+        16U /*worker_threads*/);
     return finishBuffer(fbb, config);
 }
 
@@ -175,7 +189,8 @@ class FlatbufferConfigLoaderTest : public ::testing::Test
         auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
         auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
         auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
-        auto config = fb::CreateLaunchManagerConfig(fbb, schema_version, comps, rts, irt, fallback, alive_sup);
+        auto config = fb::CreateLaunchManagerConfig(
+            fbb, schema_version, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/);
         return finishBuffer(fbb, config);
     }
 
@@ -375,7 +390,14 @@ TEST_F(FlatbufferConfigLoaderTest, LoadFallbackRunTarget)
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup);
+        fbb,
+        FlatbufferConfigLoader::kExpectedSchemaVersion,
+        comps,
+        rts,
+        irt,
+        fallback,
+        alive_sup,
+        16U /*worker_threads*/);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -398,7 +420,14 @@ TEST_F(FlatbufferConfigLoaderTest, LoadAliveSupervision)
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup);
+        fbb,
+        FlatbufferConfigLoader::kExpectedSchemaVersion,
+        comps,
+        rts,
+        irt,
+        fallback,
+        alive_sup,
+        16U /*worker_threads*/);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -759,7 +788,28 @@ TEST_F(FlatbufferConfigLoaderTest, MissingSchemaVersionReturnsInvalidFormat)
     auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
-    auto config = fb::CreateLaunchManagerConfig(fbb, std::nullopt, comps, rts, irt, fallback, alive_sup);
+    auto config =
+        fb::CreateLaunchManagerConfig(fbb, std::nullopt, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/);
+
+    auto result = loadBuffer(finishBuffer(fbb, config));
+
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(FlatbufferConfigLoaderTest, MissingWorkerThreadsReturnsInvalidFormat)
+{
+    RecordProperty("Description", "A config without worker_threads returns InvalidFormat.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
+
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto irt = fbb.CreateString("Startup");
+    auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
+    auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
+    auto config = fb::CreateLaunchManagerConfig(
+        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, std::nullopt);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -844,6 +894,65 @@ INSTANTIATE_TEST_SUITE_P(
         NumberOfAttemptsParameterizedTestParams{254U, true},
         NumberOfAttemptsParameterizedTestParams{255U, true},
         NumberOfAttemptsParameterizedTestParams{256U, false}));
+
+struct WorkerThreadsParameterizedTestParams
+{
+    std::uint32_t input;
+    // Whether loading succeeds. Only values from kMinWorkerThreads to kMaxWorkerThreads are accepted.
+    bool valid;
+};
+
+class WorkerThreadsParameterizedTest : public FlatbufferConfigLoaderTest,
+                                       public ::testing::WithParamInterface<WorkerThreadsParameterizedTestParams>
+{
+};
+
+TEST_P(WorkerThreadsParameterizedTest, GivenWorkerThreadsBoundaryValues_WhenFlatbufferLoaded_ThenWorkerThreadsIsValid)
+{
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description",
+        "Given upper and lower boundary values for worker_threads: [0, 3, 4, 5, 63, 64, 65]. "
+        "And a valid boundary of 4 to 64 inclusive. "
+        "When the flatbuffer is loaded. "
+        "Then values within the boundary are preserved. "
+        "And values outside the boundary are rejected. ");
+
+    // Given
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto irt = fbb.CreateString("Startup");
+    auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
+    auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
+    auto config = fb::CreateLaunchManagerConfig(
+        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, GetParam().input);
+
+    // When
+    auto result = loadBuffer(finishBuffer(fbb, config));
+
+    // Then
+    if (!GetParam().valid)
+    {
+        ASSERT_THAT(result.has_value(), IsFalse());
+        EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+        return;
+    }
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->graph().worker_threads_, Eq(GetParam().input));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    WorkerThreadsBoundaryValues,
+    WorkerThreadsParameterizedTest,
+    ::testing::Values(
+        WorkerThreadsParameterizedTestParams{0U, false},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMinWorkerThreads - 1U, false},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMinWorkerThreads, true},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMinWorkerThreads + 1U, true},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMaxWorkerThreads - 1U, true},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMaxWorkerThreads, true},
+        WorkerThreadsParameterizedTestParams{FlatbufferConfigLoader::kMaxWorkerThreads + 1U, false}));
 
 }  // namespace
 }  // namespace score::mw::lifecycle::internal::configuration

@@ -353,5 +353,6 @@
     },
     "alive_supervision": {
         "evaluation_cycle_ms": 250
-    }
+    },
+    "worker_threads": 8
 }

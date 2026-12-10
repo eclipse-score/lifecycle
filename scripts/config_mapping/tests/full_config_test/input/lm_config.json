@@ -228,6 +228,7 @@
             "depends_on": ["state_manager"],
             "transition_timeout_ms": 1500
         },
-        "alive_evaluation_cycle_ms": 250
+        "alive_evaluation_cycle_ms": 250,
+        "worker_threads": 8
     }
 }

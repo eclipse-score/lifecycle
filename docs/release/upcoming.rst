@@ -44,7 +44,8 @@ Changes to the Module
 New Features
 ~~~~~~~~~~~~
 
-- None
+- The number of worker threads of the Launch Manager, which start and stop components in parallel, is
+  configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
 
 Improvements
 ~~~~~~~~~~~~

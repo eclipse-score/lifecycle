@@ -527,6 +527,12 @@
           "exclusiveMinimum": 0,
           "maximum": 4294967295,
           "description": "Specifies the length, in milliseconds, of the time window used to assess incoming alive supervision reports. If not specified, a default of 500 milliseconds is used."
+        },
+        "worker_threads": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 64,
+          "description": "Specifies the number of worker threads of the Launch Manager, i.e. how many components it can start or stop in parallel. A worker thread stays blocked until its component is ready. If not specified, a default of 16 worker threads is used."
         }
       },
       "required": [

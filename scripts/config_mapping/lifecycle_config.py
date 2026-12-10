@@ -74,7 +74,8 @@ score_defaults = json.loads("""
     },
     "launch_manager": {
         "initial_run_target": "Startup",
-        "alive_evaluation_cycle_ms": 500
+        "alive_evaluation_cycle_ms": 500,
+        "worker_threads": 16
     }
 }
 """)
@@ -479,6 +480,8 @@ def gen_config(output_dir, config, input_filename):
     out["alive_supervision"] = {
         "evaluation_cycle_ms": launch_manager.get("alive_evaluation_cycle_ms", 500),
     }
+
+    out["worker_threads"] = launch_manager.get("worker_threads", 16)
 
     out_filename = output_filename(input_filename)
     with open(os.path.join(output_dir, out_filename), "w") as f:
