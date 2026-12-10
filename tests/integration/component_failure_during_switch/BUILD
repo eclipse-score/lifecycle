@@ -42,12 +42,22 @@ cc_binary(
     ],
 )
 
+cc_binary(
+    name = "slow_stopping_process",
+    srcs = ["slow_stopping_process.cpp"],
+    deps = [
+        ":component_failure_files",
+        "//score/launch_manager:lifecycle_cc",
+    ],
+)
+
 integration_test(
     name = "component_failure_during_switch",
     srcs = ["test.py"],
     binaries = [
         ":control_client_test_driver",
         ":crashing_process",
+        ":slow_stopping_process",
         "//score/launch_manager",
         "//tests/utils/test_helper:gated_process",
     ],
