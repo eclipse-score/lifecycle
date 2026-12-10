@@ -28,6 +28,7 @@
 #include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -173,7 +174,9 @@ Graph::Graph(
       process_handling_(std::move(process_handling)),
       active_run_target_callback_(std::nullopt)
 {
+    tracePoint("lm:create_graph_begin");
     CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
+    tracePoint("lm:create_graph_end");
 }
 
 Graph::~Graph()
