@@ -1,0 +1,195 @@
+{
+    "schema_version": 3,
+    "defaults": {
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Native"
+            }
+        },
+        "deployment_config": {
+            "bin_dir": "/proc/boot",
+            "working_dir": "/",
+            "ready_timeout_ms": 5000,
+            "shutdown_timeout_ms": 1000,
+            "environmental_variables": {
+                "PATH": "/proc/boot",
+                "LD_LIBRARY_PATH": "/proc/boot"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_RR",
+                "scheduling_priority": 10
+            }
+        }
+    },
+    "components": {
+        "devc_ser8250": {
+            "description": "Serial port driver providing /dev/ser1",
+            "component_properties": {
+                "binary_name": "devc-ser8250",
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/ser1"}
+                }
+            }
+        },
+        "console": {
+            "description": "Interactive shell on the serial console",
+            "component_properties": {
+                "binary_name": "on",
+                "process_arguments": ["-t", "/dev/ser1", "/bin/sh"],
+                "depends_on": ["devc_ser8250"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Running"}
+            }
+        },
+        "pci_server": {
+            "description": "PCI server required for virtio-net (QEMU networking)",
+            "component_properties": {
+                "binary_name": "pci-server",
+                "process_arguments": ["--config=/proc/boot/pci_server.cfg"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/pci"}
+                }
+            }
+        },
+        "random": {
+            "description": "Random number generator service (/dev/random, /dev/urandom)",
+            "component_properties": {
+                "binary_name": "random",
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/random"}
+                }
+            }
+        },
+        "devb_ram_tmp": {
+            "description": "RAM disk for /tmp",
+            "component_properties": {
+                "binary_name": "devb-ram",
+                "process_arguments": ["ram", "capacity=1", "blk", "ramdisk=256m,cache=512k,vnode=256"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/ram1"}
+                }
+            }
+        },
+        "mkqnx6fs_tmp": {
+            "description": "Format the /tmp RAM disk",
+            "component_properties": {
+                "binary_name": "mkqnx6fs",
+                "process_arguments": ["-q", "/dev/ram1"],
+                "depends_on": ["devb_ram_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "mount_tmp": {
+            "description": "Mount the /tmp RAM disk",
+            "component_properties": {
+                "binary_name": "mount",
+                "process_arguments": ["/dev/ram1", "/tmp"],
+                "depends_on": ["mkqnx6fs_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "chmod_tmp": {
+            "description": "Make /tmp world writable",
+            "component_properties": {
+                "binary_name": "chmod",
+                "process_arguments": ["777", "/tmp"],
+                "depends_on": ["mount_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "io_sock": {
+            "description": "Networking stack",
+            "component_properties": {
+                "binary_name": "io-sock",
+                "process_arguments": ["-m", "pci", "-d", "vtnet_pci"],
+                "depends_on": ["pci_server"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/socket"}
+                }
+            }
+        },
+        "if_up": {
+            "description": "Wait for the network interface to come up",
+            "component_properties": {
+                "binary_name": "if_up",
+                "process_arguments": ["-p", "vtnet0"],
+                "depends_on": ["io_sock"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "ifconfig": {
+            "description": "Configure the network interface",
+            "component_properties": {
+                "binary_name": "ifconfig",
+                "process_arguments": ["vtnet0", "10.0.2.15", "netmask", "255.255.255.0"],
+                "depends_on": ["if_up"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "sshd": {
+            "description": "SSH daemon (ITF test harness communicates via SSH)",
+            "component_properties": {
+                "binary_name": "sshd",
+                "process_arguments": ["-f", "/var/ssh/sshd_config"],
+                "depends_on": ["ifconfig", "random", "chmod_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "description": "Brings up the complete system",
+            "transition_timeout_ms": 30000,
+            "depends_on": [
+                "console",
+                "pci_server",
+                "random",
+                "chmod_tmp",
+                "io_sock",
+                "ifconfig",
+                "sshd"
+            ]
+        }
+    },
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "depends_on": []
+    }
+}
