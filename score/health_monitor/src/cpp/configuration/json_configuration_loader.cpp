@@ -199,13 +199,15 @@ score::Result<TimeRange> ReadTimeRange(const Object& object, const std::string_v
         return score::MakeUnexpected<TimeRange>(max.error());
     }
 
-    if (min.value() > max.value())
+    const auto time_range =
+        TimeRange::Create(std::chrono::milliseconds{min.value()}, std::chrono::milliseconds{max.value()});
+    if (!time_range.has_value())
     {
         GetLogger().LogError() << "Configuration value" << ToLogString(key) << "has min_ms above max_ms";
         return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
-    return TimeRange{std::chrono::milliseconds{min.value()}, std::chrono::milliseconds{max.value()}};
+    return time_range.value();
 }
 
 /// @brief Returns the cycle `key` of `root`, or an empty optional if `root` does not set it.
