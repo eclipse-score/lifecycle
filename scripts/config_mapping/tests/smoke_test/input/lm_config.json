@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "ready_timeout_ms": 500,
@@ -58,9 +58,6 @@
                     "run_target": "fallback_run_target"
                 }
             }
-        },
-        "alive_supervision" : {
-            "evaluation_cycle_ms": 500
         }
     },
     "components": {
@@ -150,13 +147,13 @@
             }
         }
     },
-    "initial_run_target": "Startup",
-    "fallback_run_target": {
-        "description": "Switching off everything",
-        "depends_on": [],
-        "transition_timeout_ms": 1500
-    },
-    "alive_supervision" : {
-        "evaluation_cycle_ms": 500
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "description": "Switching off everything",
+            "depends_on": [],
+            "transition_timeout_ms": 1500
+        },
+        "alive_evaluation_cycle_ms": 500
     }
 }

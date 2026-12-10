@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {},
     "components": {
         "reporting_and_kterminated": {
@@ -27,8 +27,10 @@
             ]
         }
     },
-    "initial_run_target": "Startup",
-    "fallback_run_target": {
-        "depends_on": []
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
     }
 }

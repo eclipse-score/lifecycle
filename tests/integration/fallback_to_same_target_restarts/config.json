@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "bin_dir": "/tmp/tests/fallback_to_same_target_restarts",
@@ -117,15 +117,15 @@
             "depends_on": []
         }
     },
-    "initial_run_target": "Startup",
-    "alive_supervision": {
-        "evaluation_cycle_ms": 50
-    },
-    "fallback_run_target": {
-        "depends_on": [
-            "control_client_test_driver",
-            "component_crashing_once",
-            "component_supervised"
-        ]
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "control_client_test_driver",
+                "component_crashing_once",
+                "component_supervised"
+            ]
+        },
+        "alive_evaluation_cycle_ms": 50
     }
 }
