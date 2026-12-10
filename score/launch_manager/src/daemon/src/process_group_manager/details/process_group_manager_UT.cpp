@@ -118,6 +118,7 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
         .setInitialRunTarget("Startup")
         .setFallbackRunTarget(makeStandardFallback())
         .setAliveSupervision(makeStandardAliveSupervision())
+        .setWorkerThreads(4U)
         .build();
 }
 
@@ -443,6 +444,7 @@ TEST_F(ProcessGroupManagerTest, TooManyProcessesFailsStartup)
                       .setInitialRunTarget("Startup")
                       .setFallbackRunTarget(makeStandardFallback())
                       .setAliveSupervision(makeStandardAliveSupervision())
+                      .setWorkerThreads(4U)
                       .build();
 
     auto pgm = std::make_unique<ProcessGroupManager>(
@@ -491,6 +493,7 @@ class NoWatchdogConfigurationTest : public ProcessGroupManagerTest
             .setInitialRunTarget("Startup")
             .setFallbackRunTarget(makeStandardFallback())
             .setAliveSupervision(makeStandardAliveSupervision())
+            .setWorkerThreads(4U)
             .build();
     }
 };
@@ -532,6 +535,7 @@ class AllProcessGroupsOffTest : public ProcessGroupManagerTest
             .setInitialRunTarget("Startup")
             .setFallbackRunTarget(makeStandardFallback())
             .setAliveSupervision(makeStandardAliveSupervision())
+            .setWorkerThreads(4U)
             .build();
     }
 
@@ -644,6 +648,7 @@ class ProcessGroupHandlerTest : public ProcessGroupManagerTest
             .setInitialRunTarget("Startup")
             .setFallbackRunTarget(makeStandardFallback())
             .setAliveSupervision(makeStandardAliveSupervision())
+            .setWorkerThreads(4U)
             .build();
     }
 

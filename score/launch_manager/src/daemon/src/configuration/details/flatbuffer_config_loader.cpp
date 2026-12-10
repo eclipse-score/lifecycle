@@ -143,6 +143,23 @@ score::cpp::expected<Config, IConfigLoader::Error> parseFlatbuffer(const std::ve
     }
     builder.setAliveSupervision(std::move(*alive_sup));
 
+    // Convert worker threads
+    if (!config->worker_threads().has_value())
+    {
+        LM_LOG_ERROR() << "LaunchManagerConfig::worker_threads is required but missing";
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
+    const std::uint32_t worker_threads = *config->worker_threads();
+    if ((worker_threads < FlatbufferConfigLoader::kMinWorkerThreads) ||
+        (worker_threads > FlatbufferConfigLoader::kMaxWorkerThreads))
+    {
+        LM_LOG_ERROR() << "LaunchManagerConfig::worker_threads must be between"
+                       << FlatbufferConfigLoader::kMinWorkerThreads << "and"
+                       << FlatbufferConfigLoader::kMaxWorkerThreads << "but is" << worker_threads;
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
+    builder.setWorkerThreads(worker_threads);
+
     return builder.build();
 }
 
