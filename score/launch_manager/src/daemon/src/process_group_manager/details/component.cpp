@@ -237,7 +237,7 @@ std::optional<Handle> Component::beginActivation(cpp::stop_token stop_token)
 
     // The resource is started while the state is locked, so that a termination reported right after
     // it is tracked finds StartingState.
-    const Result<StartedResource> start_result = start_action_->start(stop_token, *this);
+    const Result<Handle> start_result = start_action_->start(stop_token, *this);
     if (!start_result.has_value())
     {
         LM_LOG_WARN() << ComponentId{config_->name} << "failed to start:" << start_result.error().Message();
@@ -245,16 +245,17 @@ std::optional<Handle> Component::beginActivation(cpp::stop_token stop_token)
         state_ = TerminatedState{};
         return std::nullopt;
     }
-    const StartedResource& started = start_result.value();
-    state_ = StartingState{started.handle, false};
+    const Handle& started = start_result.value();
+    state_ = StartingState{started, false};
 
     // The resource may have terminated directly after startup, in which case its termination is handled immediately.
-    if (started.exit_status.has_value())
+    const ProcessHandle* const process = std::get_if<ProcessHandle>(&started);
+    if ((process != nullptr) && process->exit_status.has_value())
     {
-        static_cast<void>(tryHandleTerminationInternally(started.handle, started.exit_status.value()));
+        static_cast<void>(tryHandleTerminationInternally(started, process->exit_status.value()));
     }
 
-    return started.handle;
+    return started;
 }
 
 IComponent::RequestResult Component::completeActivation(const Result<void>& ready_condition_result, bool cancelled)

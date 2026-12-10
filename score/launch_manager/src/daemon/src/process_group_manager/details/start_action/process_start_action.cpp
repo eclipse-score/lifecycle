@@ -31,7 +31,7 @@ ProcessStartAction::ProcessStartAction(
 {
 }
 
-Result<StartedResource> ProcessStartAction::start(cpp::stop_token /*stop_token*/, IComponent& component) const
+Result<Handle> ProcessStartAction::start(cpp::stop_token /*stop_token*/, IComponent& component) const
 {
     osal::ProcessID pid = 0;
     osal::IpcCommsP sync = nullptr;
@@ -41,7 +41,7 @@ Result<StartedResource> ProcessStartAction::start(cpp::stop_token /*stop_token*/
         return MakeUnexpected(ExecErrc::kGeneralError);
     }
 
-    const std::optional<StartedResource> started = track(pid, sync, component);
+    const std::optional<Handle> started = track(pid, sync, component);
     if (started.has_value())
     {
         return started.value();
@@ -53,7 +53,7 @@ Result<StartedResource> ProcessStartAction::start(cpp::stop_token /*stop_token*/
     return MakeUnexpected(ExecErrc::kGeneralError);
 }
 
-std::optional<StartedResource>
+std::optional<Handle>
 ProcessStartAction::track(osal::ProcessID pid, const osal::IpcCommsP& sync, IComponent& component) const
 {
     const SafeProcessMapInsertResult tracked = process_map_.insertIfNotTerminated(pid, &component);
@@ -61,11 +61,11 @@ ProcessStartAction::track(osal::ProcessID pid, const osal::IpcCommsP& sync, ICom
     {
         case SafeProcessMapReturnType::kInserted:
             // The process is still running, its termination is reported later.
-            return StartedResource{ProcessHandle{pid, sync}, std::nullopt};
+            return ProcessHandle{pid, sync};
 
         case SafeProcessMapReturnType::kMatched:
             // The process has already terminated, so its termination is not reported later.
-            return StartedResource{ProcessHandle{pid, sync}, tracked.exit_status};
+            return ProcessHandle{pid, sync, tracked.exit_status};
 
         case SafeProcessMapReturnType::kInsertionError:
         case SafeProcessMapReturnType::kInvalidIdError:
