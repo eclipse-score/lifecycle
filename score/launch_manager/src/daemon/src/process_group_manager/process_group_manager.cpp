@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/common/concurrency/thread_pool.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -131,7 +132,9 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
+    tracePoint("lm:create_process_components_begin");
     createProcessComponentsObjects(total_processes);
+    tracePoint("lm:create_process_components_end");
 
     if (!initializeProcessGroups())
     {
@@ -178,6 +181,7 @@ void ProcessGroupManager::deinitialize()
 
 bool ProcessGroupManager::initializeProcessGroups()
 {
+    tracePoint("lm:create_graph_begin");
     graph_ = std::make_shared<Graph>(
         // size is +2 for fallback + off
         configuration_.components_.size() + configuration_.run_targets_.size() + 2,
@@ -185,6 +189,7 @@ bool ProcessGroupManager::initializeProcessGroups()
         worker_jobs_,
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
+    tracePoint("lm:create_graph_end");
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;

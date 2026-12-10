@@ -126,6 +126,7 @@ void reserveFD(int fd)
 /// @return The exit code. 0 for success, non-zero for failure.
 int run(int argc, const char* argv[])
 {
+    tracePoint("lm:run_begin");
     constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
     std::string_view config_path{"etc/launch_manager_config.bin"};
     // Arguments after "--" are ignored and passed to the watchdog implementation instead.
@@ -216,8 +217,10 @@ int run(int argc, const char* argv[])
 
         if (process_group_manager->initialize())
         {
+            tracePoint("lm:pgm_initialized");
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
                 ControlProvider::Create(process_group_manager.get());
+            tracePoint("lm:control_provider_initialized");
 
             if (!control_provider_result.has_value())
             {
@@ -253,6 +256,7 @@ int run(int argc, const char* argv[])
 
     LM_LOG_INFO() << "Launch Manager completed with exit code value:" << exit_code;
 
+    tracePoint("lm:run_end");
     return exit_code;
 }
 
