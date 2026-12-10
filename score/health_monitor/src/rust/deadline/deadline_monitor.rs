@@ -134,9 +134,9 @@ impl Deadline {
     ///
     pub fn start(&mut self) -> Result<DeadlineHandle<'_>, ErrorCode> {
         // SAFETY:
-        // `start_internal` changes the deadline state in one atomic update.
-        // It returns `DeadlineFailed` when the deadline is running or was stopped too early.
-        // The state then stays unchanged.
+        // `DeadlineHandle` borrows the deadline mutably until its `Drop` calls `stop_internal`.
+        // Safe code cannot call `start` again before the deadline stops.
+        // If the handle leaks, `start_internal` sees the running state and returns `DeadlineFailed`.
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
 
