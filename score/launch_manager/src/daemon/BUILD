@@ -24,6 +24,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/alive_monitor:i_alive_monitor",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/daemon:health_monitor_impl",
         "//score/launch_manager/src/daemon/src/common:assertion_handler",
+        "//score/launch_manager/src/daemon/src/common:kernel_trace",
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/configuration:config",
