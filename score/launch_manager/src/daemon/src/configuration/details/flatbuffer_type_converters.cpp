@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "flatbuffers/stl_emulation.h"
@@ -426,10 +427,11 @@ score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition
 
     const bool has_process_state = fb_rc->process_state().has_value();
     const bool has_file_state = fb_rc->file_state() != nullptr;
+    const bool has_delay = fb_rc->delay_ms().has_value();
 
-    if (has_process_state && has_file_state)
+    if ((has_process_state && has_file_state) || (has_process_state && has_delay) || (has_file_state && has_delay))
     {
-        LM_LOG_ERROR() << "ReadyCondition cannot have both process_state and file_state set";
+        LM_LOG_ERROR() << "ReadyCondition can only have one of process_state, file_state and delay_ms set";
         return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
     }
 
@@ -450,6 +452,16 @@ score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition
         // convertFileState only returns nullopt for a nullptr input, which is ruled out above
         return ReadyCondition{*file_state};
     };
+
+    if (has_delay)
+    {
+        if (*fb_rc->delay_ms() == 0U)
+        {
+            LM_LOG_ERROR() << "ReadyCondition::delay_ms must be greater than 0";
+            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+        }
+        return ReadyCondition{Delay{std::chrono::milliseconds{*fb_rc->delay_ms()}}};
+    }
 
     SCORE_LANGUAGE_FUTURECPP_UNREACHABLE();
 }
@@ -637,6 +649,16 @@ score::cpp::expected<ComponentConfig, IConfigLoader::Error> convertComponent(
             return score::cpp::make_unexpected(deployment_config.error());
         }
         result.deployment_config = std::move(*deployment_config);
+
+        // The ready timeout counts from process start and includes the delay.
+        const auto* const delay = std::get_if<Delay>(&result.component_properties.ready_condition);
+        if ((delay != nullptr) &&
+            (delay->delay >= std::chrono::milliseconds{result.deployment_config.ready_timeout_ms}))
+        {
+            LM_LOG_ERROR() << "ReadyCondition::delay_ms of Component '" << result.name
+                           << "' must be less than DeploymentConfig::ready_timeout_ms";
+            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+        }
     }
     return result;
 }

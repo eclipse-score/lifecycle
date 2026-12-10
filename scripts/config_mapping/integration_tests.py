@@ -215,6 +215,14 @@ CUSTOM_VALIDATION_TEST_CASES = [
         ],
         "test_id": "shutdown_timeout_condition",
     },
+    {
+        "config_filename": "delay_not_less_than_ready_timeout.json",
+        "expected_pass": False,
+        "expected_logs": [
+            "Error: Component 'delay_component': ready_condition delay_ms (500) must be less than ready_timeout_ms (500).",
+        ],
+        "test_id": "delay_not_less_than_ready_timeout",
+    },
 ]
 
 
@@ -339,6 +347,10 @@ SCHEMA_VALIDATION_TEST_CASES = [
     {
         "config_filename": "invalid_restart_parameters.json",
         "test_id": "invalid_restart_parameters",
+    },
+    {
+        "config_filename": "invalid_delay_ms.json",
+        "test_id": "invalid_delay_ms",
     },
 ]
 

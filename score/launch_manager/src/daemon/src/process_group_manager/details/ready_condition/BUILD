@@ -176,6 +176,33 @@ lm_cc_test(
 )
 
 cc_library(
+    name = "delay_ready_condition",
+    srcs = ["delay_ready_condition.cpp"],
+    hdrs = ["delay_ready_condition.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager/details/ready_condition",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
+    deps = [
+        ":iready_condition",
+        ":termination_waiter",
+        "//score/launch_manager:error",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/result",
+    ],
+)
+
+lm_cc_test(
+    name = "delay_ready_condition_UT",
+    srcs = ["delay_ready_condition_UT.cpp"],
+    deps = [
+        ":delay_ready_condition",
+        "//score/launch_manager:error",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_library(
     name = "sequence_ready_condition",
     srcs = ["sequence_ready_condition.cpp"],
     hdrs = ["sequence_ready_condition.hpp"],

@@ -776,6 +776,32 @@ def test_custom_validations_ready_condition_both_states(full_valid_config):
     assert custom_validations(full_valid_config) is False
 
 
+def test_custom_validations_ready_condition_delay(full_valid_config):
+    """A delay ready condition which is less than the ready timeout is valid."""
+    app1 = full_valid_config["components"]["app1"]
+    app1["component_properties"]["ready_condition"] = {"delay_ms": 499}
+    app1["deployment_config"] = {"ready_timeout_ms": 500}
+    assert custom_validations(full_valid_config) is True
+
+
+def test_custom_validations_ready_condition_delay_and_process_state(full_valid_config):
+    """delay_ms and process_state must not be configured at the same time."""
+    full_valid_config["components"]["app1"]["component_properties"][
+        "ready_condition"
+    ] = {"process_state": "Running", "delay_ms": 100}
+    assert custom_validations(full_valid_config) is False
+
+
+def test_custom_validations_ready_condition_delay_not_less_than_ready_timeout(
+    full_valid_config,
+):
+    """A delay which is not less than the ready timeout is rejected."""
+    app1 = full_valid_config["components"]["app1"]
+    app1["component_properties"]["ready_condition"] = {"delay_ms": 500}
+    app1["deployment_config"] = {"ready_timeout_ms": 500}
+    assert custom_validations(full_valid_config) is False
+
+
 @add_test_properties(
     partially_verifies=[
         "comp_req__launch_man__comp_dep_ver_cmp_time",
@@ -841,6 +867,40 @@ def test_gen_config_minimal(tmp_path):
     assert output["components"][0]["name"] == "app1"
     assert output["initial_run_target"] == "Startup"
     assert "fallback_run_target" in output
+
+
+def test_gen_config_delay_ready_condition(tmp_path):
+    """gen_config should pass a delay ready condition through to the output."""
+    config = {
+        "schema_version": 3,
+        "components": {
+            "app1": {
+                "component_properties": {
+                    "application_profile": {"application_type": "Native"},
+                    "ready_condition": {"delay_ms": 500},
+                },
+                "deployment_config": {
+                    "ready_timeout_ms": 1000,
+                    "shutdown_timeout_ms": 2000,
+                    "bin_dir": "/opt/app",
+                    "sandbox": {"uid": 1000, "gid": 1000},
+                },
+            }
+        },
+        "run_targets": {"Startup": {}},
+        "initial_run_target": "Startup",
+        "fallback_run_target": {},
+        "alive_supervision": {},
+        "watchdog": {},
+    }
+    gen_config(str(tmp_path), config, "test_input.json")
+
+    with open(tmp_path / "test_input_gen.json") as f:
+        output = json.load(f)
+
+    assert output["components"][0]["component_properties"]["ready_condition"] == {
+        "delay_ms": 500
+    }
 
 
 def test_gen_config_with_alive_supervision(tmp_path):

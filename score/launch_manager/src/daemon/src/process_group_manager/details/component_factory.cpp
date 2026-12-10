@@ -14,6 +14,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/ready_condition/delay_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/empty_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/file_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
@@ -92,6 +93,16 @@ std::unique_ptr<const IReadyCondition> createReadyCondition(
                     return afterReportedRunning(launcher, std::move(file_ready_condition));
                 }
                 return file_ready_condition;
+            }
+            else if constexpr (std::is_same_v<T, configuration::Delay>)
+            {
+                auto delay_ready_condition =
+                    std::make_unique<const DelayReadyCondition>(ready_condition.delay, is_self_terminating);
+                if (reporting)
+                {
+                    return afterReportedRunning(launcher, std::move(delay_ready_condition));
+                }
+                return delay_ready_condition;
             }
             else
             {

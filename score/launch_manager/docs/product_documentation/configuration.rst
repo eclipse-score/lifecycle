@@ -227,6 +227,13 @@ ready_condition.file_state.polling_interval_ms (integer, optional)
     Constraint: Must be greater than 0.
     Default: ``10``
 
+ready_condition.delay_ms (integer, optional)
+    Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
+    For a component whose process reports via the lifecycle API, the delay starts once the process has reported ``kRunning``.
+    If the component's process terminates before the delay has expired, the component fails to become ready.
+    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps waiting until the delay has expired.
+    Constraint: Must be greater than 0 and less than ``deployment_config.ready_timeout_ms``.
+
 .. _lm_conf_deployment_config_object_:
 
 deployment_config (object)
