@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {},
     "components": {
         "test_app1": {
@@ -18,7 +18,9 @@
             "depends_on": []
         }
     },
-    "fallback_run_target": {
-        "depends_on": []
+    "launch_manager": {
+        "fallback_run_target": {
+            "depends_on": []
+        }
     }
 }

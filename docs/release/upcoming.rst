@@ -49,7 +49,10 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- The settings of the Launch Manager itself are grouped in the new ``launch_manager`` section of the
+  Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
+  ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
+  See upgrade instructions below.
 
 Bug Fixes
 ~~~~~~~~~
@@ -90,6 +93,12 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- None
+- The Launch Manager configuration ``schema_version`` is increased from ``3`` to ``4``. Set
+  ``"schema_version": 4`` in all Launch Manager configuration files. The Launch Manager rejects
+  configurations with any other ``schema_version``.
+- The settings of the Launch Manager itself move into the new ``launch_manager`` section:
+  move ``initial_run_target`` and ``fallback_run_target`` into ``launch_manager``, and replace
+  ``alive_supervision.evaluation_cycle_ms`` (at the root level or in ``defaults``) with
+  ``launch_manager.alive_evaluation_cycle_ms``.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

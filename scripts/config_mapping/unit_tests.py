@@ -70,13 +70,13 @@ def test_preprocessing_basic():
                 "is_self_terminating": false
             }
         },
-        "alive_supervision": {
-            "evaluation_cycle_ms": 500
+        "launch_manager": {
+            "alive_evaluation_cycle_ms": 500
         }
     }""")
 
     config = json.loads("""{
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "deployment_config": {
                 "shutdown_timeout_ms": 1000,
@@ -117,15 +117,15 @@ def test_preprocessing_basic():
             }
         },
         "run_targets": {},
-        "alive_supervision": {
-            "evaluation_cycle_ms": 100
+        "launch_manager": {
+            "alive_evaluation_cycle_ms": 100
         }
     }""")
 
     preprocessed_config = preprocess_defaults(global_defaults, config)
 
     expected_config = json.loads("""{
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "test_comp": {
                 "description": "Test component",
@@ -158,8 +158,8 @@ def test_preprocessing_basic():
             }
         },
         "run_targets": {},
-        "alive_supervision": {
-            "evaluation_cycle_ms": 100
+        "launch_manager": {
+            "alive_evaluation_cycle_ms": 100
         }
     }""")
 
@@ -174,7 +174,7 @@ def test_preprocessing_non_merging_dicts():
     the user value should completely replace the default.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "deployment_config": {
                 "recovery_action": {"restart": {}},
@@ -208,7 +208,7 @@ def test_preprocessing_overrides_lists():
     not concatenated with default lists.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "component_properties": {
                 "depends_on": ["default_dep1", "default_dep2"],
@@ -233,7 +233,7 @@ def test_preprocessing_minimal_config():
     A config with only components and minimal keys should still work -- defaults applied.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -242,16 +242,18 @@ def test_preprocessing_minimal_config():
             }
         },
         "run_targets": {"Startup": {"transition_timeout_ms": 1}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 2},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 2},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     assert (
         result["components"]["c1"]["deployment_config"]["ready_timeout_ms"] == 500
     )  # from global defaults
     assert result["run_targets"]["Startup"]["transition_timeout_ms"] == 1  # user value
-    assert "fallback_run_target" in result
-    assert result["fallback_run_target"]["transition_timeout_ms"] == 2
+    assert "fallback_run_target" in result["launch_manager"]
+    assert result["launch_manager"]["fallback_run_target"]["transition_timeout_ms"] == 2
 
 
 def test_preprocessing_empty_components():
@@ -259,10 +261,12 @@ def test_preprocessing_empty_components():
     With no components defined the output should still have all top-level sections.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     assert result["components"] == {}
@@ -275,14 +279,39 @@ def test_preprocessing_fallback_with_custom_defaults():
     rather than from score_defaults.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
         "defaults": {"run_target": {"transition_timeout_ms": 99}},
     }
     result = preprocess_defaults(score_defaults, config)
-    assert result["fallback_run_target"]["transition_timeout_ms"] == 99
+    assert (
+        result["launch_manager"]["fallback_run_target"]["transition_timeout_ms"] == 99
+    )
+
+
+def test_preprocessing_alive_evaluation_cycle_ms():
+    """
+    launch_manager.alive_evaluation_cycle_ms falls back to the score default when not set,
+    and the configured value is kept when set.
+    """
+    config = {
+        "schema_version": 4,
+        "run_targets": {"Startup": {}},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
+    }
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 500
+
+    config["launch_manager"]["alive_evaluation_cycle_ms"] = 250
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 250
 
 
 def test_preprocessing_alive_supervision_presence_based_on_app_type():
@@ -292,7 +321,7 @@ def test_preprocessing_alive_supervision_presence_based_on_app_type():
     Non-supervised types (Native, Reporting) must not.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "native_app": {
                 "component_properties": {
@@ -318,8 +347,10 @@ def test_preprocessing_alive_supervision_presence_based_on_app_type():
             },
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     cp = result["components"]
@@ -346,7 +377,7 @@ def test_preprocessing_preserves_component_description():
     Component descriptions from the input should be preserved in the output.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "my_app": {
                 "description": "My application desc",
@@ -354,8 +385,10 @@ def test_preprocessing_preserves_component_description():
             },
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     assert result["components"]["my_app"]["description"] == "My application desc"
@@ -373,7 +406,7 @@ def test_preprocessing_env_vars_deep_merge():
     }
 
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "deployment_config": {
                 "environmental_variables": {"DEFAULT_VAR": "from_defaults"}
@@ -403,7 +436,7 @@ def test_preprocessing_no_defaults_section():
     When no 'defaults' section in config, score_defaults are applied directly.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -412,8 +445,10 @@ def test_preprocessing_no_defaults_section():
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     # ready_timeout_ms comes from score_defaults
@@ -424,7 +459,7 @@ def test_preprocessing_no_defaults_section():
 
 def _config_with_file_state(file_state):
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -434,8 +469,10 @@ def _config_with_file_state(file_state):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
 
 
@@ -478,7 +515,7 @@ def test_preprocessing_file_state_defaults_not_applied_for_process_state():
     Without a file_state ready condition, no file_state defaults are added.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -488,8 +525,10 @@ def test_preprocessing_file_state_defaults_not_applied_for_process_state():
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
     result = preprocess_defaults(score_defaults, config)
     assert result["components"]["c1"]["component_properties"]["ready_condition"] == {
@@ -505,13 +544,13 @@ def test_preprocessing_file_state_defaults_not_applied_for_process_state():
 def test_cyclic_dependencies_no_cycle():
     """No dependency cycles -- should not raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "a": {"component_properties": {"depends_on": []}},
             "b": {"component_properties": {"depends_on": ["a"]}},
         },
         "run_targets": {"Startup": {"depends_on": ["b"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     check_cyclic_dependencies(config)  # no exception == pass
 
@@ -526,13 +565,13 @@ def test_cyclic_dependencies_no_cycle():
 def test_cyclic_dependencies_direct_component_cycle():
     """A -> B -> A in component dependencies should raise (when reachable from a Run Target)."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "a": {"component_properties": {"depends_on": ["b"]}},
             "b": {"component_properties": {"depends_on": ["a"]}},
         },
         "run_targets": {"Startup": {"depends_on": ["a"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError, match="Cyclic dependency"):
         check_cyclic_dependencies(config)
@@ -548,14 +587,14 @@ def test_cyclic_dependencies_direct_component_cycle():
 def test_cyclic_dependencies_indirect_component_cycle():
     """A -> B -> C -> A in component dependencies should raise (when reachable)."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "a": {"component_properties": {"depends_on": ["b"]}},
             "b": {"component_properties": {"depends_on": ["c"]}},
             "c": {"component_properties": {"depends_on": ["a"]}},
         },
         "run_targets": {"Startup": {"depends_on": ["a"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError, match="Cyclic dependency"):
         check_cyclic_dependencies(config)
@@ -571,10 +610,10 @@ def test_cyclic_dependencies_indirect_component_cycle():
 def test_cyclic_dependencies_run_target_cycle():
     """Run Target depending on another that depends back should raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {"RT1": {"depends_on": ["RT2"]}, "RT2": {"depends_on": ["RT1"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError, match="Cyclic dependency"):
         check_cyclic_dependencies(config)
@@ -583,7 +622,7 @@ def test_cyclic_dependencies_run_target_cycle():
 def test_cyclic_dependencies_diamond_no_false_positive():
     """Diamond dependency (A->B, A->C, B->D, C->D) should not raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "a": {"component_properties": {"depends_on": ["b", "c"]}},
             "b": {"component_properties": {"depends_on": ["d"]}},
@@ -591,7 +630,7 @@ def test_cyclic_dependencies_diamond_no_false_positive():
             "d": {"component_properties": {"depends_on": []}},
         },
         "run_targets": {"Startup": {"depends_on": ["a"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     check_cyclic_dependencies(config)  # no exception == pass
 
@@ -606,10 +645,10 @@ def test_cyclic_dependencies_diamond_no_false_positive():
 def test_cyclic_dependencies_component_depends_on_nonexistent():
     """Component depending on something not in components or run_targets should raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {"a": {"component_properties": {"depends_on": ["nonexistent"]}}},
         "run_targets": {"RT1": {"depends_on": ["a"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError):
         check_cyclic_dependencies(config)
@@ -625,10 +664,10 @@ def test_cyclic_dependencies_component_depends_on_nonexistent():
 def test_cyclic_dependencies_run_target_depends_on_unknown():
     """Run Target depending on unknown target/component should raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {"RT1": {"depends_on": ["ghost_component"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError, match="unknown"):
         check_cyclic_dependencies(config)
@@ -644,10 +683,10 @@ def test_cyclic_dependencies_run_target_depends_on_unknown():
 def test_cyclic_dependencies_self_referencing_component():
     """A component depending on itself should raise."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {"a": {"component_properties": {"depends_on": ["a"]}}},
         "run_targets": {"Startup": {"depends_on": ["a"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     with pytest.raises(ValueError, match="Cyclic dependency"):
         check_cyclic_dependencies(config)
@@ -656,14 +695,14 @@ def test_cyclic_dependencies_self_referencing_component():
 def test_cyclic_dependencies_unreachable_components_ignored():
     """Components not reachable from any Run Target or fallback should not be checked."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "orphan_a": {"component_properties": {"depends_on": ["orphan_b"]}},
             "orphan_b": {"component_properties": {"depends_on": ["orphan_a"]}},
             "reachable": {"component_properties": {"depends_on": []}},
         },
         "run_targets": {"Startup": {"depends_on": ["reachable"]}},
-        "fallback_run_target": {},
+        "launch_manager": {"fallback_run_target": {}},
     }
     check_cyclic_dependencies(config)  # no exception -- orphans are not reachable
 
@@ -677,7 +716,7 @@ def test_cyclic_dependencies_unreachable_components_ignored():
 def full_valid_config():
     """Return a preprocessed config that passes all custom validations."""
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -687,9 +726,10 @@ def full_valid_config():
             }
         },
         "run_targets": {"Startup": {"depends_on": []}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
 
 
@@ -701,7 +741,7 @@ def test_custom_validations_passes_valid_config(full_valid_config):
 def test_custom_validations_initial_run_target_other_than_startup(full_valid_config):
     """Any RunTarget may be used as initial_run_target, not only 'Startup'."""
     full_valid_config["run_targets"] = {"Running": {"depends_on": []}}
-    full_valid_config["initial_run_target"] = "Running"
+    full_valid_config["launch_manager"]["initial_run_target"] = "Running"
     assert custom_validations(full_valid_config) is True
 
 
@@ -709,7 +749,7 @@ def test_custom_validations_no_startup_run_target(full_valid_config):
     """'Startup' is no longer a mandatory RunTarget."""
     del full_valid_config["run_targets"]["Startup"]
     full_valid_config["run_targets"]["Boot"] = {"depends_on": []}
-    full_valid_config["initial_run_target"] = "Boot"
+    full_valid_config["launch_manager"]["initial_run_target"] = "Boot"
     assert custom_validations(full_valid_config) is True
 
 
@@ -810,7 +850,7 @@ def test_custom_validations_multiple_errors(full_valid_config):
 def test_gen_config_minimal(tmp_path):
     """gen_config should produce a valid output file with minimal configuration."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -825,9 +865,10 @@ def test_gen_config_minimal(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
     output_files = list(tmp_path.glob("*.json"))
@@ -836,11 +877,38 @@ def test_gen_config_minimal(tmp_path):
     with open(output_files[0]) as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
     assert len(output["components"]) == 1
     assert output["components"][0]["name"] == "app1"
     assert output["initial_run_target"] == "Startup"
     assert "fallback_run_target" in output
+
+
+def test_gen_config_maps_launch_manager_section(tmp_path):
+    """The launch_manager section is mapped to the top-level fields of the generated config."""
+    config = {
+        "schema_version": 4,
+        "components": {},
+        "run_targets": {"Running": {}},
+        "launch_manager": {
+            "initial_run_target": "Running",
+            "fallback_run_target": {
+                "depends_on": ["Running"],
+                "transition_timeout_ms": 1500,
+            },
+            "alive_evaluation_cycle_ms": 250,
+        },
+    }
+    gen_config(str(tmp_path), config, "test_input.json")
+    with open(tmp_path / "test_input_gen.json") as f:
+        output = json.load(f)
+
+    assert output["initial_run_target"] == "Running"
+    assert output["fallback_run_target"] == {
+        "transition_timeout_ms": 1500,
+        "depends_on": ["Running"],
+    }
+    assert output["alive_supervision"] == {"evaluation_cycle_ms": 250}
 
 
 def test_gen_config_with_alive_supervision(tmp_path):
@@ -848,7 +916,7 @@ def test_gen_config_with_alive_supervision(tmp_path):
     When application_type is Reporting_And_Supervised alive_supervision should be in output.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -871,16 +939,17 @@ def test_gen_config_with_alive_supervision(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     app_profile = output["components"][0]["component_properties"]["application_profile"]
     assert "alive_supervision" in app_profile
@@ -895,7 +964,7 @@ def test_gen_config_without_alive_supervision(tmp_path):
     When application_type is REPORTING (not supervised) alive_supervision should NOT be in output.
     """
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -910,16 +979,17 @@ def test_gen_config_without_alive_supervision(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     app_profile = output["components"][0]["component_properties"]["application_profile"]
     assert "alive_supervision" not in app_profile
@@ -929,7 +999,7 @@ def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"
     """Helper: run gen_config for a single component with the given sandbox dict, and return
     the generated sandbox output dict."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -944,9 +1014,10 @@ def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, input_filename)
 
@@ -1108,7 +1179,7 @@ def test_schema_accepts_unlimited_in_both_positions(schema_file):
 def test_gen_config_without_affinity_mask(tmp_path):
     """affinity_mask should be absent from the output when not configured."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -1126,9 +1197,10 @@ def test_gen_config_without_affinity_mask(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
@@ -1178,24 +1250,25 @@ def test_parse_affinity_mask_rejects_invalid_values(value):
 def test_gen_config_output_filename_matches_spec(tmp_path):
     """Output files should follow the {stem}_gen.json pattern."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "my_config.json")
     with open(tmp_path / "my_config_gen.json") as f:
         output = json.load(f)
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
     assert (tmp_path / "my_config_gen.json").exists()
 
 
 def test_gen_config_env_variables_list_format(tmp_path):
     """environmental_variables should be output as a list of {key, value} dicts."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "app1": {
                 "component_properties": {
@@ -1211,16 +1284,17 @@ def test_gen_config_env_variables_list_format(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     env = output["components"][0]["deployment_config"]["environmental_variables"]
     assert isinstance(env, list)
@@ -1233,7 +1307,7 @@ def test_gen_config_env_variables_list_format(tmp_path):
 def test_gen_config_run_target_with_dependencies(tmp_path):
     """Run Targets with depends_on should include that field in output."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "comp1": {
                 "component_properties": {
@@ -1262,16 +1336,18 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
             "RT1": {"depends_on": ["comp1"]},
             "RT2": {"depends_on": ["comp2"], "description": "desc"},
         },
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {"evaluation_cycle_ms": 500},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+            "alive_evaluation_cycle_ms": 500,
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     rt_names = {rt["name"] for rt in output["run_targets"]}
     assert "RT1" in rt_names and "RT2" in rt_names
@@ -1283,23 +1359,24 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
 def test_gen_config_recovery_action_switch_run_target(tmp_path):
     """recovery_action with switch_run_target should output the run_target correctly."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {
             "Startup": {
                 "recovery_action": {"switch_run_target": {"run_target": "fallback_rt"}}
             }
         },
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     rt_map = {rt["name"]: rt for rt in output["run_targets"]}
     assert rt_map["Startup"]["recovery_action"]["run_target"] == "fallback_rt"
@@ -1307,7 +1384,7 @@ def test_gen_config_recovery_action_switch_run_target(tmp_path):
 
 def _gen_component_recovery_action(tmp_path, recovery_action):
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -1323,9 +1400,10 @@ def _gen_component_recovery_action(tmp_path, recovery_action):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test.json")
     with open(tmp_path / "test_gen.json") as f:
@@ -1399,7 +1477,7 @@ def test_gen_config_scheduling_policy_mapping(tmp_path):
     """scheduling_policy should be mapped: SCHED_OTHER->OTHER, SCHED_FIFO->FIFO, SCHED_RR->RR."""
     for src, expected in SCHED_POLICY_MAP.items():
         config = {
-            "schema_version": 3,
+            "schema_version": 4,
             "components": {
                 "c1": {
                     "component_properties": {
@@ -1414,14 +1492,15 @@ def test_gen_config_scheduling_policy_mapping(tmp_path):
                 }
             },
             "run_targets": {"Startup": {}},
-            "initial_run_target": "Startup",
-            "fallback_run_target": {"transition_timeout_ms": 1},
-            "alive_supervision": {},
+            "launch_manager": {
+                "initial_run_target": "Startup",
+                "fallback_run_target": {"transition_timeout_ms": 1},
+            },
         }
         gen_config(str(tmp_path), config, "test.json")
         with open(tmp_path / "test_gen.json") as f:
             output = json.load(f)
-        assert output["schema_version"] == 3
+        assert output["schema_version"] == 4
         assert (
             output["components"][0]["deployment_config"]["sandbox"]["scheduling_policy"]
             == expected
@@ -1439,7 +1518,7 @@ def _activation_retry_config(key, defaults_value=None, component_value=None):
     if component_value is not None:
         depl[key] = component_value
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             name: {
                 "component_properties": {
@@ -1450,9 +1529,10 @@ def _activation_retry_config(key, defaults_value=None, component_value=None):
             for name in ["c1"]
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
     if defaults_value is not None:
         config["defaults"] = {"deployment_config": {key: defaults_value}}
@@ -1503,7 +1583,7 @@ def test_gen_config_activation_retry_inherited_and_overridden(tmp_path, key):
 def test_gen_config_unmapped_scheduling_policy(tmp_path):
     """An unknown scheduling_policy should pass through unchanged."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {
             "c1": {
                 "component_properties": {
@@ -1522,16 +1602,17 @@ def test_gen_config_unmapped_scheduling_policy(tmp_path):
             }
         },
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"transition_timeout_ms": 1},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"transition_timeout_ms": 1},
+        },
     }
     gen_config(str(tmp_path), config, "test.json")
 
     with open(tmp_path / "test_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
 
     # SCHED_DEADLINE is NOT in SCHED_POLICY_MAP so it should pass through
     assert (
@@ -1543,19 +1624,20 @@ def test_gen_config_unmapped_scheduling_policy(tmp_path):
 def test_gen_config_with_empty_components_list_generates_empty_array(tmp_path):
     """An empty components dict should produce an empty components list."""
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {"Startup": {}},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {},
-        "alive_supervision": {},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
     }
     gen_config(str(tmp_path), config, "test_input.json")
 
     with open(tmp_path / "test_input_gen.json") as f:
         output = json.load(f)
 
-    assert output["schema_version"] == 3
+    assert output["schema_version"] == 4
     assert output["components"] == []
 
 
@@ -1671,11 +1753,13 @@ def test_schema_validation_smoke():
 
 def _minimal_config_with_ready_timeout_ms(ready_timeout_ms):
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "components": {},
         "run_targets": {},
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"depends_on": []},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"depends_on": []},
+        },
         "defaults": {
             "deployment_config": {
                 "ready_timeout_ms": ready_timeout_ms,
@@ -1705,11 +1789,74 @@ def test_schema_validation_rejects_out_of_range_ms_field(schema_file):
 
 
 def test_schema_validation_requires_fallback_run_target(schema_file):
-    """fallback_run_target is a mandatory top-level property in the schema."""
+    """fallback_run_target is a mandatory property of the launch_manager section in the schema."""
     schema = load_json_file(schema_file)
 
     config = _minimal_config_with_ready_timeout_ms(500)
     assert schema_validation(config, schema) is True
 
-    del config["fallback_run_target"]
+    del config["launch_manager"]["fallback_run_target"]
     assert schema_validation(config, schema) is False
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("initial_run_target", "Startup"),
+        ("fallback_run_target", {"depends_on": []}),
+        ("alive_supervision", {"evaluation_cycle_ms": 500}),
+    ],
+)
+def test_schema_validation_rejects_launch_manager_settings_at_top_level(
+    schema_file, key, value
+):
+    """The Launch Manager settings of schema version 3 are only accepted in the launch_manager section."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config[key] = value
+    assert schema_validation(config, schema) is False
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("launch_manager", {"alive_evaluation_cycle_ms": 100}),
+        ("alive_supervision", {"evaluation_cycle_ms": 100}),
+    ],
+)
+def test_schema_validation_rejects_launch_manager_settings_in_defaults(
+    schema_file, key, value
+):
+    """The Launch Manager settings are configured only once, so the defaults section does not accept them."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["defaults"][key] = value
+    assert schema_validation(config, schema) is False
+
+
+def test_schema_validation_requires_launch_manager_section(schema_file):
+    """The launch_manager section and its initial_run_target are mandatory in the schema."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    del config["launch_manager"]["initial_run_target"]
+    assert schema_validation(config, schema) is False
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    del config["launch_manager"]
+    assert schema_validation(config, schema) is False
+
+
+@pytest.mark.parametrize(
+    "value, valid",
+    [(1, True), (4294967295, True), (0, False), (4294967296, False), (1.5, False)],
+)
+def test_schema_validation_alive_evaluation_cycle_ms_range(schema_file, value, valid):
+    """launch_manager.alive_evaluation_cycle_ms accepts integers from 1 to 4294967295."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["alive_evaluation_cycle_ms"] = value
+    assert schema_validation(config, schema) is valid

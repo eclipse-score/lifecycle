@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "bin_dir": "/tmp/tests/activation_queue",
@@ -129,11 +129,11 @@
             "depends_on": []
         }
     },
-    "initial_run_target": "Startup",
-    "alive_supervision": {
-        "evaluation_cycle_ms": 50
-    },
-    "fallback_run_target": {
-        "depends_on": ["control_daemon"]
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": ["control_daemon"]
+        },
+        "alive_evaluation_cycle_ms": 50
     }
 }
