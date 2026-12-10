@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "components": [
         {
             "name": "setup_filesystem_sh",
@@ -405,5 +405,6 @@
     },
     "alive_supervision": {
         "evaluation_cycle_ms": 500
-    }
+    },
+    "worker_threads": 16
 }

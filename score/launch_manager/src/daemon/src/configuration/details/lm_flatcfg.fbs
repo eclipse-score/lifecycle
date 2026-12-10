@@ -226,6 +226,8 @@ table LaunchManagerConfig {
   initial_run_target:string (required); // required
   fallback_run_target:FallbackRunTarget (required); // required
   alive_supervision:AliveSupervision (required); // required
+  // Number of worker threads, i.e. how many components the Launch Manager can start or stop in parallel.
+  worker_threads:uint32 = null; // required
 }
 
 root_type LaunchManagerConfig;

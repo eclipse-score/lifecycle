@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "components": [
         {
             "name": "component_a",
@@ -353,5 +353,6 @@
     },
     "alive_supervision": {
         "evaluation_cycle_ms": 250
-    }
+    },
+    "worker_threads": 8
 }

@@ -72,9 +72,10 @@ score_defaults = json.loads("""
             }
         }
     },
-    "initial_run_target": "Startup",
-    "alive_supervision": {
-        "evaluation_cycle_ms": 500
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "alive_evaluation_cycle_ms": 500,
+        "worker_threads": 16
     }
 }
 """)
@@ -215,19 +216,21 @@ def preprocess_defaults(global_defaults, config):
             merged_defaults["run_target"], run_target_config
         )
 
-    new_config["alive_supervision"] = dict_merge(
-        merged_defaults["alive_supervision"], config.get("alive_supervision", {})
+    # The settings of the Launch Manager itself are configured only once, so they
+    # are not part of "defaults" in the input config. Only the hardcoded defaults apply.
+    # Settings without a default (e.g. initial_run_target with minimal defaults) are
+    # only emitted when the input config sets them.
+    launch_manager_config = config.get("launch_manager", {})
+    launch_manager = dict_merge(
+        merged_defaults.get("launch_manager", {}),
+        {
+            key: value
+            for key, value in launch_manager_config.items()
+            if key != "fallback_run_target"
+        },
     )
 
-    # Only emit initial_run_target when it can be derived from the input config
-    # or the defaults. This keeps preprocess_defaults usable with minimal
-    # defaults that don't define run-target keys.
-    if "initial_run_target" in config or "initial_run_target" in merged_defaults:
-        new_config["initial_run_target"] = config.get(
-            "initial_run_target", merged_defaults.get("initial_run_target")
-        )
-
-    if "fallback_run_target" in config:
+    if "fallback_run_target" in launch_manager_config:
         fallback_defaults = {
             "description": "",
             "depends_on": [],
@@ -235,9 +238,11 @@ def preprocess_defaults(global_defaults, config):
                 "transition_timeout_ms", 3000
             ),
         }
-        new_config["fallback_run_target"] = dict_merge(
-            fallback_defaults, config["fallback_run_target"]
+        launch_manager["fallback_run_target"] = dict_merge(
+            fallback_defaults, launch_manager_config["fallback_run_target"]
         )
+
+    new_config["launch_manager"] = launch_manager
 
     # print(json.dumps(new_config, indent=4))
 
@@ -461,9 +466,10 @@ def gen_config(output_dir, config, input_filename):
             rt["depends_on"] = rt_config["depends_on"]
         out["run_targets"].append(rt)
 
-    out["initial_run_target"] = config["initial_run_target"]
+    launch_manager = config["launch_manager"]
+    out["initial_run_target"] = launch_manager["initial_run_target"]
 
-    fallback = config.get("fallback_run_target", {})
+    fallback = launch_manager.get("fallback_run_target", {})
     fb_out = {}
     if "transition_timeout_ms" in fallback:
         fb_out["transition_timeout_ms"] = fallback["transition_timeout_ms"]
@@ -472,10 +478,10 @@ def gen_config(output_dir, config, input_filename):
     out["fallback_run_target"] = fb_out
 
     out["alive_supervision"] = {
-        "evaluation_cycle_ms": config.get("alive_supervision", {}).get(
-            "evaluation_cycle_ms", 500
-        ),
+        "evaluation_cycle_ms": launch_manager.get("alive_evaluation_cycle_ms", 500),
     }
+
+    out["worker_threads"] = launch_manager.get("worker_threads", 16)
 
     out_filename = output_filename(input_filename)
     with open(os.path.join(output_dir, out_filename), "w") as f:
@@ -575,7 +581,7 @@ def check_cyclic_dependencies(config):
     for run_target in config["run_targets"].values():
         get_process_dependencies(run_target)
 
-    if fallback := config.get("fallback_run_target", {}):
+    if fallback := config.get("launch_manager", {}).get("fallback_run_target", {}):
         get_process_dependencies(fallback)
 
 

@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "components": [
         {
             "name": "max_values",
@@ -106,6 +106,7 @@
         "transition_timeout_ms": 3000
     },
     "alive_supervision": {
-        "evaluation_cycle_ms": 500
-    }
+        "evaluation_cycle_ms": 4294967295
+    },
+    "worker_threads": 64
 }

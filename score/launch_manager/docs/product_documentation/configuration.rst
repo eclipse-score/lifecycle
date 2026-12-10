@@ -75,20 +75,6 @@ Reusable types
 
 The following sections describe the reusable types that form the basis of the **Launch Manager** configuration.
 
-.. _lm_conf_alive_supervision_object_:
-
-alive_supervision (object)
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-**Description:**
-  Defines a reusable type that contains configuration parameters for alive supervision, which helps monitor the health and responsiveness of components.
-
-**Properties:**
-
-evaluation_cycle_ms (integer, optional)
-    Description: Specifies the length, in milliseconds, of the time window used by the **Launch Manager** to assess incoming alive supervision reports from components.
-    Constraint: Must be greater than 0.
-
 .. _lm_conf_recovery_action_object_:
 
 recovery_action (object)
@@ -168,8 +154,6 @@ application_profile.is_self_terminating (boolean, optional)
 
 application_profile.alive_supervision (object, optional)
     Description: Defines the configuration parameters used for monitoring the "aliveness" of the component.
-    Reference: This property refers to the ``alive_supervision`` reusable type defined in this schema.
-    Properties: These properties are also inherited from ``alive_supervision`` but are listed here for quick reference and clarity on the local context.
 
 application_profile.alive_supervision.reporting_cycle_ms (integer, optional)
     Description: Specifies the duration, in milliseconds, of the time interval used to verify that the component sends alive notifications within the expected time frame.
@@ -337,11 +321,9 @@ A significant portion of the configuration is dedicated to defining default beha
 * The ``components`` section defines the specific software components managed by the **Launch Manager**, with each component leveraging the ``component_properties`` and ``deployment_config`` reusable types to detail its characteristics and operational environment.
 * The ``run_targets`` section specifies all available **Run Targets**, where each **Run Target** is an instantiation of the ``run_target`` reusable type, grouping components into operational modes.
 
-Beyond these core sections, several other crucial properties govern the overall operation of the **Launch Manager**:
+Beyond these core sections, two other properties govern the overall operation of the **Launch Manager**:
 * The ``schema_version`` property ensures compatibility by indicating the schema version used for the configuration file.
-* The ``initial_run_target`` explicitly defines which **Run Target** the **Launch Manager** must activate upon startup.
-* The ``fallback_run_target`` provides a specialized **Run Target** to be activated when all other recovery attempts for normal **Run Targets** have been exhausted. This particular **Run Target** does not include a ``recovery_action`` property, as it represents the final state; if its activation also fails, the external watchdog will be triggered.
-* The ``alive_supervision`` property defines the global evaluation cycle parameters for monitoring processes launched by the **Launch Manager**.
+* The ``launch_manager`` section contains the settings of the **Launch Manager** itself, which exist only once: the ``initial_run_target`` that the **Launch Manager** activates upon startup, the ``fallback_run_target`` that it activates when all other recovery attempts have been exhausted, the ``alive_evaluation_cycle_ms`` used for monitoring the processes it launches, and the number of ``worker_threads`` that start and stop components in parallel.
 
 With this overview in mind, let us now examine each root configuration property in detail.
 
@@ -353,7 +335,7 @@ schema_version (integer, required)
 **Description:**
   Specifies the schema version number that the **Launch Manager** uses to determine how to parse and validate this configuration file.
 **Allowed Value:**
-  ``3``
+  ``4``
 
 .. _lm_conf_defaults_object_optional_:
 
@@ -377,9 +359,8 @@ run_target (object, optional)
     Description: Defines default **Run Target** configuration values applied to all **Run Targets** unless overridden in individual **Run Target** definitions.
     Reference: This property refers to the ``run_target`` reusable type defined in this schema.
 
-alive_supervision (object, optional)
-    Description: Defines default alive supervision configuration values. These values are used unless a global ``alive_supervision`` configuration is explicitly specified at the root level of the configuration file.
-    Reference: This property refers to the ``alive_supervision`` reusable type defined in this schema.
+The settings in the ``launch_manager`` section are configured only once, so they have no user-defined defaults.
+The only exception is ``launch_manager.fallback_run_target.transition_timeout_ms``, which falls back to ``defaults.run_target.transition_timeout_ms``.
 
 .. _lm_conf_components_object_optional_:
 
@@ -423,42 +404,40 @@ The name "Off" is reserved for a special **Run Target** that represents the syst
 If a **Run Target** with this name is configured explicitly, the **Launch Manager** transitions to this **Run Target** when receiving a SIGTERM signal.
 If not configured explicitly, the **Launch Manager** automatically creates a default **Run Target** named "Off" with no dependencies.
 
-.. _lm_conf_initial_run_target_string_required_:
+.. _lm_conf_launch_manager_object_required_:
 
-initial_run_target (string, required)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-**Description:**
-  Specifies the name of the **Run Target** that the **Launch Manager** activates during its startup sequence. This name must precisely match a **Run Target** defined within the ``run_targets`` section.
-
-.. _lm_conf_fallback_run_target_object_optional_:
-
-fallback_run_target (object, optional)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+launch_manager (object, required)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 **Description:**
-    Defines the fallback **Run Target** configuration. The **Launch Manager** activates this **Run Target** when all recovery attempts for other **Run Targets** have been exhausted. This specific **Run Target** does not include a ``recovery_action`` property, as it represents the final state; if its activation also fails, the external watchdog is triggered.
+  Defines the settings of the **Launch Manager** itself. These settings exist only once per configuration, so they are not part of the ``defaults`` section.
 
 **Properties:**
 
-description (string, optional)
+initial_run_target (string, required)
+    Description: Specifies the name of the **Run Target** that the **Launch Manager** activates during its startup sequence. This name must precisely match a **Run Target** defined within the ``run_targets`` section.
+
+fallback_run_target (object, required)
+    Description: Defines the fallback **Run Target** configuration. The **Launch Manager** activates this **Run Target** when all recovery attempts for other **Run Targets** have been exhausted. This specific **Run Target** does not include a ``recovery_action`` property, as it represents the final state; if its activation also fails, the external watchdog is triggered.
+
+fallback_run_target.description (string, optional)
     Description: Specifies a human-readable description of the fallback **Run Target**.
 
-depends_on (array of strings, required)
+fallback_run_target.depends_on (array of strings, required)
     Description: Specifies the names of components and **Run Targets** that must be activated when this fallback **Run Target** is activated.
     Items: Each item is a string specifying the name of a component or **Run Target** upon which this **Run Target** depends.
 
-transition_timeout_ms (integer, optional)
-    Description: Specifies the time limit, in milliseconds, for the **Run Target** transition. If this limit is exceeded, the transition is considered failed.
+fallback_run_target.transition_timeout_ms (integer, optional)
+    Description: Specifies the time limit, in milliseconds, for the **Run Target** transition. If this limit is exceeded, the transition is considered failed. If not set, ``defaults.run_target.transition_timeout_ms`` applies, and otherwise the S-CORE standard default for **Run Targets**.
     Constraint: Must be greater than 0.
 
-.. _lm_conf_alive_supervision_object_optional_:
+alive_evaluation_cycle_ms (integer, optional)
+    Description: Specifies the length, in milliseconds, of the time window used by the **Launch Manager** to assess incoming alive supervision reports from components.
+    Constraint: Must be greater than 0.
 
-alive_supervision (object, optional)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-    Description: Defines the global alive supervision configuration parameters used to monitor component health. If specified, this configuration will override any default values set in ``defaults.alive_supervision``.
-    Reference: This property refers to the ``alive_supervision`` reusable type defined in this schema.
+worker_threads (integer, optional)
+    Description: Specifies the number of worker threads of the **Launch Manager**, i.e. how many components it can start or stop in parallel. A worker thread stays blocked until its component is ready, so this value limits how many components can wait for their ready condition at the same time.
+    Constraint: Must be between 4 and 64.
 
 .. _lm_conf_default_values:
 
@@ -469,7 +448,7 @@ The **Launch Manager** configuration extensively utilizes the concept of default
 
 To achieve this robust defaulting mechanism, the **Launch Manager** employs two distinct levels of default values:
 
-1. **User-Defined Defaults:** These are specified within the ``defaults`` section of the **Launch Manager** configuration. Users can define a set of configuration options here, which will be applied if those options are not provided at a more specific level within the configuration (e.g., within an individual component, a **Run Target**, or at the root level for properties like ``alive_supervision``).
+1. **User-Defined Defaults:** These are specified within the ``defaults`` section of the **Launch Manager** configuration. Users can define a set of configuration options here, which will be applied if those options are not provided at a more specific level within the configuration (e.g., within an individual component or a **Run Target**). The settings in the ``launch_manager`` section have no user-defined defaults, except ``fallback_run_target.transition_timeout_ms``, which falls back to ``defaults.run_target.transition_timeout_ms``.
 2. **S-CORE Standard Defaults:** These represent a second tier of default values, provided by the S-CORE standard itself. The purpose of these defaults is to ensure a valid configuration value is available even if an option is entirely absent from both its specific definition and the user-defined ``defaults`` section.
 
 The S-CORE standard defaults are particularly beneficial during the development phase. They allow developers to concentrate on core tasks without needing to meticulously define every configuration option, as a functional default is guaranteed.
@@ -479,16 +458,16 @@ The S-CORE standard defaults are particularly beneficial during the development 
 S-CORE standard defaults
 ------------------------
 
-The **Launch Manager** guarantees the availability of these specific default values, which are applied when no corresponding configuration is found in the explicit definition of a property (e.g., within a component's ``deployment_config``, a **Run Target's** settings, or a root-level property) or within the user-defined ``defaults`` section.
+The **Launch Manager** guarantees the availability of these specific default values, which are applied when no corresponding configuration is found in the explicit definition of a property (e.g., within a component's ``deployment_config``, a **Run Target's** settings, or the ``launch_manager`` section) or within the user-defined ``defaults`` section.
 
 The full, canonical definitions for these S-CORE standard defaults are provided in separate JSON files, shown below:
 
-alive_supervision
-  Defines default values for ``alive_supervision`` properties, governing the behavior of reporting and supervision mechanisms.
+launch_manager
+  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_evaluation_cycle_ms`` and ``worker_threads``.
 
-  .. dropdown:: alive_supervision_defaults.json
+  .. dropdown:: launch_manager_defaults.json
 
-     .. literalinclude:: default_values/alive_supervision_defaults.json
+     .. literalinclude:: default_values/launch_manager_defaults.json
         :language: json
 
 run_target
@@ -529,5 +508,5 @@ Inheritance of default values
 
 Given that the **Launch Manager** supports multiple levels of default values, specific rules govern their inheritance and application. The inheritance order is straightforward:
 
-1. If a configuration value is not explicitly specified at a specific location (e.g., within an individual component's definition, a **Run Target's** definition, or a root-level property like ``alive_supervision``), the **Launch Manager** will first attempt to use the corresponding value from the user-defined ``defaults`` section.
+1. If a configuration value is not explicitly specified at a specific location (e.g., within an individual component's definition or a **Run Target's** definition), the **Launch Manager** will first attempt to use the corresponding value from the user-defined ``defaults`` section. Settings in the ``launch_manager`` section skip this step, except ``fallback_run_target.transition_timeout_ms``, which uses ``defaults.run_target.transition_timeout_ms``.
 2. If the value is also not specified within the user-defined ``defaults`` section, then the **Launch Manager** will apply the S-CORE standard default value for that option.
