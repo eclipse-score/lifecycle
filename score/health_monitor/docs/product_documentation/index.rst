@@ -20,3 +20,4 @@ Health Monitor Product Documentation
 .. toctree::
 
    cpp_api_migration
+   rust_api_migration

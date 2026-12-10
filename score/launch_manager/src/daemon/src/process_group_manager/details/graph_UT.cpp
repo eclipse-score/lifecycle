@@ -33,6 +33,7 @@
 #include "score/mw/launch_manager/osal/mock_ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
+#include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 
 namespace score::mw::lifecycle::internal
 {
@@ -777,7 +778,8 @@ TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
 {
     RecordProperty(
         "Description",
-        "Test that the transition timeout configured for the fallback Run Target is used for its transition");
+        "The transition timeout configured for the fallback Run Target is used for its transition; "
+        "expiry triggers onCriticalError(kFallbackRunTarget).");
 
     completeTransition(IdentifierHash{run_target_name(2)});
 
@@ -788,8 +790,17 @@ TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
     ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
     const std::chrono::milliseconds timeout{kFallbackTimeoutMs};
 
+    // Before the deadline: no timeout fires, graph stays in kInTransition.
     EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
-    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+
+    // After the deadline: timeout fires and onCriticalError(kFallbackRunTarget) is called.
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
+            graph_->cancelTransitionIfTimedOut(after + timeout);
+        },
+        "onCriticalError\\(FallbackRunTarget\\)");
 }
 
 TEST_F(GraphTransitionTimeoutTest, zeroTimeoutDoesNotLimitActivation)
@@ -1365,6 +1376,138 @@ TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
 
     EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
     expectNoMoreJobs();
+}
+
+/// @brief Graph whose fallback_run_target keeps a recoverable component running, so that a component
+///        can crash while the fallback Run Target is the active target.
+class GraphUnrecoverableFailureTest : public GraphComponentRecoveryTest
+{
+  protected:
+    void SetConfig() override
+    {
+        auto procs = generateProcessComponents(3);
+        procs[0].deployment_config.recovery_action = RestartAction{};
+        procs[1].deployment_config.recovery_action = RestartAction{};
+        auto rts = generateRunTargets(1);
+        rts[1].depends_on = {procs[0].name, procs[1].name, procs[2].name};
+        // The fallback depends on proc[0], so proc[0] stays running while fallback_run_target is
+        // active and can therefore crash during the fallback.
+        fallback_.depends_on = {procs[0].name};
+        auto config = ConfigBuilder{}
+                          .setComponents(std::move(procs))
+                          .setRunTargets(std::move(rts))
+                          .setInitialRunTarget("Startup")
+                          .setFallbackRunTarget(std::move(fallback_))
+                          .build();
+
+        graph_config_ = config.takeGraph();
+    }
+};
+
+/// @brief Death-test alias so gtest runs these before non-death tests.
+class GraphUnrecoverableFailureDeathTest : public GraphUnrecoverableFailureTest
+{
+};
+
+TEST_F(GraphUnrecoverableFailureDeathTest, activationFailedDuringFallbackTriggersCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A component that fails to activate during the fallback_run_target transition calls "
+        "onCriticalError(kFallbackRunTarget) immediately, without waiting for the graph to drain to kUndefinedState.");
+
+    EXPECT_DEATH(
+        {
+            graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
+            ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+            const auto job = job_queue_->pop(1ms);
+            ASSERT_TRUE(job.has_value());
+
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
+
+            graph_->handleComponentEvent(
+                ActivationFailed{job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
+        },
+        "onCriticalError\\(FallbackRunTarget\\)");
+}
+
+TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component with a recovery action while fallback_run_target is active does not start a "
+        "component recovery, but calls onCriticalError(kFallbackRunTarget) immediately.");
+
+    // Make fallback_run_target the active target; its dependency proc[0] is running.
+    completeTransition(IdentifierHash{Graph::recovery_state_name});
+
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
+            crash(0);
+        },
+        "onCriticalError\\(FallbackRunTarget\\)");
+}
+
+TEST_F(GraphUnrecoverableFailureTest, activationFailureAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "An activation failure received after forced fallback cancellation does not trigger a critical error.");
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    const auto job = job_queue_->pop(1ms);
+    ASSERT_TRUE(job.has_value());
+    ASSERT_EQ(job->value().type, ComponentTaskType::kActivate);
+    static_cast<void>(graph_->setPendingState(active_run_target_));
+    graph_->setRequestStartTime();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_TRUE(job->value().stop_token.stop_requested());
+    // No MockCriticalError: an unexpected critical error would abort the test.
+    graph_->handleComponentEvent(
+        ActivationFailed{job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+}
+TEST_F(GraphUnrecoverableFailureTest, componentCrashAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A component crash received after forced fallback cancellation does not trigger a critical error.");
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    static_cast<void>(graph_->setPendingState(active_run_target_));
+    graph_->setRequestStartTime();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    // No MockCriticalError: an unexpected critical error would abort the test.
+    crash(0);
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    while (const auto job = job_queue_->pop(1ms))
+    {
+        graph_->handleComponentEvent(JobSkipped{job->value().component.get().getIdentifier()});
+    }
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+}
+
+TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTriggerCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component with a recovery action while an ordinary Run Target is active starts a "
+        "component recovery as usual and does not call onCriticalError().");
+
+    completeTransition(active_run_target_);
+
+    // No MockCriticalError instance: any unexpected onCriticalError() call would ADD_FAILURE() + abort,
+    // making this test fail naturally.
+    crash(0);
+
+    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
 }
 
 /// @brief Graph with a single supervised process

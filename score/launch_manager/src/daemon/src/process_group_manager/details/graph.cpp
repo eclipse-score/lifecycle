@@ -44,6 +44,7 @@
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/process_group_manager/run_target.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 #include "score/mw/lifecycle/execution_error.h"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
@@ -156,6 +157,8 @@ void CreateDependencyGraph(
 }
 
 }  // anonymous namespace
+
+const IdentifierHash Graph::fallback_run_target_id{Graph::recovery_state_name};
 
 Graph::Graph(
     uint32_t max_num_nodes,
@@ -419,6 +422,21 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
             }
             else if constexpr (std::is_same_v<T, ActivationFailed>)
             {
+                LM_LOG_ERROR() << "Activation of component" << data.node_identifier << "failed";
+
+                // If a component fails to activate during the fallback_run_target transition,
+                // the last-resort recovery has itself failed — escalate immediately.
+                // kInTransition guards against the forced-cancellation case: a forced request
+                // moves the graph to kAborting synchronously before this event is processed,
+                // so kInTransition here means the failure is genuine, not a cancelled job.
+                if (getRequestedRunTarget() == fallback_run_target_id && getState() == GraphState::kInTransition)
+                {
+                    LM_LOG_FATAL() << "Component" << data.node_identifier << "failed to activate during "
+                                   << recovery_state_name << " transition. Triggering watchdog reset.";
+                    watchdog::onCriticalError(
+                        watchdog::CriticalErrorType::kFallbackRunTarget,
+                        "Component activation failed during fallback_run_target transition");
+                }
                 nodeExecuted(data.node_identifier, data.reason);
             }
             else if constexpr (std::is_same_v<T, ComponentRecoverySuccessful>)
@@ -438,42 +456,68 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                     "Invalid component identifier in UnexpectedTermination event");
 
                 IComponent& failingComponent = componentOf(nodes_[data.node_identifier]);
-                const std::optional<configuration::RecoveryAction>& recovery_action =
-                    failingComponent.getRecoveryAction();
 
-                if (!recovery_action.has_value())
+                // When fallback_run_target is active or being activated, no further recovery is
+                // possible regardless of what recovery action is configured. Invoke the
+                // unrecoverable failure callback immediately, then cancel to clean up graph state.
+                //
+                // kAborting is excluded: a forced request moves the graph to kAborting
+                // synchronously before this event is processed, so kAborting means the transition
+                // was intentionally cancelled and the callback must not fire.
+                // kInTransition is included: a component crash during fallback activation is
+                // just as unrecoverable as one after it became active.
+                const GraphState current_state = getState();
+                const bool fallback_is_active = current_state == GraphState::kSuccess ||
+                                                current_state == GraphState::kComponentRecovery ||
+                                                current_state == GraphState::kInTransition;
+                if (getRequestedRunTarget() == fallback_run_target_id && fallback_is_active)
                 {
-                    // No recovery action configured: escalate.
-                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                  << "terminated unexpectedly with no configured recovery action, aborting";
-                    cancel();
-                }
-                else if (configuration::getScope(*recovery_action) == configuration::RecoveryActionScope::kLocal)
-                {
-                    // The component recovers itself. This is only possible while the active Run Target is stable,
-                    // a failure during a transition aborts the transition instead.
-                    const GraphState state = getState();
-                    const bool in_recoverable_state =
-                        state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
-                    if (in_recoverable_state)
-                    {
-                        startComponentRecovery(failingComponent);
-                    }
-                    else
-                    {
-                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                      << "terminated unexpectedly during" << toString(state)
-                                      << "its recovery action is not executed, aborting";
-                        cancel();
-                    }
+                    LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
+                                   << "terminated unexpectedly during " << recovery_state_name
+                                   << ". Triggering watchdog reset.";
+                    watchdog::onCriticalError(
+                        watchdog::CriticalErrorType::kFallbackRunTarget,
+                        "Component terminated unexpectedly while fallback_run_target was active");
                 }
                 else
                 {
-                    // TODO: Implement SwitchRunTargetAction
-                    // Currently always switching to fallback_run_target
-                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                  << "terminated unexpectedly, switching to fallback Run Target";
-                    cancel();
+                    const std::optional<configuration::RecoveryAction>& recovery_action =
+                        failingComponent.getRecoveryAction();
+
+                    if (!recovery_action.has_value())
+                    {
+                        // No recovery action configured: escalate.
+                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                      << "terminated unexpectedly with no configured recovery action, aborting";
+                        cancel();
+                    }
+                    else if (configuration::getScope(*recovery_action) == configuration::RecoveryActionScope::kLocal)
+                    {
+                        // The component recovers itself. This is only possible while the active Run Target is stable,
+                        // a failure during a transition aborts the transition instead.
+                        const GraphState state = getState();
+                        const bool in_recoverable_state =
+                            state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
+                        if (in_recoverable_state)
+                        {
+                            startComponentRecovery(failingComponent);
+                        }
+                        else
+                        {
+                            LM_LOG_WARN()
+                                << "Component" << failingComponent.getIdentifier() << "terminated unexpectedly during"
+                                << toString(state) << "its recovery action is not executed, aborting";
+                            cancel();
+                        }
+                    }
+                    else
+                    {
+                        // TODO: Implement SwitchRunTargetAction
+                        // Currently always switching to fallback_run_target
+                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                      << "terminated unexpectedly, switching to fallback Run Target";
+                        cancel();
+                    }
                 }
             }
             else if constexpr (std::is_same_v<T, JobSkipped>)
@@ -693,6 +737,17 @@ bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono
 
     LM_LOG_WARN() << "Activation of Run Target" << getRequestedRunTarget()
                   << "exceeded its configured transition timeout; failing the transition";
+
+    // A timeout of the fallback_run_target activation is unrecoverable, so escalate immediately.
+    // This only runs while the graph is in kInTransition (checked above), which already excludes a
+    // forced cancellation: a forced state manager request cancels the transition via cancel(), moving
+    // the graph to kAborting, so we would have returned early rather than reach this point.
+    if (getRequestedRunTarget() == fallback_run_target_id)
+    {
+        LM_LOG_FATAL() << "Transition to " << recovery_state_name << " timed out. Triggering watchdog reset.";
+        watchdog::onCriticalError(
+            watchdog::CriticalErrorType::kFallbackRunTarget, "Transition to fallback_run_target timed out");
+    }
     cancel();
     return true;
 }

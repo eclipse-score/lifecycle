@@ -13,31 +13,20 @@
 
 use crate::common::{Monitor, MonitorEvalHandle};
 use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
+use crate::error::ErrorCode;
 use crate::heartbeat::{HeartbeatMonitor, HeartbeatMonitorBuilder};
-use crate::log::{error, ScoreDebug};
+use crate::log::error;
 use crate::logic::{LogicMonitor, LogicMonitorBuilder};
 use crate::protected_memory::ProtectedMemoryAllocator;
 use crate::supervisor_api_client;
-use crate::tag::MonitorTag;
+use crate::tag::{MonitorTag, MonitorTagView};
 use crate::worker::{MonitoringLogic, UniqueThreadRunner};
 use containers::fixed_capacity::FixedCapacityVec;
 use core::time::Duration;
 use std::collections::HashMap;
 use thread::ThreadParameters;
 
-/// Health monitor errors.
-#[derive(PartialEq, Eq, Debug, ScoreDebug)]
-pub enum HealthMonitorError {
-    /// Requested entry not found.
-    NotFound,
-    /// Provided argument is invalid.
-    InvalidArgument,
-    /// Current state is invalid.
-    WrongState,
-}
-
 /// Builder for the [`HealthMonitor`].
-#[derive(Default)]
 pub struct HealthMonitorBuilder {
     deadline_monitor_builders: HashMap<MonitorTag, DeadlineMonitorBuilder>,
     heartbeat_monitor_builders: HashMap<MonitorTag, HeartbeatMonitorBuilder>,
@@ -68,8 +57,12 @@ impl HealthMonitorBuilder {
     /// # Note
     ///
     /// If a deadline monitor with the same tag already exists, it will be overwritten.
-    pub fn add_deadline_monitor(mut self, monitor_tag: MonitorTag, monitor_builder: DeadlineMonitorBuilder) -> Self {
-        self.add_deadline_monitor_internal(monitor_tag, monitor_builder);
+    pub fn add_deadline_monitor<'a>(
+        mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+        monitor_builder: DeadlineMonitorBuilder,
+    ) -> Self {
+        self.add_deadline_monitor_internal(monitor_tag.into(), monitor_builder);
         self
     }
 
@@ -81,8 +74,12 @@ impl HealthMonitorBuilder {
     /// # Note
     ///
     /// If a heartbeat monitor with the same tag already exists, it will be overwritten.
-    pub fn add_heartbeat_monitor(mut self, monitor_tag: MonitorTag, monitor_builder: HeartbeatMonitorBuilder) -> Self {
-        self.add_heartbeat_monitor_internal(monitor_tag, monitor_builder);
+    pub fn add_heartbeat_monitor<'a>(
+        mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+        monitor_builder: HeartbeatMonitorBuilder,
+    ) -> Self {
+        self.add_heartbeat_monitor_internal(monitor_tag.into(), monitor_builder);
         self
     }
 
@@ -94,8 +91,12 @@ impl HealthMonitorBuilder {
     /// # Note
     ///
     /// If a logic monitor with the same tag already exists, it will be overwritten.
-    pub fn add_logic_monitor(mut self, monitor_tag: MonitorTag, monitor_builder: LogicMonitorBuilder) -> Self {
-        self.add_logic_monitor_internal(monitor_tag, monitor_builder);
+    pub fn add_logic_monitor<'a>(
+        mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+        monitor_builder: LogicMonitorBuilder,
+    ) -> Self {
+        self.add_logic_monitor_internal(monitor_tag.into(), monitor_builder);
         self
     }
 
@@ -119,13 +120,13 @@ impl HealthMonitorBuilder {
     /// Set the monitoring thread parameters.
     ///
     /// - `thread_parameters` - monitoring thread parameters.
-    pub fn thread_parameters(mut self, thread_parameters: ThreadParameters) -> Self {
-        self.thread_parameters_internal(thread_parameters);
+    pub fn with_thread_parameters(mut self, thread_parameters: ThreadParameters) -> Self {
+        self.with_thread_parameters_internal(thread_parameters);
         self
     }
 
     /// Build a new [`HealthMonitor`] instance based on provided parameters.
-    pub fn build(self) -> Result<HealthMonitor, HealthMonitorError> {
+    pub fn build(self) -> Result<HealthMonitor, ErrorCode> {
         // Check cycle values.
         // `supervisor_api_cycle` must be a multiple of `internal_processing_cycle`.
         let supervisor_api_cycle_ms = self.supervisor_api_cycle.as_millis() as u64;
@@ -135,7 +136,7 @@ impl HealthMonitorBuilder {
                 "Supervisor API cycle duration ({} ms) must be a multiple of internal processing cycle interval ({} ms).",
                 supervisor_api_cycle_ms, internal_processing_cycle_ms
             );
-            return Err(HealthMonitorError::InvalidArgument);
+            return Err(ErrorCode::InvalidArgument);
         }
 
         // Check number of monitors.
@@ -144,7 +145,7 @@ impl HealthMonitorBuilder {
             + self.logic_monitor_builders.len();
         if num_monitors == 0 {
             error!("No monitors have been added. HealthMonitor cannot be created.");
-            return Err(HealthMonitorError::WrongState);
+            return Err(ErrorCode::NoMonitors);
         }
 
         // Create allocator.
@@ -153,21 +154,21 @@ impl HealthMonitorBuilder {
         // Create deadline monitors.
         let mut deadline_monitors = HashMap::new();
         for (tag, builder) in self.deadline_monitor_builders {
-            let monitor = builder.build(tag, &allocator);
+            let monitor = builder.build(MonitorTag::new(&tag), &allocator);
             deadline_monitors.insert(tag, Some(MonitorState::Available(monitor)));
         }
 
         // Create heartbeat monitors.
         let mut heartbeat_monitors = HashMap::new();
         for (tag, builder) in self.heartbeat_monitor_builders {
-            let monitor = builder.build(tag, self.internal_processing_cycle, &allocator)?;
+            let monitor = builder.build(MonitorTag::new(&tag), self.internal_processing_cycle, &allocator)?;
             heartbeat_monitors.insert(tag, Some(MonitorState::Available(monitor)));
         }
 
         // Create logic monitors.
         let mut logic_monitors = HashMap::new();
         for (tag, builder) in self.logic_monitor_builders {
-            let monitor = builder.build(tag, &allocator)?;
+            let monitor = builder.build(MonitorTag::new(&tag), &allocator)?;
             logic_monitors.insert(tag, Some(MonitorState::Available(monitor)));
         }
 
@@ -184,22 +185,29 @@ impl HealthMonitorBuilder {
 
     pub(crate) fn add_deadline_monitor_internal(
         &mut self,
-        monitor_tag: MonitorTag,
+        monitor_tag: MonitorTagView<'_>,
         monitor_builder: DeadlineMonitorBuilder,
     ) {
-        self.deadline_monitor_builders.insert(monitor_tag, monitor_builder);
+        self.deadline_monitor_builders
+            .insert(MonitorTag::new(monitor_tag), monitor_builder);
     }
 
     pub(crate) fn add_heartbeat_monitor_internal(
         &mut self,
-        monitor_tag: MonitorTag,
+        monitor_tag: MonitorTagView<'_>,
         monitor_builder: HeartbeatMonitorBuilder,
     ) {
-        self.heartbeat_monitor_builders.insert(monitor_tag, monitor_builder);
+        self.heartbeat_monitor_builders
+            .insert(MonitorTag::new(monitor_tag), monitor_builder);
     }
 
-    pub(crate) fn add_logic_monitor_internal(&mut self, monitor_tag: MonitorTag, monitor_builder: LogicMonitorBuilder) {
-        self.logic_monitor_builders.insert(monitor_tag, monitor_builder);
+    pub(crate) fn add_logic_monitor_internal(
+        &mut self,
+        monitor_tag: MonitorTagView<'_>,
+        monitor_builder: LogicMonitorBuilder,
+    ) {
+        self.logic_monitor_builders
+            .insert(MonitorTag::new(monitor_tag), monitor_builder);
     }
 
     pub(crate) fn with_supervisor_api_cycle_internal(&mut self, cycle_duration: Duration) {
@@ -210,8 +218,14 @@ impl HealthMonitorBuilder {
         self.internal_processing_cycle = cycle_duration;
     }
 
-    pub(crate) fn thread_parameters_internal(&mut self, thread_parameters: ThreadParameters) {
+    pub(crate) fn with_thread_parameters_internal(&mut self, thread_parameters: ThreadParameters) {
         self.thread_parameters = thread_parameters;
+    }
+}
+
+impl Default for HealthMonitorBuilder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -240,21 +254,22 @@ pub struct HealthMonitor {
 impl HealthMonitor {
     fn get_monitor<M: Monitor>(
         monitors: &mut HashMap<MonitorTag, MonitorContainer<M>>,
-        monitor_tag: MonitorTag,
-    ) -> Option<M> {
-        let monitor_state = monitors.get_mut(&monitor_tag)?;
+        monitor_tag: MonitorTagView<'_>,
+    ) -> Result<M, ErrorCode> {
+        let monitor_state = monitors.get_mut(monitor_tag.as_str()).ok_or(ErrorCode::UnknownTag)?;
 
         match monitor_state.take() {
             Some(MonitorState::Available(monitor)) => {
                 monitor_state.replace(MonitorState::Taken(monitor.get_eval_handle()));
-                Some(monitor)
+                Ok(monitor)
             },
             Some(MonitorState::Taken(handle)) => {
                 // Taken handle is inserted back.
                 monitor_state.replace(MonitorState::Taken(handle));
-                None
+                Err(ErrorCode::AlreadyTaken)
             },
-            None => None,
+            // Only `start` removes the handle.
+            None => Err(ErrorCode::AlreadyStarted),
         }
     }
 
@@ -262,43 +277,61 @@ impl HealthMonitor {
     ///
     /// - `monitor_tag` - unique tag for the [`DeadlineMonitor`].
     ///
-    /// Returns [`Some`] containing [`DeadlineMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_deadline_monitor(&mut self, monitor_tag: MonitorTag) -> Option<DeadlineMonitor> {
-        Self::get_monitor(&mut self.deadline_monitors, monitor_tag)
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no deadline monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_deadline_monitor<'a>(
+        &mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+    ) -> Result<DeadlineMonitor, ErrorCode> {
+        Self::get_monitor(&mut self.deadline_monitors, monitor_tag.into())
     }
 
     /// Get and pass ownership of a [`HeartbeatMonitor`] for the given [`MonitorTag`].
     ///
     /// - `monitor_tag` - unique tag for the [`HeartbeatMonitor`].
     ///
-    /// Returns [`Some`] containing [`HeartbeatMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_heartbeat_monitor(&mut self, monitor_tag: MonitorTag) -> Option<HeartbeatMonitor> {
-        Self::get_monitor(&mut self.heartbeat_monitors, monitor_tag)
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no heartbeat monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_heartbeat_monitor<'a>(
+        &mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+    ) -> Result<HeartbeatMonitor, ErrorCode> {
+        Self::get_monitor(&mut self.heartbeat_monitors, monitor_tag.into())
     }
 
     /// Get and pass ownership of a [`LogicMonitor`] for the given [`MonitorTag`].
     ///
     /// - `monitor_tag` - unique tag for the [`LogicMonitor`].
     ///
-    /// Returns [`Some`] containing [`LogicMonitor`] if found and not taken.
-    /// Otherwise returns [`None`].
-    pub fn get_logic_monitor(&mut self, monitor_tag: MonitorTag) -> Option<LogicMonitor> {
-        Self::get_monitor(&mut self.logic_monitors, monitor_tag)
+    /// # Errors
+    ///
+    /// - [`ErrorCode::UnknownTag`] - no logic monitor has this tag.
+    /// - [`ErrorCode::AlreadyTaken`] - the monitor was already returned once.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was started.
+    pub fn get_logic_monitor<'a>(
+        &mut self,
+        monitor_tag: impl Into<MonitorTagView<'a>>,
+    ) -> Result<LogicMonitor, ErrorCode> {
+        Self::get_monitor(&mut self.logic_monitors, monitor_tag.into())
     }
 
     fn collect_given_monitors<M>(
         monitors_to_collect: &mut HashMap<MonitorTag, MonitorContainer<M>>,
         collected_monitors: &mut FixedCapacityVec<MonitorEvalHandle>,
-    ) -> Result<(), HealthMonitorError> {
+    ) -> Result<(), ErrorCode> {
         for (tag, monitor) in monitors_to_collect.iter_mut() {
             match monitor.take() {
                 Some(MonitorState::Taken(handle)) => {
                     if collected_monitors.push(handle).is_err() {
                         // Should not fail - capacity was preallocated.
                         error!("Failed to push monitor handle.");
-                        return Err(HealthMonitorError::WrongState);
+                        return Err(ErrorCode::InvalidArgument);
                     }
                 },
                 Some(MonitorState::Available(m)) => {
@@ -308,14 +341,14 @@ impl HealthMonitor {
                         "All monitors must be taken before starting HealthMonitor but {:?} is not taken.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(ErrorCode::NotTaken);
                 },
                 None => {
                     error!(
                         "Invalid monitor ({:?}) state encountered while starting HealthMonitor.",
                         tag
                     );
-                    return Err(HealthMonitorError::WrongState);
+                    return Err(ErrorCode::AlreadyStarted);
                 },
             }
         }
@@ -333,14 +366,11 @@ impl HealthMonitor {
     ///
     /// Health monitoring logic stops when the [`HealthMonitor`] is dropped.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Method panics if [`HealthMonitor`] is unable to start.
-    pub fn start(&mut self) {
-        self.start_internal().expect("Failed to start HealthMonitor");
-    }
-
-    pub(crate) fn start_internal(&mut self) -> Result<(), HealthMonitorError> {
+    /// - [`ErrorCode::NotTaken`] - a monitor was not taken.
+    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was already started.
+    pub fn start(&mut self) -> Result<(), ErrorCode> {
         // Collect all monitors.
         let num_monitors = self.deadline_monitors.len() + self.heartbeat_monitors.len() + self.logic_monitors.len();
         let mut collected_monitors = FixedCapacityVec::new(num_monitors);
@@ -370,11 +400,13 @@ impl HealthMonitor {
 mod tests {
     use crate::common::TimeRange;
     use crate::deadline::DeadlineMonitorBuilder;
-    use crate::health_monitor::{HealthMonitorBuilder, HealthMonitorError};
+    use crate::error::ErrorCode;
+    use crate::health_monitor::HealthMonitorBuilder;
     use crate::heartbeat::HeartbeatMonitorBuilder;
     use crate::logic::LogicMonitorBuilder;
-    use crate::tag::{MonitorTag, StateTag};
+    use crate::tag::{MonitorTag, MonitorTagView, StateTagView};
     use core::time::Duration;
+    use thread::ThreadParameters;
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
         let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
@@ -382,8 +414,8 @@ mod tests {
     }
 
     fn def_logic_monitor_builder() -> LogicMonitorBuilder {
-        let state1 = StateTag::from("state1");
-        let state2 = StateTag::from("state2");
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
         LogicMonitorBuilder::new(state1)
             .add_state(state1, &[state2])
             .add_state(state2, &[state1])
@@ -403,12 +435,32 @@ mod tests {
     }
 
     #[test]
+    fn health_monitor_builder_default_is_new() {
+        let health_monitor_builder = HealthMonitorBuilder::default();
+        assert_eq!(health_monitor_builder.supervisor_api_cycle, Duration::from_millis(500));
+        assert_eq!(
+            health_monitor_builder.internal_processing_cycle,
+            Duration::from_millis(100)
+        );
+    }
+
+    #[test]
+    fn health_monitor_builder_with_thread_parameters_succeeds() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let result = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .with_thread_parameters(ThreadParameters::default())
+            .build();
+        assert!(result.is_ok());
+    }
+
+    #[test]
     fn health_monitor_builder_build_succeeds() {
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder = def_logic_monitor_builder();
 
         let result = HealthMonitorBuilder::new()
@@ -425,18 +477,51 @@ mod tests {
             .with_supervisor_api_cycle(Duration::from_millis(123))
             .with_internal_processing_cycle(Duration::from_millis(100))
             .build();
-        assert!(result.is_err_and(|e| e == HealthMonitorError::InvalidArgument));
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn health_monitor_builder_build_no_monitors() {
         let result = HealthMonitorBuilder::new().build();
-        assert!(result.is_err_and(|e| e == HealthMonitorError::WrongState));
+        assert!(result.is_err_and(|e| e == ErrorCode::NoMonitors));
+    }
+
+    #[test]
+    fn deadline_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor("deadline_monitor", DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_deadline_monitor("deadline_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("deadline_monitor"));
+    }
+
+    #[test]
+    fn heartbeat_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_heartbeat_monitor("heartbeat_monitor", def_heartbeat_monitor_builder())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_heartbeat_monitor("heartbeat_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("heartbeat_monitor"));
+    }
+
+    #[test]
+    fn logic_monitor_tag_is_the_tag_it_was_added_with() {
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_logic_monitor("logic_monitor", def_logic_monitor_builder())
+            .build()
+            .unwrap();
+
+        let monitor = health_monitor.get_logic_monitor("logic_monitor").unwrap();
+        assert_eq!(monitor.tag(), MonitorTagView::new("logic_monitor"));
     }
 
     #[test]
     fn health_monitor_get_deadline_monitor_available() {
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_deadline_monitor(deadline_monitor_tag, deadline_monitor_builder)
@@ -444,12 +529,12 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
     fn health_monitor_get_deadline_monitor_taken() {
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_deadline_monitor(deadline_monitor_tag, deadline_monitor_builder)
@@ -458,40 +543,42 @@ mod tests {
 
         let _ = health_monitor.get_deadline_monitor(deadline_monitor_tag);
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
     fn health_monitor_get_deadline_monitor_unknown() {
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let mut health_monitor = HealthMonitorBuilder::new()
-            .add_deadline_monitor(MonitorTag::from("deadline_monitor"), deadline_monitor_builder)
+            .add_deadline_monitor(MonitorTagView::new("deadline_monitor"), deadline_monitor_builder)
             .build()
             .unwrap();
 
-        let result = health_monitor.get_deadline_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        let result = health_monitor.get_deadline_monitor(MonitorTagView::new("undefined_monitor"));
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
     fn health_monitor_get_deadline_monitor_invalid_state() {
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_deadline_monitor(deadline_monitor_tag, deadline_monitor_builder)
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
-        health_monitor.deadline_monitors.insert(deadline_monitor_tag, None);
+        // Inject the state that `start` leaves.
+        health_monitor
+            .deadline_monitors
+            .insert(MonitorTag::new(deadline_monitor_tag), None);
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
     fn health_monitor_get_heartbeat_monitor_available() {
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_heartbeat_monitor(heartbeat_monitor_tag, heartbeat_monitor_builder)
@@ -499,12 +586,12 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
     fn health_monitor_get_heartbeat_monitor_taken() {
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_heartbeat_monitor(heartbeat_monitor_tag, heartbeat_monitor_builder)
@@ -513,40 +600,42 @@ mod tests {
 
         let _ = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
     fn health_monitor_get_heartbeat_monitor_unknown() {
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
-            .add_heartbeat_monitor(MonitorTag::from("heartbeat_monitor"), heartbeat_monitor_builder)
+            .add_heartbeat_monitor(MonitorTagView::new("heartbeat_monitor"), heartbeat_monitor_builder)
             .build()
             .unwrap();
 
-        let result = health_monitor.get_heartbeat_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        let result = health_monitor.get_heartbeat_monitor(MonitorTagView::new("undefined_monitor"));
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
     fn health_monitor_get_heartbeat_monitor_invalid_state() {
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_heartbeat_monitor(heartbeat_monitor_tag, heartbeat_monitor_builder)
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
-        health_monitor.heartbeat_monitors.insert(heartbeat_monitor_tag, None);
+        // Inject the state that `start` leaves.
+        health_monitor
+            .heartbeat_monitors
+            .insert(MonitorTag::new(heartbeat_monitor_tag), None);
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
     fn health_monitor_get_logic_monitor_available() {
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder = def_logic_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_logic_monitor(logic_monitor_tag, logic_monitor_builder)
@@ -554,12 +643,12 @@ mod tests {
             .unwrap();
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_some());
+        assert!(result.is_ok());
     }
 
     #[test]
     fn health_monitor_get_logic_monitor_taken() {
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder = def_logic_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_logic_monitor(logic_monitor_tag, logic_monitor_builder)
@@ -568,45 +657,47 @@ mod tests {
 
         let _ = health_monitor.get_logic_monitor(logic_monitor_tag);
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
     }
 
     #[test]
     fn health_monitor_get_logic_monitor_unknown() {
         let logic_monitor_builder = def_logic_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
-            .add_logic_monitor(MonitorTag::from("logic_monitor"), logic_monitor_builder)
+            .add_logic_monitor(MonitorTagView::new("logic_monitor"), logic_monitor_builder)
             .build()
             .unwrap();
 
-        let result = health_monitor.get_logic_monitor(MonitorTag::from("undefined_monitor"));
-        assert!(result.is_none());
+        let result = health_monitor.get_logic_monitor(MonitorTagView::new("undefined_monitor"));
+        assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
     }
 
     #[test]
     fn health_monitor_get_logic_monitor_invalid_state() {
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder = def_logic_monitor_builder();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_logic_monitor(logic_monitor_tag, logic_monitor_builder)
             .build()
             .unwrap();
 
-        // Inject broken state - unreachable otherwise.
-        health_monitor.logic_monitors.insert(logic_monitor_tag, None);
+        // Inject the state that `start` leaves.
+        health_monitor
+            .logic_monitors
+            .insert(MonitorTag::new(logic_monitor_tag), None);
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
-        assert!(result.is_none());
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
     }
 
     #[test]
     #[cfg_attr(miri, ignore)]
     fn health_monitor_start_succeeds() {
-        let deadline_monitor_tag = MonitorTag::from("deadline_monitor");
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
-        let logic_monitor_tag = MonitorTag::from("logic_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
         let logic_monitor_builder = def_logic_monitor_builder();
 
         let mut health_monitor = HealthMonitorBuilder::new()
@@ -620,23 +711,53 @@ mod tests {
         let _heartbeat_monitor = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag).unwrap();
         let _logic_monitor = health_monitor.get_logic_monitor(logic_monitor_tag).unwrap();
 
-        health_monitor.start();
+        assert!(health_monitor.start().is_ok());
     }
 
     #[test]
-    #[should_panic(expected = "Failed to start HealthMonitor")]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_start_twice() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start().unwrap();
+
+        let result = health_monitor.start();
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn health_monitor_get_monitor_after_start() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, DeadlineMonitorBuilder::new())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start().unwrap();
+
+        let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+    }
+
+    #[test]
     fn health_monitor_start_monitors_not_taken() {
         let deadline_monitor_builder = DeadlineMonitorBuilder::new();
         let heartbeat_monitor_builder = def_heartbeat_monitor_builder();
         let logic_monitor_builder = def_logic_monitor_builder();
 
         let mut health_monitor = HealthMonitorBuilder::new()
-            .add_deadline_monitor(MonitorTag::from("deadline_monitor"), deadline_monitor_builder)
-            .add_heartbeat_monitor(MonitorTag::from("heartbeat_monitor"), heartbeat_monitor_builder)
-            .add_logic_monitor(MonitorTag::from("logic_monitor"), logic_monitor_builder)
+            .add_deadline_monitor(MonitorTagView::new("deadline_monitor"), deadline_monitor_builder)
+            .add_heartbeat_monitor(MonitorTagView::new("heartbeat_monitor"), heartbeat_monitor_builder)
+            .add_logic_monitor(MonitorTagView::new("logic_monitor"), logic_monitor_builder)
             .build()
             .unwrap();
 
-        health_monitor.start();
+        let result = health_monitor.start();
+        assert!(result.is_err_and(|e| e == ErrorCode::NotTaken));
     }
 }

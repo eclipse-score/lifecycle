@@ -26,10 +26,8 @@ use std::time::Instant;
 /// Range of accepted time: `<min; max>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TimeRange {
-    /// Lower bound.
-    pub min: Duration,
-    /// Upper bound.
-    pub max: Duration,
+    min: Duration,
+    max: Duration,
 }
 
 impl TimeRange {
@@ -57,6 +55,16 @@ impl TimeRange {
         let min = interval - tolerance.min;
         let max = interval + tolerance.max;
         Self { min, max }
+    }
+
+    /// Returns the lower bound.
+    pub const fn min(&self) -> Duration {
+        self.min
+    }
+
+    /// Returns the upper bound.
+    pub const fn max(&self) -> Duration {
+        self.max
     }
 
     /// Create new [`TimeRange`].
@@ -174,8 +182,8 @@ mod tests {
         let min = Duration::from_millis(100);
         let max = Duration::from_millis(200);
         let range = TimeRange::new(min, max);
-        assert_eq!(range.min, min);
-        assert_eq!(range.max, max);
+        assert_eq!(range.min(), min);
+        assert_eq!(range.max(), max);
     }
 
     #[test]
@@ -191,8 +199,8 @@ mod tests {
         let interval = Duration::from_millis(100);
         let tolerance = TimeRange::new(Duration::from_millis(20), Duration::from_millis(50));
         let range = TimeRange::from_interval(interval, tolerance);
-        assert_eq!(range.min, interval - tolerance.min);
-        assert_eq!(range.max, interval + tolerance.max);
+        assert_eq!(range.min(), interval - tolerance.min());
+        assert_eq!(range.max(), interval + tolerance.max());
     }
 
     #[test]

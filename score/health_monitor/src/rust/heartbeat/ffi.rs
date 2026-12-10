@@ -100,7 +100,7 @@ mod tests {
         heartbeat_monitor_builder_create, heartbeat_monitor_builder_destroy, heartbeat_monitor_destroy,
         heartbeat_monitor_heartbeat,
     };
-    use crate::tag::MonitorTag;
+    use crate::tag::MonitorTagView;
     use core::ptr::null_mut;
 
     #[test]
@@ -153,12 +153,12 @@ mod tests {
         let mut heartbeat_monitor_builder_handle: FFIHandle = null_mut();
         let mut heartbeat_monitor_handle: FFIHandle = null_mut();
 
-        let heartbeat_monitor_tag = MonitorTag::from("heartbeat_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
         let _ = heartbeat_monitor_builder_create(100, 200, &mut heartbeat_monitor_builder_handle as *mut FFIHandle);
         let _ = health_monitor_builder_add_heartbeat_monitor(
             health_monitor_builder_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             heartbeat_monitor_builder_handle,
         );
         let _ = health_monitor_builder_build(
@@ -170,7 +170,7 @@ mod tests {
         );
         let _ = health_monitor_get_heartbeat_monitor(
             health_monitor_handle,
-            &heartbeat_monitor_tag as *const MonitorTag,
+            &heartbeat_monitor_tag as *const MonitorTagView,
             &mut heartbeat_monitor_handle as *mut FFIHandle,
         );
 

@@ -14,6 +14,7 @@
 load("@rules_rust//rust:defs.bzl", "miri_test", "rust_library", "rust_static_library", "rust_test")
 
 COMMON_RUST_DEPS = [
+    "@score_baselibs//score/allocator",
     "@score_baselibs//score/containers_rust:containers",
     "@score_baselibs//score/thread",
     "@score_baselibs//score/log_rust/score_log",
