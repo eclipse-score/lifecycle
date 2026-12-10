@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Rust API Migration &#8212; Lifecycle and Health Management  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/css/score.css?v=5737673c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/css/score_needs.css?v=6a6a7ab0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+    <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+    <script src="../../../_static/documentation_options.js?v=7f41d439"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
+    <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
+    <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
+    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
+    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
+    <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'components/health_monitor/product_documentation/rust_api_migration';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.24.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://eclipse-score.github.io/lifecycle/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            false;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+    <link rel="next" title="Requirements" href="../requirements/index.html" />
+    <link rel="prev" title="C++ API Migration" href="cpp_api_migration.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.0.0" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/Eclipse-S-CORE-colour-horizontal.png" class="logo__image only-light" alt="Eclipse S-CORE documentation - Home"/>
+    <img src="../../../_static/Eclipse-S-CORE-dark.png" class="logo__image only-dark pst-js-only" alt="Eclipse S-CORE documentation - Home"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../features/index.html">
+    Features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../module/index.html">
+    Lifecycle Module
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../verification_report/module_verification_report.html">
+    Verification Report
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../../index.html">
+    Components
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../release/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/eclipse-score" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../features/index.html">
+    Features
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../module/index.html">
+    Lifecycle Module
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../verification_report/module_verification_report.html">
+    Verification Report
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../../index.html">
+    Components
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../release/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/eclipse-score" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../../launch_manager/index.html">Launch Manager</a></li>
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="../index.html">HealthMonitor</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2 current active has-children"><a class="reference internal" href="index.html">Health Monitor Product Documentation</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="cpp_api_migration.html">C++ API Migration</a></li>
+<li class="toctree-l3 current active"><a aria-current="page" class="current reference internal" href="#">Rust API Migration</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="../requirements/index.html">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../architecture/index.html">Component Architecture</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../detailed_design/index.html">Detailed Design</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../safety_analysis/fmea.html">FMEA (Failure Modes and Effects Analysis)</a></li>
+
+
+<li class="toctree-l2"><a class="reference internal" href="../safety_analysis/dfa.html">DFA (Dependent Failure Analysis)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../safety_analysis/aou_requirements.html">AoU Component Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../security_analysis/aou_requirements.html">Health Monitor Security Assumptions of Use</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Components</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">HealthMonitor</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Health Monitor Product Documentation</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Rust API Migration</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="rust-api-migration">
+<span id="hm-rust-api-migration"></span><h1>Rust API Migration<a class="headerlink" href="#rust-api-migration" title="Link to this heading">#</a></h1>
+<section id="scope">
+<h2>Scope<a class="headerlink" href="#scope" title="Link to this heading">#</a></h2>
+<p>This page maps the old Rust health monitor API to the new one.
+Both are in crate <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib</span></code>.
+The old API is the API of release v0.12.0 and earlier.
+The new API follows the shape of the C++ API in <code class="docutils literal notranslate"><span class="pre">score::health_monitor</span></code>: one error code type, tag views and owned tags, and the C++ names.
+The behaviour does not change, except that <code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code> rejects some configurations that the old API accepted.
+It rejects zero cycles, repeated monitor, deadline or state tags, and deadline monitors without deadlines.
+It also rejects cycles and ranges that are not whole milliseconds or do not fit the Rust types.
+<code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code> returns an error where the old API panicked.
+A failed call can be repeated.
+For some conditions the Rust API returns a different error code than the C++ API.
+The build targets, the Cargo package and the crate name stay the same.</p>
+</section>
+<section id="imports">
+<h2>Imports<a class="headerlink" href="#imports" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline::DeadlineMonitorError</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline::DeadlineError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic::LogicEvaluationError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MonitorTag</span></code>, <code class="docutils literal notranslate"><span class="pre">DeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">StateTag</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTag</span></code>, <code class="docutils literal notranslate"><span class="pre">DeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">StateTag</span></code> (owned), <code class="docutils literal notranslate"><span class="pre">MonitorTagView</span></code>, <code class="docutils literal notranslate"><span class="pre">DeadlineTagView</span></code>, <code class="docutils literal notranslate"><span class="pre">StateTagView</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicMonitorTag</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicDeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicStateTag</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">deadline::Deadline</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The monitor and builder types stay in the <code class="docutils literal notranslate"><span class="pre">deadline</span></code>, <code class="docutils literal notranslate"><span class="pre">heartbeat</span></code> and <code class="docutils literal notranslate"><span class="pre">logic</span></code> modules.</p>
+</section>
+<section id="return-types">
+<h2>Return types<a class="headerlink" href="#return-types" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Option&lt;M&gt;</span></code> from the monitor getters</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;M,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">()</span></code> from <code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code>, which panics on failure</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;(),</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;T,</span> <span class="pre">HealthMonitorError&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">Result&lt;T,</span> <span class="pre">DeadlineMonitorError&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">Result&lt;T,</span> <span class="pre">DeadlineError&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">Result&lt;T,</span> <span class="pre">LogicEvaluationError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Result&lt;T,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="healthmonitorbuilder">
+<h2>HealthMonitorBuilder<a class="headerlink" href="#healthmonitorbuilder" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::new()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::new()</span></code></p></td>
+<td><p>Unchanged.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::default()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::default()</span></code></p></td>
+<td><p>The old value is derived, with zero cycles. The new value equals <code class="docutils literal notranslate"><span class="pre">new()</span></code>, as C++ <code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder{}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">add_deadline_monitor(self,</span> <span class="pre">MonitorTag,</span> <span class="pre">DeadlineMonitorBuilder)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">add_deadline_monitor&lt;'a&gt;(self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;,</span> <span class="pre">DeadlineMonitorBuilder)</span></code></p></td>
+<td><p>Takes <code class="docutils literal notranslate"><span class="pre">&quot;name&quot;</span></code>, a view or <code class="docutils literal notranslate"><span class="pre">&amp;tag</span></code>. The builder keeps a copy of the text.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">add_heartbeat_monitor(self,</span> <span class="pre">MonitorTag,</span> <span class="pre">HeartbeatMonitorBuilder)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">add_heartbeat_monitor&lt;'a&gt;(self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;,</span> <span class="pre">HeartbeatMonitorBuilder)</span></code></p></td>
+<td><p>The same as <code class="docutils literal notranslate"><span class="pre">add_deadline_monitor</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">add_logic_monitor(self,</span> <span class="pre">MonitorTag,</span> <span class="pre">LogicMonitorBuilder)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">add_logic_monitor&lt;'a&gt;(self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;,</span> <span class="pre">LogicMonitorBuilder)</span></code></p></td>
+<td><p>The same as <code class="docutils literal notranslate"><span class="pre">add_deadline_monitor</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">with_supervisor_api_cycle(self,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">with_supervisor_api_cycle(self,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p>Unchanged. The default stays 500 ms.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">with_internal_processing_cycle(self,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">with_internal_processing_cycle(self,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p>Unchanged. The default stays 100 ms.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">thread_parameters(self,</span> <span class="pre">ThreadParameters)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">with_thread_parameters(self,</span> <span class="pre">ThreadParameters)</span></code></p></td>
+<td><p>Renamed, as C++ <code class="docutils literal notranslate"><span class="pre">WithThreadParameters()</span></code>. The type stays baselibs <code class="docutils literal notranslate"><span class="pre">thread::ThreadParameters</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">build(self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;HealthMonitor,</span> <span class="pre">HealthMonitorError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">build(self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;HealthMonitor,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>See the error mapping.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="healthmonitor">
+<h2>HealthMonitor<a class="headerlink" href="#healthmonitor" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_deadline_monitor(&amp;mut</span> <span class="pre">self,</span> <span class="pre">MonitorTag)</span> <span class="pre">-&gt;</span> <span class="pre">Option&lt;DeadlineMonitor&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">get_deadline_monitor&lt;'a&gt;(&amp;mut</span> <span class="pre">self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;DeadlineMonitor,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>Returns <code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code>, <code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> or <code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> where the old call returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_heartbeat_monitor(&amp;mut</span> <span class="pre">self,</span> <span class="pre">MonitorTag)</span> <span class="pre">-&gt;</span> <span class="pre">Option&lt;HeartbeatMonitor&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">get_heartbeat_monitor&lt;'a&gt;(&amp;mut</span> <span class="pre">self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;HeartbeatMonitor,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The same as <code class="docutils literal notranslate"><span class="pre">get_deadline_monitor</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_logic_monitor(&amp;mut</span> <span class="pre">self,</span> <span class="pre">MonitorTag)</span> <span class="pre">-&gt;</span> <span class="pre">Option&lt;LogicMonitor&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">get_logic_monitor&lt;'a&gt;(&amp;mut</span> <span class="pre">self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;LogicMonitor,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The same as <code class="docutils literal notranslate"><span class="pre">get_deadline_monitor</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">start(&amp;mut</span> <span class="pre">self)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">start(&amp;mut</span> <span class="pre">self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;(),</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The old call panics if a monitor is not taken. The new call returns <code class="docutils literal notranslate"><span class="pre">NotTaken</span></code> or <code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="deadline-monitor">
+<h2>Deadline monitor<a class="headerlink" href="#deadline-monitor" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorBuilder::new()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorBuilder::new()</span></code></p></td>
+<td><p>Unchanged.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">add_deadline(self,</span> <span class="pre">DeadlineTag,</span> <span class="pre">TimeRange)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">add_deadline&lt;'a&gt;(self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;DeadlineTagView&lt;'a&gt;&gt;,</span> <span class="pre">TimeRange)</span></code></p></td>
+<td><p>The builder keeps a copy of the text.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline(&amp;self,</span> <span class="pre">DeadlineTag)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;Deadline,</span> <span class="pre">DeadlineMonitorError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline&lt;'a&gt;(&amp;self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;DeadlineTagView&lt;'a&gt;&gt;)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;Deadline,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The crate exports <code class="docutils literal notranslate"><span class="pre">Deadline</span></code>, so code can name it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Deadline::start(&amp;mut</span> <span class="pre">self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;DeadlineHandle&lt;'_&gt;,</span> <span class="pre">DeadlineError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Deadline::start(&amp;mut</span> <span class="pre">self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;DeadlineHandle&lt;'_&gt;,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineHandle::stop(self)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineHandle::stop(self)</span></code></p></td>
+<td><p>Unchanged. Dropping the handle also stops the deadline.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::tag(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">MonitorTagView&lt;'_&gt;</span></code></p></td>
+<td><p>As C++ <code class="docutils literal notranslate"><span class="pre">GetTag()</span></code>. The view refers to the copy of the monitor tag in the monitor.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="heartbeat-monitor">
+<h2>Heartbeat monitor<a class="headerlink" href="#heartbeat-monitor" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HeartbeatMonitorBuilder::new(TimeRange)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HeartbeatMonitorBuilder::new(TimeRange)</span></code></p></td>
+<td><p>Unchanged.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HeartbeatMonitor::heartbeat(&amp;self)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HeartbeatMonitor::heartbeat(&amp;self)</span></code></p></td>
+<td><p>Unchanged.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HeartbeatMonitor::tag(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">MonitorTagView&lt;'_&gt;</span></code></p></td>
+<td><p>As C++ <code class="docutils literal notranslate"><span class="pre">GetTag()</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="logic-monitor">
+<h2>Logic monitor<a class="headerlink" href="#logic-monitor" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitorBuilder::new(StateTag)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitorBuilder::new&lt;'a&gt;(impl</span> <span class="pre">Into&lt;StateTagView&lt;'a&gt;&gt;)</span></code></p></td>
+<td><p>The builder keeps a copy of the text.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">add_state(self,</span> <span class="pre">StateTag,</span> <span class="pre">&amp;[StateTag])</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">add_state&lt;'a&gt;(self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;StateTagView&lt;'a&gt;&gt;,</span> <span class="pre">&amp;[StateTagView&lt;'_&gt;])</span></code></p></td>
+<td><p>The builder keeps a copy of each tag. The allowed targets are views, for example <code class="docutils literal notranslate"><span class="pre">&amp;[StateTagView::new(&quot;b&quot;)]</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition(&amp;self,</span> <span class="pre">StateTag)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;StateTag,</span> <span class="pre">LogicEvaluationError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition&lt;'a&gt;(&amp;self,</span> <span class="pre">impl</span> <span class="pre">Into&lt;StateTagView&lt;'a&gt;&gt;)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;StateTagView&lt;'_&gt;,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The result borrows the copy of the state tag in the monitor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::state(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;StateTag,</span> <span class="pre">LogicEvaluationError&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::state(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">Result&lt;StateTagView&lt;'_&gt;,</span> <span class="pre">ErrorCode&gt;</span></code></p></td>
+<td><p>The result borrows the copy of the state tag in the monitor.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::tag(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">MonitorTagView&lt;'_&gt;</span></code></p></td>
+<td><p>As C++ <code class="docutils literal notranslate"><span class="pre">GetTag()</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="tags">
+<h2>Tags<a class="headerlink" href="#tags" title="Link to this heading">#</a></h2>
+<p>Each kind of tag has a view type and an owned type.
+A parameter that takes a monitor tag has the type <code class="docutils literal notranslate"><span class="pre">impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;</span></code>, and the same applies to the other kinds.
+A <code class="docutils literal notranslate"><span class="pre">&amp;str</span></code>, a view and a reference to an owned tag all convert to a view.
+Views and owned tags of one kind compare and hash by text, with each other too.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MonitorTag</span></code>, <code class="docutils literal notranslate"><span class="pre">Copy</span></code>, a pointer and a length</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTagView&lt;'a&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Copy</span></code>, with C layout. It refers to text that it does not own. The text must outlive <code class="docutils literal notranslate"><span class="pre">'a</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BasicMonitorTag&lt;A:</span> <span class="pre">BasicAllocator</span> <span class="pre">=</span> <span class="pre">HeapAllocator&gt;</span></code></p></td>
+<td><p>Owns a copy of its text in a baselibs <code class="docutils literal notranslate"><span class="pre">FixedCapacityStringIn&lt;A&gt;</span></code>. Not <code class="docutils literal notranslate"><span class="pre">Clone</span></code>, because a copy allocates.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTag</span> <span class="pre">=</span> <span class="pre">BasicMonitorTag&lt;HeapAllocator&gt;</span></code></p></td>
+<td><p>The owned tag on the heap.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">StateTag</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineTagView</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicDeadlineTag</span></code>, <code class="docutils literal notranslate"><span class="pre">DeadlineTag</span></code> and <code class="docutils literal notranslate"><span class="pre">StateTagView</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicStateTag</span></code>, <code class="docutils literal notranslate"><span class="pre">StateTag</span></code></p></td>
+<td><p>The same as the monitor tag types.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">fn</span> <span class="pre">MonitorTag::new(&amp;str)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">fn</span> <span class="pre">MonitorTagView::new(&amp;'a</span> <span class="pre">str)</span></code></p></td>
+<td><p>The old tag keeps the pointer of any <code class="docutils literal notranslate"><span class="pre">&amp;str</span></code>, so it can dangle. The view borrows the text. A constant is <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">TAG:</span> <span class="pre">MonitorTagView&lt;'static&gt;</span> <span class="pre">=</span> <span class="pre">MonitorTagView::new(&quot;monitor&quot;);</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">From&lt;&amp;str&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">From&lt;String&gt;</span></code> for <code class="docutils literal notranslate"><span class="pre">MonitorTag</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">From&lt;&amp;'a</span> <span class="pre">str&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">From&lt;&amp;'a</span> <span class="pre">BasicMonitorTag&lt;A&gt;&gt;</span></code> for <code class="docutils literal notranslate"><span class="pre">MonitorTagView&lt;'a&gt;</span></code></p></td>
+<td><p>The old conversions leak a copy of the text. Pass a <code class="docutils literal notranslate"><span class="pre">String</span></code> as <code class="docutils literal notranslate"><span class="pre">name.as_str()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MonitorTag::new&lt;'a&gt;(impl</span> <span class="pre">Into&lt;MonitorTagView&lt;'a&gt;&gt;)</span></code>, <code class="docutils literal notranslate"><span class="pre">BasicMonitorTag::new_in(text,</span> <span class="pre">allocator)</span></code></p></td>
+<td><p>Copies the text. <code class="docutils literal notranslate"><span class="pre">MonitorTag::new(&amp;other)</span></code> copies a tag. An allocation failure panics.</p></td>
+</tr>
+<tr class="row-odd"><td><p>None</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">view(&amp;self)</span></code>, <code class="docutils literal notranslate"><span class="pre">as_str(&amp;self)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">view()</span></code> and <code class="docutils literal notranslate"><span class="pre">as_str()</span></code> borrow the text of the tag. <code class="docutils literal notranslate"><span class="pre">MonitorTagView::as_str()</span></code> returns the text that the view refers to.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="timerange">
+<h2>TimeRange<a class="headerlink" href="#timerange" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TimeRange::new(Duration,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TimeRange::new(Duration,</span> <span class="pre">Duration)</span></code></p></td>
+<td><p>Unchanged. Both panic if <code class="docutils literal notranslate"><span class="pre">min</span> <span class="pre">&gt;</span> <span class="pre">max</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pub</span> <span class="pre">min:</span> <span class="pre">Duration</span></code>, <code class="docutils literal notranslate"><span class="pre">pub</span> <span class="pre">max:</span> <span class="pre">Duration</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">min(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">Duration</span></code>, <code class="docutils literal notranslate"><span class="pre">max(&amp;self)</span> <span class="pre">-&gt;</span> <span class="pre">Duration</span></code></p></td>
+<td><p>The fields are private. The getters match C++ <code class="docutils literal notranslate"><span class="pre">Min()</span></code> and <code class="docutils literal notranslate"><span class="pre">Max()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TimeRange::from_interval(Duration,</span> <span class="pre">TimeRange)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">TimeRange::from_interval(Duration,</span> <span class="pre">TimeRange)</span></code></p></td>
+<td><p>Unchanged. C++ has no counterpart.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="error-mapping">
+<h2>Error mapping<a class="headerlink" href="#error-mapping" title="Link to this heading">#</a></h2>
+<p>One <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code> replaces the four old error types.
+Its values and messages are the ones of the C++ <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code>.
+One old value can map to more than one new code, so the table lists each call.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Call</p></th>
+<th class="head"><p>Condition</p></th>
+<th class="head"><p>Old</p></th>
+<th class="head"><p>New <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code></p></td>
+<td><p>The supervisor cycle is not a multiple of the internal cycle</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError::InvalidArgument</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code></p></td>
+<td><p>The builder has no monitor</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError::WrongState</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NoMonitors</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code></p></td>
+<td><p>The heartbeat minimum is at most half the internal cycle</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError::InvalidArgument</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code></p></td>
+<td><p>A logic monitor has no states</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError::WrongState</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code></p></td>
+<td><p>A transition target or the initial state is not a state of the logic monitor</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitorError::InvalidArgument</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::get_*_monitor()</span></code></p></td>
+<td><p>No monitor of this kind has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::get_*_monitor()</span></code></p></td>
+<td><p>The monitor was already taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::get_*_monitor()</span></code></p></td>
+<td><p>The health monitor was started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code></p></td>
+<td><p>A monitor was not taken</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotTaken</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code></p></td>
+<td><p>The health monitor was already started</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code></p></td>
+<td><p>The supervisor cannot be reached (<code class="docutils literal notranslate"><span class="pre">IDENTIFIER</span></code> is not set or the alive interface does not initialize)</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
+<td><p>No deadline has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorError::DeadlineNotFound</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">Deadline</span></code> for the tag exists</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorError::DeadlineInUse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Deadline::start()</span></code></p></td>
+<td><p>The deadline missed its range earlier</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineError::DeadlineAlreadyFailed</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code></p></td>
+<td><p>The current state does not allow the target</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicEvaluationError::InvalidTransition</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">LogicMonitor::state()</span></code></p></td>
+<td><p>An earlier transition failed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LogicEvaluationError::InvalidState</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>To check an error, compare it with an <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code> value, for example <code class="docutils literal notranslate"><span class="pre">matches!(result,</span> <span class="pre">Err(ErrorCode::AlreadyTaken))</span></code>.
+<code class="docutils literal notranslate"><span class="pre">ErrorCode::message()</span></code>, <code class="docutils literal notranslate"><span class="pre">Display</span></code> and <code class="docutils literal notranslate"><span class="pre">core::error::Error</span></code> give the C++ message.
+The Rust API never returns <code class="docutils literal notranslate"><span class="pre">DeadlineRunning</span></code>.</p>
+</section>
+<section id="c-interface">
+<h2>C interface<a class="headerlink" href="#c-interface" title="Link to this heading">#</a></h2>
+<p>The C interface of <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib_ffi</span></code> keeps its functions.
+Its <code class="docutils literal notranslate"><span class="pre">FFICode</span></code> values are now the values of the C++ <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code>.
+<code class="docutils literal notranslate"><span class="pre">Success</span></code> is 0 and <code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> is 12.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">MonitorTag*</span></code>, <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">DeadlineTag*</span></code>, <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">StateTag*</span></code> parameters</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">MonitorTagView*</span></code>, <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">DeadlineTagView*</span></code>, <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">StateTagView*</span></code></p></td>
+<td><p>The same layout: a pointer and a length. The text is valid UTF-8, its pointer is not null, and it outlives the call. The callee copies the text it keeps.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_state(handle,</span> <span class="pre">StateTag*)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_state(handle,</span> <span class="pre">StateTagView*)</span></code></p></td>
+<td><p>The view refers to the state tag in the monitor and is valid until <code class="docutils literal notranslate"><span class="pre">logic_monitor_destroy()</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The old codes are those of release v0.12.0.
+The return codes change as follows.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Condition</p></th>
+<th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Every function</p></td>
+<td><p>A pointer parameter is null</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (1)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (12)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>No monitor of this kind has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>The monitor was already taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>The health monitor was started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
+<td><p>No deadline has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
+<td><p>A deadline for the tag exists</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyExists</span></code> (3)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">heartbeat_monitor_builder_create()</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_monitor_builder_add_deadline()</span></code>, <code class="docutils literal notranslate"><span class="pre">thread_parameters_scheduler_parameters()</span></code></p></td>
+<td><p>An argument is invalid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>The configuration is invalid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>No monitor was added</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NoMonitors</span></code> (5)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>A logic monitor has no states</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>A monitor was not taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotTaken</span></code> (3)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>The health monitor was already started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>The supervisor cannot be reached</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code> (11)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_start()</span></code></p></td>
+<td><p>The deadline runs or missed its range earlier</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code> (8)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code></p></td>
+<td><p>The current state does not allow the target</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code> (9)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">logic_monitor_state()</span></code></p></td>
+<td><p>An earlier transition failed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code> (10)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="differences-from-the-c-api">
+<h2>Differences from the C++ API<a class="headerlink" href="#differences-from-the-c-api" title="Link to this heading">#</a></h2>
+<p>The Rust API returns owned values where the C++ API returns <code class="docutils literal notranslate"><span class="pre">Taken&lt;T&gt;</span></code>.
+The Rust API has no mocks.
+If the system rejects the thread parameters, baselibs <code class="docutils literal notranslate"><span class="pre">thread</span></code> panics.
+The C++ <code class="docutils literal notranslate"><span class="pre">Build()</span></code> returns <code class="docutils literal notranslate"><span class="pre">kInvalidArgument</span></code> instead.
+<code class="docutils literal notranslate"><span class="pre">build()</span></code> checks what the C++ <code class="docutils literal notranslate"><span class="pre">Build()</span></code> checks, in the same order, except the thread parameters and the C++ cycle limit.
+A Rust <code class="docutils literal notranslate"><span class="pre">Duration</span></code> can hold parts of a millisecond, so <code class="docutils literal notranslate"><span class="pre">build()</span></code> also rejects cycles and ranges that are not whole milliseconds.</p>
+</section>
+<section id="example">
+<h2>Example<a class="headerlink" href="#example" title="Link to this heading">#</a></h2>
+<p>Old code, shortened from <code class="docutils literal notranslate"><span class="pre">examples/rust_health_monitor_supervised_app/src/main.rs</span></code> in release v0.12.0:</p>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="k">use</span><span class="w"> </span><span class="n">health_monitoring_lib</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline</span><span class="p">::</span><span class="n">DeadlineMonitorBuilder</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="n">builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">add_deadline</span><span class="p">(</span>
+<span class="w">    </span><span class="n">DeadlineTag</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"deadline1"</span><span class="p">),</span>
+<span class="w">    </span><span class="n">TimeRange</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">deadline_max</span><span class="p">)),</span>
+<span class="p">);</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">hm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HealthMonitorBuilder</span><span class="p">::</span><span class="n">new</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="n">add_deadline_monitor</span><span class="p">(</span><span class="n">MonitorTag</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"mon1"</span><span class="p">),</span><span class="w"> </span><span class="n">builder</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="n">with_supervisor_api_cycle</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">with_internal_processing_cycle</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">build</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to build health monitor"</span><span class="p">);</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="n">mon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hm</span>
+<span class="w">    </span><span class="p">.</span><span class="n">get_deadline_monitor</span><span class="p">(</span><span class="n">MonitorTag</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"mon1"</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to get monitor"</span><span class="p">);</span>
+
+<span class="n">hm</span><span class="p">.</span><span class="n">start</span><span class="p">();</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mon</span>
+<span class="w">    </span><span class="p">.</span><span class="n">get_deadline</span><span class="p">(</span><span class="n">DeadlineTag</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"deadline1"</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to get deadline"</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">_res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline</span><span class="p">.</span><span class="n">start</span><span class="p">();</span>
+</pre></div>
+</div>
+<p>New code, shortened from the same file:</p>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="k">use</span><span class="w"> </span><span class="n">health_monitoring_lib</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline</span><span class="p">::</span><span class="n">DeadlineMonitorBuilder</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="n">builder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">add_deadline</span><span class="p">(</span>
+<span class="w">    </span><span class="s">"deadline1"</span><span class="p">,</span>
+<span class="w">    </span><span class="n">TimeRange</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">deadline_max</span><span class="p">)),</span>
+<span class="p">);</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">hm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HealthMonitorBuilder</span><span class="p">::</span><span class="n">new</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="n">add_deadline_monitor</span><span class="p">(</span><span class="s">"mon1"</span><span class="p">,</span><span class="w"> </span><span class="n">builder</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="n">with_supervisor_api_cycle</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">with_internal_processing_cycle</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">))</span>
+<span class="w">    </span><span class="p">.</span><span class="n">build</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to build health monitor"</span><span class="p">);</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="n">mon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hm</span><span class="p">.</span><span class="n">get_deadline_monitor</span><span class="p">(</span><span class="s">"mon1"</span><span class="p">).</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to get monitor"</span><span class="p">);</span>
+
+<span class="n">hm</span><span class="p">.</span><span class="n">start</span><span class="p">().</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to start health monitor"</span><span class="p">);</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">deadline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mon</span><span class="p">.</span><span class="n">get_deadline</span><span class="p">(</span><span class="s">"deadline1"</span><span class="p">).</span><span class="n">expect</span><span class="p">(</span><span class="s">"Failed to get deadline"</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">_res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">deadline</span><span class="p">.</span><span class="n">start</span><span class="p">();</span>
+</pre></div>
+</div>
+<p>The example calls <code class="docutils literal notranslate"><span class="pre">expect()</span></code>, which panics on an error.
+Production code matches on the <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code>.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="cpp_api_migration.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">C++ API Migration</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../requirements/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Requirements</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#scope">Scope</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#imports">Imports</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#return-types">Return types</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#healthmonitorbuilder">HealthMonitorBuilder</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#healthmonitor">HealthMonitor</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deadline-monitor">Deadline monitor</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#heartbeat-monitor">Heartbeat monitor</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#logic-monitor">Logic monitor</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tags">Tags</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#timerange">TimeRange</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#error-mapping">Error mapping</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c-interface">C interface</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#differences-from-the-c-api">Differences from the C++ API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example">Example</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  
+  <div class="tocsection editthispage">
+    <a href="https://github.com/eclipse-score/lifecycle/edit/main/score/health_monitor/docs/product_documentation/rust_api_migration.rst">
+      <i class="fa-solid fa-pencil"></i>
+      
+      
+        
+          Edit on GitHub
+        
+      
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.1.1.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>
