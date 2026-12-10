@@ -30,6 +30,7 @@
 #include "score/filesystem/path.h"
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/AliveMonitorImpl.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -186,7 +187,9 @@ int run(int argc, const char* argv[])
         }
 
         configuration::FlatbufferConfigLoader config_loader;
+        tracePoint("lm:config_loader_start");
         auto config_result = config_loader.load(config_path);
+        tracePoint("lm:config_loader_end");
         if (!config_result.has_value())
         {
             LM_LOG_FATAL() << "Failed to load config from:" << config_path;
