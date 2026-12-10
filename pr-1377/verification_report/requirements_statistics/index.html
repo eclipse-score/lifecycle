@@ -509,8 +509,8 @@ languages, the Launch Manager in C++.</p></li>
 <li><p><strong>Verification:</strong> a test links a requirement through its <code class="docutils literal notranslate"><span class="pre">FullyVerifies</span></code> or
 <code class="docutils literal notranslate"><span class="pre">PartiallyVerifies</span></code> property. A requirement is <em>verified</em> when at least one test fully
 verifies it, <em>partly verified</em> when tests verify it only partially, as in the
-<a class="reference internal" href="../module_verification_report.html#mod_vrep__lifecycle__report" title="mod_vrep__lifecycle__report"><em class="xref need">Lifecycle Verification Report (mod_vrep__lifecycle__report)</em></a>. The results come from the test reports of the build;
-in CI, from the tests on x86_64 Linux.</p></li>
+<a class="reference internal" href="../module_verification_report.html#mod_vrep__lifecycle__report" title="mod_vrep__lifecycle__report"><em class="xref need">Lifecycle Verification Report (mod_vrep__lifecycle__report)</em></a>. The results come from the test reports of the build,
+which in CI are those of the tests on x86_64 Linux.</p></li>
 </ul>
 <p>Hover over or focus a chart segment to see its count.</p>
 <section id="overview">
@@ -605,8 +605,9 @@ table.lc-implementation-table td:nth-child(5) { font-family: var(--pst-font-fami
 /* The theme clips cards, which would cut the column menu of a short table. */
 .bd-content details.sd-card.lc-dropdown { overflow: visible; }
 .lc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
-  margin: 0.75rem 0 0.5rem; font-size: 0.85rem; color: var(--lc-ink); }
-html[data-theme="dark"] .lc-toolbar { color-scheme: dark; }
+  margin: 0.75rem 0 0.5rem; font-size: 0.85rem; color: var(--lc-ink);
+  scroll-margin-top: calc(var(--pst-header-height, 4rem) + 0.5rem); }
+html[data-theme="dark"] :is(.lc-toolbar, .lc-pager) { color-scheme: dark; }
 .lc-toolbar input, .lc-toolbar select, .lc-toolbar button, .lc-columns > summary {
   font: inherit; color: var(--lc-ink); background: var(--lc-surface); min-height: 2rem;
   border: 1px solid var(--lc-line); border-radius: 6px; padding: 0.25rem 0.6rem; }
@@ -629,14 +630,25 @@ html[data-theme="dark"] .lc-toolbar { color-scheme: dark; }
 .lc-columns-menu input { min-height: 0; accent-color: var(--lc-accent); }
 .lc-count { margin-left: auto; color: var(--lc-ink-muted); font-variant-numeric: tabular-nums; }
 .lc-no-match { color: var(--lc-ink-muted); }
-</style><div class="lc-stats lc-tiles"><div class="lc-tile"><div class="lc-tile-label">Implemented in C++</div><div class="lc-tile-value">2%</div><span class="lc-meter" role="img" aria-label="2 of 113 implemented" data-tip="2 of 113 implemented" tabindex="0"><span style="width: 1.77%"></span></span><div class="lc-tile-note">2 of 113 requirements have a code link</div></div><div class="lc-tile"><div class="lc-tile-label">Implemented in Rust</div><div class="lc-tile-value">0%</div><span class="lc-meter" role="img" aria-label="0 of 41 implemented" data-tip="0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span><div class="lc-tile-note">0 of 41 requirements have a code link</div></div><div class="lc-tile"><div class="lc-tile-label">Covered by tests</div><div class="lc-tile-value">77%</div><div class="lc-stack lc-stack-thin"><span class="lc-seg lc-good" style="flex-grow: 34" tabindex="0" role="img" aria-label="Verified: 34 (26%)" data-tip="Verified: 34 (26%)"></span><span class="lc-seg lc-warning" style="flex-grow: 68" tabindex="0" role="img" aria-label="Partly verified: 68 (52%)" data-tip="Partly verified: 68 (52%)"></span><span class="lc-seg lc-critical" style="flex-grow: 30" tabindex="0" role="img" aria-label="Not verified: 30 (23%)" data-tip="Not verified: 30 (23%)"></span></div><div class="lc-tile-note">102 of 132 requirements are fully or partially verified</div></div><div class="lc-tile"><div class="lc-tile-label">Failed tests</div><div class="lc-tile-value">0</div><span class="lc-badge lc-good">passing</span><div class="lc-tile-note">of 413 tests linked to requirements</div></div></div></section>
+.lc-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  margin: 0.5rem 0 0.75rem; font-size: 0.85rem; color: var(--lc-ink); }
+.lc-pager button { font: inherit; color: var(--lc-ink); background: var(--lc-surface);
+  min-width: 2rem; min-height: 2rem; padding: 0.2rem 0.55rem; cursor: pointer;
+  border: 1px solid var(--lc-line); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.lc-pager button[aria-current="page"] { border-color: var(--lc-accent); font-weight: 600;
+  background: color-mix(in srgb, var(--lc-accent) 16%, var(--lc-surface)); }
+.lc-pager button:disabled { cursor: default; opacity: 0.45; }
+.lc-pager button:focus-visible { outline: 2px solid var(--lc-accent); outline-offset: 1px; }
+.lc-pager-gap { padding: 0 0.15rem; color: var(--lc-ink-muted); }
+.lc-pager-range { margin-left: auto; color: var(--lc-ink-muted); font-variant-numeric: tabular-nums; }
+</style><div class="lc-stats lc-tiles"><div class="lc-tile"><div class="lc-tile-label">Implemented in C++</div><div class="lc-tile-value">5%</div><span class="lc-meter" role="img" aria-label="6 of 113 implemented" data-tip="6 of 113 implemented" tabindex="0"><span style="width: 5.31%"></span></span><div class="lc-tile-note">6 of 113 requirements have a code link</div></div><div class="lc-tile"><div class="lc-tile-label">Implemented in Rust</div><div class="lc-tile-value">0%</div><span class="lc-meter" role="img" aria-label="0 of 41 implemented" data-tip="0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span><div class="lc-tile-note">0 of 41 requirements have a code link</div></div><div class="lc-tile"><div class="lc-tile-label">Covered by tests</div><div class="lc-tile-value">77%</div><div class="lc-stack lc-stack-thin"><span class="lc-seg lc-good" style="flex-grow: 34" tabindex="0" role="img" aria-label="Verified: 34 (26%)" data-tip="Verified: 34 (26%)"></span><span class="lc-seg lc-warning" style="flex-grow: 68" tabindex="0" role="img" aria-label="Partly verified: 68 (52%)" data-tip="Partly verified: 68 (52%)"></span><span class="lc-seg lc-critical" style="flex-grow: 30" tabindex="0" role="img" aria-label="Not verified: 30 (23%)" data-tip="Not verified: 30 (23%)"></span></div><div class="lc-tile-note">102 of 132 requirements are fully or partially verified</div></div><div class="lc-tile"><div class="lc-tile-label">Failed tests</div><div class="lc-tile-value">0</div><span class="lc-badge lc-good">passing</span><div class="lc-tile-note">of 413 tests linked to requirements</div></div></div></section>
 <section id="traceability-matrix">
 <h2>Traceability Matrix<a class="headerlink" href="#traceability-matrix" title="Link to this heading">#</a></h2>
 <p>Every valid requirement with the number of its links of each kind: first the feature
 requirements, then those of the Health Monitor and of the Launch Manager.</p>
 <ul class="simple">
 <li><p><em>C++ code</em>, <em>Rust code</em>: <code class="docutils literal notranslate"><span class="pre">req-Id:</span></code> tags in C++ or Rust sources. <em>n/a</em> where the
-component has no implementation in that language; feature requirements are implemented
+component has no implementation in that language. Feature requirements are implemented
 through their component requirements.</p></li>
 <li><p><em>C++ tests</em>, <em>Rust tests</em>: tests in C++ or Rust files, e.g. the GoogleTest unit tests.</p></li>
 <li><p><em>Integration tests</em>: the tests in <code class="docutils literal notranslate"><span class="pre">tests/integration</span></code> and the implementations they run
@@ -647,12 +659,13 @@ script.</p></li>
 <p>Above the table, search the requirements by ID or title, filter them by group,
 verification state or links, for example <em>Without C++ code</em> or <em>With Integration
 tests</em>, and choose the columns to show. A column marked <em>n/a</em> for a requirement
-matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide or show the table.</p>
+matches neither <em>With</em> nor <em>Without</em>. The table shows 25 requirements per page, and the
+page size list changes that. Click the title bar to hide or show the table.</p>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 lc-dropdown sd-fade-in" open="open">
 <summary class="sd-summary-title sd-card-header">
 <span class="sd-summary-text">Requirements and their links</span><span class="sd-summary-state-marker sd-summary-chevron-right"><svg version="1.1" width="1.5em" height="1.5em" class="sd-octicon sd-octicon-chevron-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.72 18.78a.75.75 0 0 1 0-1.06L14.44 12 8.72 6.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l6.25 6.25a.75.75 0 0 1 0 1.06l-6.25 6.25a.75.75 0 0 1-1.06 0Z"></path></svg></span></summary><div class="sd-summary-content sd-card-body docutils">
 <div class="lc-filterable docutils container">
-<div class="lc-toolbar" role="search" aria-label="Filter requirements" hidden><input type="search" class="lc-search" placeholder="Search ID or title" aria-label="Search requirements by ID or title"><select class="lc-filter" data-prefix="lc-scope-" aria-label="Group"><option value="">All groups</option><option value="feature">Feature requirements</option><option value="health_monitor">Health Monitor</option><option value="launch_manager">Launch Manager</option></select><select class="lc-filter" data-prefix="lc-state-" aria-label="Verification"><option value="">Any verification</option><option value="verified">verified</option><option value="partly-verified">partly verified</option><option value="not-verified">not verified</option></select><select class="lc-filter" data-prefix="lc-" aria-label="Links"><option value="">Any links</option><optgroup label="With"><option value="has-cpp-code">With C++ code</option><option value="has-rust-code">With Rust code</option><option value="has-cpp-tests">With C++ tests</option><option value="has-rust-tests">With Rust tests</option><option value="has-integration-tests">With Integration tests</option><option value="has-other-tests">With Other tests</option></optgroup><optgroup label="Without"><option value="lacks-cpp-code">Without C++ code</option><option value="lacks-rust-code">Without Rust code</option><option value="lacks-cpp-tests">Without C++ tests</option><option value="lacks-rust-tests">Without Rust tests</option><option value="lacks-integration-tests">Without Integration tests</option><option value="lacks-other-tests">Without Other tests</option></optgroup></select><details class="lc-columns"><summary>Columns <span class="lc-columns-shown"></span></summary><div class="lc-columns-menu"><label><input type="checkbox" data-column="1" checked> C++ code</label><label><input type="checkbox" data-column="2" checked> Rust code</label><label><input type="checkbox" data-column="3" checked> C++ tests</label><label><input type="checkbox" data-column="4" checked> Rust tests</label><label><input type="checkbox" data-column="5" checked> Integration tests</label><label><input type="checkbox" data-column="6" checked> Other tests</label><label><input type="checkbox" data-column="7" checked> Verification</label></div></details><button type="button" class="lc-reset">Reset</button><span class="lc-count" aria-live="polite"></span></div><div class="pst-scrollable-table-container"><table class="lc-table lc-traceability-table table">
+<div class="lc-toolbar" role="search" aria-label="Filter requirements" hidden><input type="search" class="lc-search" placeholder="Search ID or title" aria-label="Search requirements by ID or title"><select class="lc-filter" data-prefix="lc-scope-" aria-label="Group"><option value="">All groups</option><option value="feature">Feature requirements</option><option value="health_monitor">Health Monitor</option><option value="launch_manager">Launch Manager</option></select><select class="lc-filter" data-prefix="lc-state-" aria-label="Verification"><option value="">Any verification</option><option value="verified">verified</option><option value="partly-verified">partly verified</option><option value="not-verified">not verified</option></select><select class="lc-filter" data-prefix="lc-" aria-label="Links"><option value="">Any links</option><optgroup label="With"><option value="has-cpp-code">With C++ code</option><option value="has-rust-code">With Rust code</option><option value="has-cpp-tests">With C++ tests</option><option value="has-rust-tests">With Rust tests</option><option value="has-integration-tests">With Integration tests</option><option value="has-other-tests">With Other tests</option></optgroup><optgroup label="Without"><option value="lacks-cpp-code">Without C++ code</option><option value="lacks-rust-code">Without Rust code</option><option value="lacks-cpp-tests">Without C++ tests</option><option value="lacks-rust-tests">Without Rust tests</option><option value="lacks-integration-tests">Without Integration tests</option><option value="lacks-other-tests">Without Other tests</option></optgroup></select><details class="lc-columns"><summary>Columns <span class="lc-columns-shown"></span></summary><div class="lc-columns-menu"><label><input type="checkbox" data-column="1" checked> C++ code</label><label><input type="checkbox" data-column="2" checked> Rust code</label><label><input type="checkbox" data-column="3" checked> C++ tests</label><label><input type="checkbox" data-column="4" checked> Rust tests</label><label><input type="checkbox" data-column="5" checked> Integration tests</label><label><input type="checkbox" data-column="6" checked> Other tests</label><label><input type="checkbox" data-column="7" checked> Verification</label></div></details><select class="lc-page-size" aria-label="Rows per page" data-default="25"><option value="10">10 per page</option><option value="25" selected>25 per page</option><option value="50">50 per page</option><option value="100">100 per page</option><option value="0">All rows</option></select><button type="button" class="lc-reset">Reset</button><span class="lc-count" aria-live="polite"></span></div><div class="pst-scrollable-table-container"><table class="lc-table lc-traceability-table table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Requirement</p></th>
 <th class="head"><p>C++ code</p></th>
@@ -1699,10 +1712,10 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-badge lc-good">verified</span></p></td>
 </tr>
-<tr class="lc-scope-launch_manager lc-state-partly-verified lc-lacks-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_log">comp_req__launch_man__process_log</a></p>
+<tr class="lc-scope-launch_manager lc-state-partly-verified lc-has-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_log">comp_req__launch_man__process_log</a></p>
 <p class="lc-req-title">Logging Component State</p>
 </td>
-<td><p><span class="lc-badge lc-critical">0</span></p></td>
+<td><p><span class="lc-badge lc-good">3</span></p></td>
 <td><p><span class="lc-muted">n/a</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
@@ -1713,7 +1726,7 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <tr class="lc-scope-launch_manager lc-state-verified lc-has-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-odd"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_rlimit_support">comp_req__launch_man__process_rlimit_support</a></p>
 <p class="lc-req-title">Resource limit support</p>
 </td>
-<td><p><span class="lc-badge lc-good">1</span></p></td>
+<td><p><span class="lc-badge lc-good">2</span></p></td>
 <td><p><span class="lc-muted">n/a</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
@@ -1809,10 +1822,10 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-badge lc-critical">not verified</span></p></td>
 </tr>
-<tr class="lc-scope-launch_manager lc-state-partly-verified lc-lacks-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_log">comp_req__launch_man__ra_log</a></p>
+<tr class="lc-scope-launch_manager lc-state-partly-verified lc-has-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_log">comp_req__launch_man__ra_log</a></p>
 <p class="lc-req-title">Logging Recovery Action</p>
 </td>
-<td><p><span class="lc-badge lc-critical">0</span></p></td>
+<td><p><span class="lc-badge lc-good">1</span></p></td>
 <td><p><span class="lc-muted">n/a</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
@@ -1864,10 +1877,10 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-badge lc-warning">partly verified</span></p></td>
 </tr>
-<tr class="lc-scope-launch_manager lc-state-partly-verified lc-lacks-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-odd"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_file_state">comp_req__launch_man__rc_file_state</a></p>
+<tr class="lc-scope-launch_manager lc-state-partly-verified lc-has-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-odd"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_file_state">comp_req__launch_man__rc_file_state</a></p>
 <p class="lc-req-title">Ready Condition - File state</p>
 </td>
-<td><p><span class="lc-badge lc-critical">0</span></p></td>
+<td><p><span class="lc-badge lc-good">1</span></p></td>
 <td><p><span class="lc-muted">n/a</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
@@ -1941,10 +1954,10 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-badge lc-good">verified</span></p></td>
 </tr>
-<tr class="lc-scope-launch_manager lc-state-verified lc-lacks-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rt_activate_tout">comp_req__launch_man__rt_activate_tout</a></p>
+<tr class="lc-scope-launch_manager lc-state-verified lc-has-cpp-code lc-lacks-cpp-tests lc-lacks-rust-tests lc-has-integration-tests lc-lacks-other-tests row-even"><td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rt_activate_tout">comp_req__launch_man__rt_activate_tout</a></p>
 <p class="lc-req-title">Run Target activation timeout</p>
 </td>
-<td><p><span class="lc-badge lc-critical">0</span></p></td>
+<td><p><span class="lc-badge lc-good">1</span></p></td>
 <td><p><span class="lc-muted">n/a</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
 <td><p><span class="lc-muted">–</span></p></td>
@@ -2120,7 +2133,7 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 </tbody>
 </table>
 </div>
-<p class="lc-no-match" hidden>No requirement matches.</p><script>
+<nav class="lc-pager" aria-label="Table pages" hidden></nav><p class="lc-no-match" hidden>No requirement matches.</p><script>
 (function () {
   const root = document.currentScript.closest(".lc-filterable");
   const table = root.querySelector("table.lc-traceability-table");
@@ -2130,18 +2143,70 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
   const filters = Array.from(toolbar.querySelectorAll(".lc-filter"));
   const toggles = Array.from(toolbar.querySelectorAll(".lc-columns input"));
   const columns = toolbar.querySelector(".lc-columns");
+  const pageSize = toolbar.querySelector(".lc-page-size");
+  const pager = root.querySelector(".lc-pager");
+  let page = 1;
+
+  function matches(row, wanted, terms) {
+    const text = row.cells[0].textContent.toLowerCase();
+    return wanted.every((name) => row.classList.contains(name))
+      && terms.every((term) => text.includes(term));
+  }
+
+  // The first and the last page and the neighbours of the current one, null for a gap.
+  function pageNumbers(pages) {
+    const numbers = [...new Set([1, page - 1, page, page + 1, pages])]
+      .filter((number) => number >= 1 && number <= pages)
+      .sort((a, b) => a - b);
+    return numbers.flatMap((number, index) =>
+      index && number - numbers[index - 1] > 1 ? [null, number] : [number]);
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function pagerButton(text, target, label, disabled, current) {
+    const button = element("button", "", text);
+    button.type = "button";
+    button.dataset.page = String(target);
+    button.disabled = disabled;
+    button.setAttribute("aria-label", label);
+    if (current) button.setAttribute("aria-current", "page");
+    return button;
+  }
+
+  function renderPager(pages, first, last, total) {
+    pager.hidden = pages < 2;
+    if (pager.hidden) {
+      pager.replaceChildren();
+      return;
+    }
+    const items = [pagerButton("‹ Previous", page - 1, "Previous page", page === 1, false)];
+    for (const number of pageNumbers(pages)) {
+      items.push(number === null
+        ? element("span", "lc-pager-gap", "…")
+        : pagerButton(String(number), number, "Page " + number, false, number === page));
+    }
+    items.push(pagerButton("Next ›", page + 1, "Next page", page === pages, false));
+    items.push(element("span", "lc-pager-range", (first + 1) + "–" + last + " of " + total));
+    pager.replaceChildren(...items);
+  }
 
   function apply() {
     const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const wanted = filters.filter((f) => f.value).map((f) => f.dataset.prefix + f.value);
-    let shown = 0;
-    for (const row of rows) {
-      const text = row.cells[0].textContent.toLowerCase();
-      const match = wanted.every((name) => row.classList.contains(name))
-        && terms.every((term) => text.includes(term));
-      row.hidden = !match;
-      shown += match ? 1 : 0;
-    }
+    const matched = rows.filter((row) => matches(row, wanted, terms));
+    const size = Number(pageSize.value) || Math.max(matched.length, 1);
+    const pages = Math.max(1, Math.ceil(matched.length / size));
+    page = Math.min(Math.max(page, 1), pages);
+    const first = (page - 1) * size;
+    const last = Math.min(first + size, matched.length);
+    rows.forEach((row) => { row.hidden = true; });
+    matched.slice(first, last).forEach((row) => { row.hidden = false; });
     for (const toggle of toggles) {
       for (const row of table.rows) {
         row.cells[Number(toggle.dataset.column)].hidden = !toggle.checked;
@@ -2150,17 +2215,35 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
     const visible = toggles.filter((toggle) => toggle.checked).length;
     toolbar.querySelector(".lc-columns-shown").textContent = visible + "/" + toggles.length;
     toolbar.querySelector(".lc-count").textContent =
-      shown + " of " + rows.length + " requirements";
-    root.querySelector(".lc-no-match").hidden = shown > 0;
+      matched.length + " of " + rows.length + " requirements";
+    root.querySelector(".lc-no-match").hidden = matched.length > 0;
+    renderPager(pages, first, last, matched.length);
   }
 
-  toolbar.addEventListener("input", apply);
-  toolbar.addEventListener("change", apply);
+  // Other filters or another page size start at the first page, a column choice does not.
+  function onControl(event) {
+    if (!columns.contains(event.target)) page = 1;
+    apply();
+  }
+
+  toolbar.addEventListener("input", onControl);
+  toolbar.addEventListener("change", onControl);
   toolbar.querySelector(".lc-reset").addEventListener("click", () => {
     search.value = "";
     filters.forEach((filter) => { filter.value = ""; });
     toggles.forEach((toggle) => { toggle.checked = true; });
+    pageSize.value = pageSize.dataset.default;
+    page = 1;
     apply();
+  });
+  pager.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || button.disabled) return;
+    page = Number(button.dataset.page);
+    apply();
+    const current = pager.querySelector('[aria-current="page"]');
+    if (current) current.focus({ preventScroll: true });
+    if (toolbar.getBoundingClientRect().top < 0) toolbar.scrollIntoView({ block: "start" });
   });
   document.addEventListener("click", (event) => {
     if (!columns.contains(event.target)) columns.open = false;
@@ -2179,7 +2262,7 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 </details></section>
 <section id="implementation">
 <h2>Implementation<a class="headerlink" href="#implementation" title="Link to this heading">#</a></h2>
-<div class="lc-stats"><div class="lc-legend"><span class="lc-key lc-accent">with a code link</span></div><div class="lc-rows"><div class="lc-row-name">Health Monitor <span class="lc-chip">C++</span><span class="lc-row-note">0 of 41 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Health Monitor, C++: 0 of 41 implemented" data-tip="Health Monitor, C++: 0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span></div><div class="lc-row-figure">0%</div><div class="lc-row-name">Health Monitor <span class="lc-chip">Rust</span><span class="lc-row-note">0 of 41 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Health Monitor, Rust: 0 of 41 implemented" data-tip="Health Monitor, Rust: 0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span></div><div class="lc-row-figure">0%</div><div class="lc-row-name">Launch Manager <span class="lc-chip">C++</span><span class="lc-row-note">2 of 72 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Launch Manager, C++: 2 of 72 implemented" data-tip="Launch Manager, C++: 2 of 72 implemented" tabindex="0"><span style="width: 2.78%"></span></span></div><div class="lc-row-figure">3%</div></div></div><section id="c">
+<div class="lc-stats"><div class="lc-legend"><span class="lc-key lc-accent">with a code link</span></div><div class="lc-rows"><div class="lc-row-name">Health Monitor <span class="lc-chip">C++</span><span class="lc-row-note">0 of 41 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Health Monitor, C++: 0 of 41 implemented" data-tip="Health Monitor, C++: 0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span></div><div class="lc-row-figure">0%</div><div class="lc-row-name">Health Monitor <span class="lc-chip">Rust</span><span class="lc-row-note">0 of 41 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Health Monitor, Rust: 0 of 41 implemented" data-tip="Health Monitor, Rust: 0 of 41 implemented" tabindex="0"><span style="width: 0.00%"></span></span></div><div class="lc-row-figure">0%</div><div class="lc-row-name">Launch Manager <span class="lc-chip">C++</span><span class="lc-row-note">6 of 72 requirements</span></div><div class="lc-row-bar"><span class="lc-meter" role="img" aria-label="Launch Manager, C++: 6 of 72 implemented" data-tip="Launch Manager, C++: 6 of 72 implemented" tabindex="0"><span style="width: 8.33%"></span></span></div><div class="lc-row-figure">8%</div></div></div><section id="c">
 <h3>C++<a class="headerlink" href="#c" title="Link to this heading">#</a></h3>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3 sd-fade-in">
 <summary class="sd-summary-title sd-card-header">
@@ -2444,13 +2527,37 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 <td><p><span class="lc-badge lc-good">implemented</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__dep_based_startup_order">comp_req__launch_man__dep_based_startup_order</a></p></td>
 <td class="needs_title"><p>Dependency based startup order</p></td>
-<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/dac76af893fc731c262481440396757a6c1f57d4/score/launch_manager/src/daemon/src/process_group_manager/details/transition.hpp#L278" title="score/launch_manager/src/daemon/src/process_group_manager/details/transition.hpp">transition.hpp:278</a></p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/transition.hpp#L278" title="score/launch_manager/src/daemon/src/process_group_manager/details/transition.hpp">transition.hpp:278</a></p></td>
 </tr>
 <tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-good">implemented</span></p></td>
+<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_log">comp_req__launch_man__process_log</a></p></td>
+<td class="needs_title"><p>Logging Component State</p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp#L212" title="score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp">component.cpp:212</a>, <a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp#L459" title="score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp">component.cpp:459</a>, <a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp#L477" title="score/launch_manager/src/daemon/src/process_group_manager/details/component.cpp">component.cpp:477</a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
+<td><p><span class="lc-badge lc-good">implemented</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_rlimit_support">comp_req__launch_man__process_rlimit_support</a></p></td>
 <td class="needs_title"><p>Resource limit support</p></td>
-<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/dac76af893fc731c262481440396757a6c1f57d4/score/launch_manager/src/daemon/src/osal/details/linux/start_process.cpp#L130" title="score/launch_manager/src/daemon/src/osal/details/linux/start_process.cpp">start_process.cpp:130</a></p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/osal/details/linux/start_process.cpp#L130" title="score/launch_manager/src/daemon/src/osal/details/linux/start_process.cpp">start_process.cpp:130</a>, <a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/osal/details/qnx/start_process_internal.hpp#L469" title="score/launch_manager/src/daemon/src/osal/details/qnx/start_process_internal.hpp">start_process_internal.hpp:469</a></p></td>
+</tr>
+<tr class="row-even"><td><p>Launch Manager</p></td>
+<td><p><span class="lc-badge lc-good">implemented</span></p></td>
+<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_log">comp_req__launch_man__ra_log</a></p></td>
+<td class="needs_title"><p>Logging Recovery Action</p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/process_group_manager.cpp#L426" title="score/launch_manager/src/daemon/src/process_group_manager/process_group_manager.cpp">process_group_manager.cpp:426</a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
+<td><p><span class="lc-badge lc-good">implemented</span></p></td>
+<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_file_state">comp_req__launch_man__rc_file_state</a></p></td>
+<td class="needs_title"><p>Ready Condition - File state</p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/component_factory.cpp#L83" title="score/launch_manager/src/daemon/src/process_group_manager/details/component_factory.cpp">component_factory.cpp:83</a></p></td>
+</tr>
+<tr class="row-even"><td><p>Launch Manager</p></td>
+<td><p><span class="lc-badge lc-good">implemented</span></p></td>
+<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rt_activate_tout">comp_req__launch_man__rt_activate_tout</a></p></td>
+<td class="needs_title"><p>Run Target activation timeout</p></td>
+<td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/launch_manager/src/daemon/src/process_group_manager/details/graph.cpp#L717" title="score/launch_manager/src/daemon/src/process_group_manager/details/graph.cpp">graph.cpp:717</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
@@ -2652,62 +2759,50 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 </tr>
 <tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
-<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_log">comp_req__launch_man__process_log</a></p></td>
-<td class="needs_title"><p>Logging Component State</p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
-<td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__process_state_comm">comp_req__launch_man__process_state_comm</a></p></td>
 <td class="needs_title"><p>Process state</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__queue_rt_selection">comp_req__launch_man__queue_rt_selection</a></p></td>
 <td class="needs_title"><p>Queue a run target selection</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
+<tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_comp_failed_esc">comp_req__launch_man__ra_comp_failed_esc</a></p></td>
 <td class="needs_title"><p>Component recovery action failure escalation</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_comp_failure_switch">comp_req__launch_man__ra_comp_failure_switch</a></p></td>
 <td class="needs_title"><p>Component failure during run target switch</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
+<tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_comp_fallback">comp_req__launch_man__ra_comp_fallback</a></p></td>
 <td class="needs_title"><p>Recovery Action - component failure switch to fallback run target</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_comp_reactivate">comp_req__launch_man__ra_comp_reactivate</a></p></td>
 <td class="needs_title"><p>Recovery Action - component failure reactivate the component</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
+<tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_comp_switch_rt">comp_req__launch_man__ra_comp_switch_rt</a></p></td>
 <td class="needs_title"><p>Recovery Action - component failure switch Run Target</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_fallback_failed_esc">comp_req__launch_man__ra_fallback_failed_esc</a></p></td>
 <td class="needs_title"><p>Fallback run target recovery action failure escalation</p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
-<td><p><span class="lc-badge lc-critical">missing</span></p></td>
-<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__ra_log">comp_req__launch_man__ra_log</a></p></td>
-<td class="needs_title"><p>Logging Recovery Action</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p>Launch Manager</p></td>
@@ -2736,50 +2831,38 @@ matches neither <em>With</em> nor <em>Without</em>. Click the title bar to hide 
 </tr>
 <tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
-<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_file_state">comp_req__launch_man__rc_file_state</a></p></td>
-<td class="needs_title"><p>Ready Condition - File state</p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
-<td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_lifecycle">comp_req__launch_man__rc_lifecycle</a></p></td>
 <td class="needs_title"><p>Ready Condition - Lifecycle Interface</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rc_os_state">comp_req__launch_man__rc_os_state</a></p></td>
 <td class="needs_title"><p>Ready Condition - OS Process State</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
+<tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__report_failed_live">comp_req__launch_man__report_failed_live</a></p></td>
 <td class="needs_title"><p>Report failed process liveliness</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__report_lang_support">comp_req__launch_man__report_lang_support</a></p></td>
 <td class="needs_title"><p>Alive reporting programming language support</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
+<tr class="row-even"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__report_liveliness">comp_req__launch_man__report_liveliness</a></p></td>
 <td class="needs_title"><p>Report process liveliness</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>Launch Manager</p></td>
+<tr class="row-odd"><td><p>Launch Manager</p></td>
 <td><p><span class="lc-badge lc-critical">missing</span></p></td>
 <td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__retries_configurable">comp_req__launch_man__retries_configurable</a></p></td>
 <td class="needs_title"><p>Configurable amount of retries on startup</p></td>
-<td><p></p></td>
-</tr>
-<tr class="row-odd"><td><p>Launch Manager</p></td>
-<td><p><span class="lc-badge lc-critical">missing</span></p></td>
-<td class="needs_id"><p><a class="reference internal" href="../../components/launch_manager/requirements/requirements.html#comp_req__launch_man__rt_activate_tout">comp_req__launch_man__rt_activate_tout</a></p></td>
-<td class="needs_title"><p>Run Target activation timeout</p></td>
 <td><p></p></td>
 </tr>
 <tr class="row-even"><td><p>Launch Manager</p></td>
@@ -4027,7 +4110,7 @@ Launch Manager has no other. The Python tests of scripts name none.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/dac76af893fc731c262481440396757a6c1f57d4/score/health_monitor/src/cpp/internal/thread_setup_test.cpp#L31">ApplyThreadParametersTest__AppliesSchedulerPolicyAndPriorityToTheCallingThread</a></p></td>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/eclipse-score/lifecycle/blob/a85e97a80569b930f3152598fb4fd1093d70d16a/score/health_monitor/src/cpp/internal/thread_setup_test.cpp#L31">ApplyThreadParametersTest__AppliesSchedulerPolicyAndPriorityToTheCallingThread</a></p></td>
 <td><p><span class="lc-badge lc-neutral">skipped</span></p></td>
 <td><p><span class="lc-chip">C++</span></p></td>
 <td class="needs_fully_verifies"><p></p></td>

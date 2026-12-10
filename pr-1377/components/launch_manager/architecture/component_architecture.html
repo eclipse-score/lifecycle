@@ -525,7 +525,7 @@
                   
   <section id="component-architecture-documentation">
 <h1>Component Architecture Documentation<a class="headerlink" href="#component-architecture-documentation" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-8dfd626b">
+<div class="need_container docutils container" id="SNCB-a89a6d62">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__launch_manager_architecture">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -571,7 +571,7 @@
 </div>
 <section id="overview">
 <h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-3fac7500">
+<div class="need_container docutils container" id="SNCB-821b9b16">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp table" id="comp__lifecycle_launch_manager">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -591,8 +591,8 @@
 </tr>
 <tr class="meta row-even"><td class="meta" colspan="3"><div class="needs_meta_left line-block">
 <div class="line"><span><span><div class="line"><span class="needs_bazel_module"><span class="needs_label">bazel_module: </span><span class="needs_data">score_lifecycle</span></span></div>
-<div class="line"><span class="needs_bazel_target"><span class="needs_label">bazel_target: </span><span class="needs_data">[&quot;&#64;&#64;//score/launch_manager/src/daemon:launch_manager&quot;,&quot;&#64;&#64;//score/launch_manager/src/alive:alive&quot;,&quot;&#64;&#64;//score/launch_manager/src/alive/src/rust:alive_rs&quot;,&quot;&#64;&#64;//score/launch_manager/src/lm_control:lm_control&quot;,&quot;&#64;&#64;//score/launch_manager/src/lifecycle_client:lifecycle_client&quot;,&quot;&#64;&#64;//score/launch_manager/src/lifecycle_client/src/rust:lifecycle_client_rs&quot;]</span></span></div>
-<div class="line"><span class="needs_bazel_type"><span class="needs_label">bazel_type: </span><span class="needs_data">[&quot;cc_binary&quot;,&quot;cc_library&quot;,&quot;rust_library&quot;,&quot;cc_library&quot;,&quot;cc_library&quot;,&quot;rust_library&quot;]</span></span></div>
+<div class="line"><span class="needs_bazel_target"><span class="needs_label">bazel_target: </span><span class="needs_data">[&quot;&#64;&#64;//score/launch_manager/src/daemon:launch_manager&quot;,&quot;&#64;&#64;//score/launch_manager/src/alive:alive&quot;,&quot;&#64;&#64;//score/launch_manager/src/alive/src/rust:alive_rs&quot;,&quot;&#64;&#64;//score/launch_manager/src/lm_control:lm_control&quot;,&quot;&#64;&#64;//score/launch_manager/src/lifecycle_client:lifecycle_client&quot;,&quot;&#64;&#64;//score/launch_manager/src/lifecycle_client/src/rust:lifecycle_client_rs&quot;,&quot;&#64;&#64;//score/launch_manager/src/daemon/src/osal:qnx_sources&quot;]</span></span></div>
+<div class="line"><span class="needs_bazel_type"><span class="needs_label">bazel_type: </span><span class="needs_data">[&quot;cc_binary&quot;,&quot;cc_library&quot;,&quot;rust_library&quot;,&quot;cc_library&quot;,&quot;cc_library&quot;,&quot;rust_library&quot;,&quot;filegroup&quot;]</span></span></div>
 <div class="line"><span class="needs_version"><span class="needs_label">version: </span>1</span></div>
 </span></span></div>
 <div class="line"><span><div class="line">affected by: <span class="affects"><span><a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__flatbuffer_config" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__flatbuffer_config</a>, <a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__force_can_cancel_recovery" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__force_can_cancel_recovery</a>, <a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__kill_supervision_fail" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__kill_supervision_fail</a>, <a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__lm_alive_polling" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__lm_alive_polling</a>, <a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__posix_spawn" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__posix_spawn</a>, <a class="reference internal" href="../../../features/lifecycle/architecture/design_decisions.html#dec_rec__lifecycle__thread_pool_process" title="comp__lifecycle_launch_manager">dec_rec__lifecycle__thread_pool_process</a></span></span></div>
@@ -603,7 +603,7 @@
 <div class="line">uses: <span class="uses"><span><a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/baselibs/architecture/index.html#logic_arc_int__baselibs__filesystem">logic_arc_int__baselibs__filesystem</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/baselibs/architecture/index.html#logic_arc_int__baselibs__flatbuffers">logic_arc_int__baselibs__flatbuffers</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/baselibs/architecture/index.html#logic_arc_int__baselibs__result">logic_arc_int__baselibs__result</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/baselibs/architecture/index.html#logic_arc_int__baselibs__scoped_function">logic_arc_int__baselibs__scoped_function</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/baselibs/architecture/index.html#logic_arc_int__baselibs__string_view">logic_arc_int__baselibs__string_view</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/communication/architecture/index.html#logic_arc_int__communication__user">logic_arc_int__communication__user</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/features/log_and_trace/architecture/index.html#logic_arc_int__log_cpp__logging">logic_arc_int__log_cpp__logging</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/modules/os/libcpp/docs/architecture/index.html#logic_arc_int__os__libcpp">logic_arc_int__os__libcpp</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/modules/os/libc/docs/architecture/index.html#logic_arc_int__os__mman">logic_arc_int__os__mman</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/modules/os/libc/docs/architecture/index.html#logic_arc_int__os__stat">logic_arc_int__os__stat</a>, <a class="external_link reference external" href="https://eclipse-score.github.io/score/main/modules/os/libc/docs/architecture/index.html#logic_arc_int__os__unistd">logic_arc_int__os__unistd</a></span></span></div>
 <div class="line">included by: <span class="includes"><span><a class="reference internal" href="../../../module/index.html#mod__lifecycle" title="comp__lifecycle_launch_manager">mod__lifecycle</a>, <a class="reference internal" href="../../../module/index.html#mod_view_sta__lifecycle__all" title="comp__lifecycle_launch_manager">mod_view_sta__lifecycle__all</a></span></span></div>
 </span></div>
-<div class="score-coverage line"><span class="needs_label">coverage: </span><span class="needs_data">lines 88% · branches 80% · files 143/193</span></div>
+<div class="score-coverage line"><span class="needs_label">coverage: </span><span class="needs_data">lines 88% · branches 81% · files 143/200</span></div>
 </div>
 </td>
 <td class="meta" colspan="3"></td>
@@ -663,7 +663,7 @@ but will not specify the State Manager.</p>
 </section>
 <section id="static-architecture">
 <h2>Static Architecture<a class="headerlink" href="#static-architecture" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-9d485208">
+<div class="need_container docutils container" id="SNCB-ccfcc06b">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp_arc_sta table" id="comp_arc_sta__launch_manager__lm">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -713,7 +713,7 @@ but will not specify the State Manager.</p>
 </section>
 <section id="dynamic-architecture">
 <h2>Dynamic Architecture<a class="headerlink" href="#dynamic-architecture" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-85062319">
+<div class="need_container docutils container" id="SNCB-3102a8d4">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp_arc_dyn table" id="comp_arc_dyn__launch_manager__rt_switch">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -762,7 +762,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-ce614fc2">
+<div class="need_container docutils container" id="SNCB-4cf2acae">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp_arc_dyn table" id="comp_arc_dyn__launch_manager__comp_start">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -811,7 +811,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-334a8ded">
+<div class="need_container docutils container" id="SNCB-a5903733">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp_arc_dyn table" id="comp_arc_dyn__launch_manager__comp_stop">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -860,7 +860,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-91b5520e">
+<div class="need_container docutils container" id="SNCB-2ad55ca9">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_comp_arc_dyn table" id="comp_arc_dyn__launch_manager__recovery">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -912,7 +912,7 @@ but will not specify the State Manager.</p>
 </section>
 <section id="interfaces">
 <h2>Interfaces<a class="headerlink" href="#interfaces" title="Link to this heading">#</a></h2>
-<div class="need_container docutils container" id="SNCB-19a7a20b">
+<div class="need_container docutils container" id="SNCB-df3da008">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_real_arc_int table" id="real_arc_int__launch_manager__lifecycle_cpp">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -957,7 +957,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-54d71786">
+<div class="need_container docutils container" id="SNCB-4a5ff9b1">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_real_arc_int table" id="real_arc_int__launch_manager__lifecycle_rust">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -1002,7 +1002,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-a44242b0">
+<div class="need_container docutils container" id="SNCB-3f7c72df">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_real_arc_int table" id="real_arc_int__launch_manager__alive_cpp">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -1047,7 +1047,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-96346a0a">
+<div class="need_container docutils container" id="SNCB-7c896ed4">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_real_arc_int table" id="real_arc_int__launch_manager__alive_rust">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -1092,7 +1092,7 @@ but will not specify the State Manager.</p>
 </table>
 </div>
 </div>
-<div class="need_container docutils container" id="SNCB-da5a28db">
+<div class="need_container docutils container" id="SNCB-b8f3d424">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_real_arc_int table" id="real_arc_int__launch_manager__control_cpp">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">

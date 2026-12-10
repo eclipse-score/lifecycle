@@ -17,12 +17,12 @@
     },
     {
       "branches": {
-        "percent": 80,
+        "percent": 81,
         "total": 2128
       },
       "files": {
         "measured": 143,
-        "total": 193
+        "total": 200
       },
       "lines": {
         "percent": 88,
