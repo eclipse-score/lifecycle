@@ -41,3 +41,12 @@ log contains this line:
 ```
 Completed the request for Run Target Startup in ... ms
 ```
+
+## Automated test
+
+[tests/integration/qnx_lm_startup](../../../integration/qnx_lm_startup) boots this
+image and checks over SSH that the services of the Startup Run Target are running:
+
+```sh
+bazel test --config=x86_64-qnx //tests/integration/qnx_lm_startup
+```
