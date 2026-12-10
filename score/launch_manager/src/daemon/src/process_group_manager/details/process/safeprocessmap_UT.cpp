@@ -124,6 +124,66 @@ TEST_F(SafeProcessMapTest, FindTerminatedMatchesExistingInsertAndCallsCallback)
     EXPECT_EQ(result, score::mw::lifecycle::internal::SafeProcessMapReturnType::kMatched);
 }
 
+// --- onProcessTerminated ---
+
+TEST_F(SafeProcessMapTest, OnProcessTerminatedMatchesExistingInsertAndCallsCallback)
+{
+    RecordProperty(
+        "Description",
+        "onProcessTerminated, called by the OS handler, matches an existing insert entry and invokes the "
+        "termination callback.");
+
+    // given
+    sut_.insertIfNotTerminated(1000, &callback_);
+
+    // then
+    EXPECT_CALL(controller_, terminated(Ref(callback_), _, 42));
+
+    // when
+    sut_.onProcessTerminated(1000, 42);
+}
+
+TEST_F(SafeProcessMapTest, OnProcessTerminatedBeforeRegistration_LaterInsertReceivesStoredTermination)
+{
+    RecordProperty(
+        "Description",
+        "Covers the race where a child terminates before it has been registered: onProcessTerminated "
+        "stores the exit status, and a later insertIfNotTerminated returns it to the caller without "
+        "notifying the controller.");
+
+    // given
+    EXPECT_CALL(controller_, terminated(_, _, _)).Times(0);
+    sut_.onProcessTerminated(4000, 99);
+
+    // when
+    const SafeProcessMapInsertResult result = sut_.insertIfNotTerminated(4000, &callback_);
+
+    // then
+    EXPECT_EQ(result.type, score::mw::lifecycle::internal::SafeProcessMapReturnType::kMatched);
+    EXPECT_EQ(result.exit_status, 99);
+}
+
+TEST_F(SafeProcessMapTest, OnProcessTerminatedWhenMapIsFull_DoesNotNotifyTrackedComponents)
+{
+    RecordProperty(
+        "Description",
+        "When an unknown pid is reported and the map is full, onProcessTerminated takes the "
+        "out-of-resources path without notifying tracked components.");
+
+    // given
+    NiceMock<MockComponent> callbacks[kCapacity];
+    for (uint32_t i = 0; i < kCapacity; ++i)
+    {
+        ASSERT_EQ(
+            sut_.insertIfNotTerminated(static_cast<int32_t>(i + 1U), &callbacks[i]).type,
+            score::mw::lifecycle::internal::SafeProcessMapReturnType::kInserted);
+    }
+    EXPECT_CALL(controller_, terminated(_, _, _)).Times(0);
+
+    // when
+    sut_.onProcessTerminated(9999, 17);
+}
+
 // --- insertIfNotTerminated ---
 
 TEST_F(SafeProcessMapTest, InsertIntoEmptyTreeReturnsYield)

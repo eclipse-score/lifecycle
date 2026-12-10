@@ -89,37 +89,6 @@ class ProcessLauncherTest : public ::testing::Test
     alignas(IpcCommsSync) std::array<std::byte, sizeof(IpcCommsSync)> test_buffer_;
 };
 
-TEST_F(ProcessLauncherTest, waitForTerminationSuccess)
-{
-    RecordProperty("Description", "Test that waitForTermination calls `wait` and sets the correct values");
-
-    const pid_t pid = 7;
-    const uint32_t status = 9;
-
-    EXPECT_CALL(*g_syscall_mock, wait).WillOnce(DoAll(SetArgPointee<0>(status), Return(pid)));
-
-    ProcessID out_pid;
-    int32_t out_status;
-    const auto res = process_launcher_->waitForTermination(out_pid, out_status);
-
-    EXPECT_EQ(out_pid, pid);
-    EXPECT_EQ(out_status, status);
-    EXPECT_EQ(res, OsalReturnType::kSuccess);
-}
-
-TEST_F(ProcessLauncherTest, waitForTerminationFails)
-{
-    RecordProperty("Description", "Test that waitForTermination reacts correctly to a failed `wait` syscall");
-
-    EXPECT_CALL(*g_syscall_mock, wait).WillOnce(SetErrnoAndReturn(WNOHANG, -1));
-
-    ProcessID out_pid;
-    int32_t out_status;
-    const auto res = process_launcher_->waitForTermination(out_pid, out_status);
-
-    EXPECT_EQ(res, OsalReturnType::kFail);
-}
-
 class TerminationTest : public ProcessLauncherTest
 {
 };

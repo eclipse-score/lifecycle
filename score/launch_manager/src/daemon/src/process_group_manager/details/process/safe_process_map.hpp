@@ -15,6 +15,7 @@
 #define SAFE_PROCESS_MAP_HPP_INCLUDED
 
 #include "score/mw/launch_manager/common/init_only_resource.hpp"
+#include "score/mw/launch_manager/osal/process_termination_listener.hpp"
 #include "score/mw/launch_manager/osal/return_types.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent_controller.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
@@ -77,7 +78,8 @@ class SafeProcessMapInserter
 /// @brief The SafeProcessMap waits for both a component and exit status to be
 ///        registered under the same key, then invokes a callback with both
 ///        values.
-class SafeProcessMap final : public SafeProcessMapInserter
+/// The OS handler reports terminated child processes to it via onProcessTerminated().
+class SafeProcessMap final : public SafeProcessMapInserter, public osal::IProcessTerminationListener
 {
   public:
     /// @brief Constructs a SafeProcessMap.
@@ -94,6 +96,12 @@ class SafeProcessMap final : public SafeProcessMapInserter
     /// @param key The key to insert under.
     /// @param status The exit status to insert.
     SafeProcessMapReturnType findTerminated(osal::ProcessID key, int32_t status);
+
+    /// @brief Inserts the exit status of a terminated child process reported by the OS handler with
+    ///        findTerminated() and logs an error if it cannot be tracked.
+    /// @param pid Process ID of the terminated process.
+    /// @param status Termination status in the format of waitpid().
+    void onProcessTerminated(osal::ProcessID pid, std::int32_t status) override;
 
     /// @brief Insert a component into the map. If it matches with an already-
     ///        inserted exit status, remove them both and return the exit status.

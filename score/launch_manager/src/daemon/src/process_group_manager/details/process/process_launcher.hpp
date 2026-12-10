@@ -36,9 +36,6 @@ class ProcessLauncher final : public IProcess
     /// @see IProcess::forceTermination() for details
     OsalReturnType forceTermination(ProcessID pid) override;
 
-    /// @see IProcess::waitForTermination() for details
-    OsalReturnType waitForTermination(ProcessID& pid, int32_t& status) override;
-
     /// @see IProcess::waitForkRunning() for details
     OsalReturnType waitForkRunning(IpcCommsP sync, std::chrono::milliseconds timeout) override;
 
