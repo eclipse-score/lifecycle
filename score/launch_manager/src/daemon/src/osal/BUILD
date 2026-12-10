@@ -214,6 +214,7 @@ cc_library(
     deps = [
         ":ipc_comms",
         ":return_types",
+        "//score/launch_manager/src/daemon/src/common:kernel_trace",
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
     ] + select({
