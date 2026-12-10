@@ -502,7 +502,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-1bf6621e">
+  <div class="need_container docutils container" id="SNCB-aaacc77c">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v_0_12_1">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -572,6 +572,8 @@ being a non-profit and open source organization, can not take over any liability
 <ul class="simple">
 <li><p>Implements the recovery escalation: Failure to transition to <cite>fallback_run_target</cite> or a component failure while in <cite>fallback_run_target</cite> will be treated as a critical failure and fire the watchdog.
 If no custom watchdog is provided, the default implementation will make Launch Manager process abort.</p></li>
+<li><p>The Rust health monitor API follows the C++ API (see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1336">PR #1336</a>).
+See upgrade instructions below.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
@@ -579,12 +581,16 @@ If no custom watchdog is provided, the default implementation will make Launch M
 <ul class="simple">
 <li><p>Introduces proper handling of shared memory overflow for Launch Manager Alive Supervision (see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1185">PR #1185</a>).
 The component can now recover from this failure with a restart. Previously, this permanently failed the alive supervision.</p></li>
+<li><p>The C++ health monitor worker keeps a fixed cycle grid (see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1337">PR #1337</a>).
+A late wake does not delay the next cycles or cause a burst of catch-up cycles.</p></li>
 </ul>
 </section>
 <section id="other-changes-by-label">
 <h3>Other Changes by Label<a class="headerlink" href="#other-changes-by-label" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>QNX builds use QNX SDP 8.0.5 (see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1327">PR #1327</a>).
+The SDP download needs a GitHub token, which the README describes.</p></li>
+<li><p>The examples QEMU test waits up to 10 s for the control daemon (see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1339">PR #1339</a>).</p></li>
 </ul>
 </section>
 <section id="compatibility">
@@ -622,7 +628,8 @@ The component can now recover from this failure with a restart. Previously, this
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The Rust health monitor API has breaking changes in error codes, tags, getters and <code class="docutils literal notranslate"><span class="pre">TimeRange</span></code>.
+The <a class="reference internal" href="../components/health_monitor/product_documentation/rust_api_migration.html#hm-rust-api-migration"><span class="std std-ref">Rust API Migration</span></a> page maps the v0.12.0 Rust API to the new one.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
