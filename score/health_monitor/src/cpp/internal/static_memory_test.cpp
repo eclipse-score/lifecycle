@@ -250,9 +250,9 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
     HealthMonitorConfig config;
     config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
     config.deadline_monitors.back().deadlines.push_back(
-        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, MakeRange(0ms, 5000ms)});
     config.heartbeat_monitors.push_back(
-        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, MakeRange(10ms, 5000ms)});
     config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
     config.internal_processing_cycle = 5ms;
     config.supervisor_api_cycle = 5ms;

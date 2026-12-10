@@ -57,7 +57,7 @@ TEST(HeartbeatMonitorImplCreateTest, AcceptsCycleShorterThanTwiceRangeMin)
     StrictMock<score::os::TimeMock> time;
     ReportMonotonicTime(time, now);
 
-    const auto result = Monitor::Create(kTag, TimeRange{500ms, 1000ms}, 999ms, time);
+    const auto result = Monitor::Create(kTag, MakeRange(500ms, 1000ms), 999ms, time);
 
     EXPECT_TRUE(result.has_value());
 }
@@ -73,7 +73,7 @@ TEST(HeartbeatMonitorImplCreateTest, RejectsCycleEqualToTwiceRangeMin)
     StrictMock<score::os::TimeMock> time;
     ReportMonotonicTime(time, now);
 
-    const auto result = Monitor::Create(kTag, TimeRange{500ms, 1000ms}, 1000ms, time);
+    const auto result = Monitor::Create(kTag, MakeRange(500ms, 1000ms), 1000ms, time);
 
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), MakeError(ErrorCode::kInvalidArgument));
@@ -90,7 +90,7 @@ TEST(HeartbeatMonitorImplCreateTest, RejectsCycleLongerThanTwiceRangeMin)
     StrictMock<score::os::TimeMock> time;
     ReportMonotonicTime(time, now);
 
-    const auto result = Monitor::Create(kTag, TimeRange{500ms, 1000ms}, 1001ms, time);
+    const auto result = Monitor::Create(kTag, MakeRange(500ms, 1000ms), 1001ms, time);
 
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), MakeError(ErrorCode::kInvalidArgument));
@@ -108,7 +108,7 @@ TEST(HeartbeatMonitorImplCreateTest, AcceptsLargestRangeMin)
     ReportMonotonicTime(time, now);
     const auto largest = std::chrono::milliseconds::max();
 
-    const auto result = Monitor::Create(kTag, TimeRange{largest - 1ms, largest}, 1ms, time);
+    const auto result = Monitor::Create(kTag, MakeRange(largest - 1ms, largest), 1ms, time);
 
     EXPECT_TRUE(result.has_value());
 }
@@ -125,7 +125,7 @@ TEST(HeartbeatMonitorImplCreateTest, ClockReadFailureAborts)
         .WillRepeatedly(Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EINVAL))));
 
     EXPECT_EXIT(
-        std::ignore = Monitor::Create(kTag, TimeRange{500ms, 1000ms}, 999ms, time),
+        std::ignore = Monitor::Create(kTag, MakeRange(500ms, 1000ms), 999ms, time),
         ::testing::KilledBySignal(SIGABRT),
         "");
 }
@@ -138,7 +138,7 @@ class HeartbeatMonitorImplTest : public ::testing::Test
     void SetUp() override
     {
         ReportMonotonicTime(time_, now_);
-        monitor_ = Monitor::Create(kTag, TimeRange{80ms, 120ms}, 1ms, time_).value();
+        monitor_ = Monitor::Create(kTag, MakeRange(80ms, 120ms), 1ms, time_).value();
     }
 
     void BeatAt(const std::chrono::steady_clock::duration time, const int count = 1)
