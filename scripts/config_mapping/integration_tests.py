@@ -340,6 +340,14 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "config_filename": "invalid_restart_parameters.json",
         "test_id": "invalid_restart_parameters",
     },
+    {
+        "config_filename": "zero_alive_evaluation_cycle_ms.json",
+        "test_id": "zero_alive_evaluation_cycle_ms",
+    },
+    {
+        "config_filename": "invalid_alive_evaluation_cycle_ms.json",
+        "test_id": "invalid_alive_evaluation_cycle_ms",
+    },
 ]
 
 

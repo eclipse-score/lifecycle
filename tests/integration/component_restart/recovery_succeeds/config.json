@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "bin_dir": "/tmp/tests/component_restart_recovery_succeeds",
@@ -114,10 +114,12 @@
             ]
         }
     },
-    "initial_run_target": "Startup",
-    "fallback_run_target": {
-        "depends_on": [
-            "fail_test_component"
-        ]
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "fail_test_component"
+            ]
+        }
     }
 }

@@ -34,7 +34,7 @@ def gen_lifecycle_config(
     total_process_count = cppprocesses + rustprocesses
 
     config = {
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "deployment_config": {
                 "bin_dir": "/opt",
@@ -65,8 +65,10 @@ def gen_lifecycle_config(
         },
         "components": {},
         "run_targets": {},
-        "initial_run_target": "Startup",
-        "alive_supervision": {"evaluation_cycle_ms": 50},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "alive_evaluation_cycle_ms": 50,
+        },
     }
 
     running_deps = []
@@ -155,7 +157,9 @@ def gen_lifecycle_config(
     }
 
     # Fallback Run Target: control daemon + verbose app run during recovery
-    config["fallback_run_target"] = {"depends_on": ["control_daemon", "fallback_app"]}
+    config["launch_manager"]["fallback_run_target"] = {
+        "depends_on": ["control_daemon", "fallback_app"]
+    }
 
     return config
 

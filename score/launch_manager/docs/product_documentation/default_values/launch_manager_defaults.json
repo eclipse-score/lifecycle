@@ -1,0 +1,5 @@
+{
+    "launch_manager": {
+        "alive_evaluation_cycle_ms": 500
+    }
+}
