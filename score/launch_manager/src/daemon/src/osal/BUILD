@@ -13,6 +13,17 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//tests/utils/bazel:unit_test.bzl", "MOCK_SYSCALLS_WRAPPED_SYMBOLS", "linker_wrap_symbols", "lm_cc_test")
 
+# The QNX sources, which the documentation build for Linux does not select.
+# The documentation scans them for requirement tags as well.
+filegroup(
+    name = "qnx_sources",
+    srcs = glob(
+        ["details/qnx/*"],
+        exclude = ["details/qnx/*_UT.cpp"],
+    ),
+    visibility = ["//score/launch_manager:__pkg__"],
+)
+
 cc_library(
     name = "return_types",
     hdrs = ["return_types.hpp"],

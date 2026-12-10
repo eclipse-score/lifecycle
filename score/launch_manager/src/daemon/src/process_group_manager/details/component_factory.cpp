@@ -80,7 +80,7 @@ std::unique_ptr<const IReadyCondition> createReadyCondition(
             using T = std::decay_t<decltype(ready_condition)>;
             if constexpr (std::is_same_v<T, configuration::FileState>)
             {
-                // req-id: comp_req__launch_man__rc_file_state
+                // req-Id: comp_req__launch_man__rc_file_state
                 auto file_ready_condition = std::make_unique<const FileReadyCondition>(
                     file_waiter,
                     ready_condition.file_path,

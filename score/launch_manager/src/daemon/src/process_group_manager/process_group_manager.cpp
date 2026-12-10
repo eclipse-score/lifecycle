@@ -423,7 +423,7 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             //
             // We will try to perform recovery action
 
-            // req-id: comp_req__launch_man__ra_log
+            // req-Id: comp_req__launch_man__ra_log
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
 
             // No point checking errors here: nobody requested this transition, so there is nowhere

@@ -154,8 +154,20 @@ docs(
             "bundle": "//docs_root_only:docs",
             "mount_at": "verification_report/feat_req_verification_state",
         },
+        {
+            # Needs the local Sphinx extension, which ref_int does not load.
+            # Listed in the "Module Documentation" toctree of the index
+            "attach_to": "index",
+            "bundle": "//docs_root_only:requirements_statistics",
+            "mount_at": "verification_report/requirements_statistics",
+            "toctree_index": 1,
+        },
     ] if _IS_ROOT_MODULE else []),
-    data = ["docs/feat_req_verification_table.py"] if _IS_ROOT_MODULE else [],  # Local Sphinx extension loaded by docs/conf.py
+    data = [
+        # Local Sphinx extensions loaded by docs/conf.py
+        "docs/feat_req_verification_table.py",
+        "docs/requirements_statistics.py",
+    ] if _IS_ROOT_MODULE else [],
     external_needs = [
         "@score_platform//:needs_json",  # This allows linking to feature requirements.
         "@score_process_description//:needs_json",  # This allows linking to requirements (wp__requirements_comp, etc.) from the process_description repository.
