@@ -338,7 +338,10 @@ TimeRange
      - Notes
    * - ``TimeRange`` in ``common.h``
      - ``TimeRange`` in ``time_range.h``
-     - Both abort if ``min < 0`` or ``min > max``.
+     -
+   * - ``TimeRange(std::chrono::milliseconds, std::chrono::milliseconds)``
+     - ``static score::Result<TimeRange> Create(std::chrono::milliseconds, std::chrono::milliseconds) noexcept``
+     - The old constructor aborts if ``min < 0`` or ``min > max``. ``Create()`` returns ``ErrorCode::kInvalidArgument``. The constructor is private.
    * - ``std::uint64_t MinMs() const``
      - ``std::chrono::milliseconds Min() const noexcept``
      -
@@ -672,7 +675,8 @@ New code:
    using namespace score::health_monitor;
 
    auto deadline_builder = DeadlineMonitorBuilder{}.AddDeadline(
-       DeadlineTagView{"deadline_1"}, TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(100)});
+       DeadlineTagView{"deadline_1"},
+       TimeRange::Create(std::chrono::milliseconds(50), std::chrono::milliseconds(100)).value());
    const MonitorTag kDeadlineMonitor{"deadline_monitor"};
 
    auto hm_res = HealthMonitorBuilder{}

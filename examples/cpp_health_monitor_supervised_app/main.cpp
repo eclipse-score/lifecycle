@@ -130,23 +130,29 @@ int main(int argc, char** argv)
 
     using namespace score::health_monitor;
 
+    // Create returns an error if a range is not valid.
+    const auto deadline_1_range =
+        TimeRange::Create(std::chrono::milliseconds(50), std::chrono::milliseconds(config->deadlineMaxInMs));
+    const auto deadline_2_range = TimeRange::Create(std::chrono::milliseconds(2), std::chrono::milliseconds(20));
+    // The time between two heartbeats is one loop iteration, about the delay of the deadline measurement.
+    const auto heartbeat_range =
+        TimeRange::Create(std::chrono::milliseconds(10), std::chrono::milliseconds(config->deadlineMaxInMs + 100U));
+    if (!deadline_1_range.has_value() || !deadline_2_range.has_value() || !heartbeat_range.has_value())
+    {
+        std::cerr << "Invalid time range" << std::endl;
+        return EXIT_FAILURE;
+    }
+
     // Each loop iteration measures deadline_1 around the configured delay, sends one heartbeat, and moves the logic
     // monitor from "idle" to "measuring" and back.
     auto deadline_builder =
         DeadlineMonitorBuilder{}
+            .AddDeadline(DeadlineTagView{"deadline_1"}, deadline_1_range.value())
             .AddDeadline(
-                DeadlineTagView{"deadline_1"},
-                TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config->deadlineMaxInMs)})
-            .AddDeadline(
-                DeadlineTagView{"deadline_2"},
-                TimeRange{
-                    std::chrono::milliseconds(2),
-                    std::chrono::milliseconds(20)});  // Not used, only shows
-                                                      // that multiple deadlines can be added
+                DeadlineTagView{"deadline_2"}, deadline_2_range.value());  // Not used, only shows
+                                                                           // that multiple deadlines can be added
 
-    // The time between two heartbeats is one loop iteration, about the delay of the deadline measurement.
-    HeartbeatMonitorBuilder heartbeat_builder{
-        TimeRange{std::chrono::milliseconds(10), std::chrono::milliseconds(config->deadlineMaxInMs + 100U)}};
+    HeartbeatMonitorBuilder heartbeat_builder{heartbeat_range.value()};
 
     const StateTag kIdle{"idle"};
     const StateTag kMeasuring{"measuring"};

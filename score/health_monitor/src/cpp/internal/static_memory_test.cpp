@@ -330,7 +330,7 @@ TEST_F(StaticMemoryTest, HeartbeatDoesNotAllocate)
 
     auto config = Config();
     config.heartbeat_monitors.push_back(
-        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, MakeRange(10ms, 5000ms)});
     Create(std::move(config));
     auto heartbeat_monitor = health_monitor_->GetHeartbeatMonitor(kHeartbeatMonitor);
     ASSERT_TRUE(heartbeat_monitor.has_value());
@@ -359,7 +359,7 @@ TEST_F(StaticMemoryTest, DeadlineStartAndStopDoNotAllocate)
     auto config = Config();
     config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
     config.deadline_monitors.back().deadlines.push_back(
-        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, MakeRange(0ms, 5000ms)});
     Create(std::move(config));
     auto deadline_monitor = health_monitor_->GetDeadlineMonitor(kDeadlineMonitor);
     ASSERT_TRUE(deadline_monitor.has_value());
@@ -413,9 +413,9 @@ TEST_F(StaticMemoryTest, WorkerEvaluationDoesNotAllocate)
     auto config = Config();
     config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
     config.deadline_monitors.back().deadlines.push_back(
-        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, MakeRange(0ms, 5000ms)});
     config.heartbeat_monitors.push_back(
-        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, MakeRange(10ms, 5000ms)});
     config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
     Create(std::move(config));
     auto deadline_monitor = health_monitor_->GetDeadlineMonitor(kDeadlineMonitor);
@@ -441,7 +441,7 @@ TEST_F(StaticMemoryTest, FailedEvaluationDoesNotAllocate)
         "report to a monitor of every kind and the worker reports each failure to the log recorder and stops.");
 
     // The ranges start after the test, so a stop and a heartbeat are too early.
-    const TimeRange range{60s, 120s};
+    const TimeRange range{MakeRange(60s, 120s)};
     auto config = Config();
     config.internal_processing_cycle = 200ms;
     config.supervisor_api_cycle = 200ms;
