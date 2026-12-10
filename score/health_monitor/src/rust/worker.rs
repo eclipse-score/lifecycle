@@ -133,7 +133,8 @@ impl UniqueThreadRunner {
                             break;
                         }
 
-                        next_sleep_time = interval - now.elapsed();
+                        // TODO(#1363): Replace with the worker cycle grid.
+                        next_sleep_time = interval.saturating_sub(now.elapsed());
                     }
 
                     info!("Monitoring thread exiting.");
