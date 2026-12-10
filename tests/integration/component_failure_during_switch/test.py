@@ -28,21 +28,36 @@ def test_component_failure_during_switch(
 ):
     """
     Objective: Verifies that the launch manager activates the fallback Run Target
-    when a component fails during an ongoing Run Target transition.
+    when a component needed by the new Run Target fails during an ongoing Run
+    Target transition, and that the failure of a component not needed by the new
+    Run Target does not abort the transition.
 
     Currently, the Run Target Recovery Action is synonymous with the activation
     of the fallback Run Target (see the recovery actions architecture).
 
-    The Run Target Startup contains a component (crashing_component) configured
-    with the restart recovery action, which is used when it fails outside of a
-    transition. The Run Target switch_target contains crashing_component and a
-    gated component, which keeps the transition in progress because it does not
-    report running. While the transition to switch_target is in progress, the
-    control client kills crashing_component with SIGKILL.
+    The Run Target Startup contains:
+      - crashing_component, configured with the restart recovery action, which
+        is used when it fails outside of a transition.
+      - crashing_unneeded and slow_stopping, which are not part of
+        switch_target. slow_stopping depends on crashing_unneeded and does not
+        terminate on SIGTERM, so it keeps the transition to switch_target in its
+        stopping phase, with crashing_unneeded still running.
+
+    The Run Target switch_target contains crashing_component and a gated
+    component, which keeps the transition in progress because it does not
+    report running.
+
+    While the transition to switch_target is stopping slow_stopping, the control
+    client kills crashing_unneeded with SIGKILL, then slow_stopping. Once the
+    gated component is started, the control client kills crashing_component
+    with SIGKILL.
 
     Expected Behaviour:
-      - The launch manager activates the fallback Run Target within 5 s, well
-        before the ready and transition timeouts of 30 s expire.
+      - The failure of crashing_unneeded is ignored, the transition continues
+        and starts the gated component.
+      - After the failure of crashing_component, the launch manager activates
+        the fallback Run Target within 5 s, well before the ready and transition
+        timeouts of 30 s expire.
       - The gated component is stopped.
     """
 

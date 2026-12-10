@@ -20,8 +20,30 @@
 /// @brief Identifier of the gated component, which keeps the transition to the switch target in progress.
 constexpr std::string_view kGatedComponent = "gated";
 
-/// @brief File in which the crashing component stores its pid, so the control client can kill it.
-constexpr std::string_view kPidFile = "crashing_component.pid";
+/// @brief Identifier of the component needed by both Run Targets, killed while the gated component keeps the
+/// transition to the switch target in progress.
+constexpr std::string_view kCrashingComponent = "crashing_component";
+
+/// @brief Identifier of the component needed only by the Run Target Startup, killed while the transition to the
+/// switch target is stopping the components it does not need.
+constexpr std::string_view kCrashingUnneeded = "crashing_unneeded";
+
+/// @brief Identifier of the component needed only by the Run Target Startup that does not terminate on SIGTERM. It
+/// depends on kCrashingUnneeded, so it keeps the stopping of kCrashingUnneeded and thereby the transition to the
+/// switch target pending until the control client kills it.
+constexpr std::string_view kSlowStopping = "slow_stopping";
+
+/// @return File in which the component `component` stores its pid, so the control client can kill it.
+inline std::string pidFile(const std::string_view component)
+{
+    return std::string{component} + ".pid";
+}
+
+/// @return File created by the component `component` once it received SIGTERM.
+inline std::string terminatingFile(const std::string_view component)
+{
+    return std::string{component} + "_terminating";
+}
 
 /// @return The number stored in `file_path`, or 0 if the file does not exist yet.
 inline long readNumber(const std::string_view file_path)

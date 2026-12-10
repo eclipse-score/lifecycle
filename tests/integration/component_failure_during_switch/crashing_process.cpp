@@ -12,18 +12,25 @@
  ********************************************************************************/
 #include <unistd.h>
 #include <cstdlib>
+#include <iostream>
 
 #include "tests/integration/component_failure_during_switch/component_failure_files.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/report_running.h>
 
-/// Usage: crashing_process
+/// Usage: PROCESSIDENTIFIER=<component> crashing_process
 ///
-/// Stores its pid in kPidFile, so the control client can kill it during the transition to the switch
+/// Stores its pid in pidFile(<component>), so the control client can kill it during the transition to the switch
 /// target. Then it reports running and stays running until it is killed.
 int main()
 {
-    writeNumber(kPidFile, static_cast<long>(getpid()));
+    const char* const component = std::getenv("PROCESSIDENTIFIER");
+    if (component == nullptr)
+    {
+        std::cerr << "PROCESSIDENTIFIER is not set" << std::endl;
+        return EXIT_FAILURE;
+    }
+    writeNumber(pidFile(component), static_cast<long>(getpid()));
 
     score::mw::lifecycle::report_running();
 
