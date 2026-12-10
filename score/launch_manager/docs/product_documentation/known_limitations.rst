@@ -21,13 +21,15 @@ General
 * The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
   In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.
 
+.. _lm_known_limitations_component:
+
 Component
 ---------
 
 * The case where a process does not terminate in response to SIGKILL is not yet fully handled. See https://github.com/eclipse-score/lifecycle/issues/1079
   The intended behavior is subject to discussion.
-* Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
-  These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
+* Components that start a process which daemonizes (`daemon()` function) are not supported, only QNX pid-preserving daemons (`procmgr_daemon()`) are supported.
+  Daemons using `daemon()` have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
 
 Run Target
 ----------
