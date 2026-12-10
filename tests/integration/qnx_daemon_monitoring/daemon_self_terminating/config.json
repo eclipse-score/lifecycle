@@ -1,0 +1,119 @@
+{
+    "schema_version": 3,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/qnx_daemon_self_terminating",
+            "ready_timeout_ms": 2000,
+            "shutdown_timeout_ms": 2000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "control_client_test_driver"
+                }
+            }
+        },
+        "self_terminating_daemon_exit": {
+            "component_properties": {
+                "binary_name": "daemon_component",
+                "process_arguments": [
+                    "exit"
+                ],
+                "application_profile": {
+                    "application_type": "Reporting",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Running"
+                }
+            }
+        },
+        "self_terminating_daemon_abort": {
+            "component_properties": {
+                "binary_name": "daemon_component",
+                "process_arguments": [
+                    "abort"
+                ],
+                "application_profile": {
+                    "application_type": "Reporting",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Running"
+                }
+            }
+        },
+        "verification_component": {
+            "component_properties": {
+                "binary_name": "verification_process",
+                "process_arguments": [
+                    "fallback_run_target"
+                ],
+                "application_profile": {
+                    "application_type": "Native",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        },
+        "rt_self_terminating_exit": {
+            "depends_on": [
+                "control_client_test_driver",
+                "self_terminating_daemon_exit"
+            ]
+        },
+        "rt_self_terminating_abort": {
+            "depends_on": [
+                "control_client_test_driver",
+                "self_terminating_daemon_abort"
+            ]
+        },
+        "Off": {
+            "depends_on": []
+        }
+    },
+    "initial_run_target": "Startup",
+    "alive_supervision": {
+        "evaluation_cycle_ms": 50
+    },
+    "fallback_run_target": {
+        "depends_on": [
+            "control_client_test_driver",
+            "verification_component"
+        ]
+    }
+}
