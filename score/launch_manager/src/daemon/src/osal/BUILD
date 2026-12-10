@@ -287,6 +287,36 @@ cc_library(
 )
 
 cc_library(
+    name = "linux_os_handler",
+    srcs = ["details/linux/linux_os_handler.cpp"],
+    hdrs = ["details/linux/linux_os_handler.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
+    deps = [
+        "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os:sys_wait",
+        "@score_baselibs//score/os/utils:thread",
+    ],
+)
+
+lm_cc_test(
+    name = "linux_os_handler_UT",
+    srcs = ["details/linux/linux_os_handler_UT.cpp"],
+    deps = [
+        ":linux_os_handler",
+        "//score/launch_manager/src/daemon/src/common:constants",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component_controller",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:sys_wait_mock",
+    ],
+)
+
+cc_library(
     name = "osal",
     visibility = ["//score:__subpackages__"],
     deps = [
