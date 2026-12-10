@@ -272,7 +272,7 @@ mod test_common {
     }
 
     pub(super) fn range_from_ms(min: u64, max: u64) -> TimeRange {
-        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max))
+        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max)).unwrap()
     }
 }
 
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn heartbeat_monitor_builder_build_ok() {
-        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
+        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
         let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(100);
         let allocator = ProtectedMemoryAllocator {};
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn heartbeat_monitor_builder_build_invalid_internal_processing_cycle() {
-        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000));
+        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
         let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(1000);
         let allocator = ProtectedMemoryAllocator {};

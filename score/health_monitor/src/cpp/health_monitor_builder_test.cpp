@@ -46,7 +46,7 @@ const DeadlineTag kDeadlineA{"deadline_a"};
 const DeadlineTag kDeadlineB{"deadline_b"};
 
 // Valid for the default internal processing cycle of 100 ms.
-const TimeRange kRange{100ms, 200ms};
+const TimeRange kRange{MakeRange(100ms, 200ms)};
 
 DeadlineMonitorBuilder OneDeadline()
 {
@@ -231,7 +231,7 @@ const std::chrono::milliseconds kClockLimit{
 HealthMonitorBuilder WithLongCycles(const std::chrono::milliseconds cycle)
 {
     return HealthMonitorBuilder{}
-        .AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{TimeRange{cycle, cycle}})
+        .AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{MakeRange(cycle, cycle)})
         .WithInternalProcessingCycle(cycle)
         .WithSupervisorApiCycle(cycle);
 }
@@ -594,7 +594,7 @@ TEST(HealthMonitorBuilderTest, HeartbeatRangeErrorPropagates)
 
     // 2 * 10 ms does not exceed the default internal cycle of 100 ms.
     auto builder =
-        HealthMonitorBuilder{}.AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{TimeRange{10ms, 20ms}});
+        HealthMonitorBuilder{}.AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{MakeRange(10ms, 20ms)});
 
     ExpectError(std::move(builder).Build(), ErrorCode::kInvalidArgument);
 }

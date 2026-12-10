@@ -217,11 +217,11 @@ mod tests {
         DeadlineMonitorBuilder::new()
             .add_deadline(
                 DeadlineTagView::new("deadline_long"),
-                TimeRange::new(Duration::from_secs(1), Duration::from_secs(50)),
+                TimeRange::new(Duration::from_secs(1), Duration::from_secs(50)).unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast"),
-                TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)),
+                TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)).unwrap(),
             )
             .build(monitor_tag, &allocator)
     }

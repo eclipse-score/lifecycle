@@ -13,6 +13,9 @@
 
 #include "score/health_monitor/time_range.h"
 
+#include "score/health_monitor/error.h"
+#include "score/health_monitor/src/cpp/internal/test_helpers.h"
+
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -21,6 +24,7 @@
 #include <type_traits>
 
 using namespace score::health_monitor;
+using namespace score::health_monitor::details;
 using std::chrono::milliseconds;
 
 TEST(TimeRangeTest, ReturnsMinAndMaxInMilliseconds)
@@ -30,10 +34,11 @@ TEST(TimeRangeTest, ReturnsMinAndMaxInMilliseconds)
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "Check that a range keeps its minimum and maximum as whole milliseconds.");
 
-    const TimeRange range{milliseconds{10}, milliseconds{250}};
+    const auto range = TimeRange::Create(milliseconds{10}, milliseconds{250});
 
-    EXPECT_EQ(range.Min(), milliseconds{10});
-    EXPECT_EQ(range.Max(), milliseconds{250});
+    ASSERT_TRUE(range.has_value());
+    EXPECT_EQ(range.value().Min(), milliseconds{10});
+    EXPECT_EQ(range.value().Max(), milliseconds{250});
 }
 
 TEST(TimeRangeTest, MinEqualToMaxIsAllowed)
@@ -43,23 +48,24 @@ TEST(TimeRangeTest, MinEqualToMaxIsAllowed)
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that a range whose minimum equals its maximum is accepted.");
 
-    const TimeRange range{milliseconds{42}, milliseconds{42}};
+    const auto range = TimeRange::Create(milliseconds{42}, milliseconds{42});
 
-    EXPECT_EQ(range.Min(), milliseconds{42});
-    EXPECT_EQ(range.Max(), milliseconds{42});
+    ASSERT_TRUE(range.has_value());
+    EXPECT_EQ(range.value().Min(), milliseconds{42});
+    EXPECT_EQ(range.value().Max(), milliseconds{42});
 }
 
 TEST(TimeRangeTest, ZeroRangeIsAllowed)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
-    RecordProperty("TestType", "requirements-based");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that a range of zero to zero milliseconds is accepted.");
 
-    const TimeRange range{milliseconds{0}, milliseconds{0}};
+    const auto range = TimeRange::Create(milliseconds{0}, milliseconds{0});
 
-    EXPECT_EQ(range.Min(), milliseconds{0});
-    EXPECT_EQ(range.Max(), milliseconds{0});
+    ASSERT_TRUE(range.has_value());
+    EXPECT_EQ(range.value().Min(), milliseconds{0});
+    EXPECT_EQ(range.value().Max(), milliseconds{0});
 }
 
 TEST(TimeRangeTest, ValuesAbove32BitAreKept)
@@ -70,10 +76,24 @@ TEST(TimeRangeTest, ValuesAbove32BitAreKept)
     RecordProperty("Description", "Check that millisecond values above 32 bits are kept without truncation.");
 
     const std::int64_t kBeyond32Bit{(std::int64_t{1} << 32) + 5};
-    const TimeRange range{milliseconds{kBeyond32Bit}, milliseconds{kBeyond32Bit + 1}};
+    const auto range = TimeRange::Create(milliseconds{kBeyond32Bit}, milliseconds{kBeyond32Bit + 1});
 
-    EXPECT_EQ(range.Min(), milliseconds{kBeyond32Bit});
-    EXPECT_EQ(range.Max(), milliseconds{kBeyond32Bit + 1});
+    ASSERT_TRUE(range.has_value());
+    EXPECT_EQ(range.value().Min(), milliseconds{kBeyond32Bit});
+    EXPECT_EQ(range.value().Max(), milliseconds{kBeyond32Bit + 1});
+}
+
+TEST(TimeRangeTest, CopyKeepsBounds)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty("Description", "Check that a copy of a range has the same minimum and maximum as the original.");
+
+    const TimeRange original{MakeRange(milliseconds{10}, milliseconds{250})};
+    const TimeRange copy{original};
+
+    EXPECT_EQ(copy.Min(), original.Min());
+    EXPECT_EQ(copy.Max(), original.Max());
 }
 
 TEST(TimeRangeTest, SubMillisecondValuesDoNotCompile)
@@ -83,51 +103,87 @@ TEST(TimeRangeTest, SubMillisecondValuesDoNotCompile)
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(
         "Description",
-        "Check that a range cannot be built from microseconds or fractional milliseconds, so a value that is not a "
+        "Check that a range cannot be created from microseconds or fractional milliseconds, so a value that is not a "
         "whole number of milliseconds is rejected at compile time instead of being truncated.");
 
+    using Create = decltype(&TimeRange::Create);
+    static_assert(std::is_invocable<Create, milliseconds, milliseconds>::value, "Whole milliseconds must be accepted.");
     static_assert(
-        std::is_constructible<TimeRange, milliseconds, milliseconds>::value, "Whole milliseconds must be accepted.");
-    static_assert(
-        std::is_constructible<TimeRange, std::chrono::seconds, std::chrono::seconds>::value,
+        std::is_invocable<Create, std::chrono::seconds, std::chrono::seconds>::value,
         "Coarser units convert to whole milliseconds and must be accepted.");
     static_assert(
-        !std::is_constructible<TimeRange, std::chrono::microseconds, std::chrono::microseconds>::value,
+        !std::is_invocable<Create, std::chrono::microseconds, std::chrono::microseconds>::value,
         "Microseconds must not convert to milliseconds.");
     static_assert(
-        !std::is_constructible<
-            TimeRange,
+        !std::is_invocable<
+            Create,
             std::chrono::duration<double, std::milli>,
             std::chrono::duration<double, std::milli>>::value,
         "Fractional milliseconds must not convert to milliseconds.");
 }
 
-TEST(TimeRangeDeathTest, MinAboveMaxAborts)
+TEST(TimeRangeTest, ConstructorIsNotPublic)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a range cannot be constructed directly, so every range goes through the checks of Create.");
+
+    static_assert(
+        !std::is_constructible<TimeRange, milliseconds, milliseconds>::value, "Only Create may make a range.");
+}
+
+TEST(TimeRangeTest, CreateIsNoexcept)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty("Description", "Check that Create does not throw, and reports an invalid range as an error.");
+
+    static_assert(
+        std::is_nothrow_invocable<decltype(&TimeRange::Create), milliseconds, milliseconds>::value,
+        "Create must be noexcept.");
+}
+
+TEST(TimeRangeTest, MinAboveMaxIsRejected)
 {
     RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
     RecordProperty("TestType", "fault-injection");
     RecordProperty("DerivationTechnique", "boundary-values");
-    RecordProperty("Description", "Check that a minimum one millisecond above the maximum aborts.");
+    RecordProperty(
+        "Description", "Check that a minimum one millisecond above the maximum fails with kInvalidArgument.");
 
-    EXPECT_DEATH((TimeRange{milliseconds{11}, milliseconds{10}}), "");
+    ExpectError(TimeRange::Create(milliseconds{11}, milliseconds{10}), ErrorCode::kInvalidArgument);
 }
 
-TEST(TimeRangeDeathTest, NegativeMinAborts)
+TEST(TimeRangeTest, NegativeMinIsRejected)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
-    RecordProperty("TestType", "fault-injection");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "error-guessing");
-    RecordProperty("Description", "Check that a negative minimum aborts.");
+    RecordProperty("Description", "Check that a negative minimum fails with kInvalidArgument.");
 
-    EXPECT_DEATH((TimeRange{milliseconds{-1}, milliseconds{10}}), "");
+    ExpectError(TimeRange::Create(milliseconds{-1}, milliseconds{10}), ErrorCode::kInvalidArgument);
 }
 
-TEST(TimeRangeDeathTest, NegativeMaxAborts)
+TEST(TimeRangeTest, NegativeMaxIsRejected)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
-    RecordProperty("TestType", "fault-injection");
+    RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "error-guessing");
-    RecordProperty("Description", "Check that a negative maximum aborts.");
+    RecordProperty("Description", "Check that a negative maximum fails with kInvalidArgument.");
 
-    EXPECT_DEATH((TimeRange{milliseconds{-2}, milliseconds{-1}}), "");
+    ExpectError(TimeRange::Create(milliseconds{-2}, milliseconds{-1}), ErrorCode::kInvalidArgument);
+}
+
+TEST(TimeRangeTest, NegativeMinEqualToMaxIsRejected)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description",
+        "Check that a negative minimum equal to the maximum fails with kInvalidArgument, although the minimum is not "
+        "above the maximum.");
+
+    ExpectError(TimeRange::Create(milliseconds{-1}, milliseconds{-1}), ErrorCode::kInvalidArgument);
 }

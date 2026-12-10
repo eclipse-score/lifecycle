@@ -44,7 +44,7 @@ class StubSupervisorClientTest : public ::testing::Test
     void SetUp() override
     {
         auto built = HealthMonitorBuilder{}
-                         .AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{TimeRange{100ms, 200ms}})
+                         .AddHeartbeatMonitor(kHeartbeat, HeartbeatMonitorBuilder{MakeRange(100ms, 200ms)})
                          .Build();
         ASSERT_TRUE(built.has_value());
         health_monitor_ = std::move(built).value();

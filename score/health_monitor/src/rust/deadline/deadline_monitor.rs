@@ -341,14 +341,15 @@ mod tests {
         DeadlineMonitorBuilder::new()
             .add_deadline(
                 DeadlineTagView::new("deadline_long"),
-                TimeRange::new(core::time::Duration::from_secs(1), core::time::Duration::from_secs(50)),
+                TimeRange::new(core::time::Duration::from_secs(1), core::time::Duration::from_secs(50)).unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
-                ),
+                )
+                .unwrap(),
             )
             .build(monitor_tag, &allocator)
     }
@@ -359,28 +360,31 @@ mod tests {
         DeadlineMonitorBuilder::new()
             .add_deadline(
                 DeadlineTagView::new("slow"),
-                TimeRange::new(core::time::Duration::from_secs(0), core::time::Duration::from_secs(50)),
+                TimeRange::new(core::time::Duration::from_secs(0), core::time::Duration::from_secs(50)).unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast1"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
-                ),
+                )
+                .unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast2"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(34),
-                ),
+                )
+                .unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast3"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(10),
-                ),
+                )
+                .unwrap(),
             )
             .build(monitor_tag, &allocator)
     }

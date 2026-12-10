@@ -28,11 +28,12 @@ TEST(ComplexMonitoring, ComponentComplexMonitoring)
 
     const MonitorTag kMonitorTag{"complex_monitoring_monitor"};
 
-    auto hm_result = HealthMonitorBuilder{}
-                         .AddHeartbeatMonitor(kMonitorTag, HeartbeatMonitorBuilder{TimeRange{50ms, 150ms}})
-                         .WithInternalProcessingCycle(50ms)
-                         .WithSupervisorApiCycle(50ms)
-                         .Build();
+    auto hm_result =
+        HealthMonitorBuilder{}
+            .AddHeartbeatMonitor(kMonitorTag, HeartbeatMonitorBuilder{TimeRange::Create(50ms, 150ms).value()})
+            .WithInternalProcessingCycle(50ms)
+            .WithSupervisorApiCycle(50ms)
+            .Build();
     ASSERT_TRUE(hm_result.has_value()) << "Failed to build HealthMonitor";
     const auto hm = std::move(hm_result).value();
 

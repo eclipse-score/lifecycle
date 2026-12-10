@@ -74,11 +74,11 @@ class HealthMonitorImplTest : public ::testing::Test
     {
         HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{range_min, range_max}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, MakeRange(range_min, range_max)});
         if (second_monitor)
         {
             config.heartbeat_monitors.push_back(
-                HeartbeatMonitorConfig{MonitorTag{kSecondHeartbeat.View()}, TimeRange{range_min, range_max}});
+                HeartbeatMonitorConfig{MonitorTag{kSecondHeartbeat.View()}, MakeRange(range_min, range_max)});
         }
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
@@ -94,7 +94,7 @@ class HealthMonitorImplTest : public ::testing::Test
     {
         HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{kHealthyMin, kHealthyMax}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, MakeRange(kHealthyMin, kHealthyMax)});
         config.logic_monitors.push_back(TwoStateLogicConfig(kLogic, kStateA, kStateB));
         config.internal_processing_cycle = kInternalCycle;
         config.supervisor_api_cycle = 10ms;
@@ -115,9 +115,9 @@ class HealthMonitorImplTest : public ::testing::Test
     {
         HealthMonitorConfig config;
         config.heartbeat_monitors.push_back(
-            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, TimeRange{kHealthyMin, kHealthyMax}});
+            HeartbeatMonitorConfig{MonitorTag{kHeartbeat.View()}, MakeRange(kHealthyMin, kHealthyMax)});
         std::vector<DeadlineConfig> deadlines;
-        deadlines.push_back(DeadlineConfig{DeadlineTag{kDeadlineA.View()}, TimeRange{min, max}});
+        deadlines.push_back(DeadlineConfig{DeadlineTag{kDeadlineA.View()}, MakeRange(min, max)});
         config.deadline_monitors.push_back(
             DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, std::move(deadlines)});
         if (with_logic)
