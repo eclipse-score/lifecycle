@@ -10,14 +10,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator};
+use crate::common::{sleep, Instant, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator};
 use crate::log::{info, warn};
 use crate::supervisor_api_client::SupervisorAPIClient;
 use containers::fixed_capacity::FixedCapacityVec;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::sync::Arc;
-use std::time::Instant;
 use thread::{spawn, JoinHandle, ThreadParameters};
 
 pub(super) struct MonitoringLogic<T: SupervisorAPIClient> {
@@ -124,7 +123,7 @@ impl UniqueThreadRunner {
 
                     // TODO Add some checks and log if cyclicly here is not met.
                     while !should_stop.load(Ordering::Relaxed) {
-                        std::thread::sleep(next_sleep_time);
+                        sleep(next_sleep_time);
 
                         let now = Instant::now();
 
@@ -175,8 +174,9 @@ impl From<Checks> for u32 {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, TimeRange};
+    use crate::common::{Instant, Monitor, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
+    use crate::mock_time::MockClock;
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::supervisor_api_client::SupervisorAPIClient;
     use crate::tag::{DeadlineTagView, MonitorTag};
@@ -185,7 +185,6 @@ mod tests {
     use core::sync::atomic::{AtomicUsize, Ordering};
     use core::time::Duration;
     use std::sync::Arc;
-    use std::time::Instant;
     use thread::ThreadParameters;
 
     #[derive(Clone)]
@@ -274,11 +273,11 @@ mod tests {
             .unwrap();
         let _handle = deadline.start().unwrap();
 
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
+        for _ in 0..5 {
+            // Notification needs time to pass, even with zero cycle.
+            MockClock::advance(Duration::from_millis(1));
+            assert!(logic.run(hmon_starting_point));
+        }
 
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
@@ -304,20 +303,11 @@ mod tests {
             .unwrap();
         let _handle = deadline.start().unwrap();
 
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
+        for _ in 0..5 {
+            // Notification happens when more than a cycle passed.
+            MockClock::advance(Duration::from_millis(31));
+            assert!(logic.run(hmon_starting_point));
+        }
 
         assert_eq!(alive_mock.get_notify_count(), 5);
     }

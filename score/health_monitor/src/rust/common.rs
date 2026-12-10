@@ -21,7 +21,6 @@ use core::hash::Hash;
 use core::marker::PhantomData;
 use core::time::Duration;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Range of accepted time: `<min; max>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -171,11 +170,16 @@ pub use core::sync::atomic::{AtomicU64, Ordering};
 #[cfg(loom)]
 pub use loom::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(test)]
+pub(crate) use crate::mock_time::{sleep, Instant};
+#[cfg(not(test))]
+pub(crate) use std::{thread::sleep, time::Instant};
+
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{duration_to_int, time_offset, TimeRange};
+    use crate::common::{duration_to_int, time_offset, Instant, TimeRange};
+    use crate::mock_time::MockClock;
     use core::time::Duration;
-    use std::time::Instant;
 
     #[test]
     fn time_range_new_valid() {
@@ -214,15 +218,16 @@ mod tests {
     #[test]
     fn time_offset_valid() {
         let monitor_starting_point = Instant::now();
+        MockClock::advance(Duration::from_millis(5));
         let hmon_starting_point = Instant::now();
         let result = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
-        // Allow small offset.
-        assert!(result.is_some_and(|o| o < 10));
+        assert_eq!(result, Some(5));
     }
 
     #[test]
     fn time_offset_wrong_order() {
         let hmon_starting_point = Instant::now();
+        MockClock::advance(Duration::from_millis(1));
         let monitor_starting_point = Instant::now();
         let result = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
         assert!(result.is_none());
@@ -233,9 +238,8 @@ mod tests {
     fn time_offset_diff_too_large() {
         const HUNDRED_DAYS_AS_SECS: u64 = 100 * 24 * 60 * 60;
         let monitor_starting_point = Instant::now();
-        let hmon_starting_point = Instant::now()
-            .checked_add(Duration::from_secs(HUNDRED_DAYS_AS_SECS))
-            .unwrap();
+        MockClock::advance(Duration::from_secs(HUNDRED_DAYS_AS_SECS));
+        let hmon_starting_point = Instant::now();
         let _ = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
     }
 
