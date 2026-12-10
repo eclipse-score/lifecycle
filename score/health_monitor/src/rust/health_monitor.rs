@@ -566,12 +566,12 @@ mod tests {
     }
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
+        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         HeartbeatMonitorBuilder::new(range)
     }
 
     fn def_deadline_monitor_builder() -> DeadlineMonitorBuilder {
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
+        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         DeadlineMonitorBuilder::new().add_deadline("deadline", range)
     }
 
@@ -851,7 +851,7 @@ mod tests {
         const MONITOR_TAG: MonitorTagView = MonitorTagView::new("deadline_monitor");
         const DEADLINE_A: DeadlineTagView = DeadlineTagView::new("deadline_a");
         const DEADLINE_B: DeadlineTagView = DeadlineTagView::new("deadline_b");
-        let range = TimeRange::new(ms(100), ms(200));
+        let range = TimeRange::new(ms(100), ms(200)).unwrap();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_deadline_monitor(
                 MONITOR_TAG,
@@ -873,7 +873,7 @@ mod tests {
     #[test]
     fn health_monitor_builder_heartbeat_range_error_propagates() {
         // 2 * 10 ms does not exceed the default internal cycle of 100 ms.
-        let range = TimeRange::new(ms(10), ms(20));
+        let range = TimeRange::new(ms(10), ms(20)).unwrap();
         expect_invalid_argument(
             HealthMonitorBuilder::new().add_heartbeat_monitor("heartbeat_monitor", HeartbeatMonitorBuilder::new(range)),
         );

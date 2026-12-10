@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn new_and_fields() {
-        let range = TimeRange::new(Duration::from_secs(1), Duration::from_secs(2));
+        let range = TimeRange::new(Duration::from_secs(1), Duration::from_secs(2)).unwrap();
         let idx = StateIndex::new(7);
         let tmpl = DeadlineTemplate::new(range, idx);
         assert_eq!(tmpl.range.min(), Duration::from_secs(1));
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn acquire_and_release_deadline() {
-        let range = TimeRange::new(Duration::from_secs(3), Duration::from_secs(4));
+        let range = TimeRange::new(Duration::from_secs(3), Duration::from_secs(4)).unwrap();
         let idx = StateIndex::new(0);
         let tmpl = Arc::new(DeadlineTemplate::new(range, idx));
 
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn concurrent_acquire() {
         use std::thread;
-        let range = TimeRange::new(Duration::from_secs(5), Duration::from_secs(6));
+        let range = TimeRange::new(Duration::from_secs(5), Duration::from_secs(6)).unwrap();
         let idx = StateIndex::new(1);
         let tmpl = Arc::new(DeadlineTemplate::new(range, idx));
 
