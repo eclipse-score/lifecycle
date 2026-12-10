@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
+use crate::error::ErrorCode;
 use crate::log::fatal;
 use core::cell::Cell;
 use core::hash::Hash;
@@ -29,27 +30,27 @@ impl TimeRange {
     /// Create [`TimeRange`] with specified range.
     /// Created range: `<min; max>`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// `max` cannot be smaller than `min`.
-    pub fn new(min: Duration, max: Duration) -> Self {
-        Self::new_internal(min, max).expect("TimeRange min must be less than or equal to max")
+    /// [`ErrorCode::InvalidArgument`] if `max` is smaller than `min`.
+    pub fn new(min: Duration, max: Duration) -> Result<Self, ErrorCode> {
+        if min > max {
+            return Err(ErrorCode::InvalidArgument);
+        }
+        Ok(Self { min, max })
     }
 
     /// Create [`TimeRange`] with specified interval and tolerance.
     /// Created range: `<interval - tolerance.min; interval + tolerance.max>`.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// `tolerance.min` cannot be smaller than `interval`.
-    pub fn from_interval(interval: Duration, tolerance: TimeRange) -> Self {
-        assert!(
-            interval >= tolerance.min,
-            "TimeRange interval must be greater than tolerance min"
-        );
-        let min = interval - tolerance.min;
-        let max = interval + tolerance.max;
-        Self { min, max }
+    /// [`ErrorCode::InvalidArgument`] if `interval` is smaller than `tolerance.min`.
+    /// [`ErrorCode::InvalidArgument`] if `interval + tolerance.max` overflows.
+    pub fn from_interval(interval: Duration, tolerance: TimeRange) -> Result<Self, ErrorCode> {
+        let min = interval.checked_sub(tolerance.min).ok_or(ErrorCode::InvalidArgument)?;
+        let max = interval.checked_add(tolerance.max).ok_or(ErrorCode::InvalidArgument)?;
+        Ok(Self { min, max })
     }
 
     /// Returns the lower bound.
@@ -60,16 +61,6 @@ impl TimeRange {
     /// Returns the upper bound.
     pub const fn max(&self) -> Duration {
         self.max
-    }
-
-    /// Create new [`TimeRange`].
-    /// [`None`] if `max` is smaller than `min`.
-    pub(crate) fn new_internal(min: Duration, max: Duration) -> Option<Self> {
-        if min <= max {
-            Some(Self { min, max })
-        } else {
-            None
-        }
     }
 }
 
@@ -173,6 +164,7 @@ pub(crate) fn timed_wait<R>(timeout: Duration, wait: impl FnOnce(Duration) -> R)
 mod tests {
     use crate::common::{abort_on_internal_error, duration_to_int, time_offset, Instant, TimeRange};
     use crate::death_test::assert_aborts;
+    use crate::error::ErrorCode;
     use crate::mock_time::MockClock;
     use core::time::Duration;
     use score_log::{LevelFilter, Log, Metadata, Record};
@@ -200,34 +192,44 @@ mod tests {
     fn time_range_new_valid() {
         let min = Duration::from_millis(100);
         let max = Duration::from_millis(200);
-        let range = TimeRange::new(min, max);
+        let range = TimeRange::new(min, max).unwrap();
         assert_eq!(range.min(), min);
         assert_eq!(range.max(), max);
     }
 
     #[test]
-    #[should_panic(expected = "TimeRange min must be less than or equal to max")]
     fn time_range_new_wrong_order() {
         let min = Duration::from_millis(200);
         let max = Duration::from_millis(100);
-        let _ = TimeRange::new(min, max);
+        assert_eq!(TimeRange::new(min, max), Err(ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn time_range_from_interval_valid() {
         let interval = Duration::from_millis(100);
-        let tolerance = TimeRange::new(Duration::from_millis(20), Duration::from_millis(50));
-        let range = TimeRange::from_interval(interval, tolerance);
+        let tolerance = TimeRange::new(Duration::from_millis(20), Duration::from_millis(50)).unwrap();
+        let range = TimeRange::from_interval(interval, tolerance).unwrap();
         assert_eq!(range.min(), interval - tolerance.min());
         assert_eq!(range.max(), interval + tolerance.max());
     }
 
     #[test]
-    #[should_panic(expected = "TimeRange interval must be greater than tolerance min")]
     fn time_range_from_interval_lower_too_large() {
         let interval = Duration::from_millis(100);
-        let tolerance = TimeRange::new(Duration::from_millis(200), Duration::from_millis(300));
-        let _ = TimeRange::from_interval(interval, tolerance);
+        let tolerance = TimeRange::new(Duration::from_millis(200), Duration::from_millis(300)).unwrap();
+        assert_eq!(
+            TimeRange::from_interval(interval, tolerance),
+            Err(ErrorCode::InvalidArgument)
+        );
+    }
+
+    #[test]
+    fn time_range_from_interval_upper_overflows() {
+        let tolerance = TimeRange::new(Duration::ZERO, Duration::MAX).unwrap();
+        assert_eq!(
+            TimeRange::from_interval(Duration::from_millis(1), tolerance),
+            Err(ErrorCode::InvalidArgument)
+        );
     }
 
     #[test]

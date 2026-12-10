@@ -32,12 +32,11 @@ pub(crate) fn run_heartbeat_scenario(fault: Option<Fault>, harness: &Harness) ->
     const HEARTBEAT_MAX: Duration = Duration::from_millis(1500);
     const HEARTBEAT_PERIOD: Duration = Duration::from_millis(200);
 
+    let heartbeat_range =
+        TimeRange::new(HEARTBEAT_MIN, HEARTBEAT_MAX).map_err(|error| format!("Invalid heartbeat range: {error:?}"))?;
     let heartbeat_monitor_tag = MonitorTagView::new("hm_app_heartbeat");
     let mut health_monitor = HealthMonitorBuilder::new()
-        .add_heartbeat_monitor(
-            heartbeat_monitor_tag,
-            HeartbeatMonitorBuilder::new(TimeRange::new(HEARTBEAT_MIN, HEARTBEAT_MAX)),
-        )
+        .add_heartbeat_monitor(heartbeat_monitor_tag, HeartbeatMonitorBuilder::new(heartbeat_range))
         .with_internal_processing_cycle(INTERNAL_PROCESSING_CYCLE)
         .with_supervisor_api_cycle(SUPERVISOR_API_CYCLE)
         .build()
@@ -83,12 +82,14 @@ pub(crate) fn run_deadline_scenario(fault: Option<Fault>, harness: &Harness) -> 
     const DEADLINE_MAX: Duration = Duration::from_millis(1500);
     const DEADLINE_WORK: Duration = Duration::from_millis(200);
 
+    let deadline_range =
+        TimeRange::new(DEADLINE_MIN, DEADLINE_MAX).map_err(|error| format!("Invalid deadline range: {error:?}"))?;
     let deadline_monitor_tag = MonitorTagView::new("hm_app_deadline");
     let deadline_tag = DeadlineTagView::new("hm_app_work");
     let mut health_monitor = HealthMonitorBuilder::new()
         .add_deadline_monitor(
             deadline_monitor_tag,
-            DeadlineMonitorBuilder::new().add_deadline(deadline_tag, TimeRange::new(DEADLINE_MIN, DEADLINE_MAX)),
+            DeadlineMonitorBuilder::new().add_deadline(deadline_tag, deadline_range),
         )
         .with_internal_processing_cycle(INTERNAL_PROCESSING_CYCLE)
         .with_supervisor_api_cycle(SUPERVISOR_API_CYCLE)

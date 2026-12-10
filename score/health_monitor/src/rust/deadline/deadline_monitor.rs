@@ -409,14 +409,15 @@ mod tests {
         DeadlineMonitorBuilder::new()
             .add_deadline(
                 DeadlineTagView::new("deadline_long"),
-                TimeRange::new(core::time::Duration::from_secs(1), core::time::Duration::from_secs(50)),
+                TimeRange::new(core::time::Duration::from_secs(1), core::time::Duration::from_secs(50)).unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
-                ),
+                )
+                .unwrap(),
             )
             .build(monitor_tag, &allocator)
             .unwrap()
@@ -428,28 +429,31 @@ mod tests {
         DeadlineMonitorBuilder::new()
             .add_deadline(
                 DeadlineTagView::new("slow"),
-                TimeRange::new(core::time::Duration::from_secs(0), core::time::Duration::from_secs(50)),
+                TimeRange::new(core::time::Duration::from_secs(0), core::time::Duration::from_secs(50)).unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast1"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(50),
-                ),
+                )
+                .unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast2"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(34),
-                ),
+                )
+                .unwrap(),
             )
             .add_deadline(
                 DeadlineTagView::new("deadline_fast3"),
                 TimeRange::new(
                     core::time::Duration::from_millis(0),
                     core::time::Duration::from_millis(10),
-                ),
+                )
+                .unwrap(),
             )
             .build(monitor_tag, &allocator)
             .unwrap()
@@ -465,7 +469,7 @@ mod tests {
     }
 
     fn range_ms(min: u64, max: u64) -> TimeRange {
-        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max))
+        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max)).unwrap()
     }
 
     /// Largest range maximum in milliseconds, as the expected end of a deadline has 32 bits.
@@ -514,9 +518,9 @@ mod tests {
 
     #[test]
     fn deadline_build_sub_millisecond_range() {
-        let min_with_fraction = TimeRange::new(Duration::from_micros(500), Duration::from_millis(2));
+        let min_with_fraction = TimeRange::new(Duration::from_micros(500), Duration::from_millis(2)).unwrap();
         assert!(build_with_deadlines(&[("a", min_with_fraction)]).is_err_and(|e| e == ErrorCode::InvalidArgument));
-        let max_with_fraction = TimeRange::new(Duration::from_millis(1), Duration::from_micros(1_500));
+        let max_with_fraction = TimeRange::new(Duration::from_millis(1), Duration::from_micros(1_500)).unwrap();
         assert!(build_with_deadlines(&[("a", max_with_fraction)]).is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
