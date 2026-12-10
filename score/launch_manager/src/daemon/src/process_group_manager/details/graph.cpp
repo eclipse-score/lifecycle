@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -331,6 +332,18 @@ void Graph::tryQueueNode(ComponentTask task)
     }
 }
 
+bool Graph::isActivatingOrActive() const
+{
+    const GraphState state = getState();
+    return (state != GraphState::kAborting) && (state != GraphState::kUndefinedState);
+}
+
+bool Graph::isNeededByRequestedRunTarget(IdentifierHash node) const
+{
+    // current_transition_ is only null before the first transition, when no component can be running yet.
+    return (current_transition_ == nullptr) || current_transition_->isInTargetSubgraph(node);
+}
+
 void Graph::startComponentRecovery(IComponent& component)
 {
     LM_LOG_WARN() << "Component" << component.getIdentifier()
@@ -457,21 +470,20 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
 
                 IComponent& failingComponent = componentOf(nodes_[data.node_identifier]);
 
-                // When fallback_run_target is active or being activated, no further recovery is
-                // possible regardless of what recovery action is configured. Invoke the
-                // unrecoverable failure callback immediately, then cancel to clean up graph state.
-                //
-                // kAborting is excluded: a forced request moves the graph to kAborting
-                // synchronously before this event is processed, so kAborting means the transition
-                // was intentionally cancelled and the callback must not fire.
-                // kInTransition is included: a component crash during fallback activation is
-                // just as unrecoverable as one after it became active.
-                const GraphState current_state = getState();
-                const bool fallback_is_active = current_state == GraphState::kSuccess ||
-                                                current_state == GraphState::kComponentRecovery ||
-                                                current_state == GraphState::kInTransition;
-                if (getRequestedRunTarget() == fallback_run_target_id && fallback_is_active)
+                const bool activating_or_active = isActivatingOrActive();
+
+                if (activating_or_active && !isNeededByRequestedRunTarget(data.node_identifier))
                 {
+                    // Not needed by the requested Run Target: the transition would stop the component anyway,
+                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                  << "terminated unexpectedly but is not part of Run Target" << getRequestedRunTarget()
+                                  << ", ignoring";
+                }
+                else if (activating_or_active && (getRequestedRunTarget() == fallback_run_target_id))
+                {
+                    // When fallback_run_target is active or being activated, no further recovery is
+                    // possible regardless of what recovery action is configured. A component crash during
+                    // fallback activation is just as unrecoverable as one after it became active.
                     LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
                                    << "terminated unexpectedly during " << recovery_state_name
                                    << ". Triggering watchdog reset.";
@@ -656,11 +668,6 @@ IdentifierHash Graph::setPendingState(IdentifierHash new_state, RunTargetActivat
     IdentifierHash old_state = pending_.run_target;
 
     pending_ = PendingTransition{new_state, source};
-
-    if (new_state != old_state)
-    {
-        LM_LOG_DEBUG() << "Pending transition change from" << old_state << "to" << pending_.run_target;
-    }
 
     return old_state;
 }
