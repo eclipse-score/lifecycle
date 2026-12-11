@@ -81,15 +81,16 @@ TEST_F(MPMCConcurrentQueueTest_Basic, RvaluePushWorksWithMoveOnlyType)
     EXPECT_EQ(**result, 99);
 }
 
-TEST_F(MPMCConcurrentQueueTest_Basic, PopReturnsNulloptOnSemaphoreWaitFailure)
+TEST_F(MPMCConcurrentQueueTest_Basic, PopIsNotInterruptedBySignal)
 {
     RecordProperty(
         "Description",
-        "Verify that pop returns nullopt when the internal semaphore wait is "
-        "interrupted by a signal (sem_wait returns EINTR, triggering the kFail path).");
+        "Verify that a signal delivered while pop() is blocked in the internal semaphore wait does NOT "
+        "spuriously fail the pop and the pop still returns the next item that is pushed.");
 
-    // Install a no-op handler without SA_RESTART so sem_wait is NOT restarted
-    // after signal delivery and returns -1 with EINTR instead.
+    // Install a no-op handler without SA_RESTART so sem_wait is NOT restarted by the
+    // C library after signal delivery and returns -1 with EINTR instead. The queue must
+    // nonetheless keep waiting rather than reporting an error.
     struct sigaction sa{};
     sa.sa_handler = [](int) {
     };
@@ -99,10 +100,15 @@ TEST_F(MPMCConcurrentQueueTest_Basic, PopReturnsNulloptOnSemaphoreWaitFailure)
 
     score::Result<int> result = score::MakeUnexpected(ConcurrencyErrc::kOsError);
     std::atomic<bool> tid_ready{false};
+    // Set by the consumer thread itself the moment pop() returns, i.e. while the thread is
+    // still alive. The signaller stops on this flag so it never calls pthread_kill() on an
+    // already-exited thread (whose id could be reused by the OS).
+    std::atomic<bool> consumer_done{false};
 
     std::thread consumer([&] {
         tid_ready.store(true, std::memory_order_release);
         result = queue_.pop();
+        consumer_done.store(true, std::memory_order_release);
     });
 
     // Obtain the pthread_t from the owning thread to avoid a cross-thread
@@ -113,12 +119,31 @@ TEST_F(MPMCConcurrentQueueTest_Basic, PopReturnsNulloptOnSemaphoreWaitFailure)
     {
         std::this_thread::yield();
     }
-    // Allow the consumer to reach sem_wait before delivering the signal.
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    pthread_kill(consumer_tid, SIGUSR1);
-    consumer.join();
 
-    EXPECT_FALSE(result.has_value());
+    // Repeatedly interrupt the blocked pop() with SIGUSR1. A single precisely-timed signal is
+    // fragile on a loaded CI (it may arrive before the consumer reaches sem_wait, leaving the
+    // EINTR path untested); a steady stream guarantees at least one lands inside sem_wait.
+    // Capped at 20 signals/second (one every 50 ms).
+    std::thread signaller([&] {
+        while (!consumer_done.load(std::memory_order_acquire))
+        {
+            static_cast<void>(pthread_kill(consumer_tid, SIGUSR1));
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+    });
+
+    // Let the signal stream hammer the blocked pop() for a while. The pop() must keep waiting
+    // (retrying past every EINTR) rather than returning an error.
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+
+    // Only now make an item available; this is what must unblock the consumer.
+    ASSERT_TRUE(queue_.push(7));
+
+    consumer.join();
+    signaller.join();
+
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 7);
 
     signal(SIGUSR1, SIG_DFL);
 }
