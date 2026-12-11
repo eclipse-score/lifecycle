@@ -93,7 +93,9 @@ TEST(RestartRecoveryActionTest, RetriesFailedActivationAfterUnexpectedTerminatio
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->deployment_config.activation_attempts = 2U;
     config->deployment_config.ready_timeout_ms = 3600000U;
-    config->deployment_config.shutdown_timeout_ms = 3600000U;
+    configuration::ProcessConfig process{};
+    process.shutdown_timeout_ms = 3600000U;
+    config->process = std::move(process);
     auto recovery_action = std::make_shared<const RestartRecoveryAction>();
     Component component(
         std::move(start_action),

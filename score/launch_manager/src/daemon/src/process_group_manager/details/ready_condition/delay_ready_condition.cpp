@@ -19,8 +19,7 @@
 namespace score::mw::lifecycle::internal
 {
 
-DelayReadyCondition::DelayReadyCondition(std::chrono::milliseconds delay, bool is_self_terminating)
-    : delay_(delay), is_self_terminating_(is_self_terminating)
+DelayReadyCondition::DelayReadyCondition(std::chrono::milliseconds delay) : delay_(delay)
 {
 }
 
@@ -54,13 +53,8 @@ Result<void> DelayReadyCondition::wait(
     return {};
 }
 
-void DelayReadyCondition::handleTermination(const Handle& /*handle*/, int32_t status) const
+void DelayReadyCondition::handleTermination(const Handle& /*handle*/, int32_t /*status*/) const
 {
-    // An expected exit does not prevent the delay from expiring, so the wait continues.
-    if (is_self_terminating_ && (status == 0))
-    {
-        return;
-    }
     waiter_.terminated();
 }
 
