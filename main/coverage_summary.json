@@ -3,15 +3,15 @@
     {
       "branches": {
         "percent": 94,
-        "total": 528
+        "total": 532
       },
       "files": {
-        "measured": 60,
-        "total": 74
+        "measured": 61,
+        "total": 75
       },
       "lines": {
         "percent": 96,
-        "total": 3680
+        "total": 3710
       },
       "primary_need_id": "comp__health_monitor"
     },
