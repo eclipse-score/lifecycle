@@ -38,14 +38,11 @@ class FileReadyCondition final : public IReadyCondition
     /// @param file_path The path to the file to wait for.
     /// @param state The desired state of the file.
     /// @param interval How often to poll for the file.
-    /// @param is_self_terminating Whether the process is expected to exit on its own. Its successful exit
-    ///                            then does not end the wait, see handleTermination().
     explicit FileReadyCondition(
         const osal::IFileWaiter& file_waiter,
         score::safecpp::zstring_view file_path,
         configuration::FileExistenceState state,
-        std::chrono::milliseconds interval,
-        bool is_self_terminating);
+        std::chrono::milliseconds interval);
 
     /// @brief Prepare the ready condition for a new activation.
     /// @details Discards a termination left over from a previous activation.
@@ -64,10 +61,8 @@ class FileReadyCondition final : public IReadyCondition
         const override;
 
     /// @brief Notify the ready condition that the component has already terminated.
-    /// @details Ends a running wait(), see wait(), unless the process is self-terminating and exited with
-    ///          status 0. Such an expected exit does not prevent the file from reaching its state, e.g. if
-    ///          the file is created by another process, so the wait continues until the file has reached
-    ///          its state, the timeout expires or a stop is requested.
+    /// @details Ends a running wait(), see wait(). A termination of the process is never expected with this
+    ///          ready condition, whatever its exit status.
     /// @param handle The component that terminated.
     /// @param status Exit code of the component.
     void handleTermination(const Handle& handle, int32_t status) const override;
@@ -84,9 +79,6 @@ class FileReadyCondition final : public IReadyCondition
 
     /// @brief How often to poll for the file.
     const std::chrono::milliseconds interval_;
-
-    /// @brief Whether a successful exit of the process is expected, and therefore does not end the wait.
-    const bool is_self_terminating_;
 
     /// @brief Stopped once the resource of the current activation has terminated.
     /// @note Mutable because the IReadyCondition API is const. It is only replaced in prepare(), while

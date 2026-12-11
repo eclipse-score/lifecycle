@@ -58,17 +58,17 @@ ComponentConfig makeComponentConfig(std::string name)
 {
     ComponentConfig component;
     component.name = std::move(name);
-    component.component_properties.application_profile.application_type = ApplicationType::Native;
-    component.component_properties.application_profile.is_self_terminating = true;
-    component.component_properties.ready_condition = ReadyCondition{ProcessState::Running};
+    component.component_properties.ready_condition = ProcessStarted{};
     component.deployment_config.ready_timeout_ms = 500U;
-    component.deployment_config.shutdown_timeout_ms = 500U;
-    component.deployment_config.process_command = configuration::ProcessCommand{"/bin/true", {}};
-    component.deployment_config.working_dir = "/workspaces/lifecycle";
-    component.deployment_config.sandbox.uid = getuid();
-    component.deployment_config.sandbox.gid = getgid();
-    component.deployment_config.sandbox.scheduling_policy = SCHED_OTHER;
-    component.deployment_config.sandbox.scheduling_priority = 0;
+    ProcessConfig process{};
+    process.shutdown_timeout_ms = 500U;
+    process.process_command = configuration::ProcessCommand{"/bin/true", {}};
+    process.working_dir = "/workspaces/lifecycle";
+    process.sandbox.uid = getuid();
+    process.sandbox.gid = getgid();
+    process.sandbox.scheduling_policy = SCHED_OTHER;
+    process.sandbox.scheduling_priority = 0;
+    component.process = std::move(process);
     return component;
 }
 
@@ -104,10 +104,10 @@ FallbackRunTargetConfig makeStandardFallback()
     return fallback;
 }
 
-Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
+Config makeMinimalConfig(ReadyCondition ready_condition = ProcessStarted{})
 {
     ComponentConfig component = makeComponentConfig("comp_a");
-    component.component_properties.application_profile.application_type = application_type;
+    component.component_properties.ready_condition = ready_condition;
 
     std::vector<ComponentConfig> components;
     components.push_back(std::move(component));
@@ -125,11 +125,11 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 class ProcessGroupManagerTest : public Test
 {
   protected:
-    /// @brief Application type of the single component
+    /// @brief Ready condition of the single component
     /// @details can be overriden by inherted test classes.
-    virtual ApplicationType applicationType() const
+    virtual ReadyCondition readyCondition() const
     {
-        return ApplicationType::Native;
+        return ProcessStarted{};
     }
 
     virtual std::unique_ptr<MockWatchdog> makeWatchdog()
@@ -144,7 +144,7 @@ class ProcessGroupManagerTest : public Test
 
     virtual Config makeConfig()
     {
-        return makeMinimalConfig(applicationType());
+        return makeMinimalConfig(readyCondition());
     }
 
     void SetUp() override
@@ -348,9 +348,9 @@ TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeini
 class ProcessGroupManagerReportingTest : public ProcessGroupManagerTest
 {
   protected:
-    ApplicationType applicationType() const override
+    ReadyCondition readyCondition() const override
     {
-        return ApplicationType::Reporting;
+        return RunningReported{};
     }
 };
 
@@ -482,7 +482,7 @@ class NoWatchdogConfigurationTest : public ProcessGroupManagerTest
     Config makeConfig() override
     {
         ComponentConfig component = makeComponentConfig("comp_a");
-        component.component_properties.application_profile.application_type = applicationType();
+        component.component_properties.ready_condition = readyCondition();
 
         std::vector<ComponentConfig> components;
         components.push_back(std::move(component));
@@ -524,7 +524,7 @@ class AllProcessGroupsOffTest : public ProcessGroupManagerTest
         for (int i = 0; i < 10; i++)
         {
             ComponentConfig component = makeComponentConfig("comp_a");
-            component.component_properties.application_profile.application_type = applicationType();
+            component.component_properties.ready_condition = readyCondition();
 
             components.push_back(std::move(component));
         }
@@ -638,7 +638,7 @@ class ProcessGroupHandlerTest : public ProcessGroupManagerTest
     {
         std::vector<ComponentConfig> components{};
         ComponentConfig component = makeComponentConfig("comp_a");
-        component.component_properties.application_profile.application_type = applicationType();
+        component.component_properties.ready_condition = readyCondition();
 
         components.push_back(std::move(component));
 
