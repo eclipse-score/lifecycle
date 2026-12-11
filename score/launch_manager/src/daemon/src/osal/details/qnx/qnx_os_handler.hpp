@@ -19,6 +19,7 @@
 #include <memory>
 
 #include "score/mw/launch_manager/osal/ios_handler.hpp"
+#include "score/mw/launch_manager/osal/process_termination_listener.hpp"
 #include "score/os/qnx/channel.h"
 #include "score/os/qnx/neutrino.h"
 #include "score/os/qnx/procmgr.h"
