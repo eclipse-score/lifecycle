@@ -341,6 +341,51 @@ def test_preprocessing_alive_supervision_presence_based_on_app_type():
     )
 
 
+def _minimal_config_with_component(component):
+    return {
+        "schema_version": 3,
+        "components": {"c1": component},
+        "run_targets": {"Startup": {}},
+        "initial_run_target": "Startup",
+        "fallback_run_target": {},
+    }
+
+
+@pytest.mark.parametrize(
+    "component",
+    [
+        pytest.param({}, id="no_component_properties"),
+        pytest.param({"component_properties": {}}, id="empty_component_properties"),
+        pytest.param(
+            {"component_properties": {"application_profile": {}}},
+            id="empty_application_profile",
+        ),
+        pytest.param(
+            {
+                "component_properties": {
+                    "application_profile": {"is_self_terminating": False}
+                }
+            },
+            id="application_profile_without_application_type",
+        ),
+    ],
+)
+def test_preprocessing_application_type_defaults_to_reporting_and_supervised(
+    component,
+):
+    """
+    If application_type is not configured, the S-CORE standard default
+    'Reporting_And_Supervised' must be applied, including alive_supervision.
+    """
+    result = preprocess_defaults(
+        score_defaults, _minimal_config_with_component(component)
+    )
+    profile = result["components"]["c1"]["component_properties"]["application_profile"]
+    assert profile["application_type"] == "Reporting_And_Supervised"
+    assert "alive_supervision" in profile
+    assert is_supervised(profile["application_type"])
+
+
 def test_preprocessing_preserves_component_description():
     """
     Component descriptions from the input should be preserved in the output.

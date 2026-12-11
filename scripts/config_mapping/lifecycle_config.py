@@ -187,7 +187,7 @@ def preprocess_defaults(global_defaults, config):
         # Here we start with the merged defaults, then apply the component config on top, so that any fields specified in the component config will override the defaults.
         new_config["components"][component_name]["component_properties"] = dict_merge(
             merged_defaults["component_properties"],
-            component_config.get("component_properties"),
+            component_config.get("component_properties", {}),
         )
         new_config["components"][component_name]["deployment_config"] = dict_merge(
             merged_defaults["deployment_config"],
