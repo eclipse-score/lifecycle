@@ -20,6 +20,8 @@
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/mock_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/process_terminated_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/report_running_ready_condition.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action/mock_recovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/mock_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/mock_stop_action.hpp"
 #include "score/mw/lifecycle/execution_error.h"
@@ -3207,6 +3209,7 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        std::make_unique<const RestartRecoveryAction>(),
         factory,
         configWithRestartAction());
 
@@ -3219,6 +3222,25 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
 
     EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_TRUE(component.active());
+}
+
+TEST(ComponentTest, RecoverCallsRecoveryAction)
+{
+    NiceMock<MockSupervisionFactory> factory;
+    auto recovery_action = std::make_unique<StrictMock<MockRecoveryAction>>();
+    auto* const recovery_action_ptr = recovery_action.get();
+
+    Component component(
+        std::make_unique<StrictMock<MockStartAction>>(),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<StrictMock<MockReadyCondition>>(),
+        std::move(recovery_action),
+        factory,
+        configWithRestartAction());
+
+    EXPECT_CALL(*recovery_action_ptr, recover(_, Ref(component))).WillOnce(Return(IComponent::RequestResult::kSuccess));
+    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
 /// @brief Recovery actions with which the component cannot recover itself.

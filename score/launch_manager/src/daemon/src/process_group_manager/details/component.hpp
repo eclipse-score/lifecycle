@@ -21,6 +21,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action/irecovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/istart_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/istop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
@@ -61,8 +62,18 @@ class Component final : public IComponent
     /// @param stop_action How to gracefully stop the resource.
     /// @param force_stop_action How to forcefully stop the resource.
     /// @param ready_condition How to decide when the resource has finished its startup.
+    /// @param recovery_action How to recover the component after unexpected termination.
     /// @param supervision_factory Factory used to construct alive supervision.
     /// @param config Configuration of the component.
+    Component(
+        std::unique_ptr<const IStartAction>&& start_action,
+        std::unique_ptr<const IStopAction>&& stop_action,
+        std::unique_ptr<const IForceStopAction>&& force_stop_action,
+        std::unique_ptr<const IReadyCondition>&& ready_condition,
+        std::unique_ptr<const IRecoveryAction>&& recovery_action,
+        ISupervisionFactory& supervision_factory,
+        std::shared_ptr<configuration::ComponentConfig>&& config);
+
     Component(
         std::unique_ptr<const IStartAction>&& start_action,
         std::unique_ptr<const IStopAction>&& stop_action,
@@ -154,6 +165,9 @@ class Component final : public IComponent
 
     /// @brief How to decide when the resource has finished its startup.
     const std::unique_ptr<const IReadyCondition> ready_condition_;
+
+    /// @brief How to execute the configured component recovery action.
+    const std::unique_ptr<const IRecoveryAction> recovery_action_;
 
     /// @brief Configuration of the component.
     const std::shared_ptr<configuration::ComponentConfig> config_;

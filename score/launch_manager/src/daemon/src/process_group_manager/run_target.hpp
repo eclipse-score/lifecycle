@@ -14,10 +14,12 @@
 #ifndef SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 #define SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action/irecovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 
 #include <atomic>
 #include <chrono>
+#include <memory>
 
 namespace score::mw::lifecycle::internal
 {
@@ -31,13 +33,20 @@ class RunTarget final : public IComponent
     /// @brief Creates a Run Target node.
     /// @param index Unique identifier of this Run Target.
     /// @param transition_timeout The transition timeout configured for this Run Target.
-    explicit RunTarget(const IdentifierHash& index, const std::chrono::milliseconds transition_timeout)
-        : identifier_(index), transition_timeout_(transition_timeout)
+    /// @param recovery_action The action to execute if transition into this Run Target fails.
+    explicit RunTarget(
+        const IdentifierHash& index,
+        const std::chrono::milliseconds transition_timeout,
+        std::unique_ptr<const IRecoveryAction> recovery_action = nullptr)
+        : identifier_(index), transition_timeout_(transition_timeout), recovery_action_(std::move(recovery_action))
     {
     }
 
     RunTarget(RunTarget&& other) noexcept
-        : identifier_(other.identifier_), transition_timeout_(other.transition_timeout_), active_(other.active_.load())
+        : identifier_(other.identifier_),
+          transition_timeout_(other.transition_timeout_),
+          recovery_action_(std::move(other.recovery_action_)),
+          active_(other.active_.load())
     {
     }
     RunTarget(const RunTarget&) = delete;
@@ -86,6 +95,8 @@ class RunTarget final : public IComponent
     IdentifierHash identifier_;
     /// @brief Transition timeout configured for this Run Target.
     std::chrono::milliseconds transition_timeout_;
+    /// @brief Action to execute if a transition into this Run Target fails.
+    std::unique_ptr<const IRecoveryAction> recovery_action_;
     /// @brief True if the Run Target has been activated and has not yet been deactivated.
     std::atomic<bool> active_{false};
 };

@@ -112,5 +112,6 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/recovery_action:irecovery_action",
     ],
 )
