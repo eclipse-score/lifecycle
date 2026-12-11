@@ -112,14 +112,23 @@ OsalReturnType Semaphore::post()
 
 OsalReturnType Semaphore::wait()
 {
-    OsalReturnType result = OsalReturnType::kFail;
-
-    if (score::os::Semaphore::instance().sem_wait(&sem_).has_value())
+    while (true)
     {
-        result = OsalReturnType::kSuccess;
-    }
+        const auto wait_result = score::os::Semaphore::instance().sem_wait(&sem_);
+        if (wait_result.has_value())
+        {
+            return OsalReturnType::kSuccess;
+        }
 
-    return result;
+        // A signal delivery can interrupt sem_wait with EINTR; this is not a
+        // real error, so retry the (unbounded) wait instead of reporting failure.
+        if (wait_result.error() == score::os::Error::Code::kOperationWasInterruptedBySignal)
+        {
+            continue;
+        }
+
+        return OsalReturnType::kFail;
+    }
 }
 
 }  // namespace score::mw::lifecycle::internal::osal
