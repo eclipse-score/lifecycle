@@ -108,7 +108,7 @@ test:arm64-qnx --run_under=@score_itf//scripts:run_under_qemu
 # Benchmark configuration — optimized build with no debug symbols
 build:bench -c opt
 # Define ENABLE_QNX_KERNEL_TRACE_EVENTS macro (This is no-op on non-qnx targets)
-build:bench --cxxopt=-DENABLE_QNX_KERNEL_TRACE_EVENTS
+build:bench --cxxopt=-DENABLE_KERNEL_TRACE_EVENTS
 
 ## default is a stdout logger which looks like dlt logs
 ## uncomment below to use score::mw::log instead of the stdout logger

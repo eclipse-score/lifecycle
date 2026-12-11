@@ -27,7 +27,7 @@ namespace score::mw::lifecycle::internal
 /// @see www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/t/trace_logf.html
 inline void tracePoint(const char* label) noexcept
 {
-#if defined(__QNX__) && defined(ENABLE_QNX_KERNEL_TRACE_EVENTS)
+#if defined(__QNX__) && defined(ENABLE_KERNEL_TRACE_EVENTS)
     static_cast<void>(trace_logf(_NTO_TRACE_USERFIRST, label));
 #else
     static_cast<void>(label);
