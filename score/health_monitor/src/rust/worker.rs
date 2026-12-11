@@ -10,7 +10,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{timed_wait, Instant, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator};
+use crate::common::{timed_wait, Instant, MonitorEvalHandle, MonitorEvaluator};
 use crate::log::{info, warn};
 use crate::supervisor_api_client::SupervisorAPIClient;
 use containers::fixed_capacity::FixedCapacityVec;
@@ -45,41 +45,20 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
     }
 
     fn run(&mut self, hmon_starting_point: Instant) -> bool {
-        let mut has_any_error = false;
-
+        let mut failed = false;
+        // Every monitor is evaluated even after a failure, so each failure of the cycle gets a log line.
         for monitor in self.monitors.iter() {
-            monitor.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                has_any_error = true;
-
-                match error {
-                    MonitorEvaluationError::Deadline(deadline_evaluation_error) => {
-                        warn!(
-                            "Deadline monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, deadline_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Heartbeat(heartbeat_evaluation_error) => {
-                        warn!(
-                            "Heartbeat monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, heartbeat_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Logic(logic_evaluation_error) => {
-                        warn!(
-                            "Logic monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, logic_evaluation_error
-                        )
-                    },
-                }
-            });
+            if !monitor.evaluate(hmon_starting_point) {
+                failed = true;
+            }
         }
 
-        if !has_any_error {
-            self.notify_alive_if_due(Instant::now());
-        } else {
+        if failed {
             warn!("One or more monitors reported errors, skipping AliveAPI notification.");
             return false;
         }
+
+        self.notify_alive_if_due(Instant::now());
 
         true
     }
@@ -235,7 +214,7 @@ impl From<Checks> for u32 {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange};
+    use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
     use crate::mock_time::{sleep, MockClock};
     use crate::protected_memory::ProtectedMemoryAllocator;
@@ -293,14 +272,45 @@ mod tests {
     }
 
     impl MonitorEvaluator for SlowEvaluator {
-        fn evaluate(
-            &self,
-            _hmon_starting_point: Instant,
-            _on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError),
-        ) {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
             self.calls.fetch_add(1, Ordering::AcqRel);
             sleep(self.duration);
+            true
         }
+    }
+
+    /// Evaluator that counts its calls and returns `healthy`.
+    struct CountingEvaluator {
+        calls: AtomicUsize,
+        healthy: bool,
+    }
+
+    impl CountingEvaluator {
+        fn new(healthy: bool) -> Arc<Self> {
+            Arc::new(Self {
+                calls: AtomicUsize::new(0),
+                healthy,
+            })
+        }
+    }
+
+    impl MonitorEvaluator for CountingEvaluator {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+            self.calls.fetch_add(1, Ordering::AcqRel);
+            self.healthy
+        }
+    }
+
+    /// Creates a logic that evaluates `evaluators` in order, with a supervisor cycle of 500 ms.
+    fn create_logic_with_evaluators(
+        evaluators: &[Arc<CountingEvaluator>],
+        alive_mock: &MockSupervisorAPIClient,
+    ) -> MonitoringLogic<MockSupervisorAPIClient> {
+        let mut vec = FixedCapacityVec::new(evaluators.len());
+        for evaluator in evaluators {
+            vec.push(MonitorEvalHandle::new(Arc::clone(evaluator))).unwrap();
+        }
+        MonitoringLogic::new(vec, Duration::from_millis(500), alive_mock.clone())
     }
 
     fn start_runner(evaluator: &Arc<SlowEvaluator>, cycle: Duration) -> UniqueThreadRunner {
@@ -352,6 +362,40 @@ mod tests {
         drop(handle);
 
         assert!(!logic.run(hmon_starting_point));
+        assert_eq!(alive_mock.get_notify_count(), 0);
+    }
+
+    #[test]
+    fn monitoring_logic_evaluates_every_monitor_after_an_error() {
+        let evaluators = [
+            CountingEvaluator::new(false),
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(true),
+        ];
+        let alive_mock = MockSupervisorAPIClient::new();
+        let mut logic = create_logic_with_evaluators(&evaluators, &alive_mock);
+
+        assert!(!logic.run(Instant::now()));
+        for evaluator in &evaluators {
+            assert_eq!(evaluator.calls.load(Ordering::Acquire), 1);
+        }
+        assert_eq!(alive_mock.get_notify_count(), 0);
+    }
+
+    #[test]
+    fn monitoring_logic_evaluates_every_monitor_after_an_error_of_the_last_monitor() {
+        let evaluators = [
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(false),
+        ];
+        let alive_mock = MockSupervisorAPIClient::new();
+        let mut logic = create_logic_with_evaluators(&evaluators, &alive_mock);
+
+        assert!(!logic.run(Instant::now()));
+        for evaluator in &evaluators {
+            assert_eq!(evaluator.calls.load(Ordering::Acquire), 1);
+        }
         assert_eq!(alive_mock.get_notify_count(), 0);
     }
 
