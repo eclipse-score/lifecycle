@@ -17,8 +17,16 @@
 #include "score/health_monitor/tag.h"
 #include "score/mw/log/log_types.h"
 
+#include <string_view>
+
 namespace score::health_monitor::details
 {
+
+/// @brief Returns `text` in the form the log stream takes.
+constexpr score::mw::log::LogString ToLogString(const std::string_view text) noexcept
+{
+    return score::mw::log::LogString{text.data(), text.size()};
+}
 
 /// @brief Returns the text of `tag` in the form the log stream takes.
 template <typename Kind>
