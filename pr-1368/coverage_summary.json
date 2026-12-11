@@ -17,7 +17,7 @@
     },
     {
       "branches": {
-        "percent": 80,
+        "percent": 81,
         "total": 2128
       },
       "files": {
@@ -25,7 +25,7 @@
         "total": 193
       },
       "lines": {
-        "percent": 88,
+        "percent": 89,
         "total": 7170
       },
       "primary_need_id": "comp__lifecycle_launch_manager"
