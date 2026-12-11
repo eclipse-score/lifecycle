@@ -228,6 +228,7 @@ cc_library(
             "@score_baselibs//score/language/futurecpp",
         ],
         "@platforms//os:qnx": [
+            "//score/launch_manager/src/daemon/src/common:kernel_trace",
             "@score_baselibs//score/os:errno",
             "@score_baselibs//score/os:fcntl",
             "@score_baselibs//score/os:sched",

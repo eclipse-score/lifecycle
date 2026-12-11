@@ -28,6 +28,7 @@
 #include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -302,6 +303,7 @@ void Graph::finalizeTransitionSuccess()
     }
 
     setState(GraphState::kSuccess);
+    tracePoint("lm:graph_transition_complete");
 }
 
 void Graph::tryQueueNode(ComponentTask task)
@@ -341,6 +343,7 @@ void Graph::startComponentRecovery(IComponent& component)
 
 bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource source)
 {
+    tracePoint("lm:graph_transition_started");
     LM_LOG_DEBUG() << "Graph starting transition to" << pg_state;
     IdentifierHash old_state_name;
     {
@@ -438,6 +441,7 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                         "Component activation failed during fallback_run_target transition");
                 }
                 nodeExecuted(data.node_identifier, data.reason);
+                tracePoint("lm:graph_transition_failed");
             }
             else if constexpr (std::is_same_v<T, ComponentRecoverySuccessful>)
             {
@@ -627,6 +631,7 @@ void Graph::cancel()
     {
         setState(GraphState::kUndefinedState);
     }
+    tracePoint("lm:graph_transition_cancelled");
 }
 
 void Graph::forceKillProcesses()
