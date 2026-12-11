@@ -214,5 +214,9 @@
   {
     "version": "pr-1393",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1393/"
+  },
+  {
+    "version": "pr-1395",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1395/"
   }
 ]
