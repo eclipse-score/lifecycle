@@ -83,12 +83,11 @@ cc_library(
     hdrs = ["safe_process_map.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details/process",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details/process",
-    visibility = [
-        "//score/launch_manager/src/daemon/src/osal:__pkg__",
-        "//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__",
-    ],
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common:init_only_resource",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/osal:process_termination_listener",
         "//score/launch_manager/src/daemon/src/osal:return_types",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",

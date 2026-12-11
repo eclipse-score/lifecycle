@@ -287,36 +287,6 @@ cc_library(
 )
 
 cc_library(
-    name = "linux_os_handler",
-    srcs = ["details/linux/linux_os_handler.cpp"],
-    hdrs = ["details/linux/linux_os_handler.hpp"],
-    include_prefix = "score/mw/launch_manager/osal",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        "//score/launch_manager/src/daemon/src/common:log",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
-        "@score_baselibs//score/language/futurecpp",
-        "@score_baselibs//score/os:sys_wait",
-        "@score_baselibs//score/os/utils:thread",
-    ],
-)
-
-lm_cc_test(
-    name = "linux_os_handler_UT",
-    srcs = ["details/linux/linux_os_handler_UT.cpp"],
-    deps = [
-        ":linux_os_handler",
-        "//score/launch_manager/src/daemon/src/common:constants",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component_controller",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
-        "@googletest//:gtest_main",
-        "@score_baselibs//score/os/mocklib:sys_wait_mock",
-    ],
-)
-
-cc_library(
     name = "osal",
     visibility = ["//score:__subpackages__"],
     deps = [
@@ -329,5 +299,115 @@ cc_library(
         ":set_groups",
         ":sys_exit",
         ":wait_for_file",
+    ],
+)
+
+cc_library(
+    name = "process_termination_listener",
+    hdrs = ["process_termination_listener.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score:__subpackages__"],
+    deps = [":return_types"],
+)
+
+cc_library(
+    name = "mock_process_termination_listener",
+    testonly = True,
+    hdrs = ["mock_process_termination_listener.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score:__subpackages__"],
+    deps = [
+        ":process_termination_listener",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_library(
+    name = "ios_handler",
+    hdrs = ["ios_handler.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    visibility = ["//score:__subpackages__"],
+    deps = [":process_termination_listener"],
+)
+
+# Defines IOsHandler::create() for the target OS.
+cc_library(
+    name = "os_handler",
+    srcs = select({
+        "@platforms//os:linux": ["details/linux/os_handler_factory.cpp"],
+        "@platforms//os:qnx": ["details/qnx/os_handler_factory.cpp"],
+    }),
+    visibility = ["//score:__subpackages__"],
+    deps = [
+        ":ios_handler",
+        ":process_termination_listener",
+    ] + select({
+        "@platforms//os:linux": [":linux_os_handler"],
+        "@platforms//os:qnx": [":qnx_os_handler"],
+    }),
+)
+
+cc_library(
+    name = "linux_os_handler",
+    srcs = ["details/linux/linux_os_handler.cpp"],
+    hdrs = ["details/linux/linux_os_handler.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":ios_handler",
+        ":process_termination_listener",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os:sys_wait",
+    ],
+)
+
+lm_cc_test(
+    name = "linux_os_handler_UT",
+    srcs = ["details/linux/linux_os_handler_UT.cpp"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":linux_os_handler",
+        ":mock_process_termination_listener",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:sys_wait_mock",
+    ],
+)
+
+cc_library(
+    name = "qnx_os_handler",
+    srcs = ["details/qnx/qnx_os_handler.cpp"],
+    hdrs = ["details/qnx/qnx_os_handler.hpp"],
+    include_prefix = "score/mw/launch_manager/osal",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/osal",
+    target_compatible_with = ["@platforms//os:qnx"],
+    deps = [
+        ":ios_handler",
+        ":process_termination_listener",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os:sys_wait",
+        "@score_baselibs//score/os/qnx:channel",
+        "@score_baselibs//score/os/qnx:neutrino",
+        "@score_baselibs//score/os/qnx:procmgr",
+    ],
+)
+
+lm_cc_test(
+    name = "qnx_os_handler_UT",
+    srcs = ["details/qnx/qnx_os_handler_UT.cpp"],
+    target_compatible_with = ["@platforms//os:qnx"],
+    deps = [
+        ":mock_process_termination_listener",
+        ":qnx_os_handler",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:sys_wait_mock",
+        "@score_baselibs//score/os/mocklib/qnx:channel_mock",
+        "@score_baselibs//score/os/mocklib/qnx:neutrino_qnx_mock",
+        "@score_baselibs//score/os/mocklib/qnx:procmgr_mock",
     ],
 )
