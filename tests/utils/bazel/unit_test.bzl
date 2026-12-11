@@ -86,7 +86,7 @@ _forwarding_test = rule(
     },
 )
 
-def cc_gtest_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
+def cc_gtest_unit_test(name, target_compatible_with = [], tags = [], args = [], **kwargs):
     """
     Macro in order to declare a C++ unit test
 
@@ -96,6 +96,7 @@ def cc_gtest_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
       forwarding test target so that incompatible platforms are correctly skipped instead of
       being silently ignored. Calling an underlying platform specific target will circumvent this for obvious reasons.
       tags: Additional tags; it must not contain the tag unit, which is added automatically.
+      args: Args of the test binary on Linux and in the QNX guest.
       **kwargs: Additional parameters to be forwarded to cc_unit_test and transitively to cc_test. size and timeout
       cannot be provided and if tags is provided, it should not contain the tag unit.
       The following dependencies are already added to deps:
@@ -162,11 +163,12 @@ def cc_gtest_unit_test(name, target_compatible_with = [], tags = [], **kwargs):
         }),
         instrumented_test = name_linux,
         target_compatible_with = target_compatible_with,
+        args = args,
         tags = tags + ["unit"],
         visibility = kwargs["visibility"],
     )
 
-def lm_cc_test(name, deps = [], target_compatible_with = [], tags = [], **kwargs):
+def lm_cc_test(name, deps = [], target_compatible_with = [], tags = [], args = [], **kwargs):
     """Wrapper around cc_test that auto-registers the LCM assertion handler.
 
     All arguments are forwarded to cc_test unchanged. The assertion handler
@@ -184,6 +186,7 @@ def lm_cc_test(name, deps = [], target_compatible_with = [], tags = [], **kwargs
         deps: Additional dependencies (assertion handler is appended automatically).
         target_compatible_with: Platform constraints of the public forwarding test.
         tags: Additional tags; it must not contain the tag unit, which is added automatically.
+        args: Args of the test binary on Linux and in the QNX guest.
         **kwargs: Forwarded verbatim to cc_test.
     """
     if "unit" in tags:
@@ -229,11 +232,12 @@ def lm_cc_test(name, deps = [], target_compatible_with = [], tags = [], **kwargs
             "//config:unit_host": [],
             "//conditions:default": ["@platforms//:incompatible"],
         }),
+        args = args,
         tags = tags + ["unit"],
         visibility = kwargs["visibility"],
     )
 
-def lm_rust_test(name, target_compatible_with = [], tags = [], **kwargs):
+def lm_rust_test(name, target_compatible_with = [], tags = [], args = [], **kwargs):
     """Wrapper around rust_test.
 
     Declares a Linux rust_test, a QNX counterpart and a public forwarding test that selects between them.
@@ -242,6 +246,7 @@ def lm_rust_test(name, target_compatible_with = [], tags = [], **kwargs):
       name: Target name of the public forwarding test.
       target_compatible_with: Platform constraints of the public forwarding test.
       tags: Additional tags; it must not contain the tag unit, which is added automatically.
+      args: Args of the test binary on Linux and in the QNX guest.
       **kwargs: Additional parameters forwarded to rust_test.
     """
     if "unit" in tags:
@@ -285,6 +290,7 @@ def lm_rust_test(name, target_compatible_with = [], tags = [], **kwargs):
             "//config:unit_host": [],
             "//conditions:default": ["@platforms//:incompatible"],
         }),
+        args = args,
         tags = tags + ["unit"],
         visibility = kwargs["visibility"],
     )
