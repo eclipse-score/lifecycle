@@ -73,6 +73,42 @@ std::string WithRange(const std::string_view range)
     return Configuration("", std::string{R"("range":)"} + std::string{range});
 }
 
+/// @brief Returns a configuration with `members` after `schema_version`.
+std::string Root(const std::string_view members)
+{
+    return std::string{R"({"schema_version":1,)"} + std::string{members} + "}";
+}
+
+/// @brief Returns a configuration with one deadline monitor "dm" with `members` besides its tag.
+std::string DeadlineMonitor(const std::string_view members)
+{
+    return Root(std::string{R"("deadline_monitors":[{"tag":"dm",)"} + std::string{members} + "}]");
+}
+
+/// @brief Returns a configuration with one logic monitor "lm" with `members` besides its tag.
+std::string LogicMonitor(const std::string_view members)
+{
+    return Root(std::string{R"("logic_monitors":[{"tag":"lm",)"} + std::string{members} + "}]");
+}
+
+/// @brief Returns the minimal heartbeat configuration with the given thread parameters.
+std::string WithThreadParameters(const std::string_view thread_parameters)
+{
+    return Configuration(std::string{R"("thread_parameters":)"} + std::string{thread_parameters} + ",");
+}
+
+/// @brief Directory of the configuration files that the schema rejects, relative to the main runfiles directory.
+constexpr std::string_view kInvalidFilesDirectory{"scripts/config_mapping/tests/health_monitor/invalid/"};
+
+/// @brief Writes `content` to the file `name` in the test temporary directory and returns its path.
+std::string WriteTemporaryFile(const std::string& name, const std::string& content)
+{
+    const std::string path{::testing::TempDir() + name};
+    std::ofstream file{path, std::ios::trunc};
+    file << content;
+    return path;
+}
+
 /// @brief Creates the health monitor from `config`.
 score::Result<std::unique_ptr<HealthMonitorImpl>> Create(HealthMonitorConfig&& config)
 {
@@ -87,6 +123,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> ParseAndCreate(const std::stri
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(config.error());
     }
+
     return Create(*std::move(config));
 }
 
@@ -402,30 +439,6 @@ TEST(ConfigurationFileTest, RepeatedTagGivesInvalidArgument)
         ErrorCode::kInvalidArgument);
 }
 
-/// @brief Returns a configuration with `members` after `schema_version`.
-std::string Root(const std::string_view members)
-{
-    return std::string{R"({"schema_version":1,)"} + std::string{members} + "}";
-}
-
-/// @brief Returns a configuration with one deadline monitor "dm" with `members` besides its tag.
-std::string DeadlineMonitor(const std::string_view members)
-{
-    return Root(std::string{R"("deadline_monitors":[{"tag":"dm",)"} + std::string{members} + "}]");
-}
-
-/// @brief Returns a configuration with one logic monitor "lm" with `members` besides its tag.
-std::string LogicMonitor(const std::string_view members)
-{
-    return Root(std::string{R"("logic_monitors":[{"tag":"lm",)"} + std::string{members} + "}]");
-}
-
-/// @brief Returns the minimal heartbeat configuration with the given thread parameters.
-std::string WithThreadParameters(const std::string_view thread_parameters)
-{
-    return Configuration(std::string{R"("thread_parameters":)"} + std::string{thread_parameters} + ",");
-}
-
 TEST(ConfigurationFileTest, ParsesDeadlineMonitor)
 {
     RecordFormatTest("equivalence-classes", "Check that a configured deadline monitor and its deadline can be taken.");
@@ -560,18 +573,6 @@ TEST(ConfigurationFileTest, ThreadRuleViolationsGiveInvalidArgument)
         ErrorCode::kInvalidArgument);
 }
 
-/// @brief Directory of the configuration files that the schema rejects, relative to the main runfiles directory.
-constexpr std::string_view kInvalidFilesDirectory{"scripts/config_mapping/tests/health_monitor/invalid/"};
-
-/// @brief Writes `content` to the file `name` in the test temporary directory and returns its path.
-std::string WriteTemporaryFile(const std::string& name, const std::string& content)
-{
-    const std::string path{::testing::TempDir() + name};
-    std::ofstream file{path, std::ios::trunc};
-    file << content;
-    return path;
-}
-
 TEST(ConfigurationFileTest, LoadsSchemaExample)
 {
     RecordFormatTest(
@@ -641,6 +642,7 @@ TEST(ConfigurationFileTest, UnreadableFile)
     {
         GTEST_SKIP() << "root reads every file.";
     }
+
     const std::string path{WriteTemporaryFile("unreadable.json", Configuration())};
     ASSERT_EQ(::chmod(path.c_str(), 0), 0);
 

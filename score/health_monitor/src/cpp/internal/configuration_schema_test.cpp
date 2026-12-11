@@ -61,12 +61,14 @@ const Object& ObjectAt(const Object& object, const std::string_view key)
         ADD_FAILURE() << "the schema has no member " << key;
         return kEmpty;
     }
+
     const auto result = member->second.As<Object>();
     if (!result.has_value())
     {
         ADD_FAILURE() << "the schema member " << key << " is not an object";
         return kEmpty;
     }
+
     return result.value().get();
 }
 
@@ -79,18 +81,21 @@ std::vector<std::string> StringsAt(const Object& object, const std::string_view 
     {
         return strings;
     }
+
     const auto list = member->second.As<List>();
     if (!list.has_value())
     {
         ADD_FAILURE() << "the schema member " << key << " is not a list";
         return strings;
     }
+
     for (const Any& element : list.value().get())
     {
         const auto text = element.As<std::string_view>();
         EXPECT_TRUE(text.has_value()) << "an element of " << key << " is not a string";
         strings.emplace_back(text.has_value() ? text.value() : std::string_view{});
     }
+
     return strings;
 }
 
@@ -103,6 +108,7 @@ std::uint32_t IntegerAt(const Object& object, const std::string_view key)
         ADD_FAILURE() << "the schema has no member " << key;
         return 0U;
     }
+
     const auto value = member->second.As<std::uint32_t>();
     EXPECT_TRUE(value.has_value()) << "the schema member " << key << " is not an integer";
     return value.has_value() ? value.value() : 0U;
@@ -116,6 +122,7 @@ std::set<std::string> PropertiesOf(const Object& object)
     {
         names.emplace(property.first.GetAsStringView());
     }
+
     return names;
 }
 
