@@ -235,7 +235,61 @@ class ScopedAllocationCount final
     }
 };
 
-TEST(StaticMemoryTest, NoAllocationAfterStart)
+class StaticMemoryTest : public ::testing::Test
+{
+  protected:
+    /// @brief Returns a configuration without monitors and with 5 ms cycles.
+    static HealthMonitorConfig Config()
+    {
+        HealthMonitorConfig config;
+        config.internal_processing_cycle = 5ms;
+        config.supervisor_api_cycle = 5ms;
+        return config;
+    }
+
+    void Create(HealthMonitorConfig config)
+    {
+        auto created = HealthMonitorImpl::Create(
+            std::move(config), std::make_unique<CountingSupervisorClient>(notifications_), score::os::Time::instance());
+        ASSERT_TRUE(created.has_value());
+        health_monitor_ = std::move(created).value();
+    }
+
+    /// @brief Starts the health monitor and expects no allocation until the alive notification after the last report.
+    /// @param report Called with the round number every 5 ms for 300 ms.
+    template <typename Report>
+    void ExpectNoAllocationAfterStart(Report report)
+    {
+        ASSERT_TRUE(health_monitor_->Start().has_value());
+
+        std::size_t allocations{0U};
+        std::size_t notifications_before_last_round{0U};
+        {
+            ScopedAllocationCount count;
+            const auto end = std::chrono::steady_clock::now() + 300ms;
+            for (std::size_t round{0U}; std::chrono::steady_clock::now() < end; ++round)
+            {
+                report(round);
+                std::this_thread::sleep_for(5ms);
+            }
+            notifications_before_last_round = notifications_.load();
+            // The worker still notifies alive, so every monitor passed its evaluations.
+            EXPECT_TRUE(WaitFor([this, notifications_before_last_round] {
+                return notifications_.load() > notifications_before_last_round;
+            }));
+            allocations = count.Stop();
+        }
+
+        EXPECT_GT(notifications_before_last_round, 10U);
+        EXPECT_EQ(allocations, 0U);
+    }
+
+    // The supervisor client refers to the count, so the count outlives the health monitor.
+    std::atomic<std::size_t> notifications_{0U};
+    std::unique_ptr<HealthMonitorImpl> health_monitor_;
+};
+
+TEST_F(StaticMemoryTest, HeartbeatDoesNotAllocate)
 {
     RecordProperty(
         "PartiallyVerifies", "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api");
@@ -244,70 +298,107 @@ TEST(StaticMemoryTest, NoAllocationAfterStart)
     RecordProperty(
         "Description",
         "Check that no thread allocates through operator new after Start returns, while the application reports "
-        "heartbeats, deadline starts and stops and state transitions with tags longer than the small-string buffer, "
-        "reads the current state, and the worker evaluates and notifies alive.");
+        "heartbeats and the worker evaluates and notifies alive.");
 
-    HealthMonitorConfig config;
+    auto config = Config();
+    config.heartbeat_monitors.push_back(
+        HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
+    Create(std::move(config));
+    auto heartbeat_monitor = health_monitor_->GetHeartbeatMonitor(kHeartbeatMonitor);
+    ASSERT_TRUE(heartbeat_monitor.has_value());
+
+    ExpectNoAllocationAfterStart([&heartbeat_monitor](const std::size_t round) {
+        // The application sends a heartbeat every 50 ms, which is above the 10 ms minimum.
+        // No internal processing cycle sees two heartbeats.
+        if ((round % 10U) == 5U)
+        {
+            heartbeat_monitor.value()->Heartbeat();
+        }
+    });
+}
+
+TEST_F(StaticMemoryTest, DeadlineStartAndStopDoNotAllocate)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+    RecordProperty(
+        "Description",
+        "Check that no thread allocates through operator new after Start returns, while the application starts and "
+        "stops a deadline and the worker evaluates and notifies alive.");
+
+    auto config = Config();
+    config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
+    config.deadline_monitors.back().deadlines.push_back(
+        DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
+    Create(std::move(config));
+    auto deadline_monitor = health_monitor_->GetDeadlineMonitor(kDeadlineMonitor);
+    ASSERT_TRUE(deadline_monitor.has_value());
+    auto deadline = deadline_monitor.value()->GetDeadline(kDeadline);
+    ASSERT_TRUE(deadline.has_value());
+
+    ExpectNoAllocationAfterStart([&deadline](const std::size_t) {
+        // The handle stops the deadline when it is destroyed.
+        const auto handle = deadline.value()->Start();
+        EXPECT_TRUE(handle.has_value());
+    });
+}
+
+TEST_F(StaticMemoryTest, LogicTransitionAndStateDoNotAllocate)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+    RecordProperty(
+        "Description",
+        "Check that no thread allocates through operator new after Start returns, while the application makes state "
+        "transitions with tags longer than the small-string buffer and reads the current state, and the worker "
+        "evaluates and notifies alive.");
+
+    auto config = Config();
+    config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
+    Create(std::move(config));
+    auto logic_monitor = health_monitor_->GetLogicMonitor(kLogicMonitor);
+    ASSERT_TRUE(logic_monitor.has_value());
+
+    ExpectNoAllocationAfterStart([&logic_monitor](const std::size_t round) {
+        const StateTag& target = ((round % 2U) == 0U) ? kStateB : kStateA;
+        EXPECT_TRUE(logic_monitor.value()->Transition(target).has_value());
+        const auto state = logic_monitor.value()->State();
+        EXPECT_TRUE(state.has_value() && (state.value() == target));
+    });
+}
+
+TEST_F(StaticMemoryTest, WorkerEvaluationDoesNotAllocate)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__static_memory");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+    RecordProperty(
+        "Description",
+        "Check that no thread allocates through operator new after Start returns, while the worker evaluates a monitor "
+        "of every kind and notifies alive.");
+
+    // The heartbeat range ends after the test, so the heartbeat monitor passes without heartbeats.
+    auto config = Config();
     config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
     config.deadline_monitors.back().deadlines.push_back(
         DeadlineConfig{DeadlineTag{kDeadline.View()}, TimeRange{0ms, 5000ms}});
     config.heartbeat_monitors.push_back(
         HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, TimeRange{10ms, 5000ms}});
     config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
-    config.internal_processing_cycle = 5ms;
-    config.supervisor_api_cycle = 5ms;
-
-    std::atomic<std::size_t> notifications{0U};
-    auto created = HealthMonitorImpl::Create(
-        std::move(config), std::make_unique<CountingSupervisorClient>(notifications), score::os::Time::instance());
-    ASSERT_TRUE(created.has_value());
-    const auto health_monitor = std::move(created).value();
-
-    auto deadline_monitor = health_monitor->GetDeadlineMonitor(kDeadlineMonitor);
-    auto heartbeat_monitor = health_monitor->GetHeartbeatMonitor(kHeartbeatMonitor);
-    auto logic_monitor = health_monitor->GetLogicMonitor(kLogicMonitor);
+    Create(std::move(config));
+    auto deadline_monitor = health_monitor_->GetDeadlineMonitor(kDeadlineMonitor);
+    auto heartbeat_monitor = health_monitor_->GetHeartbeatMonitor(kHeartbeatMonitor);
+    auto logic_monitor = health_monitor_->GetLogicMonitor(kLogicMonitor);
     ASSERT_TRUE(deadline_monitor.has_value());
     ASSERT_TRUE(heartbeat_monitor.has_value());
     ASSERT_TRUE(logic_monitor.has_value());
-    auto deadline = deadline_monitor.value()->GetDeadline(kDeadline);
-    ASSERT_TRUE(deadline.has_value());
 
-    ASSERT_TRUE(health_monitor->Start().has_value());
-
-    std::size_t allocations{0U};
-    std::size_t notifications_before_last_round{0U};
-    {
-        ScopedAllocationCount count;
-        bool in_state_a{true};
-        const auto end = std::chrono::steady_clock::now() + 300ms;
-        for (std::size_t round{0U}; std::chrono::steady_clock::now() < end; ++round)
-        {
-            // One heartbeat per 50 ms, the first about 25 ms after Start, so each is above the 10 ms minimum and no
-            // internal processing cycle sees two.
-            if ((round % 10U) == 5U)
-            {
-                heartbeat_monitor.value()->Heartbeat();
-            }
-            {
-                auto handle = deadline.value()->Start();
-                EXPECT_TRUE(handle.has_value());
-            }
-            EXPECT_TRUE(logic_monitor.value()->Transition(in_state_a ? kStateB : kStateA).has_value());
-            in_state_a = !in_state_a;
-            const auto state = logic_monitor.value()->State();
-            EXPECT_TRUE(state.has_value() && (state.value() == (in_state_a ? kStateA : kStateB)));
-            std::this_thread::sleep_for(5ms);
-        }
-        notifications_before_last_round = notifications.load();
-        // The worker still notifies alive, so every monitor passed its evaluations.
-        EXPECT_TRUE(WaitFor([&notifications, notifications_before_last_round] {
-            return notifications.load() > notifications_before_last_round;
-        }));
-        allocations = count.Stop();
-    }
-
-    EXPECT_GT(notifications_before_last_round, 10U);
-    EXPECT_EQ(allocations, 0U);
+    ExpectNoAllocationAfterStart([](const std::size_t) {
+    });
 }
 
 }  // namespace

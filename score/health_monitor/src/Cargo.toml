@@ -10,6 +10,13 @@ license-file.workspace = true
 [lib]
 path = "rust/lib.rs"
 
+[[test]]
+name = "static_memory"
+path = "rust/tests/static_memory.rs"
+# cargo test runs it only by name, because it needs --test-threads=1.
+test = false
+required-features = ["stub_supervisor_api_client"]
+
 [lints]
 workspace = true
 
