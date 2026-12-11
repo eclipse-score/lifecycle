@@ -32,12 +32,7 @@ It is generated from the traceability links of the documentation build:
   :need:`mod_vrep__lifecycle__report`. The results come from the test reports of the build,
   which in CI are those of the tests on x86_64 Linux.
 
-Hover over or focus a chart segment to see its count.
-
-Overview
---------
-
-.. requirements-statistics:: overview
+The charts show the count and the share of every segment and the total on the right.
 
 Traceability Matrix
 -------------------
@@ -54,51 +49,87 @@ requirements, then those of the Health Monitor and of the Launch Manager.
 - *Other tests*: the remaining tests, e.g. the Python tests of the configuration mapping
   script.
 
-Above the table, search the requirements by ID or title, filter them by group,
-verification state or links, for example *Without C++ code* or *With Integration
-tests*, and choose the columns to show. A column marked *n/a* for a requirement
-matches neither *With* nor *Without*. The table shows 25 requirements per page, and the
-page size list changes that. Click the title bar to hide or show the table.
+The lists above the table filter the requirements by group, verification state or links,
+for example *Without C++ code* or *With Integration tests*. A column marked *n/a* for a
+requirement matches neither *With* nor *Without*. The table can be searched and sorted,
+shows 25 requirements per page, and *Columns* chooses the columns to show. Click the
+title bar to hide or show the table.
 
 .. dropdown:: Requirements and their links
    :open:
    :animate: fade-in
-   :class-container: lc-dropdown
 
-   .. requirements-statistics:: traceability-table
+   .. requirements-traceability-table::
 
 Implementation
 --------------
 
-.. requirements-statistics:: implementation-chart
+The requirements with a code link in green, those without one in red.
+
+.. score-report-bars:: Code links
+
+   .. score-report-bar:: Health Monitor C++
+      :labels: linked, not linked
+      :colors: #37a12d, #ca2828
+      :filter-func: requirements_statistics.code_bar(health_monitor, cpp)
+
+   .. score-report-bar:: Health Monitor Rust
+      :labels: linked, not linked
+      :colors: #37a12d, #ca2828
+      :filter-func: requirements_statistics.code_bar(health_monitor, rust)
+
+   .. score-report-bar:: Launch Manager C++
+      :labels: linked, not linked
+      :colors: #37a12d, #ca2828
+      :filter-func: requirements_statistics.code_bar(launch_manager, cpp)
 
 C++
 ^^^
 
-.. dropdown:: Show the requirements and their C++ code links
+.. dropdown:: Show the requirements and their code links
    :animate: fade-in
 
-   .. requirements-statistics:: implementation-table
-      :language: cpp
+   .. needtable::
+      :filter-func: requirements_statistics.implementation_needs(cpp)
+      :columns: id;title;satisfied_by as "Component";source_code_link as "Code links"
+      :style: datatables
 
 Rust
 ^^^^
 
-.. dropdown:: Show the requirements and their Rust code links
+.. dropdown:: Show the requirements and their code links
    :animate: fade-in
 
-   .. requirements-statistics:: implementation-table
-      :language: rust
+   .. needtable::
+      :filter-func: requirements_statistics.implementation_needs(rust)
+      :columns: id;title;satisfied_by as "Component";source_code_link as "Code links"
+      :style: datatables
 
 Verification
 ------------
 
-.. requirements-statistics:: verification-chart
+The verified requirements in green, the partly verified ones in yellow and those without
+a test in red.
 
-The tables list the linked tests by result. *Languages* names the implementations the tests
-exercise: the test file (``.cpp``, ``.rs``) or a ``cpp`` or ``rust`` test parameter tells it.
-An integration test without such a parameter runs the C++ implementations only, as the
-Launch Manager has no other. The Python tests of scripts name none.
+.. score-report-bars:: Verification
+
+   .. score-report-bar:: Feature requirements
+      :labels: verified, partly verified, not verified
+      :colors: #37a12d, #f0a500, #ca2828
+      :filter-func: requirements_statistics.verification_bar(feature)
+
+   .. score-report-bar:: Health Monitor
+      :labels: verified, partly verified, not verified
+      :colors: #37a12d, #f0a500, #ca2828
+      :filter-func: requirements_statistics.verification_bar(health_monitor)
+
+   .. score-report-bar:: Launch Manager
+      :labels: verified, partly verified, not verified
+      :colors: #37a12d, #f0a500, #ca2828
+      :filter-func: requirements_statistics.verification_bar(launch_manager)
+
+The tables list the tests of every requirement with their results. The traceability
+matrix shows the verification state and the implementations the tests exercise.
 
 Feature Requirements
 ^^^^^^^^^^^^^^^^^^^^
@@ -106,8 +137,10 @@ Feature Requirements
 .. dropdown:: Show the feature requirements and their tests
    :animate: fade-in
 
-   .. requirements-statistics:: verification-table
-      :scope: feature
+   .. needtable::
+      :filter-func: requirements_statistics.scope_needs(feature)
+      :columns: id;title;testlink as "Tests"
+      :style: datatables
 
 Health Monitor
 ^^^^^^^^^^^^^^
@@ -115,8 +148,10 @@ Health Monitor
 .. dropdown:: Show the Health Monitor requirements and their tests
    :animate: fade-in
 
-   .. requirements-statistics:: verification-table
-      :scope: health_monitor
+   .. needtable::
+      :filter-func: requirements_statistics.scope_needs(health_monitor)
+      :columns: id;title;testlink as "Tests"
+      :style: datatables
 
 Launch Manager
 ^^^^^^^^^^^^^^
@@ -124,23 +159,33 @@ Launch Manager
 .. dropdown:: Show the Launch Manager requirements and their tests
    :animate: fade-in
 
-   .. requirements-statistics:: verification-table
-      :scope: launch_manager
+   .. needtable::
+      :filter-func: requirements_statistics.scope_needs(launch_manager)
+      :columns: id;title;testlink as "Tests"
+      :style: datatables
 
 Test Results
 ------------
 
-The results of all tests that verify at least one of the requirements above.
+The results of all tests that verify at least one of the requirements above: passed in
+green, failed in red, skipped or disabled in grey.
 
-.. requirements-statistics:: test-results-chart
+.. score-report-bars:: Test results
+
+   .. score-report-bar:: Linked tests
+      :labels: passed, failed, skipped
+      :colors: #37a12d, #ca2828, #6c757d
+      :filter-func: requirements_statistics.test_results_bar
 
 Failed Tests
 ^^^^^^^^^^^^
 
 *This table should be empty: all tests must pass before a pull request is merged.*
 
-.. requirements-statistics:: test-table
-   :result: failed
+.. needtable::
+   :filter-func: requirements_statistics.linked_tests(failed)
+   :columns: name as "Test";file as "File";fully_verifies as "Fully verifies";partially_verifies as "Partially verifies";test_type as "Test type"
+   :style: table
 
 Skipped and Disabled Tests
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -148,5 +193,7 @@ Skipped and Disabled Tests
 .. dropdown:: Show the skipped and disabled tests
    :animate: fade-in
 
-   .. requirements-statistics:: test-table
-      :result: skipped
+   .. needtable::
+      :filter-func: requirements_statistics.linked_tests(skipped)
+      :columns: name as "Test";file as "File";fully_verifies as "Fully verifies";partially_verifies as "Partially verifies";test_type as "Test type"
+      :style: datatables
