@@ -11,11 +11,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::deadline::DeadlineEvaluationError;
-use crate::heartbeat::HeartbeatEvaluationError;
-use crate::log::ScoreDebug;
-use crate::logic::LogicEvaluationError;
-use crate::tag::MonitorTag;
 use core::cell::Cell;
 use core::hash::Hash;
 use core::marker::PhantomData;
@@ -87,41 +82,15 @@ pub(crate) trait Monitor {
     fn get_eval_handle(&self) -> MonitorEvalHandle;
 }
 
-/// Errors that can occur during monitor evaluation.
-/// Contains failing monitor type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, ScoreDebug)]
-#[allow(dead_code)]
-pub(crate) enum MonitorEvaluationError {
-    Deadline(DeadlineEvaluationError),
-    Heartbeat(HeartbeatEvaluationError),
-    Logic(LogicEvaluationError),
-}
-
-impl From<DeadlineEvaluationError> for MonitorEvaluationError {
-    fn from(value: DeadlineEvaluationError) -> Self {
-        MonitorEvaluationError::Deadline(value)
-    }
-}
-
-impl From<HeartbeatEvaluationError> for MonitorEvaluationError {
-    fn from(value: HeartbeatEvaluationError) -> Self {
-        MonitorEvaluationError::Heartbeat(value)
-    }
-}
-
-impl From<LogicEvaluationError> for MonitorEvaluationError {
-    fn from(value: LogicEvaluationError) -> Self {
-        MonitorEvaluationError::Logic(value)
-    }
-}
-
-/// Trait for evaluating monitors and reporting errors to be used by HealthMonitor.
+/// Trait for evaluating monitors, to be used by HealthMonitor.
 pub(crate) trait MonitorEvaluator {
     /// Run monitor evaluation.
+    /// A failing monitor logs its failure with its tag.
     ///
     /// - `hmon_starting_point` - starting point of all monitors.
-    /// - `on_error` - error handling, containing tag of failing object and error code.
-    fn evaluate(&self, hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError));
+    ///
+    /// Returns `false` if the monitor failed.
+    fn evaluate(&self, hmon_starting_point: Instant) -> bool;
 }
 
 /// Handle to a monitor evaluator, allowing for dynamic dispatch.
@@ -136,8 +105,8 @@ impl MonitorEvalHandle {
 }
 
 impl MonitorEvaluator for MonitorEvalHandle {
-    fn evaluate(&self, hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError)) {
-        self.inner.evaluate(hmon_starting_point, on_error)
+    fn evaluate(&self, hmon_starting_point: Instant) -> bool {
+        self.inner.evaluate(hmon_starting_point)
     }
 }
 
