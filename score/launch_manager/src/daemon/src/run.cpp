@@ -25,6 +25,7 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "score/filesystem/path.h"
@@ -200,7 +201,8 @@ int run(int argc, const char* argv[])
             config_result.value().graph().components_.begin(),
             config_result.value().graph().components_.end(),
             [](const configuration::ComponentConfig& component) {
-                return component.component_properties.application_profile.alive_supervision.has_value();
+                const auto* const process = std::get_if<configuration::ProcessConfig>(&component.process);
+                return (process != nullptr) && process->alive_supervision.has_value();
             }));
 
         std::unique_ptr<saf::daemon::IAliveMonitor> healthMonitor{std::make_unique<saf::daemon::AliveMonitorImpl>(

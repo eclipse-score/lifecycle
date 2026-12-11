@@ -273,7 +273,7 @@ class Component final : public IComponent
 
     /// @brief Return whether a termination with the given exit status is expected.
     /// @param status Exit code of the resource.
-    /// @return True only for a self-terminating resource which exited with 0.
+    /// @return True only for the ready condition ProcessExited and exit status 0.
     [[nodiscard]] bool isExpectedTermination(int32_t status) const;
 
     /// @brief Start alive supervision now, if the component is supervised.

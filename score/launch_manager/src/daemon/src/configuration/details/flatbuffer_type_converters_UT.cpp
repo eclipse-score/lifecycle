@@ -21,7 +21,9 @@
 #include <sys/types.h>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -53,6 +55,61 @@ using ::testing::IsTrue;
 }
 
 // ============================================================================
+// Helper: build a complete Component flatbuffer with the legacy settings
+// ============================================================================
+
+/// @brief Legacy settings of a component which decide its kind, ready condition and supervision.
+struct LegacyComponentParams
+{
+    ::flatbuffers::Optional<fb::ApplicationType> application_type{fb::ApplicationType::Native};
+    ::flatbuffers::Optional<bool> is_self_terminating{false};
+    bool with_alive_supervision{false};
+    bool with_ready_condition{true};
+    ::flatbuffers::Optional<fb::ProcessState> process_state{fb::ProcessState::Running};
+    ::flatbuffers::Optional<uint32_t> shutdown_timeout_ms{2500U};
+};
+
+/// @brief Builds and finishes a Component flatbuffer in @p fbb, and returns its root.
+const fb::Component* buildComponent(::flatbuffers::FlatBufferBuilder& fbb, const LegacyComponentParams& params)
+{
+    ::flatbuffers::Offset<fb::ComponentAliveSupervision> alive_supervision{};
+    if (params.with_alive_supervision)
+    {
+        alive_supervision = fb::CreateComponentAliveSupervision(
+            fbb, 500 /*reporting_cycle_ms*/, 2 /*failed_cycles_tolerance*/, 1 /*min_indications*/);
+    }
+    auto app_profile =
+        fb::CreateApplicationProfile(fbb, params.application_type, params.is_self_terminating, alive_supervision);
+    auto bin_name = fbb.CreateString("my_binary");
+    auto depends_on = fbb.CreateVectorOfStrings(std::vector<std::string>{"other"});
+    auto process_args = fbb.CreateVectorOfStrings(std::vector<std::string>{"--flag"});
+    ::flatbuffers::Offset<fb::ReadyCondition> ready_cond{};
+    if (params.with_ready_condition)
+    {
+        ready_cond = fb::CreateReadyCondition(fbb, params.process_state);
+    }
+    auto comp_props = fb::CreateComponentProperties(fbb, bin_name, app_profile, depends_on, process_args, ready_cond);
+
+    auto bin_dir = fbb.CreateString("/opt/bin");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1500 /*ready_timeout_ms*/,
+        params.shutdown_timeout_ms,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        1 /*activation_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        0 /*recovery_action*/,
+        sandbox);
+    auto comp_name = fbb.CreateString("TestComp");
+    fbb.Finish(fb::CreateComponent(fbb, comp_name, comp_props, deploy));
+    return ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+}
+
+// ============================================================================
 // Common base fixture
 // ============================================================================
 
@@ -74,67 +131,33 @@ class EnumConversionTest : public TypeConverterTestBase
 {
 };
 
-struct ApplicationTypeTestParam
+struct RoleTestParam
 {
     fb::ApplicationType fb_type;
-    ApplicationType expected;
+    std::optional<Role> expected;
     const char* name;
 };
 
-class ApplicationTypeTest : public TypeConverterTestBase, public ::testing::WithParamInterface<ApplicationTypeTestParam>
+class RoleTest : public TypeConverterTestBase, public ::testing::WithParamInterface<RoleTestParam>
 {
 };
 
-TEST_P(ApplicationTypeTest, ConvertsToExpectedValue)
+TEST_P(RoleTest, ConvertsToExpectedValue)
 {
-    RecordProperty("Description", "ApplicationType enum maps to correct config value.");
+    RecordProperty("Description", "Only the legacy application type State_Manager maps to a role.");
 
-    EXPECT_THAT(convertApplicationType(GetParam().fb_type), Eq(GetParam().expected));
+    EXPECT_THAT(convertRole(GetParam().fb_type), Eq(GetParam().expected));
 }
 
 INSTANTIATE_TEST_SUITE_P(
     ApplicationTypes,
-    ApplicationTypeTest,
+    RoleTest,
     ::testing::Values(
-        ApplicationTypeTestParam{fb::ApplicationType::Native, ApplicationType::Native, "Native"},
-        ApplicationTypeTestParam{fb::ApplicationType::Reporting, ApplicationType::Reporting, "Reporting"},
-        ApplicationTypeTestParam{
-            fb::ApplicationType::Reporting_And_Supervised,
-            ApplicationType::ReportingAndSupervised,
-            "ReportingAndSupervised"},
-        ApplicationTypeTestParam{
-            fb::ApplicationType::State_Manager,
-            ApplicationType::ReportingAndSupervised,
-            "StateManager"}),
-    [](const ::testing::TestParamInfo<ApplicationTypeTestParam>& param_info) {
-        return param_info.param.name;
-    });
-
-struct ProcessStateTestParam
-{
-    fb::ProcessState fb_state;
-    ProcessState expected;
-    const char* name;
-};
-
-class ProcessStateTest : public TypeConverterTestBase, public ::testing::WithParamInterface<ProcessStateTestParam>
-{
-};
-
-TEST_P(ProcessStateTest, ConvertsToExpectedValue)
-{
-    RecordProperty("Description", "ProcessState enum maps to correct config value.");
-
-    EXPECT_THAT(convertProcessState(GetParam().fb_state), Eq(GetParam().expected));
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ProcessStates,
-    ProcessStateTest,
-    ::testing::Values(
-        ProcessStateTestParam{fb::ProcessState::Running, ProcessState::Running, "Running"},
-        ProcessStateTestParam{fb::ProcessState::Terminated, ProcessState::Terminated, "Terminated"}),
-    [](const ::testing::TestParamInfo<ProcessStateTestParam>& param_info) {
+        RoleTestParam{fb::ApplicationType::Native, std::nullopt, "Native"},
+        RoleTestParam{fb::ApplicationType::Reporting, std::nullopt, "Reporting"},
+        RoleTestParam{fb::ApplicationType::Reporting_And_Supervised, std::nullopt, "ReportingAndSupervised"},
+        RoleTestParam{fb::ApplicationType::State_Manager, Role::StateManager, "StateManager"}),
+    [](const ::testing::TestParamInfo<RoleTestParam>& param_info) {
         return param_info.param.name;
     });
 
@@ -431,45 +454,88 @@ TEST_F(ConverterTest, ConvertComponentAliveSupervisionOnlyMaxIndicationsPresent)
     EXPECT_THAT(*result->max_indications, Eq(5U));
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileValid)
+TEST_F(ConverterTest, ConvertComponentPropertiesValid)
 {
-    RecordProperty("Description", "convertApplicationProfile maps all fields correctly.");
+    RecordProperty("Description", "convertComponentProperties maps depends_on, the ready condition and the role.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, fb::ApplicationType::Reporting_And_Supervised, true /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    LegacyComponentParams params{};
+    params.application_type = fb::ApplicationType::State_Manager;
+    params.with_alive_supervision = true;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertApplicationProfile(ptr);
+    auto result = convertComponentProperties(ptr->component_properties());
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->application_type, Eq(ApplicationType::ReportingAndSupervised));
-    EXPECT_THAT(result->is_self_terminating, IsTrue());
+    EXPECT_THAT(result->depends_on, Eq(std::vector<std::string>{"other"}));
+    EXPECT_THAT(result->ready_condition, ::testing::VariantWith<RunningReported>(::testing::_));
+    EXPECT_THAT(result->role, Eq(std::optional<Role>{Role::StateManager}));
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileMissingTypeReturnsError)
+TEST_F(ConverterTest, ConvertComponentPropertiesWithoutRoleForOtherTypes)
+{
+    RecordProperty(
+        "Description", "convertComponentProperties sets no role for an application type other than State_Manager.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    const auto* ptr = buildComponent(fbb, LegacyComponentParams{});
+
+    auto result = convertComponentProperties(ptr->component_properties());
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->role.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertComponentPropertiesIgnoresSelfTerminating)
+{
+    RecordProperty(
+        "Description",
+        "is_self_terminating is accepted but ignored: process_state Running stays a ready condition without an "
+        "expected termination.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    LegacyComponentParams params{};
+    params.is_self_terminating = true;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponentProperties(ptr->component_properties());
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->ready_condition, ::testing::VariantWith<ProcessStarted>(::testing::_));
+}
+
+TEST_F(ConverterTest, ConvertComponentPropertiesMissingReadyConditionOfReportingTypeIsRunningReported)
+{
+    RecordProperty(
+        "Description",
+        "A missing ready condition of a reporting application is treated like the legacy process_state Running.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    LegacyComponentParams params{};
+    params.application_type = fb::ApplicationType::Reporting;
+    params.with_ready_condition = false;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponentProperties(ptr->component_properties());
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->ready_condition, ::testing::VariantWith<RunningReported>(::testing::_));
+}
+
+TEST_F(ConverterTest, ConvertComponentPropertiesMissingTypeReturnsError)
 {
     RecordProperty("Description", "Missing application_type returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, ::flatbuffers::nullopt /*application_type*/, false /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    LegacyComponentParams params{};
+    params.application_type = ::flatbuffers::nullopt;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertApplicationProfile(ptr);
+    auto result = convertComponentProperties(ptr->component_properties());
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileMissingSelfTerminatingReturnsError)
+TEST_F(ConverterTest, ConvertComponentPropertiesMissingSelfTerminatingReturnsError)
 {
     RecordProperty("Description", "Missing is_self_terminating returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, ::flatbuffers::nullopt /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    LegacyComponentParams params{};
+    params.is_self_terminating = ::flatbuffers::nullopt;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertApplicationProfile(ptr);
+    auto result = convertComponentProperties(ptr->component_properties());
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -477,21 +543,81 @@ TEST_F(ConverterTest, ConvertApplicationProfileMissingSelfTerminatingReturnsErro
 TEST_F(ConverterTest, ConvertReadyConditionNullDeath)
 {
     RecordProperty("Description", "convertReadyCondition fires an assertion when passed nullptr.");
-    EXPECT_DEATH(static_cast<void>(convertReadyCondition(nullptr)), ".*");
+    EXPECT_DEATH(static_cast<void>(convertReadyCondition(nullptr, fb::ApplicationType::Native)), ".*");
 }
 
-TEST_F(ConverterTest, ConvertReadyConditionWithProcessState)
+struct ReadyConditionMappingParam
 {
-    RecordProperty("Description", "convertReadyCondition maps process_state correctly.");
+    fb::ApplicationType application_type;
+    fb::ProcessState process_state;
+    std::size_t expected_index;
+    const char* name;
+};
+
+class ReadyConditionMappingTest : public ConverterTest, public ::testing::WithParamInterface<ReadyConditionMappingParam>
+{
+};
+
+TEST_P(ReadyConditionMappingTest, MapsLegacyProcessStateToExactlyOneReadyCondition)
+{
+    RecordProperty(
+        "Description",
+        "process_state Running maps to ProcessStarted for Native and to RunningReported for reporting types, "
+        "process_state Terminated maps to ProcessExited for every type.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Terminated);
+    auto rc = fb::CreateReadyCondition(fbb, GetParam().process_state);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
-    auto result = convertReadyCondition(ptr);
+    auto result = convertReadyCondition(ptr, GetParam().application_type);
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(*result, ::testing::VariantWith<ProcessState>(ProcessState::Terminated));
+    EXPECT_THAT(result->index(), Eq(GetParam().expected_index));
 }
+
+constexpr std::size_t kProcessStartedIndex = 1U;
+constexpr std::size_t kRunningReportedIndex = 2U;
+constexpr std::size_t kProcessExitedIndex = 3U;
+static_assert(std::is_same_v<std::variant_alternative_t<kProcessStartedIndex, ReadyCondition>, ProcessStarted>);
+static_assert(std::is_same_v<std::variant_alternative_t<kRunningReportedIndex, ReadyCondition>, RunningReported>);
+static_assert(std::is_same_v<std::variant_alternative_t<kProcessExitedIndex, ReadyCondition>, ProcessExited>);
+
+INSTANTIATE_TEST_SUITE_P(
+    LegacyProcessStates,
+    ReadyConditionMappingTest,
+    ::testing::Values(
+        ReadyConditionMappingParam{
+            fb::ApplicationType::Native,
+            fb::ProcessState::Running,
+            kProcessStartedIndex,
+            "NativeRunning"},
+        ReadyConditionMappingParam{
+            fb::ApplicationType::Reporting,
+            fb::ProcessState::Running,
+            kRunningReportedIndex,
+            "ReportingRunning"},
+        ReadyConditionMappingParam{
+            fb::ApplicationType::Reporting_And_Supervised,
+            fb::ProcessState::Running,
+            kRunningReportedIndex,
+            "SupervisedRunning"},
+        ReadyConditionMappingParam{
+            fb::ApplicationType::State_Manager,
+            fb::ProcessState::Running,
+            kRunningReportedIndex,
+            "StateManagerRunning"},
+        ReadyConditionMappingParam{
+            fb::ApplicationType::Native,
+            fb::ProcessState::Terminated,
+            kProcessExitedIndex,
+            "NativeTerminated"},
+        ReadyConditionMappingParam{
+            fb::ApplicationType::Reporting,
+            fb::ProcessState::Terminated,
+            kProcessExitedIndex,
+            "ReportingTerminated"}),
+    [](const ::testing::TestParamInfo<ReadyConditionMappingParam>& param_info) {
+        return param_info.param.name;
+    });
 
 TEST_F(ConverterTest, ConvertReadyConditionWithFileState)
 {
@@ -502,7 +628,24 @@ TEST_F(ConverterTest, ConvertReadyConditionWithFileState)
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
-    auto result = convertReadyCondition(ptr);
+    auto result = convertReadyCondition(ptr, fb::ApplicationType::Native);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(*result, ::testing::VariantWith<FileState>(::testing::Field(&FileState::file_path, Eq("/tmp/ready"))));
+}
+
+TEST_F(ConverterTest, ConvertReadyConditionWithFileStateForReportingTypeIsFileStateOnly)
+{
+    RecordProperty(
+        "Description",
+        "convertReadyCondition maps file_state of a reporting application to FileState alone, kRunning is no longer "
+        "waited for first.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs);
+    fbb.Finish(rc);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr, fb::ApplicationType::Reporting);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(*result, ::testing::VariantWith<FileState>(::testing::Field(&FileState::file_path, Eq("/tmp/ready"))));
 }
@@ -517,7 +660,7 @@ TEST_F(ConverterTest, ConvertReadyConditionWithBothStatesReturnsError)
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
-    auto result = convertReadyCondition(ptr);
+    auto result = convertReadyCondition(ptr, fb::ApplicationType::Native);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -533,7 +676,7 @@ TEST_F(ConverterTest, ConvertReadyConditionWithNeitherStateDeath)
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
-    EXPECT_DEATH(static_cast<void>(convertReadyCondition(ptr)), ".*");
+    EXPECT_DEATH(static_cast<void>(convertReadyCondition(ptr, fb::ApplicationType::Native)), ".*");
 }
 
 TEST_F(ConverterTest, ConvertReadyConditionWithMissingPollingIntervalReturnsError)
@@ -546,7 +689,7 @@ TEST_F(ConverterTest, ConvertReadyConditionWithMissingPollingIntervalReturnsErro
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
-    auto result = convertReadyCondition(ptr);
+    auto result = convertReadyCondition(ptr, fb::ApplicationType::Native);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1087,7 +1230,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<RestartAction>(*result->recovery_action), IsTrue());
@@ -1119,7 +1262,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(*result->recovery_action), IsTrue());
@@ -1128,7 +1271,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
 
 TEST_F(ConverterTest, ConvertDeploymentConfigValid)
 {
-    RecordProperty("Description", "convertDeploymentConfig maps all fields correctly.");
+    RecordProperty("Description", "convertDeploymentConfig maps the settings which apply to every component.");
     ::flatbuffers::FlatBufferBuilder fbb;
     auto bin_dir = fbb.CreateString("/opt/bin");
     auto work_dir = fbb.CreateString("/tmp");
@@ -1147,13 +1290,9 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {"--flag"}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->ready_timeout_ms, Eq(1500U));
-    EXPECT_THAT(result->shutdown_timeout_ms, Eq(2500U));
-    EXPECT_THAT(result->process_command.executablePath(), Eq("/opt/bin/my_binary"));
-    EXPECT_THAT(result->process_command.arguments(), Eq(std::vector<std::string>{"--flag"}));
-    EXPECT_THAT(result->working_dir, Eq("/tmp"));
     EXPECT_THAT(result->activation_attempts, Eq(1U));
     EXPECT_THAT(result->recovery_action.has_value(), IsFalse());
 }
@@ -1179,7 +1318,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationAttemptsCarriedThrough)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_attempts, Eq(3U));
 }
@@ -1206,7 +1345,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigZeroActivationAttemptsReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1232,7 +1371,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationAttemptsReturnsErr
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1258,7 +1397,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryDelayCarriedThrough)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_retry_delay_ms, Eq(250U));
 }
@@ -1284,7 +1423,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryDelayReturnsE
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1310,33 +1449,93 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingReadyTimeoutReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
-TEST_F(ConverterTest, ConvertDeploymentConfigMissingShutdownTimeoutReturnsError)
+TEST_F(ConverterTest, ConvertProcessConfigValid)
+{
+    RecordProperty("Description", "convertProcessConfig collects the process settings from both sections.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    const auto* ptr = buildComponent(fbb, LegacyComponentParams{});
+
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->process_command.executablePath(), Eq("/opt/bin/my_binary"));
+    EXPECT_THAT(result->process_command.arguments(), Eq(std::vector<std::string>{"--flag"}));
+    EXPECT_THAT(result->working_dir, Eq("/tmp"));
+    EXPECT_THAT(result->shutdown_timeout_ms, Eq(2500U));
+    EXPECT_THAT(result->alive_supervision.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertProcessConfigMissingShutdownTimeoutReturnsError)
 {
     RecordProperty("Description", "Missing shutdown_timeout_ms returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto bin_dir = fbb.CreateString("/opt");
-    auto work_dir = fbb.CreateString("/tmp");
-    auto sandbox = buildDefaultSandbox(fbb);
-    auto deploy = fb::CreateDeploymentConfig(
-        fbb,
-        1000 /*ready_timeout_ms*/,
-        ::flatbuffers::nullopt /*shutdown_timeout_ms*/,
-        0 /*environmental_variables*/,
-        bin_dir,
-        work_dir,
-        1 /*activation_attempts*/,
-        0 /*activation_retry_delay_ms*/,
-        0 /*recovery_action*/,
-        sandbox);
-    fbb.Finish(deploy);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+    LegacyComponentParams params{};
+    params.shutdown_timeout_ms = ::flatbuffers::nullopt;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+struct AliveSupervisionMappingParam
+{
+    fb::ApplicationType application_type;
+    bool supervised;
+    const char* name;
+};
+
+class ProcessConfigAliveSupervisionTest : public ConverterTest,
+                                          public ::testing::WithParamInterface<AliveSupervisionMappingParam>
+{
+};
+
+TEST_P(ProcessConfigAliveSupervisionTest, OnlySupervisedTypesKeepAliveSupervision)
+{
+    RecordProperty(
+        "Description",
+        "The legacy application type decides whether the configured alive supervision is kept: only "
+        "Reporting_And_Supervised and State_Manager are supervised.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    LegacyComponentParams params{};
+    params.application_type = GetParam().application_type;
+    params.with_alive_supervision = true;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->alive_supervision.has_value(), Eq(GetParam().supervised));
+    if (GetParam().supervised)
+    {
+        EXPECT_THAT(result->alive_supervision->reporting_cycle_ms, Eq(500U));
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ApplicationTypes,
+    ProcessConfigAliveSupervisionTest,
+    ::testing::Values(
+        AliveSupervisionMappingParam{fb::ApplicationType::Native, false, "Native"},
+        AliveSupervisionMappingParam{fb::ApplicationType::Reporting, false, "Reporting"},
+        AliveSupervisionMappingParam{fb::ApplicationType::Reporting_And_Supervised, true, "ReportingAndSupervised"},
+        AliveSupervisionMappingParam{fb::ApplicationType::State_Manager, true, "StateManager"}),
+    [](const ::testing::TestParamInfo<AliveSupervisionMappingParam>& param_info) {
+        return param_info.param.name;
+    });
+
+TEST_F(ConverterTest, ConvertProcessConfigSupervisedWithoutAliveSupervisionReturnsError)
+{
+    RecordProperty("Description", "A supervised application type without alive_supervision returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    LegacyComponentParams params{};
+    params.application_type = fb::ApplicationType::Reporting_And_Supervised;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1376,11 +1575,13 @@ TEST_F(ConverterTest, ConvertComponentValid)
     auto result = convertComponent(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->name, Eq("TestComp"));
-    EXPECT_THAT(result->deployment_config.process_command.executablePath(), Eq("/opt/my_binary"));
     EXPECT_THAT(result->deployment_config.ready_timeout_ms, Eq(1000U));
-    EXPECT_THAT(
-        result->deployment_config.process_command.arguments(), Eq(std::vector<std::string>{"-v", "--config=x"}));
-    char* const* argv = result->deployment_config.process_command.argv();
+    EXPECT_THAT(result->component_properties.ready_condition, ::testing::VariantWith<ProcessStarted>(::testing::_));
+    ASSERT_THAT(std::holds_alternative<ProcessConfig>(result->process), IsTrue());
+    const ProcessConfig& process = std::get<ProcessConfig>(result->process);
+    EXPECT_THAT(process.process_command.executablePath(), Eq("/opt/my_binary"));
+    EXPECT_THAT(process.process_command.arguments(), Eq(std::vector<std::string>{"-v", "--config=x"}));
+    char* const* argv = process.process_command.argv();
     EXPECT_STREQ(argv[0], "/opt/my_binary");
     EXPECT_STREQ(argv[1], "-v");
     EXPECT_STREQ(argv[2], "--config=x");

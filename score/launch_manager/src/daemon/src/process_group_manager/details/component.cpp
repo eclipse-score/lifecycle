@@ -39,8 +39,6 @@ namespace score::mw::lifecycle::internal
 namespace
 {
 
-using score::mw::lifecycle::internal::configuration::ApplicationType;
-
 /// @brief Identifies a component in logs as "Component: <name>", followed by its handle if it has one.
 struct ComponentId
 {
@@ -76,47 +74,39 @@ std::ostream& operator<<(std::ostream& stream, const ComponentId& component_id)
 }
 #endif  // LC_LOG_SCORE_MW_LOG
 
-/// @brief Whether a component of the given application type is under alive supervision.
-bool isSupervised(const ApplicationType& application_type) noexcept
+/// @brief Return the process settings of a component, or nullptr if the component has no process.
+const configuration::ProcessConfig* processOf(const configuration::ComponentConfig& config) noexcept
 {
-    switch (application_type)
-    {
-        case ApplicationType::Native:
-        case ApplicationType::Reporting:
-            return false;
-        case ApplicationType::ReportingAndSupervised:
-        case ApplicationType::StateManager:
-            return true;
-    }
+    return std::get_if<configuration::ProcessConfig>(&config.process);
+}
 
-    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("All possible cases are covered");
+/// @brief Whether a component is under alive supervision: only a process with an alive supervision configuration is.
+bool isSupervised(const configuration::ComponentConfig& config) noexcept
+{
+    const configuration::ProcessConfig* const process = processOf(config);
+    return (process != nullptr) && process->alive_supervision.has_value();
 }
 
 std::unique_ptr<IAliveSupervisionHandle> constructSupervision(
     configuration::ComponentConfig& config,
     ISupervisionFactory& supervision_factory)
 {
-    if (!isSupervised(config.component_properties.application_profile.application_type))
+    if (!isSupervised(config))
     {
         return nullptr;
     }
-
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
-        config.component_properties.application_profile.alive_supervision.has_value(),
-        "Supervised component did not have alive supervision config");
+    configuration::ProcessConfig& process = std::get<configuration::ProcessConfig>(config.process);
 
     LM_LOG_DEBUG() << ComponentId{config.name} << "setting up alive supervision";
     std::unique_ptr<IAliveSupervisionHandle> handle = supervision_factory.constructSupervision(
-        IdentifierHash{config.name},
-        config.deployment_config.sandbox.uid,
-        config.component_properties.application_profile.alive_supervision.value());
+        IdentifierHash{config.name}, process.sandbox.uid, process.alive_supervision.value());
     if (!handle)
     {
         LM_LOG_ERROR() << ComponentId{config.name} << "failed to set up alive supervision";
         return nullptr;
     }
 
-    config.deployment_config.environmental_variables.add("LCM_ALIVE_INTERFACE_PATH", handle->getConnectionId());
+    process.environmental_variables.add("LCM_ALIVE_INTERFACE_PATH", handle->getConnectionId());
     return handle;
 }
 
@@ -223,7 +213,7 @@ std::optional<Handle> Component::beginActivation(cpp::stop_token stop_token)
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         std::holds_alternative<TerminatedState>(state_), "Cannot activate component in a running state");
 
-    if (isSupervised(config_->component_properties.application_profile.application_type) && !supervision_handle_)
+    if (isSupervised(*config_) && !supervision_handle_)
     {
         LM_LOG_ERROR() << ComponentId{config_->name} << "alive supervision could not be set up, aborting activation";
         return std::nullopt;
@@ -341,7 +331,9 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         return true;
     }
 
-    if (config_->deployment_config.shutdown_timeout_ms == 0U)
+    const configuration::ProcessConfig* const process = processOf(*config_);
+    const std::chrono::milliseconds shutdown_timeout{(process != nullptr) ? process->shutdown_timeout_ms : 0U};
+    if (shutdown_timeout.count() == 0)
     {
         return stopForcefullyAndWait(lock, handle);
     }
@@ -363,7 +355,7 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         return false;
     }
 
-    if (waitUntilTerminated(lock, std::chrono::milliseconds{config_->deployment_config.shutdown_timeout_ms}))
+    if (waitUntilTerminated(lock, shutdown_timeout))
     {
         return true;
     }
@@ -509,7 +501,8 @@ IComponent::TerminationResult Component::tryHandleTerminationInternally(const Ha
 
 bool Component::isExpectedTermination(int32_t status) const
 {
-    return config_->component_properties.application_profile.is_self_terminating && (status == 0);
+    return std::holds_alternative<configuration::ProcessExited>(config_->component_properties.ready_condition) &&
+           (status == 0);
 }
 
 void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp)

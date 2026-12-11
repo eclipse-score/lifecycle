@@ -77,9 +77,9 @@ bool succeeded(
 }
 
 /// @brief Returns the path of the executable of @p config for log messages.
-inline std::string_view executableOf(const configuration::ComponentConfig& config) noexcept
+inline std::string_view executableOf(const configuration::ProcessConfig& config) noexcept
 {
-    return config.deployment_config.process_command.executablePath();
+    return config.process_command.executablePath();
 }
 
 /// @brief Owns the posix_spawn attribute and file action objects and the working directory fd.
@@ -195,7 +195,7 @@ template <class OsT>
 bool setProcessGroup(
     const OsT& os,
     posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
     if (!succeeded(os.spawn.posix_spawnattr_setpgroup(attr, 0), "posix_spawnattr_setpgroup", executableOf(config)))
@@ -214,7 +214,7 @@ template <class OsT>
 bool setSignals(
     const OsT& os,
     posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
     sigset_t all_signals{};
@@ -243,10 +243,10 @@ template <class OsT>
 bool setAffinity(
     const OsT& os,
     posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
-    const auto& affinity_mask = config.deployment_config.sandbox.affinity_mask;
+    const auto& affinity_mask = config.sandbox.affinity_mask;
     if (!affinity_mask.has_value())
     {
         return true;
@@ -267,10 +267,10 @@ template <class OsT>
 bool setCredentials(
     const OsT& os,
     posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
-    const auto& sandbox = config.deployment_config.sandbox;
+    const auto& sandbox = config.sandbox;
     const auto cred_result = os.spawn.posix_spawnattr_setcred(attr, sandbox.uid, sandbox.gid);
     if (!cred_result.has_value())
     {
@@ -289,10 +289,10 @@ template <class OsT>
 bool setStackLimit(
     const OsT& os,
     posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
-    const auto stack_limit = spawnStackLimit(config.deployment_config.sandbox, executableOf(config));
+    const auto stack_limit = spawnStackLimit(config.sandbox, executableOf(config));
     if (!stack_limit.has_value())
     {
         return true;
@@ -313,10 +313,10 @@ template <class OsT>
 bool setWorkingDirectory(
     const OsT& os,
     SpawnResources<OsT>& resources,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     std::uint32_t& flags)
 {
-    const auto& working_dir = config.deployment_config.working_dir;
+    const auto& working_dir = config.working_dir;
 
     // working_dir is set by configuration, so it should always be valid.
     const auto cwd_result = os.fcntl.open(
@@ -344,9 +344,9 @@ bool setWorkingDirectory(
 /// @brief Sets the configured security policy type, if any. Missing security policy support is ignored.
 /// @details The flag POSIX_SPAWN_SETTYPEID is set by the secpol library itself.
 template <class OsT>
-bool setSecurityPolicy(const OsT& os, posix_spawnattr_t* attr, const configuration::ComponentConfig& config)
+bool setSecurityPolicy(const OsT& os, posix_spawnattr_t* attr, const configuration::ProcessConfig& config)
 {
-    const auto& security_policy = config.deployment_config.sandbox.security_policy;
+    const auto& security_policy = config.sandbox.security_policy;
     if (!security_policy.has_value() || security_policy.value().empty())
     {
         return true;
@@ -366,11 +366,7 @@ bool setSecurityPolicy(const OsT& os, posix_spawnattr_t* attr, const configurati
 
 /// @brief Adds @p flags to the flags of the spawn attributes, keeping the flags set by the attribute functions.
 template <class OsT>
-bool applyFlags(
-    const OsT& os,
-    posix_spawnattr_t* attr,
-    const configuration::ComponentConfig& config,
-    std::uint32_t flags)
+bool applyFlags(const OsT& os, posix_spawnattr_t* attr, const configuration::ProcessConfig& config, std::uint32_t flags)
 {
     std::uint32_t current_flags = 0U;
     return succeeded(
@@ -390,7 +386,7 @@ template <class OsT>
 bool addCommsFd(
     const OsT& os,
     posix_spawn_file_actions_t* file_actions,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     int comms_fd,
     const IpcCommsP& comms)
 {
@@ -411,7 +407,7 @@ template <class OsT>
 bool prepareSpawn(
     const OsT& os,
     SpawnResources<OsT>& resources,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     int comms_fd,
     const IpcCommsP& comms)
 {
@@ -448,9 +444,9 @@ bool prepareSpawn(
 /// @tparam OsT See startProcessImpl()
 /// @return true on success, false otherwise (the reason is logged)
 template <class OsT>
-bool setScheduling(const OsT& os, ProcessID pid, const configuration::ComponentConfig& config)
+bool setScheduling(const OsT& os, ProcessID pid, const configuration::ProcessConfig& config)
 {
-    const auto& sandbox = config.deployment_config.sandbox;
+    const auto& sandbox = config.sandbox;
 
     // The priority was clamped to the valid range of the policy when the configuration was loaded
     sched_param sch_param{};
@@ -471,9 +467,9 @@ bool setScheduling(const OsT& os, ProcessID pid, const configuration::ComponentC
 /// @tparam OsT See startProcessImpl()
 /// @return true on success, false otherwise (the reason is logged)
 template <class OsT>
-bool configureHeldProcess(const OsT& os, ProcessID pid, const configuration::ComponentConfig& config)
+bool configureHeldProcess(const OsT& os, ProcessID pid, const configuration::ProcessConfig& config)
 {
-    const auto& sandbox = config.deployment_config.sandbox;
+    const auto& sandbox = config.sandbox;
 
     // The scheduling is explicitly set after the process is spawned, to avoid priority inversion during initialization.
     // Priority inversion could happen if the posix_spawn runs with lower priority and the higher priority Launch
@@ -522,7 +518,7 @@ template <class OsT = SpawnOs>
 OsalReturnType startProcessImpl(
     const OsT& os,
     ProcessID& pid,
-    const configuration::ComponentConfig& config,
+    const configuration::ProcessConfig& config,
     int comms_fd,
     const IpcCommsP& comms)
 {
@@ -540,8 +536,8 @@ OsalReturnType startProcessImpl(
     }
 
     // argv and envp are assembled when the configuration is loaded and are null-terminated
-    char* const* argv = config.deployment_config.process_command.argv();
-    char* const* envp = config.deployment_config.environmental_variables.envp();
+    char* const* argv = config.process_command.argv();
+    char* const* envp = config.environmental_variables.envp();
 
     ProcessID child_pid = -1;
     if (!succeeded(

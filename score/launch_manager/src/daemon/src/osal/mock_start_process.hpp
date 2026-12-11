@@ -32,7 +32,7 @@ class StartProcessMock
         score::mw::lifecycle::internal::osal::OsalReturnType,
         startProcess,
         (score::mw::lifecycle::internal::osal::ProcessID & pid,
-         const score::mw::lifecycle::internal::configuration::ComponentConfig& config,
+         const score::mw::lifecycle::internal::configuration::ProcessConfig& config,
          int comms_fd,
          const score::mw::lifecycle::internal::osal::IpcCommsP& comms),
         ());
@@ -43,7 +43,7 @@ std::unique_ptr<StartProcessMock> g_start_process_mock = nullptr;
 namespace score::mw::lifecycle::internal::osal
 {
 OsalReturnType
-startProcess(ProcessID& pid, const configuration::ComponentConfig& config, int comms_fd, const IpcCommsP& comms)
+startProcess(ProcessID& pid, const configuration::ProcessConfig& config, int comms_fd, const IpcCommsP& comms)
 {
     if (!g_start_process_mock)
     {
