@@ -23,6 +23,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "//score/launch_manager/src/lm_control",
     ],
 )
@@ -35,6 +36,7 @@ lm_cc_test(
         ":control_provider",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
     ],
 )
