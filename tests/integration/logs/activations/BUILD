@@ -14,6 +14,18 @@ load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
 
 cc_binary(
+    name = "control_client_test_driver",
+    srcs = ["control_client_test_driver.cpp"],
+    deps = [
+        "//score/launch_manager:control_cc",
+        "//score/launch_manager:lifecycle_cc",
+        "//tests/utils/fixtures:activation",
+        "//tests/utils/test_helper:test_runner",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_binary(
     name = "logging_process",
     srcs = ["logging_process.cpp"],
     deps = [
@@ -27,8 +39,10 @@ integration_test(
     name = "component_activation_log",
     srcs = ["test.py"],
     binaries = [
+        ":control_client_test_driver",
         ":logging_process",
         "//score/launch_manager",
+        "//tests/utils/test_helper:reporting_process",
     ],
     config = ":config.json",
 )
