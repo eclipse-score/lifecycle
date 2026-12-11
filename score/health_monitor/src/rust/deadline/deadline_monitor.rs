@@ -133,7 +133,10 @@ impl Deadline {
     ///  - Err(ErrorCode::DeadlineFailed) - if the deadline was already missed before
     ///
     pub fn start(&mut self) -> Result<DeadlineHandle<'_>, ErrorCode> {
-        // Safety: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
+        // SAFETY:
+        // `DeadlineHandle` borrows the deadline mutably until its `Drop` calls `stop_internal`.
+        // Safe code cannot call `start` again before the deadline stops.
+        // If the handle leaks, `start_internal` sees the running state and returns `DeadlineFailed`.
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
 
