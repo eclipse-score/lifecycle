@@ -342,7 +342,10 @@ cc_library(
         "@platforms//os:qnx": ["details/qnx/os_handler_factory.cpp"],
     }),
     visibility = ["//score:__subpackages__"],
-    deps = [":ios_handler"] + select({
+    deps = [
+        ":ios_handler",
+        ":process_termination_listener",
+    ] + select({
         "@platforms//os:linux": [":linux_os_handler"],
         "@platforms//os:qnx": [":qnx_os_handler"],
     }),
@@ -357,6 +360,7 @@ cc_library(
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":ios_handler",
+        ":process_termination_listener",
         "//score/launch_manager/src/daemon/src/common:log",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:sys_wait",
@@ -384,6 +388,7 @@ cc_library(
     target_compatible_with = ["@platforms//os:qnx"],
     deps = [
         ":ios_handler",
+        ":process_termination_listener",
         "//score/launch_manager/src/daemon/src/common:log",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:sys_wait",

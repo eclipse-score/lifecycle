@@ -11,8 +11,11 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
+#include <memory>
+
 #include "score/mw/launch_manager/osal/details/qnx/qnx_os_handler.hpp"
 #include "score/mw/launch_manager/osal/ios_handler.hpp"
+#include "score/mw/launch_manager/osal/process_termination_listener.hpp"
 
 namespace score::mw::lifecycle::internal::osal
 {
