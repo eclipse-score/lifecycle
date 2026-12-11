@@ -709,7 +709,7 @@ std::chrono::milliseconds Graph::getRequestedRunTargetTransitionTimeout()
     return std::get<RunTarget>((*it).second).getTransitionTimeout();
 }
 
-// req-id: comp_req__launch_man__rt_activate_tout
+// req-Id: comp_req__launch_man__rt_activate_tout
 bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono::steady_clock> now)
 {
     if (getState() != GraphState::kInTransition)
