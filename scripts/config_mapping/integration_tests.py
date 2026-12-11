@@ -215,6 +215,16 @@ CUSTOM_VALIDATION_TEST_CASES = [
         ],
         "test_id": "shutdown_timeout_condition",
     },
+    {
+        "config_filename": "hash_collision.json",
+        "expected_pass": False,
+        "expected_logs": [
+            "Error: Identifier hash collision detected: 'liquid' and "
+            "'costarring' produce the same 32-bit FNV-1a hash (0x5e4daa9d). "
+            "Please rename one of them.",
+        ],
+        "test_id": "hash_collision",
+    },
 ]
 
 

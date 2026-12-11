@@ -27,6 +27,8 @@ if str(_scripts_dir) not in sys.path:
 from lifecycle_config import (
     custom_validations,
     check_cyclic_dependencies,
+    check_identifier_hash_collisions,
+    fnv1a_32,
     gen_config,
     get_working_dir,
     is_supervised,
@@ -799,6 +801,118 @@ def test_custom_validations_multiple_errors(full_valid_config):
     """When multiple validations fail all errors are reported and result is False."""
     full_valid_config["run_targets"]["fallback_run_target"] = {"depends_on": []}
     full_valid_config["run_targets"]["app1"] = {"depends_on": []}
+    assert custom_validations(full_valid_config) is False
+
+
+def test_fnv1a_32_matches_cpp_reference_vectors():
+    """Python fnv1a_32 must match the C++ IdentifierHash vectors bit-for-bit."""
+    assert fnv1a_32("ProcessGroup1/Startup") == 4261122982
+    assert fnv1a_32("MachineFG__Startup") == 2350651372
+    assert fnv1a_32("") == 2166136261
+
+
+def test_fnv1a_32_detects_real_collision_pairs():
+    """Known 32-bit FNV-1a collision pairs must share identical 32-bit digests."""
+    assert fnv1a_32("costarring") == fnv1a_32("liquid") == 0x5E4DAA9D
+    assert fnv1a_32("declinate") == fnv1a_32("macallums") == 0xE20E47D2
+
+
+def test_check_identifier_hash_collisions_accepts_unique_names():
+    """Distinct identifiers, including an explicit 'Off' RunTarget, pass."""
+    config = {
+        "components": {"comp_a": {}, "comp_b": {}},
+        "run_targets": {"Off": {}, "Startup": {}},
+    }
+    assert check_identifier_hash_collisions(config) is True
+
+
+def test_check_identifier_hash_collisions_rejects_component_collision(capsys):
+    """Two components with identical 32-bit FNV-1a hashes fail validation."""
+    config = {
+        "components": {"costarring": {}, "liquid": {}},
+        "run_targets": {"Startup": {}},
+    }
+    assert check_identifier_hash_collisions(config) is False
+    stderr = capsys.readouterr().err
+    assert "costarring" in stderr
+    assert "liquid" in stderr
+    assert "0x5e4daa9d" in stderr
+
+
+def test_check_identifier_hash_collisions_rejects_cross_section_collision(capsys):
+    """A component and run target with identical 32-bit FNV-1a hashes fail."""
+    config = {
+        "components": {"costarring": {}},
+        "run_targets": {"liquid": {}},
+    }
+    assert check_identifier_hash_collisions(config) is False
+    stderr = capsys.readouterr().err
+    assert "costarring" in stderr
+    assert "liquid" in stderr
+
+
+def test_check_identifier_hash_collisions_rejects_run_target_collision(capsys):
+    """Two run targets with identical 32-bit FNV-1a hashes fail validation."""
+    config = {
+        "components": {"comp_a": {}},
+        "run_targets": {"declinate": {}, "macallums": {}},
+    }
+    assert check_identifier_hash_collisions(config) is False
+    stderr = capsys.readouterr().err
+    assert "declinate" in stderr
+    assert "macallums" in stderr
+    assert "0xe20e47d2" in stderr
+
+
+@pytest.mark.parametrize("reserved_name", ["", "Off", "fallback_run_target"])
+def test_check_identifier_hash_collisions_rejects_reserved_collision(
+    monkeypatch, capsys, reserved_name
+):
+    """Collisions against C++ reserved identifiers must also be caught."""
+    import lifecycle_config
+
+    real_fnv1a_32 = lifecycle_config.fnv1a_32
+    monkeypatch.setattr(
+        lifecycle_config,
+        "fnv1a_32",
+        lambda s: 0xDEAD if s in (reserved_name, "user_target") else real_fnv1a_32(s),
+    )
+    config = {
+        "components": {"comp_a": {}},
+        "run_targets": {"user_target": {}},
+    }
+    assert check_identifier_hash_collisions(config) is False
+    stderr = capsys.readouterr().err
+    assert "user_target" in stderr
+    assert "0x0000dead" in stderr
+
+
+def test_check_identifier_hash_collisions_reports_all_collisions(monkeypatch, capsys):
+    """Multiple distinct collisions are all reported, not just the first."""
+    import lifecycle_config
+
+    real_fnv1a_32 = lifecycle_config.fnv1a_32
+    monkeypatch.setattr(
+        lifecycle_config,
+        "fnv1a_32",
+        lambda s: 0xBEEF if s in ("comp_a", "rt_b", "rt_c") else real_fnv1a_32(s),
+    )
+    config = {
+        "components": {"comp_a": {}},
+        "run_targets": {"rt_b": {}, "rt_c": {}},
+    }
+    assert check_identifier_hash_collisions(config) is False
+    stderr = capsys.readouterr().err
+    assert "rt_b" in stderr
+    assert "rt_c" in stderr
+
+
+def test_custom_validations_fails_on_hash_collision(full_valid_config):
+    """custom_validations returns False on identifier hash collision."""
+    full_valid_config["components"]["costarring"] = full_valid_config["components"][
+        "app1"
+    ]
+    full_valid_config["run_targets"]["liquid"] = {"depends_on": ["costarring"]}
     assert custom_validations(full_valid_config) is False
 
 
