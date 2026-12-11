@@ -22,14 +22,19 @@ namespace
 
 TEST(CriticalErrorTest, ToString_ReturnsNameOfErrorType)
 {
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "toString() returns the name of each CriticalErrorType value.");
     EXPECT_EQ(toString(CriticalErrorType::kGeneralError), "GeneralError");
     EXPECT_EQ(toString(CriticalErrorType::kQueueOverflow), "QueueOverflow");
     EXPECT_EQ(toString(CriticalErrorType::kFallbackRunTarget), "FallbackRunTarget");
+    EXPECT_EQ(toString(CriticalErrorType::kActivationResult), "ActivationResult");
 }
 
 TEST(CriticalErrorTest, ToString_ReturnsUnknownForOutOfRangeValue)
 {
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "toString() returns \"Unknown\" for a value outside of CriticalErrorType.");
     EXPECT_EQ(toString(static_cast<CriticalErrorType>(255U)), "Unknown");
 }

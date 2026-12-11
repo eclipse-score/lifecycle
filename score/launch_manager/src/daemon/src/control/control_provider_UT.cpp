@@ -13,6 +13,7 @@
 
 #include "score/mw/launch_manager/control/control_provider.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
+#include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -625,33 +626,50 @@ TEST_F(ControlProviderUT, GetActiveRunTarget_UnexpectedError_Aborts)
 // handleActivationResult
 // ============================================================================
 
-TEST_F(ControlProviderUT, ActivationResult_AllocateFails_SendNotAttempted)
+TEST_F(ControlProviderUT, ActivationResult_AllocateFails_CriticalError)
 {
-    RecordProperty("Description", "When Allocate() fails, the handler returns early without calling Send.");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "When Allocate() fails, the activation result is not dropped silently: the critical error "
+        "kActivationResult is reported, as the mw::com assumption of use CheckForAllocationError requires.");
 
     auto provider = MakeProvider();
 
     const IdentifierHash known{"cp_ut_alloc_fail_target"};
-    EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
-    EXPECT_CALL(skeleton_mock_, Send(_)).Times(0);
 
-    TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kActivationResult, _));
+            EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
+
+            TriggerActivation(known, RunTargetActivationSource::kRecoveryAction);
+        },
+        "onCriticalError\\(ActivationResult\\)");
 }
 
-TEST_F(ControlProviderUT, ActivationResult_SendFails_NocrashAfterAllocate)
+TEST_F(ControlProviderUT, ActivationResult_SendFails_CriticalError)
 {
+    RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
         "Description",
-        "When Send() returns an error after a successful Allocate(), the handler "
-        "logs and returns cleanly without crashing.");
+        "When Send() returns an error after a successful Allocate(), the activation result is not dropped "
+        "silently: the critical error kActivationResult is reported.");
 
     auto provider = MakeProvider();
 
     const IdentifierHash known{"cp_ut_send_fail_target"};
-    EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(score::Result<FakeAllocateePtr>{FakeAllocateePtr{}}));
-    EXPECT_CALL(skeleton_mock_, Send(_)).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
 
-    TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kActivationResult, _));
+            EXPECT_CALL(skeleton_mock_, Send(_)).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
+
+            TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+        },
+        "onCriticalError\\(ActivationResult\\)");
 }
 
 TEST_F(ControlProviderUT, ActivationResult_Success_EventPopulatedAndSent)
