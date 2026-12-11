@@ -11,7 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::common::{Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, PhantomUnsync};
+use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, PhantomUnsync};
 use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
@@ -21,7 +21,6 @@ use core::hash::Hash;
 use core::marker::PhantomData;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Internal OK state representation.
 pub(super) const OK_STATE: u8 = 0;
@@ -319,12 +318,11 @@ impl LogicMonitorInner {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::MonitorEvaluator;
+    use crate::common::{Instant, MonitorEvaluator};
     use crate::error::ErrorCode;
     use crate::logic::{LogicEvaluationError, LogicMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::{MonitorTag, StateTagView};
-    use std::time::Instant;
 
     #[test]
     fn logic_monitor_builder_new_succeeds() {
