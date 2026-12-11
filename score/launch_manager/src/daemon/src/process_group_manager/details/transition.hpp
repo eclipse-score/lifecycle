@@ -254,6 +254,16 @@ class Transition
         return state_.phase == Phase::Done;
     }
 
+    /// @return True iff @p node is needed by the target of this transition, i.e. it is the target itself or one of
+    /// its transitive dependencies.
+    /// @details Valid from the setup of this transition until the next one, also after this transition finished or
+    /// was cancelled.
+    bool isInTargetSubgraph(Key node) const
+    {
+        const auto it = state_.node_information.find(node);
+        return (it != state_.node_information.end()) && it->second.in_target_subgraph_;
+    }
+
   private:
     /// @brief True iff @p node is a node of the underlying graph.
     bool isValidNode(Key node) const

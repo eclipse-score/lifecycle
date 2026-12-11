@@ -52,6 +52,9 @@
             "deployment_config": {
                 "recovery_action": {
                     "restart": {}
+                },
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "crashing_component"
                 }
             }
         },
@@ -65,13 +68,39 @@
                     "PROCESSIDENTIFIER": "gated"
                 }
             }
+        },
+        "crashing_unneeded": {
+            "component_properties": {
+                "binary_name": "crashing_process",
+                "depends_on": [
+                    "control_client_test_driver"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "crashing_unneeded"
+                }
+            }
+        },
+        "slow_stopping": {
+            "component_properties": {
+                "binary_name": "slow_stopping_process",
+                "depends_on": [
+                    "crashing_unneeded"
+                ]
+            },
+            "deployment_config": {
+                "shutdown_timeout_ms": 30000
+            }
         }
     },
     "run_targets": {
         "Startup": {
             "depends_on": [
                 "control_client_test_driver",
-                "crashing_component"
+                "crashing_component",
+                "crashing_unneeded",
+                "slow_stopping"
             ],
             "recovery_action": {
                 "switch_run_target": {
