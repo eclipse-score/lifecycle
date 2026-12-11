@@ -525,11 +525,13 @@ TEST(ConfigurationFileTest, AcceptsThreadParameters)
 {
     RecordFormatTest("equivalence-classes", "Check that valid thread parameters are accepted.");
 
-    EXPECT_TRUE(
-        ParseAndCreate(
-            WithThreadParameters(
-                R"({"scheduler_parameters":{"policy":"OTHER","priority":0},"affinity":[0],"stack_size":262144})"))
-            .has_value());
+    // The lowest OTHER priority is 0 on Linux and 1 on QNX.
+    const std::string priority{std::to_string(SchedulerPolicyPriorityMin(SchedulerPolicy::kOther))};
+    const std::string thread_parameters{
+        R"({"scheduler_parameters":{"policy":"OTHER","priority":)" + priority +
+        R"(},"affinity":[0],"stack_size":262144})"};
+
+    EXPECT_TRUE(ParseAndCreate(WithThreadParameters(thread_parameters)).has_value());
     EXPECT_TRUE(ParseAndCreate(WithThreadParameters("{}")).has_value());
 }
 
