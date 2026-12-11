@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 #include "score/mw/lifecycle/details/lm_control_service.h"
 
 #include <memory>
@@ -197,15 +198,23 @@ class BasicControlProvider
         });
     }
 
-    /// @brief Handle an activation_result event.
+    /// @brief Handle an activation_result event: send it to the state manager.
+    /// @details The state manager must be notified of every activation (for recovery actions:
+    ///          comp_req__launch_man__ra_rt_sm_notify), so an activation result that cannot be
+    ///          sent is a critical error instead of being dropped. mw::com requires the safe state if Allocate()
+    ///          fails (assumption of use CheckForAllocationError, aou_req__communication__14): with the sample slots
+    ///          configured as documented, a slot is always free, so a retry would not help.
     void handleActivationResult(IdentifierHash state, RunTargetActivationSource source) noexcept
     {
         auto allocate_result = skeleton_.activation_result.Allocate();
         if (!allocate_result.has_value())
         {
-            LM_LOG_ERROR() << "Failed to allocate space to send the activation result to the state manager:"
-                              "check that the mw::com configuration is correct";
-            return;
+            LM_LOG_FATAL() << "Failed to allocate a sample to send the activation of Run Target" << state
+                           << "to the state manager:" << allocate_result.error().Message();
+            watchdog::onCriticalError(
+                watchdog::CriticalErrorType::kActivationResult,
+                "Failed to allocate a sample for an activation result: check that the mw::com configuration is "
+                "correct");
         }
 
         ActivationResult* event = allocate_result.value().Get();
@@ -215,8 +224,10 @@ class BasicControlProvider
         const auto send_result = skeleton_.activation_result.Send(std::move(allocate_result.value()));
         if (!send_result.has_value())
         {
-            LM_LOG_ERROR() << "Failed to send the activation result to the state manager";
-            return;
+            LM_LOG_FATAL() << "Failed to send the activation of Run Target" << state
+                           << "to the state manager:" << send_result.error().Message();
+            watchdog::onCriticalError(
+                watchdog::CriticalErrorType::kActivationResult, "Failed to send an activation result");
         }
 
         LM_LOG_DEBUG() << "Sent the activation result to the state manager";
