@@ -107,11 +107,10 @@ pub(crate) fn sleep(duration: Duration) {
 
 /// Mock of a timed wait, such as [`std::sync::Condvar::wait_timeout`].
 /// `wait` waits for real for at most `timeout`.
-/// Then the clock of the current thread advances by the real wait time, at most `timeout`.
+/// Then the clock of the current thread advances by `timeout`, also when the wait ends early.
 pub(crate) fn timed_wait<R>(timeout: Duration, wait: impl FnOnce(Duration) -> R) -> R {
-    let start = std::time::Instant::now();
     let result = wait(timeout);
-    MockClock::advance(start.elapsed().min(timeout));
+    MockClock::advance(timeout);
     result
 }
 
@@ -217,11 +216,11 @@ mod tests {
     }
 
     #[test]
-    fn timed_wait_ended_early_advances_clock_by_wait_time() {
+    fn timed_wait_ended_early_advances_clock_by_timeout() {
         let start = Instant::now();
 
         timed_wait(Duration::from_secs(60), |_| {});
 
-        assert!(start.elapsed() < Duration::from_secs(60));
+        assert_eq!(start.elapsed(), Duration::from_secs(60));
     }
 }
