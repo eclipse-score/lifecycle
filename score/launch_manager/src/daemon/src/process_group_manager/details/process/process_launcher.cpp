@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <variant>
 
 /// @brief Used to check if the process ID (uses pid_t) is valid or not.
 constexpr int kPidZero = 0;
@@ -47,13 +48,16 @@ ProcessLauncher::startProcess(ProcessID& pid, IpcCommsP& block, const configurat
 {
     OsalReturnType result = OsalReturnType::kFail;
 
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
-        !config.deployment_config.process_command.executablePath().empty(), "Executable path must not be empty");
+    const configuration::ProcessConfig* const process = std::get_if<configuration::ProcessConfig>(&config.process);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(process != nullptr, "Only a component with a process can be started");
 
-    if (access(config.deployment_config.process_command.executablePath().c_str(), X_OK) != 0)
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
+        !process->process_command.executablePath().empty(), "Executable path must not be empty");
+
+    if (access(process->process_command.executablePath().c_str(), X_OK) != 0)
     {
-        static_cast<void>(signal_safe_log(
-            "File does not exist or is not executable: ", config.deployment_config.process_command.executablePath()));
+        static_cast<void>(
+            signal_safe_log("File does not exist or is not executable: ", process->process_command.executablePath()));
         return result;
     }
 
@@ -62,8 +66,8 @@ ProcessLauncher::startProcess(ProcessID& pid, IpcCommsP& block, const configurat
     block = nullptr;
     bool comms_result = true;
 
-    const auto& app_type = config.component_properties.application_profile.application_type;
-    if (app_type != configuration::ApplicationType::Native)
+    // Only a process which has to report kRunning gets the running-report channel.
+    if (std::holds_alternative<configuration::RunningReported>(config.component_properties.ready_condition))
     {
         comms_result = setupComms(block, fd, config);
     }
@@ -75,7 +79,7 @@ ProcessLauncher::startProcess(ProcessID& pid, IpcCommsP& block, const configurat
             LM_LOG_ERROR() << "Failed to flush stdout before starting the process.";
         }
 
-        result = osal::startProcess(pid, config, fd, block);
+        result = osal::startProcess(pid, *process, fd, block);
     }
     else
     {
@@ -97,14 +101,14 @@ bool ProcessLauncher::setupComms(IpcCommsP& block, int& fd, const configuration:
     fd = shm_open_anon("/lm_running_report_ipc\0");
     if (fd < 0)
     {
-        LM_LOG_ERROR() << "shm_open failed:" << config.deployment_config.process_command.executablePath()
+        LM_LOG_ERROR() << "shm_open failed:" << config.name
                        << "Unable to open shared memory object. Error:" << errno_message(errno);
         return false;
     }
 
     if (-1 == ftruncate(fd, static_cast<int>(length)))
     {
-        LM_LOG_ERROR() << "ftruncate failed:" << config.deployment_config.process_command.executablePath()
+        LM_LOG_ERROR() << "ftruncate failed:" << config.name
                        << "Unable to set size of shared memory file descriptor. Error:" << errno_message(errno);
         return false;
     }
@@ -115,10 +119,6 @@ bool ProcessLauncher::setupComms(IpcCommsP& block, int& fd, const configuration:
         LM_LOG_ERROR() << "Creating comms object failed:" << config.name;
         return false;
     }
-
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
-        config.component_properties.application_profile.application_type != configuration::ApplicationType::Native,
-        "We should not set up the comms object if the application type is native");
 
     return true;
 }

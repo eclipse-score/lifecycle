@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace score::mw::lifecycle::internal::configuration
@@ -248,24 +249,25 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponent)
 
     const auto& comp = result->graph().components_[0];
     EXPECT_THAT(comp.name, Eq("TestComponent"));
-    EXPECT_THAT(
-        comp.component_properties.application_profile.application_type, Eq(ApplicationType::ReportingAndSupervised));
-    EXPECT_THAT(comp.component_properties.application_profile.is_self_terminating, IsTrue());
-    ASSERT_THAT(comp.component_properties.application_profile.alive_supervision.has_value(), IsTrue());
-    EXPECT_THAT(comp.component_properties.application_profile.alive_supervision->reporting_cycle_ms, Eq(500U));
-    EXPECT_THAT(comp.component_properties.application_profile.alive_supervision->failed_cycles_tolerance, Eq(2U));
-    ASSERT_THAT(comp.component_properties.application_profile.alive_supervision->min_indications.has_value(), IsTrue());
-    EXPECT_THAT(*comp.component_properties.application_profile.alive_supervision->min_indications, Eq(1U));
-    ASSERT_THAT(comp.component_properties.application_profile.alive_supervision->max_indications.has_value(), IsTrue());
-    EXPECT_THAT(*comp.component_properties.application_profile.alive_supervision->max_indications, Eq(3U));
+    // Reporting_And_Supervised with process_state Running: reports kRunning, is supervised, has no role.
+    EXPECT_THAT(comp.component_properties.ready_condition, VariantWith<RunningReported>(::testing::_));
+    EXPECT_THAT(comp.component_properties.role.has_value(), IsFalse());
     ASSERT_THAT(comp.component_properties.depends_on.size(), Eq(1U));
     EXPECT_THAT(comp.component_properties.depends_on[0], Eq("other_comp"));
-    EXPECT_THAT(comp.component_properties.ready_condition, VariantWith<ProcessState>(Eq(ProcessState::Running)));
     EXPECT_THAT(comp.deployment_config.ready_timeout_ms, Eq(1500U));
-    EXPECT_THAT(comp.deployment_config.shutdown_timeout_ms, Eq(2500U));
-    EXPECT_THAT(comp.deployment_config.process_command.executablePath(), Eq("/opt/bin/my_binary"));
-    EXPECT_THAT(comp.deployment_config.process_command.arguments(), Eq(std::vector<std::string>{"--verbose"}));
-    EXPECT_THAT(comp.deployment_config.working_dir, Eq("/tmp"));
+    ASSERT_THAT(std::holds_alternative<ProcessConfig>(comp.process), IsTrue());
+    const auto& process = std::get<ProcessConfig>(comp.process);
+    ASSERT_THAT(process.alive_supervision.has_value(), IsTrue());
+    EXPECT_THAT(process.alive_supervision->reporting_cycle_ms, Eq(500U));
+    EXPECT_THAT(process.alive_supervision->failed_cycles_tolerance, Eq(2U));
+    ASSERT_THAT(process.alive_supervision->min_indications.has_value(), IsTrue());
+    EXPECT_THAT(*process.alive_supervision->min_indications, Eq(1U));
+    ASSERT_THAT(process.alive_supervision->max_indications.has_value(), IsTrue());
+    EXPECT_THAT(*process.alive_supervision->max_indications, Eq(3U));
+    EXPECT_THAT(process.shutdown_timeout_ms, Eq(2500U));
+    EXPECT_THAT(process.process_command.executablePath(), Eq("/opt/bin/my_binary"));
+    EXPECT_THAT(process.process_command.arguments(), Eq(std::vector<std::string>{"--verbose"}));
+    EXPECT_THAT(process.working_dir, Eq("/tmp"));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
@@ -500,7 +502,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->graph().components_.size(), Eq(1U));
 
-    const auto& sb = result->graph().components_[0].deployment_config.sandbox;
+    const auto& sb = std::get<ProcessConfig>(result->graph().components_[0].process).sandbox;
     EXPECT_THAT(sb.uid, Eq(1000U));
     EXPECT_THAT(sb.gid, Eq(1000U));
     EXPECT_THAT(sb.supplementary_group_ids, Eq(std::vector<gid_t>{100, 200}));
@@ -549,7 +551,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandboxWithoutAffinityMaskHasNoValue)
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->graph().components_.size(), Eq(1U));
 
-    const auto& sb = result->graph().components_[0].deployment_config.sandbox;
+    const auto& sb = std::get<ProcessConfig>(result->graph().components_[0].process).sandbox;
     EXPECT_THAT(sb.affinity_mask.has_value(), IsFalse());
 }
 
@@ -574,7 +576,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadComponentAliveSupervision)
     auto result = loadBuffer(buildConfigWithComponents(fbb, comps));
 
     ASSERT_THAT(result.has_value(), IsTrue());
-    const auto& as = result->graph().components_[0].component_properties.application_profile.alive_supervision;
+    const auto& as = std::get<ProcessConfig>(result->graph().components_[0].process).alive_supervision;
     ASSERT_THAT(as.has_value(), IsTrue());
     EXPECT_THAT(as->reporting_cycle_ms, Eq(1000U));
     EXPECT_THAT(as->failed_cycles_tolerance, Eq(3U));
@@ -619,7 +621,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadEnvironmentalVariables)
     auto result = loadBuffer(buildConfigWithComponents(fbb, comps));
 
     ASSERT_THAT(result.has_value(), IsTrue());
-    const auto& env = result->graph().components_[0].deployment_config.environmental_variables;
+    const auto& env = std::get<ProcessConfig>(result->graph().components_[0].process).environmental_variables;
     ASSERT_THAT(env.size(), Eq(2U));
     auto it = env.begin();
     EXPECT_THAT(it->key(), Eq("PATH"));
@@ -660,7 +662,9 @@ TEST_F(FlatbufferConfigLoaderTest, LoadMultipleComponents)
 TEST_F(FlatbufferConfigLoaderTest, OptionalReadyConditionAbsent)
 {
     RecordProperty(
-        "Description", "When no ready_condition is present on a component, it defaults to ProcessState::Running.");
+        "Description",
+        "When no ready_condition is present on a Native component, it defaults to ProcessStarted, like the legacy "
+        "process_state Running.");
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
@@ -675,8 +679,7 @@ TEST_F(FlatbufferConfigLoaderTest, OptionalReadyConditionAbsent)
 
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(
-        result->graph().components_[0].component_properties.ready_condition,
-        VariantWith<ProcessState>(Eq(ProcessState::Running)));
+        result->graph().components_[0].component_properties.ready_condition, VariantWith<ProcessStarted>(::testing::_));
 }
 
 // ============================================================================

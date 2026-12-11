@@ -50,7 +50,7 @@ constexpr int kPosixSuccess = 0;
 struct ChildProcessConfig
 {
     /// @brief child process startup configurations
-    const configuration::ComponentConfig& config;
+    const configuration::ProcessConfig& config;
 
     /// @brief fd file descriptor of the shared memory segment.
     int fd;
@@ -116,7 +116,7 @@ void handleComms(ChildProcessConfig& param)
 }
 
 /// @details The implementation should be async signal safe.
-void changeCurrentWorkingDirectory(const configuration::DeploymentConfig& config)
+void changeCurrentWorkingDirectory(const configuration::ProcessConfig& config)
 {
     // working_dir is set by configuration, so it should always be valid.
     // If not, chdir will fail anyway and we will log an error and exit.
@@ -261,20 +261,20 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
 
     handleComms(param);
 
-    applyResourceLimits(param.config.deployment_config.sandbox);
+    applyResourceLimits(param.config.sandbox);
 
-    if (OsalReturnType::kSuccess != setSchedulingAndSecurity(param.config.deployment_config.sandbox))
+    if (OsalReturnType::kSuccess != setSchedulingAndSecurity(param.config.sandbox))
     {
         sysexit(EXIT_FAILURE);
     }
 
-    changeCurrentWorkingDirectory(param.config.deployment_config);
-    changeSecurityPolicy(param.config.deployment_config.sandbox);
+    changeCurrentWorkingDirectory(param.config);
+    changeSecurityPolicy(param.config.sandbox);
 
-    const auto& process_command = param.config.deployment_config.process_command;
+    const auto& process_command = param.config.process_command;
 
     // Get envp from Environment - it already provides a null-terminated array
-    char* const* envp = param.config.deployment_config.environmental_variables.envp();
+    char* const* envp = param.config.environmental_variables.envp();
 
     // Finally, execute the process, passing all the arguments and environment variables
     static_cast<void>(execve(process_command.executablePath().c_str(), process_command.argv(), envp));
@@ -287,7 +287,7 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
 }  // namespace
 
 OsalReturnType
-startProcess(ProcessID& pid, const configuration::ComponentConfig& config, int comms_fd, const IpcCommsP& comms)
+startProcess(ProcessID& pid, const configuration::ProcessConfig& config, int comms_fd, const IpcCommsP& comms)
 {
     OsalReturnType result = OsalReturnType::kFail;
 

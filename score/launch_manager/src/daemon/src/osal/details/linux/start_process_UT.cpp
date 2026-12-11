@@ -98,16 +98,14 @@ class StartProcessTest : public ::testing::Test
 
         EXPECT_CALL(*g_syscall_mock, getpid).Times(AnyNumber()).WillRepeatedly(Return(forked_pid_));
 
-        config_.name = "TestComponent";
-        config_.component_properties.application_profile.application_type = configuration::ApplicationType::Native;
-        config_.deployment_config.process_command = configuration::ProcessCommand{"/bin/TestProcess", {}};
-        config_.deployment_config.working_dir = "/tmp";
-        config_.deployment_config.sandbox.security_policy = std::nullopt;
-        config_.deployment_config.sandbox.scheduling_priority = 1;
-        config_.deployment_config.sandbox.scheduling_policy = SCHED_RR;
-        config_.deployment_config.sandbox.gid = 1;
-        config_.deployment_config.sandbox.uid = 1;
-        config_.deployment_config.sandbox.supplementary_group_ids = {};
+        config_.process_command = configuration::ProcessCommand{"/bin/TestProcess", {}};
+        config_.working_dir = "/tmp";
+        config_.sandbox.security_policy = std::nullopt;
+        config_.sandbox.scheduling_priority = 1;
+        config_.sandbox.scheduling_policy = SCHED_RR;
+        config_.sandbox.gid = 1;
+        config_.sandbox.uid = 1;
+        config_.sandbox.supplementary_group_ids = {};
     }
 
     void TearDown() override
@@ -152,7 +150,7 @@ class StartProcessTest : public ::testing::Test
     static constexpr int kCommsFd = 123;
     const pid_t forked_pid_ = 23;
 
-    configuration::ComponentConfig config_ = {};
+    configuration::ProcessConfig config_ = {};
     ProcessID pid_ = -1;
     IpcCommsP comms_;
 
@@ -273,7 +271,7 @@ TEST_F(SetSchedulingAndSecurityTest, setgroupsFails)
 {
     RecordProperty("Description", "Verify that if setting supplementary gids fails, the forked process exits");
 
-    config_.deployment_config.sandbox.supplementary_group_ids = {1, 2, 3};
+    config_.sandbox.supplementary_group_ids = {1, 2, 3};
 
     EXPECT_CALL(*g_syscall_mock, setpgid).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, setgid).WillOnce(Return(0));
@@ -290,7 +288,7 @@ TEST_F(SetSchedulingAndSecurityTest, setaffinityFails)
 {
     RecordProperty("Description", "Verify that the forked process exits if setting the CPU affinity fails");
 
-    config_.deployment_config.sandbox.affinity_mask = 0x1U;
+    config_.sandbox.affinity_mask = 0x1U;
 
     EXPECT_CALL(*g_syscall_mock, setpgid).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, sched_setscheduler).WillOnce(Return(0));
@@ -308,7 +306,7 @@ TEST_F(SetSchedulingAndSecurityTest, setaffinityIgnore)
 {
     RecordProperty("Description", "Verify that the CPU affinity is not changed if no affinity mask is configured");
 
-    config_.deployment_config.sandbox.affinity_mask = std::nullopt;
+    config_.sandbox.affinity_mask = std::nullopt;
 
     EXPECT_CALL(*g_syscall_mock, setpgid).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, sched_setscheduler).WillOnce(Return(0));
@@ -325,7 +323,7 @@ TEST_F(SetSchedulingAndSecurityTest, supplementaryGroupsAreCleared)
     RecordProperty(
         "Description", "Verify that supplementary group IDs are explicitly cleared when none are configured");
 
-    config_.deployment_config.sandbox.supplementary_group_ids = {};
+    config_.sandbox.supplementary_group_ids = {};
 
     ExpectSuccessfulSchedulingAndSecurity();
     EXPECT_CALL(*g_syscall_mock, setgroups(0, _)).WillOnce(Return(0));
@@ -350,7 +348,7 @@ TEST_F(StartProcessTest, changeSecurityPolicyFails)
 {
     RecordProperty("Description", "Verify that the forked process exits if changing the security policy fails");
 
-    config_.deployment_config.sandbox.security_policy = "security";
+    config_.sandbox.security_policy = "security";
 
     ExpectChildProcessStarts();
     ExpectSuccessfulSchedulingAndSecurity();
@@ -366,7 +364,7 @@ TEST_F(StartProcessTest, setRLimitFails)
 {
     RecordProperty("Description", "Verify that the forked process exits if setting a limit fails");
 
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.rlimits = {
         {RLIMIT_CPU, {500, 500}},
     };
 
@@ -397,7 +395,7 @@ TEST_F(StartProcessTest, setRLimitZeroIsApplied)
 {
     RecordProperty("Description", "Verify that a configured rlimit of 0 is applied via setrlimit");
 
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.rlimits = {
         {RLIMIT_CORE, {0, 0}},
     };
 
@@ -418,7 +416,7 @@ TEST_F(StartProcessTest, setRLimitPassesPreResolvedValuesUnchanged)
         "Description",
         "Verify that applyResourceLimits() passes the resource and limit through to setrlimit() unchanged.");
 
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.rlimits = {
         {RLIMIT_FSIZE, {1024U, RLIM_INFINITY}},
     };
 
@@ -443,7 +441,7 @@ TEST_F(StartProcessTest, rlimitsAppliedBeforePrivilegeDrop)
         "Regression guard for the ordering defect where rlimits were applied after setuid()/setgid(): raising a "
         "hard limit requires privilege, so setrlimit must be called before setuid.");
 
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.rlimits = {
         {RLIMIT_NOFILE, {1024, 1024}},
     };
 
@@ -492,23 +490,21 @@ TEST_F(StartProcessTest, startProcessChildSuccess)
     const std::string security_policy = "security";
     const std::vector<std::string> args_in = {"-c 2", "--argument yes"};
     const std::vector<std::string> expected_launch_args = {
-        config_.deployment_config.process_command.executablePath(), args_in[0], args_in[1]};
+        config_.process_command.executablePath(), args_in[0], args_in[1]};
 
-    config_.component_properties.application_profile.application_type = configuration::ApplicationType::Reporting;
-    config_.deployment_config.sandbox.scheduling_policy = scheduler;
-    config_.deployment_config.sandbox.uid = uid;
-    config_.deployment_config.sandbox.gid = gid;
-    config_.deployment_config.sandbox.supplementary_group_ids = sgids;
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.scheduling_policy = scheduler;
+    config_.sandbox.uid = uid;
+    config_.sandbox.gid = gid;
+    config_.sandbox.supplementary_group_ids = sgids;
+    config_.sandbox.rlimits = {
         {RLIMIT_AS, {mem_limit, mem_limit}},
         {RLIMIT_CPU, {cpu_limit, RLIM_INFINITY}},
     };
-    config_.deployment_config.sandbox.affinity_mask = affinity_mask;
-    config_.deployment_config.sandbox.security_policy = security_policy;
-    config_.deployment_config.environmental_variables.add("environment", "yes");
-    config_.deployment_config.environmental_variables.add("errors", "no");
-    config_.deployment_config.process_command =
-        configuration::ProcessCommand{config_.deployment_config.process_command.executablePath(), args_in};
+    config_.sandbox.affinity_mask = affinity_mask;
+    config_.sandbox.security_policy = security_policy;
+    config_.environmental_variables.add("environment", "yes");
+    config_.environmental_variables.add("errors", "no");
+    config_.process_command = configuration::ProcessCommand{config_.process_command.executablePath(), args_in};
 
     UseComms();
 
@@ -532,9 +528,7 @@ TEST_F(StartProcessTest, startProcessChildSuccess)
     EXPECT_CALL(
         *g_syscall_mock,
         execve(
-            StrEq(expected_launch_args[0]),
-            ArgvMatches(expected_launch_args),
-            config_.deployment_config.environmental_variables.envp()))
+            StrEq(expected_launch_args[0]), ArgvMatches(expected_launch_args), config_.environmental_variables.envp()))
         .WillOnce(Throw(ExecveSuccess{}));
 
     EXPECT_CALL(*g_syscall_mock, sysexit).Times(0);  // No failures

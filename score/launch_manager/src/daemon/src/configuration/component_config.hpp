@@ -37,27 +37,13 @@ struct ComponentAliveSupervision
     std::optional<std::uint32_t> max_indications;
 };
 
-enum class ApplicationType : std::uint8_t
-{
-    Native = 0,
-    Reporting = 1,
-    ReportingAndSupervised = 2,
-    StateManager = 3
-};
-
-struct ApplicationProfile
-{
-    ApplicationType application_type{ApplicationType::Native};
-    bool is_self_terminating{};
-    std::optional<ComponentAliveSupervision> alive_supervision;
-};
-
 enum class FileExistenceState : uint8_t
 {
     Exists = 0,
     NotExisting,
 };
 
+/// @brief Ready once the file has reached the required state.
 struct FileState
 {
     std::string file_path;
@@ -65,13 +51,32 @@ struct FileState
     std::chrono::milliseconds polling_interval;
 };
 
-enum class ProcessState : std::uint8_t
+/// @brief Ready once the process was spawned successfully.
+struct ProcessStarted
 {
-    Running = 0,
-    Terminated = 1
 };
 
-using ReadyCondition = std::variant<ProcessState, FileState>;
+/// @brief Ready once the process reports kRunning via the lifecycle API.
+struct RunningReported
+{
+};
+
+/// @brief Ready once the process exits with status 0. Only with this ready condition is a termination of the
+///        process expected.
+struct ProcessExited
+{
+};
+
+/// @brief Decides when a component is Ready. Exactly one ready condition, never a sequence of them.
+/// @details std::monostate means no ready condition: the component is Ready as soon as it is activated, i.e. as soon
+///          as its dependencies are Ready. Only valid for a component without a process.
+using ReadyCondition = std::variant<std::monostate, ProcessStarted, RunningReported, ProcessExited, FileState>;
+
+/// @brief Marks a component which needs special treatment from the Launch Manager.
+enum class Role : std::uint8_t
+{
+    StateManager = 0
+};
 
 struct ResourceLimit
 {
@@ -79,12 +84,6 @@ struct ResourceLimit
     struct ::rlimit limit;
 };
 
-struct ComponentProperties
-{
-    ApplicationProfile application_profile{};
-    std::vector<std::string> depends_on;
-    ReadyCondition ready_condition;
-};
 struct Sandbox
 {
     uid_t uid{};
@@ -96,19 +95,36 @@ struct Sandbox
     std::vector<ResourceLimit> rlimits;
     std::optional<std::uint64_t> affinity_mask;
 };
+
+/// @brief Settings that apply to every kind of component, from the component_properties section.
+struct ComponentProperties
+{
+    std::vector<std::string> depends_on;
+    ReadyCondition ready_condition;
+    std::optional<Role> role;
+};
+
+/// @brief Settings that apply to every kind of component, from the deployment_config section.
 struct DeploymentConfig
 {
     uint32_t ready_timeout_ms{};
-    uint32_t shutdown_timeout_ms{};
-    Environment environmental_variables;
-    ProcessCommand process_command;
-    std::string working_dir;
     // Total number of activation attempts, including the first one. At least 1.
     std::uint8_t activation_attempts{1U};
     // Currently not evaluated by the Launch Manager
     std::uint32_t activation_retry_delay_ms{};
     std::optional<RecoveryAction> recovery_action;
+};
+
+/// @brief Settings that only apply to a component which runs a process, from both configuration sections.
+struct ProcessConfig
+{
+    ProcessCommand process_command;
+    std::string working_dir;
+    Environment environmental_variables;
     Sandbox sandbox{};
+    uint32_t shutdown_timeout_ms{};
+    /// @brief Alive supervision parameters, or std::nullopt if the process is not supervised.
+    std::optional<ComponentAliveSupervision> alive_supervision;
 };
 
 struct ComponentConfig
@@ -116,6 +132,8 @@ struct ComponentConfig
     std::string name;
     ComponentProperties component_properties{};
     DeploymentConfig deployment_config{};
+    /// @brief What the component runs: nothing (std::monostate) or a process.
+    std::variant<std::monostate, ProcessConfig> process;
 };
 
 }  // namespace score::mw::lifecycle::internal::configuration

@@ -120,13 +120,12 @@ class QnxStartProcessTest : public ::testing::Test
 
         ForwardToRealImplementations();
 
-        config_.name = "TestComponent";
-        config_.deployment_config.process_command = configuration::ProcessCommand{"/bin/TestProcess", {"-a", "b"}};
-        config_.deployment_config.working_dir = "/";
-        config_.deployment_config.sandbox.scheduling_policy = SCHED_RR;
-        config_.deployment_config.sandbox.scheduling_priority = 10;
-        config_.deployment_config.sandbox.uid = 11;
-        config_.deployment_config.sandbox.gid = 13;
+        config_.process_command = configuration::ProcessCommand{"/bin/TestProcess", {"-a", "b"}};
+        config_.working_dir = "/";
+        config_.sandbox.scheduling_policy = SCHED_RR;
+        config_.sandbox.scheduling_priority = 10;
+        config_.sandbox.uid = 11;
+        config_.sandbox.gid = 13;
     }
 
     void TearDown() override
@@ -262,7 +261,7 @@ class QnxStartProcessTest : public ::testing::Test
     detail::SpawnOs real_os_{};
     OsMock os_{};
 
-    configuration::ComponentConfig config_ = {};
+    configuration::ProcessConfig config_ = {};
     ProcessID pid_{};
     int comms_fd_{-1};
     IpcCommsP comms_;
@@ -326,7 +325,7 @@ TEST_F(QnxStartProcessTest, affinityIsAppliedWhenConfigured)
 {
     RecordProperty("Description", "Verify that the runmask is set if an affinity mask is configured");
 
-    config_.deployment_config.sandbox.affinity_mask = 0x5U;
+    config_.sandbox.affinity_mask = 0x5U;
 
     ExpectSpawnSucceeds();
     ExpectHeldProcessConfigured();
@@ -406,8 +405,8 @@ TEST_F(QnxStartProcessTest, groupsAndLimitsAreAppliedBeforeContinue)
         "it is continued, and that a stack limit is also applied via the spawn attributes");
 
     const std::vector<gid_t> sgids = {1, 2, 3};
-    config_.deployment_config.sandbox.supplementary_group_ids = sgids;
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.supplementary_group_ids = sgids;
+    config_.sandbox.rlimits = {
         {RLIMIT_NOFILE, {64U, 128U}},
         {RLIMIT_STACK, {65536U, RLIM_INFINITY}},
     };
@@ -445,7 +444,7 @@ TEST_F(QnxStartProcessTest, unlimitedStackLimitIsOnlyAppliedWithPrlimit)
         "Verify that a stack limit which cannot be set via the spawn attributes is still applied with prlimit and "
         "the process is started");
 
-    config_.deployment_config.sandbox.rlimits = {{RLIMIT_STACK, {RLIM_INFINITY, RLIM_INFINITY}}};
+    config_.sandbox.rlimits = {{RLIMIT_STACK, {RLIM_INFINITY, RLIM_INFINITY}}};
 
     EXPECT_CALL(os_.spawn, posix_spawnattr_setstackmax).Times(0);
     ExpectSpawnSucceeds();
@@ -466,7 +465,7 @@ TEST_F(QnxStartProcessTest, prlimitFailureKillsHeldProcess)
     RecordProperty(
         "Description", "Verify that the held process is killed but reported as started if applying a limit fails");
 
-    config_.deployment_config.sandbox.rlimits = {
+    config_.sandbox.rlimits = {
         {RLIMIT_CPU, {500U, 500U}},
     };
 
@@ -599,7 +598,7 @@ TEST_F(QnxStartProcessTest, securityPolicyIsApplied)
 {
     RecordProperty("Description", "Verify that the configured security policy is set as type in the spawn attributes");
 
-    config_.deployment_config.sandbox.security_policy = "app_t";
+    config_.sandbox.security_policy = "app_t";
 
     EXPECT_CALL(os_.secpol, secpol_posix_spawnattr_settypeid(nullptr, NotNull(), StrEq("app_t"), SECPOL_TYPE_NAME))
         .WillOnce(Return(OsSuccess()));
@@ -614,7 +613,7 @@ TEST_F(QnxStartProcessTest, securityPolicyNotSupportedIsIgnored)
 {
     RecordProperty("Description", "Verify that a missing security policy support (ENOTSUP) is ignored");
 
-    config_.deployment_config.sandbox.security_policy = "app_t";
+    config_.sandbox.security_policy = "app_t";
 
     EXPECT_CALL(os_.secpol, secpol_posix_spawnattr_settypeid).WillOnce(Return(OsError(ENOTSUP)));
     ExpectSpawnSucceeds();
@@ -628,7 +627,7 @@ TEST_F(QnxStartProcessTest, securityPolicyFailureReturnsFail)
 {
     RecordProperty("Description", "Verify that startProcess fails if the security policy type cannot be set");
 
-    config_.deployment_config.sandbox.security_policy = "unknown_t";
+    config_.sandbox.security_policy = "unknown_t";
 
     EXPECT_CALL(os_.secpol, secpol_posix_spawnattr_settypeid).WillOnce(Return(OsError(EINVAL)));
     EXPECT_CALL(os_.spawn, posix_spawn).Times(0);
@@ -645,61 +644,61 @@ struct AttributeFailure
     /// Name of the failing call, used as test name
     const char* name;
     /// Configures the call to fail and adapts the configuration so the call is made
-    void (*setUp)(OsMock& os, configuration::ComponentConfig& config);
+    void (*setUp)(OsMock& os, configuration::ProcessConfig& config);
     /// Whether the process communicates, which is required for the file action
     bool with_comms;
 };
 
 const AttributeFailure kAttributeFailures[] = {
     {"setpgroup",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setpgroup).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setsigdefault",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setsigdefault).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setsigmask",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setsigmask).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setrunmask",
-     [](OsMock& os, configuration::ComponentConfig& config) {
-         config.deployment_config.sandbox.affinity_mask = 0x1U;
+     [](OsMock& os, configuration::ProcessConfig& config) {
+         config.sandbox.affinity_mask = 0x1U;
          EXPECT_CALL(os.spawn, pthread_spawnattr_setrunmask_np).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setcred",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setcred(_, 11U, 13U)).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setstackmax",
-     [](OsMock& os, configuration::ComponentConfig& config) {
-         config.deployment_config.sandbox.rlimits = {{RLIMIT_STACK, {65536U, RLIM_INFINITY}}};
+     [](OsMock& os, configuration::ProcessConfig& config) {
+         config.sandbox.rlimits = {{RLIMIT_STACK, {65536U, RLIM_INFINITY}}};
          EXPECT_CALL(os.spawn, posix_spawnattr_setstackmax).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setcwd",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setcwd_np).WillOnce(Return(OsError(EBADF)));
      },
      false},
     {"getxflags",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_getxflags).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"setxflags",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawnattr_setxflags).WillOnce(Return(OsError(EINVAL)));
      },
      false},
     {"adddup2",
-     [](OsMock& os, configuration::ComponentConfig&) {
+     [](OsMock& os, configuration::ProcessConfig&) {
          EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2).WillOnce(Return(OsError(EBADF)));
      },
      true},

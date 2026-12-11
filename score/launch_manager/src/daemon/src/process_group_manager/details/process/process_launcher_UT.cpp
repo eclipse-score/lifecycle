@@ -17,6 +17,7 @@
 #include <cerrno>
 #include <cstdarg>
 #include <thread>
+#include <variant>
 
 #include "score/mw/launch_manager/osal/mock_start_process.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
@@ -233,8 +234,10 @@ class StartProcessTest : public ProcessLauncherTest
         g_start_process_mock = std::make_unique<StrictMock<StartProcessMock>>();
 
         config_.name = "TestComponent";
-        config_.component_properties.application_profile.application_type = configuration::ApplicationType::Native;
-        config_.deployment_config.process_command = configuration::ProcessCommand{"/bin/TestProcess", {}};
+        config_.component_properties.ready_condition = configuration::ProcessStarted{};
+        configuration::ProcessConfig process{};
+        process.process_command = configuration::ProcessCommand{"/bin/TestProcess", {}};
+        config_.process = std::move(process);
     }
 
     void TearDown() override
@@ -258,6 +261,12 @@ class StartProcessTest : public ProcessLauncherTest
 
     static constexpr int kShmFd = 123;
     const pid_t started_pid_ = 23;
+
+    /// @brief The process settings of config_, which are passed to osal::startProcess().
+    const configuration::ProcessConfig& process() const
+    {
+        return std::get<configuration::ProcessConfig>(config_.process);
+    }
 
     configuration::ComponentConfig config_ = {};
     ProcessID pid_;
@@ -284,15 +293,22 @@ TEST_F(StartProcessTest, startProcessOsalFailed)
     EXPECT_EQ(process_launcher_->startProcess(pid_, sync_, config_), OsalReturnType::kFail);
 }
 
-TEST_F(StartProcessTest, startProcessNativeHasNoComms)
+class StartProcessWithoutCommsTest : public StartProcessTest, public WithParamInterface<configuration::ReadyCondition>
+{
+};
+
+TEST_P(StartProcessWithoutCommsTest, startProcessHasNoComms)
 {
     RecordProperty(
         "Description",
-        "Test that a native process is started without a shared memory block and that its pid is returned");
+        "Test that a process whose ready condition is not RunningReported is started without a shared memory block "
+        "and that its pid is returned");
+
+    config_.component_properties.ready_condition = GetParam();
 
     EXPECT_CALL(*g_syscall_mock, access(_, _)).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, shm_open_anon).Times(0);
-    EXPECT_CALL(*g_start_process_mock, startProcess(_, Ref(config_), -1, IsNull()))
+    EXPECT_CALL(*g_start_process_mock, startProcess(_, Ref(process()), -1, IsNull()))
         .WillOnce(DoAll(SetArgReferee<0>(started_pid_), Return(OsalReturnType::kSuccess)));
 
     EXPECT_EQ(process_launcher_->startProcess(pid_, sync_, config_), OsalReturnType::kSuccess);
@@ -300,19 +316,29 @@ TEST_F(StartProcessTest, startProcessNativeHasNoComms)
     EXPECT_EQ(sync_, nullptr);
 }
 
-TEST_F(StartProcessTest, startProcessReportingPassesComms)
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditionsWithoutRunningReport,
+    StartProcessWithoutCommsTest,
+    Values(
+        configuration::ReadyCondition{configuration::ProcessStarted{}},
+        configuration::ReadyCondition{configuration::ProcessExited{}},
+        configuration::ReadyCondition{
+            configuration::FileState{"/tmp/ready", configuration::FileExistenceState::Exists, {}}}));
+
+TEST_F(StartProcessTest, startProcessRunningReportedPassesComms)
 {
     RecordProperty(
         "Description",
-        "Test that a reporting process is started with the shared memory block and fd, and that the fd is closed "
+        "Test that a process with ready condition RunningReported is started with the shared memory block and fd, and "
+        "that the fd is closed "
         "afterwards");
 
-    config_.component_properties.application_profile.application_type = configuration::ApplicationType::Reporting;
+    config_.component_properties.ready_condition = configuration::RunningReported{};
 
     IpcCommsSync* block = StubShmObject();
     EXPECT_CALL(*g_syscall_mock, access(_, _)).WillOnce(Return(0));
     EXPECT_CALL(*semaphore_mock_, sem_init).Times(1).WillRepeatedly(Return(kSemSuccess));
-    EXPECT_CALL(*g_start_process_mock, startProcess(_, Ref(config_), kShmFd, Property(&IpcCommsP::get, block)))
+    EXPECT_CALL(*g_start_process_mock, startProcess(_, Ref(process()), kShmFd, Property(&IpcCommsP::get, block)))
         .WillOnce(DoAll(SetArgReferee<0>(started_pid_), Return(OsalReturnType::kSuccess)));
     EXPECT_CALL(*g_syscall_mock, close(kShmFd)).WillOnce(Return(0));
 
@@ -329,7 +355,7 @@ class SetupCommsTest : public StartProcessTest
     {
         StartProcessTest::SetUp();
 
-        config_.component_properties.application_profile.application_type = configuration::ApplicationType::Reporting;
+        config_.component_properties.ready_condition = configuration::RunningReported{};
 
         EXPECT_CALL(*g_syscall_mock, access).WillOnce(Return(0));
         EXPECT_CALL(*g_start_process_mock, startProcess).Times(0);
