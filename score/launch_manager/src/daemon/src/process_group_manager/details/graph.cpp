@@ -657,11 +657,6 @@ IdentifierHash Graph::setPendingState(IdentifierHash new_state, RunTargetActivat
 
     pending_ = PendingTransition{new_state, source};
 
-    if (new_state != old_state)
-    {
-        LM_LOG_DEBUG() << "Pending transition change from" << old_state << "to" << pending_.run_target;
-    }
-
     return old_state;
 }
 
