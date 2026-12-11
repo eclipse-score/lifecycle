@@ -11,21 +11,21 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#ifndef MOCK_RECOVERY_ACTION_HPP_INCLUDED
-#define MOCK_RECOVERY_ACTION_HPP_INCLUDED
+#ifndef MOCK_GLOBAL_RECOVERY_ACTION_HPP_INCLUDED
+#define MOCK_GLOBAL_RECOVERY_ACTION_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/irecovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/iglobal_recovery_action.hpp"
 #include <gmock/gmock.h>
 
 namespace score::mw::lifecycle::internal
 {
 
-class MockRecoveryAction : public IRecoveryAction
+class MockGlobalRecoveryAction : public IGlobalRecoveryAction
 {
   public:
-    MOCK_METHOD(IComponent::RequestResult, recover, (cpp::stop_token, IComponent&), (override, const));
+    MOCK_METHOD(IComponent::RequestResult, recover, (cpp::stop_token, IGraph&), (override, const));
 };
 
 }  // namespace score::mw::lifecycle::internal
 
-#endif  // MOCK_RECOVERY_ACTION_HPP_INCLUDED
+#endif  // MOCK_GLOBAL_RECOVERY_ACTION_HPP_INCLUDED

@@ -14,13 +14,13 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/empty_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/file_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/process_terminated_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/report_running_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
 #include <score/assert.hpp>
@@ -148,7 +148,7 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
     // The actions refer to the configuration, which is kept alive by the component they belong to.
     auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
 
-    std::unique_ptr<const IRecoveryAction> recovery_action{};
+    std::unique_ptr<const ILocalRecoveryAction> recovery_action{};
     if (config->deployment_config.recovery_action.has_value() &&
         std::holds_alternative<configuration::RestartAction>(*config->deployment_config.recovery_action))
     {

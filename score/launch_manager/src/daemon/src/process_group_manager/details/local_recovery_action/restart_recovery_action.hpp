@@ -14,13 +14,13 @@
 #ifndef SCORE_LCM_RESTART_RECOVERY_ACTION_HPP_INCLUDED
 #define SCORE_LCM_RESTART_RECOVERY_ACTION_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/irecovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/ilocal_recovery_action.hpp"
 
 namespace score::mw::lifecycle::internal
 {
 
 /// @brief Recover a failed component by activating it again.
-class RestartRecoveryAction final : public IRecoveryAction
+class RestartRecoveryAction final : public ILocalRecoveryAction
 {
   public:
     IComponent::RequestResult recover(cpp::stop_token stop_token, IComponent& component) const override

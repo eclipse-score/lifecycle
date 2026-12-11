@@ -34,8 +34,8 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:iforce_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:iready_condition",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/recovery_action:irecovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:istart_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:istop_action",
         "@score_baselibs//score/concurrency:interruptible_wait",
@@ -55,13 +55,13 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_launcher",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:process_terminated_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:report_running_ready_condition",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/recovery_action:mock_recovery_action",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:mock_start_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:mock_stop_action",
         "@googletest//:gtest_main",
@@ -82,6 +82,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:process_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:empty_ready_condition",
@@ -90,7 +91,6 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:process_terminated_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:report_running_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:sequence_ready_condition",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:process_start_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:process_stop_action",
         "@score_baselibs//score/language/futurecpp",
@@ -257,6 +257,18 @@ lm_cc_test(
 )
 
 cc_library(
+    name = "igraph",
+    hdrs = ["igraph.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager/details",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager/details:__subpackages__"],
+    deps = [
+        "//score/launch_manager/src/daemon/src/common:identifier_hash",
+        "//score/launch_manager/src/lm_control",
+    ],
+)
+
+cc_library(
     name = "graph",
     srcs = ["graph.cpp"],
     hdrs = ["graph.hpp"],
@@ -272,6 +284,7 @@ cc_library(
         ":component_of",
         ":component_task",
         ":dependency_graph",
+        ":igraph",
         ":transition",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/common:constants",

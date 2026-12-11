@@ -14,7 +14,7 @@
 #ifndef SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 #define SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/irecovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/iglobal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 
 #include <atomic>
@@ -37,7 +37,7 @@ class RunTarget final : public IComponent
     explicit RunTarget(
         const IdentifierHash& index,
         const std::chrono::milliseconds transition_timeout,
-        std::unique_ptr<const IRecoveryAction> recovery_action = nullptr)
+        std::unique_ptr<const IGlobalRecoveryAction> recovery_action = nullptr)
         : identifier_(index), transition_timeout_(transition_timeout), recovery_action_(std::move(recovery_action))
     {
     }
@@ -96,7 +96,7 @@ class RunTarget final : public IComponent
     /// @brief Transition timeout configured for this Run Target.
     std::chrono::milliseconds transition_timeout_;
     /// @brief Action to execute if a transition into this Run Target fails.
-    std::unique_ptr<const IRecoveryAction> recovery_action_;
+    std::unique_ptr<const IGlobalRecoveryAction> recovery_action_;
     /// @brief True if the Run Target has been activated and has not yet been deactivated.
     std::atomic<bool> active_{false};
 };

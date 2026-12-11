@@ -15,13 +15,13 @@
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/mock_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/mock_local_recovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/mock_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/process_terminated_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/report_running_ready_condition.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/mock_recovery_action.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/mock_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/mock_stop_action.hpp"
 #include "score/mw/lifecycle/execution_error.h"
@@ -3227,7 +3227,7 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
 TEST(ComponentTest, RecoverCallsRecoveryAction)
 {
     NiceMock<MockSupervisionFactory> factory;
-    auto recovery_action = std::make_unique<StrictMock<MockRecoveryAction>>();
+    auto recovery_action = std::make_unique<StrictMock<MockLocalRecoveryAction>>();
     auto* const recovery_action_ptr = recovery_action.get();
 
     Component component(

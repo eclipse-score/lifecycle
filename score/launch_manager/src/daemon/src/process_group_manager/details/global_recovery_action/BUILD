@@ -14,36 +14,27 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
 cc_library(
-    name = "irecovery_action",
-    hdrs = ["irecovery_action.hpp"],
+    name = "iglobal_recovery_action",
+    hdrs = ["iglobal_recovery_action.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details:igraph",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
 
 cc_library(
-    name = "mock_recovery_action",
+    name = "mock_global_recovery_action",
     testonly = True,
-    hdrs = ["mock_recovery_action.hpp"],
+    hdrs = ["mock_global_recovery_action.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
-        ":irecovery_action",
+        ":iglobal_recovery_action",
         "@googletest//:gtest",
-        "@googletest//:gtest_main",
     ],
-)
-
-cc_library(
-    name = "restart_recovery_action",
-    hdrs = ["restart_recovery_action.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    deps = [":irecovery_action"],
 )

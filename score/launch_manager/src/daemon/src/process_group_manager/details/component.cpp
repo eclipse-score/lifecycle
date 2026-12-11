@@ -128,7 +128,7 @@ Component::Component(
     std::unique_ptr<const IStopAction>&& stop_action,
     std::unique_ptr<const IForceStopAction>&& force_stop_action,
     std::unique_ptr<const IReadyCondition>&& ready_condition,
-    std::unique_ptr<const IRecoveryAction>&& recovery_action,
+    std::unique_ptr<const ILocalRecoveryAction>&& recovery_action,
     ISupervisionFactory& supervision_factory,
     std::shared_ptr<configuration::ComponentConfig>&& config)
     : start_action_(std::move(start_action)),
