@@ -542,6 +542,17 @@ mod tests {
     }
 
     #[test]
+    fn get_deadline_twice_fails_until_released() {
+        let monitor = create_monitor_with_deadlines();
+        let deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
+        let result = monitor.get_deadline(DeadlineTagView::new("deadline_long"));
+        assert_eq!(result.err(), Some(ErrorCode::AlreadyTaken));
+
+        drop(deadline);
+        assert!(monitor.get_deadline(DeadlineTagView::new("deadline_long")).is_ok());
+    }
+
+    #[test]
     fn start_stop_deadline_within_range_works() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();

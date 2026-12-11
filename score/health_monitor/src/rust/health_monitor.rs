@@ -15,10 +15,14 @@ use crate::common::{is_whole_millis, Monitor, MonitorEvalHandle};
 use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
 use crate::error::ErrorCode;
 use crate::heartbeat::{HeartbeatMonitor, HeartbeatMonitorBuilder};
-use crate::log::error;
+use crate::log::{error, info};
 use crate::logic::{LogicMonitor, LogicMonitorBuilder};
 use crate::protected_memory::ProtectedMemoryAllocator;
-use crate::supervisor_api_client;
+#[cfg(not(feature = "stub_supervisor_api_client"))]
+use crate::supervisor_api_client::score_supervisor_api_client::AliveSupervisorClient;
+#[cfg(feature = "stub_supervisor_api_client")]
+use crate::supervisor_api_client::stub_supervisor_api_client::StubSupervisorClient;
+use crate::supervisor_api_client::SupervisorClient;
 use crate::tag::{MonitorTag, MonitorTagView};
 use crate::worker::{MonitoringLogic, UniqueThreadRunner};
 use containers::fixed_capacity::FixedCapacityVec;
@@ -204,6 +208,7 @@ impl HealthMonitorBuilder {
             logic_monitors,
             worker: UniqueThreadRunner::new(self.internal_processing_cycle, self.thread_parameters),
             supervisor_api_cycle: self.supervisor_api_cycle,
+            started: false,
         })
     }
 
@@ -294,6 +299,9 @@ pub struct HealthMonitor {
     logic_monitors: Vec<(MonitorTag, MonitorContainer<LogicMonitor>)>,
     worker: UniqueThreadRunner,
     supervisor_api_cycle: Duration,
+    /// Set once the worker runs.
+    /// Stays set if the worker stops on a failure.
+    started: bool,
 }
 
 impl HealthMonitor {
@@ -317,7 +325,7 @@ impl HealthMonitor {
                 monitor_state.replace(MonitorState::Taken(handle));
                 Err(ErrorCode::AlreadyTaken)
             },
-            // Only `start` removes the handle.
+            // Only a broken state leaves the container empty.
             None => Err(ErrorCode::AlreadyStarted),
         }
     }
@@ -335,6 +343,9 @@ impl HealthMonitor {
         &mut self,
         monitor_tag: impl Into<MonitorTagView<'a>>,
     ) -> Result<DeadlineMonitor, ErrorCode> {
+        if self.started {
+            return Err(ErrorCode::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.deadline_monitors, monitor_tag.into())
     }
 
@@ -351,6 +362,9 @@ impl HealthMonitor {
         &mut self,
         monitor_tag: impl Into<MonitorTagView<'a>>,
     ) -> Result<HeartbeatMonitor, ErrorCode> {
+        if self.started {
+            return Err(ErrorCode::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.heartbeat_monitors, monitor_tag.into())
     }
 
@@ -367,41 +381,33 @@ impl HealthMonitor {
         &mut self,
         monitor_tag: impl Into<MonitorTagView<'a>>,
     ) -> Result<LogicMonitor, ErrorCode> {
+        if self.started {
+            return Err(ErrorCode::AlreadyStarted);
+        }
         Self::get_monitor(&mut self.logic_monitors, monitor_tag.into())
     }
 
-    fn collect_given_monitors<M>(
-        monitors_to_collect: &mut [(MonitorTag, MonitorContainer<M>)],
-        collected_monitors: &mut FixedCapacityVec<MonitorEvalHandle>,
-    ) -> Result<(), ErrorCode> {
-        for (tag, monitor) in monitors_to_collect.iter_mut() {
-            match monitor.take() {
-                Some(MonitorState::Taken(handle)) => {
-                    if collected_monitors.push(handle).is_err() {
-                        // Should not fail - capacity was preallocated.
-                        error!("Failed to push monitor handle.");
-                        return Err(ErrorCode::InvalidArgument);
-                    }
-                },
-                Some(MonitorState::Available(m)) => {
-                    // Reinsert into collection.
-                    monitor.replace(MonitorState::Available(m));
-                    error!(
-                        "All monitors must be taken before starting HealthMonitor but {:?} is not taken.",
-                        tag
-                    );
-                    return Err(ErrorCode::NotTaken);
-                },
-                None => {
-                    error!(
-                        "Invalid monitor ({:?}) state encountered while starting HealthMonitor.",
-                        tag
-                    );
-                    return Err(ErrorCode::AlreadyStarted);
-                },
+    /// Returns the tag of the first monitor in `entries` that is not taken.
+    ///
+    /// An empty container is a broken state and counts as not taken.
+    fn find_untaken<M>(entries: &[(MonitorTag, MonitorContainer<M>)]) -> Option<&MonitorTag> {
+        entries
+            .iter()
+            .find(|(_, state)| !matches!(state, Some(MonitorState::Taken(_))))
+            .map(|(tag, _)| tag)
+    }
+
+    /// Pushes the evaluation handles of `entries` to `handles`.
+    fn collect_handles<M>(
+        entries: &[(MonitorTag, MonitorContainer<M>)],
+        handles: &mut FixedCapacityVec<MonitorEvalHandle>,
+    ) {
+        for (_, state) in entries {
+            if let Some(MonitorState::Taken(handle)) = state {
+                // The capacity is the number of all monitors, so the push cannot fail.
+                let _ = handles.push(handle.clone());
             }
         }
-        Ok(())
     }
 
     /// Start the health monitoring logic in a separate thread.
@@ -417,27 +423,57 @@ impl HealthMonitor {
     ///
     /// # Errors
     ///
+    /// - [`ErrorCode::AlreadyStarted`] - an earlier call started the worker, also if the worker stopped on a failure.
     /// - [`ErrorCode::NotTaken`] - a monitor was not taken.
-    /// - [`ErrorCode::AlreadyStarted`] - the health monitor was already started.
+    /// - [`ErrorCode::SupervisorUnavailable`] - the supervisor cannot be reached.
+    ///
+    /// A failed call changes nothing, so it can be repeated.
+    ///
+    /// # Panics
+    ///
+    /// Panics if baselibs `thread::spawn` cannot create the monitoring thread.
     pub fn start(&mut self) -> Result<(), ErrorCode> {
-        // Collect all monitors.
+        #[cfg(not(feature = "stub_supervisor_api_client"))]
+        let client = AliveSupervisorClient::new();
+        #[cfg(feature = "stub_supervisor_api_client")]
+        let client = StubSupervisorClient::new();
+        self.start_with(client)
+    }
+
+    /// Starts like [`HealthMonitor::start`], with `client` as the supervisor client.
+    fn start_with<C>(&mut self, mut client: C) -> Result<(), ErrorCode>
+    where
+        C: SupervisorClient + Send + 'static,
+    {
+        if self.started {
+            return Err(ErrorCode::AlreadyStarted);
+        }
+
+        let untaken = Self::find_untaken(&self.deadline_monitors)
+            .or_else(|| Self::find_untaken(&self.heartbeat_monitors))
+            .or_else(|| Self::find_untaken(&self.logic_monitors));
+        if let Some(tag) = untaken {
+            error!(
+                "All monitors must be taken before starting HealthMonitor but {:?} is not taken.",
+                tag
+            );
+            return Err(ErrorCode::NotTaken);
+        }
+
+        client.connect()?;
+
         let num_monitors = self.deadline_monitors.len() + self.heartbeat_monitors.len() + self.logic_monitors.len();
         let mut collected_monitors = FixedCapacityVec::new(num_monitors);
-        Self::collect_given_monitors(&mut self.deadline_monitors, &mut collected_monitors)?;
-        Self::collect_given_monitors(&mut self.heartbeat_monitors, &mut collected_monitors)?;
-        Self::collect_given_monitors(&mut self.logic_monitors, &mut collected_monitors)?;
+        Self::collect_handles(&self.deadline_monitors, &mut collected_monitors);
+        Self::collect_handles(&self.heartbeat_monitors, &mut collected_monitors);
+        Self::collect_handles(&self.logic_monitors, &mut collected_monitors);
 
-        // Start monitoring logic.
-        let monitoring_logic = MonitoringLogic::new(
-            collected_monitors,
-            self.supervisor_api_cycle,
-            #[cfg(not(any(test, feature = "stub_supervisor_api_client")))]
-            supervisor_api_client::score_supervisor_api_client::ScoreSupervisorAPIClient::new(),
-            #[cfg(any(test, feature = "stub_supervisor_api_client"))]
-            supervisor_api_client::stub_supervisor_api_client::StubSupervisorAPIClient::new(),
-        );
+        let monitoring_logic = MonitoringLogic::new(collected_monitors, self.supervisor_api_cycle, client);
 
+        // Log before the worker starts, so a blocked log backend delays only this call and not the monitoring.
+        info!("Starting monitoring thread.");
         self.worker.start(monitoring_logic);
+        self.started = true;
         Ok(())
     }
 
@@ -453,9 +489,81 @@ mod tests {
     use crate::health_monitor::HealthMonitorBuilder;
     use crate::heartbeat::HeartbeatMonitorBuilder;
     use crate::logic::LogicMonitorBuilder;
+    use crate::supervisor_api_client::SupervisorClient;
     use crate::tag::{DeadlineTagView, MonitorTagView, StateTagView};
+    use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use core::time::Duration;
+    use std::sync::Arc;
+    use std::time::Instant;
     use thread::ThreadParameters;
+
+    /// Shared state of a test client, which the test keeps after it passes the client to `start_with`.
+    #[derive(Clone, Default)]
+    struct Probe {
+        connects: Arc<AtomicUsize>,
+        client_dropped: Arc<AtomicBool>,
+    }
+
+    impl Probe {
+        fn connects(&self) -> usize {
+            self.connects.load(Ordering::Acquire)
+        }
+
+        /// Waits up to 5 s until the worker drops its client, which it does when it exits.
+        fn wait_for_client_drop(&self) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !self.client_dropped.load(Ordering::Acquire) {
+                if Instant::now() > deadline {
+                    return false;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            true
+        }
+    }
+
+    /// A supervisor client that counts its connections and marks its drop in a [`Probe`].
+    struct TestClient {
+        available: bool,
+        probe: Probe,
+    }
+
+    impl TestClient {
+        /// Returns a client that connects.
+        fn available(probe: &Probe) -> Self {
+            Self {
+                available: true,
+                probe: probe.clone(),
+            }
+        }
+
+        /// Returns a client that fails each connection like an unreachable supervisor.
+        fn unavailable(probe: &Probe) -> Self {
+            Self {
+                available: false,
+                probe: probe.clone(),
+            }
+        }
+    }
+
+    impl SupervisorClient for TestClient {
+        fn connect(&mut self) -> Result<(), ErrorCode> {
+            self.probe.connects.fetch_add(1, Ordering::AcqRel);
+            if self.available {
+                Ok(())
+            } else {
+                Err(ErrorCode::SupervisorUnavailable)
+            }
+        }
+
+        fn notify_alive(&self) {}
+    }
+
+    impl Drop for TestClient {
+        fn drop(&mut self) {
+            self.probe.client_dropped.store(true, Ordering::Release);
+        }
+    }
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
         let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
@@ -845,7 +953,7 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject the state that `start` leaves.
+        // Inject an empty container, which is a broken state.
         health_monitor.deadline_monitors[0].1 = None;
 
         let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
@@ -900,7 +1008,7 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject the state that `start` leaves.
+        // Inject an empty container, which is a broken state.
         health_monitor.heartbeat_monitors[0].1 = None;
 
         let result = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag);
@@ -955,7 +1063,7 @@ mod tests {
             .build()
             .unwrap();
 
-        // Inject the state that `start` leaves.
+        // Inject an empty container, which is a broken state.
         health_monitor.logic_monitors[0].1 = None;
 
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
@@ -1031,5 +1139,149 @@ mod tests {
 
         let result = health_monitor.start();
         assert!(result.is_err_and(|e| e == ErrorCode::NotTaken));
+    }
+
+    #[test]
+    fn get_monitor_with_a_tag_of_another_kind_fails_with_unknown_tag() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .add_heartbeat_monitor(heartbeat_monitor_tag, def_heartbeat_monitor_builder())
+            .add_logic_monitor(logic_monitor_tag, def_logic_monitor_builder())
+            .build()
+            .unwrap();
+
+        for tag in [heartbeat_monitor_tag, logic_monitor_tag] {
+            let result = health_monitor.get_deadline_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
+        }
+        for tag in [deadline_monitor_tag, logic_monitor_tag] {
+            let result = health_monitor.get_heartbeat_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
+        }
+        for tag in [deadline_monitor_tag, heartbeat_monitor_tag] {
+            let result = health_monitor.get_logic_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::UnknownTag));
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn getters_fail_with_already_started_after_start() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        health_monitor.start().unwrap();
+
+        for tag in [deadline_monitor_tag, MonitorTagView::new("unknown")] {
+            let result = health_monitor.get_deadline_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+            let result = health_monitor.get_heartbeat_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+            let result = health_monitor.get_logic_monitor(tag);
+            assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+        }
+        assert!(health_monitor.start().is_err_and(|e| e == ErrorCode::AlreadyStarted));
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn start_can_be_repeated_after_not_taken() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let heartbeat_monitor_tag = MonitorTagView::new("heartbeat_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .add_heartbeat_monitor(heartbeat_monitor_tag, def_heartbeat_monitor_builder())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        assert!(health_monitor.start().is_err_and(|e| e == ErrorCode::NotTaken));
+
+        let _heartbeat_monitor = health_monitor.get_heartbeat_monitor(heartbeat_monitor_tag).unwrap();
+        assert!(health_monitor.start().is_ok());
+    }
+
+    #[test]
+    fn start_fails_with_not_taken_without_connecting() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .add_heartbeat_monitor("heartbeat_monitor", def_heartbeat_monitor_builder())
+            .add_logic_monitor(logic_monitor_tag, def_logic_monitor_builder())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+        let _logic_monitor = health_monitor.get_logic_monitor(logic_monitor_tag).unwrap();
+
+        let probe = Probe::default();
+        let result = health_monitor.start_with(TestClient::unavailable(&probe));
+        assert!(result.is_err_and(|e| e == ErrorCode::NotTaken));
+        assert_eq!(probe.connects(), 0);
+        assert!(!health_monitor.started);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn start_connect_failure_returns_supervisor_unavailable_and_allows_a_new_start() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+
+        let probe = Probe::default();
+        let result = health_monitor.start_with(TestClient::unavailable(&probe));
+        assert!(result.is_err_and(|e| e == ErrorCode::SupervisorUnavailable));
+        assert_eq!(probe.connects(), 1);
+        assert!(!health_monitor.started);
+        let result = health_monitor.get_deadline_monitor(deadline_monitor_tag);
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyTaken));
+
+        assert!(health_monitor.start().is_ok());
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn start_twice_does_not_connect_again() {
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let mut health_monitor = HealthMonitorBuilder::new()
+            .add_deadline_monitor(deadline_monitor_tag, def_deadline_monitor_builder())
+            .build()
+            .unwrap();
+        let _deadline_monitor = health_monitor.get_deadline_monitor(deadline_monitor_tag).unwrap();
+
+        let probe = Probe::default();
+        assert!(health_monitor.start_with(TestClient::available(&probe)).is_ok());
+        let result = health_monitor.start_with(TestClient::available(&probe));
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+        assert_eq!(probe.connects(), 1);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn start_after_the_worker_stopped_fails_with_already_started() {
+        let logic_monitor_tag = MonitorTagView::new("logic_monitor");
+        let mut health_monitor = with_long_cycles(ms(10)).build().unwrap();
+        let logic_monitor = health_monitor.get_logic_monitor(logic_monitor_tag).unwrap();
+
+        let probe = Probe::default();
+        assert!(health_monitor.start_with(TestClient::available(&probe)).is_ok());
+
+        // "state1" allows only "state2", so the logic monitor fails and the worker stops at its next evaluation.
+        assert!(logic_monitor.transition(StateTagView::new("state1")).is_err());
+        assert!(probe.wait_for_client_drop());
+
+        let result = health_monitor.start_with(TestClient::available(&probe));
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+        let result = health_monitor.get_logic_monitor(logic_monitor_tag);
+        assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
+        assert_eq!(probe.connects(), 1);
     }
 }

@@ -146,7 +146,7 @@ pub extern "C" fn logic_monitor_transition(
     // This can be handled in C++ layer.
     match monitor.transition(target_state) {
         Ok(_) => FFICode::Success,
-        Err(_) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -177,7 +177,7 @@ pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out
             }
             FFICode::Success
         },
-        Err(_) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -450,7 +450,7 @@ mod tests {
 
         let state3 = StateTagView::new("state3");
         let result = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTagView);
-        assert_eq!(result, FFICode::Failed);
+        assert_eq!(result, FFICode::InvalidTransition);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_handle);
@@ -623,7 +623,7 @@ mod tests {
 
         let mut current_state = MaybeUninit::uninit();
         let result = logic_monitor_state(logic_monitor_handle, current_state.as_mut_ptr());
-        assert_eq!(result, FFICode::Failed);
+        assert_eq!(result, FFICode::InvalidState);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_handle);
