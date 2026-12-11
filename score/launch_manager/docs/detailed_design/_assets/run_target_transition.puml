@@ -137,8 +137,9 @@ loop one iteration per component result
         Graph -> WorkerQueue: activation or deactivation of those components
         note over Transition
           Activation: a component is ready once all of its
-          dependencies are active. Deactivation: once all of its
-          dependents are stopped.
+          dependencies started by this transition have finished.
+          Deactivation: once all of its dependents stopped by
+          this transition have finished.
         end note
 
     else #White the stopping phase is complete

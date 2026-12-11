@@ -24,8 +24,8 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief Mock IComponent backed by two flags. Transition only ever reads active()/stopped();
-/// the rest of the interface is mocked purely to satisfy IComponent and is never exercised.
+/// @brief Mock IComponent backed by two flags. The fixture passes active_ to the transition as the running state of
+/// the node; the rest of the interface is mocked purely to satisfy IComponent and is never exercised.
 class MockComponent : public IComponent
 {
   public:
@@ -96,6 +96,14 @@ class TransitionTest : public ::testing::Test
         return *components_.at(i);
     }
 
+    /// @brief Create a transition to @p target. A node is running if its mock component is active.
+    Transition<IdentifierHash, ComponentType>& createTransition(IdentifierHash target)
+    {
+        return builder_->createTransition(target, [this](IdentifierHash node) {
+            return componentAt(node).active_;
+        });
+    }
+
     /// @brief Mark @p node active and report it finished — mimics an activation completing.
     void activate(Transition<IdentifierHash, ComponentType>& t, IdentifierHash node)
     {
@@ -161,7 +169,7 @@ TEST_F(EmptyGraphDeathTest, CreateTransitionAssertsOnOutOfRangeTarget)
     RecordProperty(
         "Description", "createTransition() with an out-of-range target index aborts via a futurecpp assert.");
 
-    EXPECT_DEATH(builder_->createTransition(IdentifierHash{"not real"}), "");
+    EXPECT_DEATH(createTransition(IdentifierHash{"not real"}), "");
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +199,7 @@ TEST_F(SingleNodeGraphTest, TransitionStartsTheNode)
         "A single inactive node with no dependencies is immediately ready to start; the transition "
         "finishes once the node reports active.");
 
-    auto& transition = builder_->createTransition(node_);
+    auto& transition = createTransition(node_);
 
     EXPECT_FALSE(transition.isFinished());
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{node_, Action::Start}));
@@ -211,7 +219,7 @@ TEST_F(SingleNodeGraphTest, TransitionToAlreadyActiveNodeIsImmediatelyFinished)
 
     componentAt(node_).setActive(true);
 
-    auto& transition = builder_->createTransition(node_);
+    auto& transition = createTransition(node_);
 
     EXPECT_THAT(collectReady(transition), ::testing::IsEmpty());
     EXPECT_TRUE(transition.isFinished());
@@ -229,7 +237,7 @@ TEST_F(SingleNodeGraphTest, TransitionToOffStopsTheRunningNodeThenStartsOff)
     const IdentifierHash off = addNode();
     componentAt(node).setActive(true);  // node running; Off node stopped (default)
 
-    auto& transition = builder_->createTransition(off);
+    auto& transition = createTransition(off);
 
     // Stopping phase: the running node is stopped first (Off does not depend on it).
     EXPECT_FALSE(transition.isFinished());
@@ -255,7 +263,7 @@ TEST_F(SingleNodeGraphTest, TransitionToOffFromAllStoppedStartsTheOffNode)
     const IdentifierHash node = addNode();  // an application node, left stopped
     const IdentifierHash off = addNode();
 
-    auto& transition = builder_->createTransition(off);
+    auto& transition = createTransition(off);
 
     EXPECT_FALSE(transition.isFinished());
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{off, Action::Start}));
@@ -321,7 +329,7 @@ TEST_F(SharedNodeGraphTest, TransitionStartsDependenciesBeforeDependent)
         "Bringing up RT1 from scratch starts its dependencies B and C first; RT1 only becomes ready "
         "once both of them are active.");
 
-    auto& transition = builder_->createTransition(rt1_);
+    auto& transition = createTransition(rt1_);
     EXPECT_THAT(
         collectReady(transition),
         ::testing::UnorderedElementsAre(
@@ -345,7 +353,7 @@ TEST_F(SharedNodeGraphTest, NextReadyInterleavedWithOnNodeFinishedKeepsPendingSi
         "Popping one of two simultaneously-ready siblings via nextReady() and finishing it before the "
         "other is popped must not discard the sibling still in the frontier.");
 
-    auto& transition = builder_->createTransition(rt1_);
+    auto& transition = createTransition(rt1_);
 
     const auto first = transition.nextReady();
     ASSERT_TRUE(first.has_value());
@@ -370,6 +378,34 @@ TEST_F(SharedNodeGraphTest, NextReadyInterleavedWithOnNodeFinishedKeepsPendingSi
     EXPECT_TRUE(transition.isFinished());
 }
 
+TEST_F(SharedNodeGraphTest, DependentBecomesReadyOnceWhenItsDependenciesFinishTogether)
+{
+    RecordProperty(
+        "Description",
+        "When both dependencies of RT1 are already active before either is reported finished, RT1 only "
+        "becomes ready after both onNodeFinished() calls, and it is ready exactly once.");
+
+    auto& transition = createTransition(rt1_);
+    EXPECT_THAT(
+        collectReady(transition),
+        ::testing::UnorderedElementsAre(
+            ReadyNode<IdentifierHash>{c_, Action::Start}, ReadyNode<IdentifierHash>{b_, Action::Start}));
+
+    // Both siblings reach their terminal state before their events are processed one after the other.
+    componentAt(c_).setActive(true);
+    componentAt(b_).setActive(true);
+
+    transition.onNodeFinished(c_);
+    EXPECT_THAT(collectReady(transition), ::testing::IsEmpty()) << "RT1 became ready before B was reported finished";
+
+    transition.onNodeFinished(b_);
+    EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{rt1_, Action::Start}));
+
+    activate(transition, rt1_);
+    EXPECT_THAT(collectReady(transition), ::testing::IsEmpty());
+    EXPECT_TRUE(transition.isFinished());
+}
+
 TEST_F(SharedNodeGraphTest, TransitionBetweenRunTargetsKeepsSharedNodeActive)
 {
     RecordProperty(
@@ -381,7 +417,7 @@ TEST_F(SharedNodeGraphTest, TransitionBetweenRunTargetsKeepsSharedNodeActive)
     componentAt(c_).setActive(true);
     componentAt(rt1_).setActive(true);
 
-    auto& transition = builder_->createTransition(rt2_);
+    auto& transition = createTransition(rt2_);
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{rt1_, Action::Stop}));
 
     deactivate(transition, rt1_);
@@ -414,7 +450,7 @@ TEST_F(SharedNodeGraphTest, OnNodeFinishedDuringIterationDrivesWholeTransitionIn
     componentAt(c_).setActive(true);
     componentAt(rt1_).setActive(true);
 
-    auto& transition = builder_->createTransition(rt2_);
+    auto& transition = createTransition(rt2_);
 
     std::vector<ReadyNode<IdentifierHash>> visited;
     for (const auto rn : transition)
@@ -450,7 +486,7 @@ TEST_F(SharedNodeGraphTest, FailedTransitionIsRecoveredByAFreshFallbackTransitio
     componentAt(b_).setActive(true);
     componentAt(rt2_).setActive(true);
 
-    auto& toRt1 = builder_->createTransition(rt1_);
+    auto& toRt1 = createTransition(rt1_);
     EXPECT_THAT(collectReady(toRt1), ::testing::ElementsAre(ReadyNode<IdentifierHash>{rt2_, Action::Stop}));
 
     deactivate(toRt1, rt2_);
@@ -467,7 +503,7 @@ TEST_F(SharedNodeGraphTest, FailedTransitionIsRecoveredByAFreshFallbackTransitio
 
     // Fallback RT1 -> RT2: RT1's exclusive nodes are already stopped, so the stopping phase is a
     // no-op and the transition starts straight in the starting phase.
-    auto& toRt2 = builder_->createTransition(rt2_);
+    auto& toRt2 = createTransition(rt2_);
     EXPECT_THAT(collectReady(toRt2), ::testing::ElementsAre(ReadyNode<IdentifierHash>{a_, Action::Start}));
 
     activate(toRt2, a_);
@@ -486,8 +522,8 @@ TEST_F(SharedNodeGraphTest, StopsOrphanLeftRunningOutsideTheLastTargetSubgraph)
     RecordProperty(
         "Description",
         "A node left running outside the current target's subgraph — here A, orphaned by an earlier "
-        "aborted RT2 attempt while RT1 is up — is still stopped. The stop set is every running node "
-        "derived from live component state, not a traversal of one target's subgraph, so an orphan that "
+        "aborted RT2 attempt while RT1 is up — is still stopped. The stop set is every node running when "
+        "the transition is set up, not a traversal of one target's subgraph, so an orphan that "
         "is unreachable from RT1 is not missed.");
 
     // RT1 is up (needs B and C). A is a stray still running from an aborted RT2 attempt; nothing
@@ -497,7 +533,7 @@ TEST_F(SharedNodeGraphTest, StopsOrphanLeftRunningOutsideTheLastTargetSubgraph)
     componentAt(c_).setActive(true);
     componentAt(rt1_).setActive(true);
 
-    auto& transition = builder_->createTransition(off_);
+    auto& transition = createTransition(off_);
 
     // Drive the whole transition in one loop, reporting each node's terminal state as it comes up.
     // Everything running is stopped (the orphan A included), then the Off node is activated.
@@ -589,7 +625,7 @@ TEST_F(LinearGraphTest, TransitionToAStartsChainBottomUp)
         "Bringing up A from scratch starts the whole chain in dependency order: D, then C, then B, "
         "then A. Each node becomes ready only once its single dependency is active.");
 
-    auto& transition = builder_->createTransition(a_);
+    auto& transition = createTransition(a_);
 
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{d_, Action::Start}));
     activate(transition, d_);
@@ -614,7 +650,7 @@ TEST_F(LinearGraphTest, TransitionToOffStopsChainTopDownThenStartsOff)
 
     activateWholeChain();
 
-    auto& transition = builder_->createTransition(off_);
+    auto& transition = createTransition(off_);
 
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{a_, Action::Stop}));
     deactivate(transition, a_);
@@ -643,7 +679,7 @@ TEST_F(LinearGraphTest, TransitionToCStopsNodesNotNeededByC)
 
     activateWholeChain();
 
-    auto& transition = builder_->createTransition(c_);
+    auto& transition = createTransition(c_);
 
     // A has no dependents, so it is ready to stop first; B becomes ready once A is stopped.
     EXPECT_THAT(collectReady(transition), ::testing::ElementsAre(ReadyNode<IdentifierHash>{a_, Action::Stop}));
@@ -705,7 +741,7 @@ TEST_F(SharedDependencyOfTwoRootsTest, SharedDependencyWaitsForEveryDependentToA
         "graceful shutdown actually completed. D may only be stopped once B has itself reported "
         "onNodeFinished().");
 
-    auto& transition = builder_->createTransition(off_);
+    auto& transition = createTransition(off_);
 
     // A and B are both roots (nothing depends on either), so both are ready to stop immediately;
     // D is not, since neither of its dependents has stopped yet.
