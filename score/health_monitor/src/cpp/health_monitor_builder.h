@@ -53,6 +53,7 @@ class HealthMonitorBuilder final
     /// `ErrorCode::kInvalidConfiguration` also if a range has `min_ms` above `max_ms`.
     /// `ErrorCode::kInvalidConfiguration` also if `file_name` is not a regular file, e.g. a FIFO or a device.
     /// `ErrorCode::kInvalidConfiguration` also if the file is larger than 64 MiB.
+    /// `ErrorCode::kInvalidConfiguration` also if `file_name` does not end in `.json`.
     /// @note A FIFO at `file_name` does not block the call.
     static score::Result<std::unique_ptr<HealthMonitor>> Load(const std::string_view file_name) noexcept;
 
