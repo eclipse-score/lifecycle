@@ -49,8 +49,6 @@ cc_library(
 cc_library(
     name = "health_monitor_base",
     srcs = [
-        "configuration/configuration_file.cpp",
-        "configuration/configuration_file.h",
         "configuration/configuration_loader.cpp",
         "configuration/configuration_loader.h",
         "configuration/json_configuration_loader.cpp",
@@ -201,7 +199,6 @@ cc_library(
 cc_gtest_unit_test(
     name = "tests",
     srcs = [
-        "configuration/configuration_file_test.cpp",
         "configuration/configuration_schema_test.cpp",
         "configuration/json_configuration_loader_test.cpp",
         "deadline_monitor/deadline_monitor_impl_test.cpp",

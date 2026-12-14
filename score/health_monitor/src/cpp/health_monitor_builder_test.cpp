@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <initializer_list>
 #include <ratio>
 #include <string>
 #include <string_view>
@@ -901,4 +902,34 @@ TEST(HealthMonitorBuilderTest, LoadReportsCreateErrors)
            R"({"tag":"hb","range":{"min_ms":100,"max_ms":200}},{"tag":"hb","range":{"min_ms":100,"max_ms":200}}]})";
 
     ExpectError(HealthMonitorBuilder::Load(path), ErrorCode::kInvalidArgument);
+}
+
+TEST(HealthMonitorBuilderTest, LoadRejectsFlatBuffersExtension)
+{
+    RecordLoadTest("Check that Load(file_name) of a FlatBuffers .bin file gives an invalid configuration.");
+    const std::string path{::testing::TempDir() + "extension.bin"};
+    std::ofstream{path, std::ios::trunc} << kMinimalConfiguration;
+
+    ExpectError(HealthMonitorBuilder::Load(path), ErrorCode::kInvalidConfiguration);
+}
+
+TEST(HealthMonitorBuilderTest, LoadRejectsOtherExtensions)
+{
+    RecordLoadTest("Check that Load(file_name) of a file not ending in .json gives an invalid configuration.");
+
+    for (const std::string& name : std::initializer_list<std::string>{"extension.txt", "extension.fbs", "extension"})
+    {
+        SCOPED_TRACE(name);
+        const std::string path{::testing::TempDir() + name};
+        std::ofstream{path, std::ios::trunc} << kMinimalConfiguration;
+
+        ExpectError(HealthMonitorBuilder::Load(path), ErrorCode::kInvalidConfiguration);
+    }
+}
+
+TEST(HealthMonitorBuilderTest, LoadChecksExtensionBeforeFile)
+{
+    RecordLoadTest("Check that Load(file_name) of a missing .txt file gives an invalid configuration.");
+
+    ExpectError(HealthMonitorBuilder::Load(::testing::TempDir() + "absent.txt"), ErrorCode::kInvalidConfiguration);
 }
