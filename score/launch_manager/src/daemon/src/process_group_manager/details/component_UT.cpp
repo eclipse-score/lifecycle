@@ -3224,7 +3224,7 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, RecoverCallsRecoveryAction)
+TEST(ComponentTest, RecoverCallsLocalRecoveryAction)
 {
     NiceMock<MockSupervisionFactory> factory;
     auto recovery_action = std::make_unique<StrictMock<MockLocalRecoveryAction>>();
@@ -3243,41 +3243,21 @@ TEST(ComponentTest, RecoverCallsRecoveryAction)
     EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-/// @brief Recovery actions with which the component cannot recover itself.
-class ComponentRecoverWithoutRestartActionTest : public TestWithParam<std::optional<configuration::RecoveryAction>>
+TEST(ComponentTest, RecoverRejectsGlobalRecoveryAction)
 {
-};
-
-TEST_P(ComponentRecoverWithoutRestartActionTest, RecoverFailsWithoutStarting)
-{
-    RecordProperty(
-        "Description",
-        "Given a component with a switch Run Target recovery action or without any recovery action. "
-        "When it is recovered. "
-        "Then recovery fails, the process is not started and the component stays inactive.");
-
     NiceMock<MockSupervisionFactory> factory;
-    auto config = configWithShutdownTimeout(kNeverExpires);
-    config->deployment_config.recovery_action = GetParam();
-
     Component component(
         std::make_unique<StrictMock<MockStartAction>>(),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<StrictMock<MockReadyCondition>>(),
+        RecoveryAction{std::in_place_type<std::unique_ptr<const IGlobalRecoveryAction>>},
         factory,
-        std::move(config));
+        configWithRestartAction());
 
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
-    EXPECT_FALSE(component.active());
+    EXPECT_DEATH(static_cast<void>(component.recover(cpp::stop_token{})), "component recovery requires a local action");
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    RecoveryActions,
-    ComponentRecoverWithoutRestartActionTest,
-    Values(
-        std::optional<configuration::RecoveryAction>{},
-        std::optional<configuration::RecoveryAction>{configuration::SwitchRunTargetAction{"fallback"}}));
 /// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.
 class ComponentShutdownTest : public Test
 {

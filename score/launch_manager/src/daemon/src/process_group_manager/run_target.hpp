@@ -14,12 +14,13 @@
 #ifndef SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 #define SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/iglobal_recovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <utility>
 
 namespace score::mw::lifecycle::internal
 {
@@ -33,11 +34,11 @@ class RunTarget final : public IComponent
     /// @brief Creates a Run Target node.
     /// @param index Unique identifier of this Run Target.
     /// @param transition_timeout The transition timeout configured for this Run Target.
-    /// @param recovery_action The action to execute if transition into this Run Target fails.
+    /// @param recovery_action The recovery action to store for this Run Target.
     explicit RunTarget(
         const IdentifierHash& index,
         const std::chrono::milliseconds transition_timeout,
-        std::unique_ptr<const IGlobalRecoveryAction> recovery_action = nullptr)
+        RecoveryAction recovery_action = {})
         : identifier_(index), transition_timeout_(transition_timeout), recovery_action_(std::move(recovery_action))
     {
     }
@@ -96,7 +97,7 @@ class RunTarget final : public IComponent
     /// @brief Transition timeout configured for this Run Target.
     std::chrono::milliseconds transition_timeout_;
     /// @brief Action to execute if a transition into this Run Target fails.
-    std::unique_ptr<const IGlobalRecoveryAction> recovery_action_;
+    RecoveryAction recovery_action_;
     /// @brief True if the Run Target has been activated and has not yet been deactivated.
     std::atomic<bool> active_{false};
 };

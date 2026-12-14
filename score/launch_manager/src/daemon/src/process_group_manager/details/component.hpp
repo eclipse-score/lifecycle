@@ -20,8 +20,8 @@
 #include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/ilocal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/istart_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/istop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
@@ -70,7 +70,7 @@ class Component final : public IComponent
         std::unique_ptr<const IStopAction>&& stop_action,
         std::unique_ptr<const IForceStopAction>&& force_stop_action,
         std::unique_ptr<const IReadyCondition>&& ready_condition,
-        std::unique_ptr<const ILocalRecoveryAction>&& recovery_action,
+        RecoveryAction&& recovery_action,
         ISupervisionFactory& supervision_factory,
         std::shared_ptr<configuration::ComponentConfig>&& config);
 
@@ -167,7 +167,7 @@ class Component final : public IComponent
     const std::unique_ptr<const IReadyCondition> ready_condition_;
 
     /// @brief How to execute the configured component recovery action.
-    const std::unique_ptr<const ILocalRecoveryAction> recovery_action_;
+    const RecoveryAction recovery_action_;
 
     /// @brief Configuration of the component.
     const std::shared_ptr<configuration::ComponentConfig> config_;
