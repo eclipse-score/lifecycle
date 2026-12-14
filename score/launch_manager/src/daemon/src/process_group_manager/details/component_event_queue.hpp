@@ -101,9 +101,29 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
 
     /// @brief Returns the next available event without blocking, or std::nullopt if none right
     /// now. Call repeatedly until nullopt to drain everything currently queued.
+    /// @details A requested shutdown is returned once as ShutdownRequested, before any queued event.
     [[nodiscard]] std::optional<ComponentEvent> getNextEvent() override
     {
+        if (!shutdown_delivered_ && shutdown_requested_.load(std::memory_order_acquire))
+        {
+            shutdown_delivered_ = true;
+            return ComponentEvent{ShutdownRequested{}};
+        }
         return queue_.tryPop();
+    }
+
+    /// @brief Requests the shutdown, which getNextEvent() returns as ShutdownRequested.
+    /// @details The request does not take a slot of the queue, so it is delivered even if the queue is full or has
+    /// overflowed. Only the first request is delivered.
+    /// @returns False if a shutdown was already requested.
+    [[nodiscard]] bool requestShutdown()
+    {
+        if (shutdown_requested_.exchange(true, std::memory_order_acq_rel))
+        {
+            return false;
+        }
+        queue_.wake();
+        return true;
     }
 
     /// @return True if an event was ever dropped due to the queue being full.
@@ -132,6 +152,10 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
     std::size_t capacity_;
     /// @brief Sticky flag indicating that an event was dropped because the queue was full.
     std::atomic<bool> overflow_{false};
+    /// @brief Set by the first requestShutdown().
+    std::atomic<bool> shutdown_requested_{false};
+    /// @brief True once getNextEvent() returned the requested shutdown. Only accessed by the consumer thread.
+    bool shutdown_delivered_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal

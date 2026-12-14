@@ -40,9 +40,11 @@
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
+#include "score/mw/launch_manager/signal_handler/signal_handler.hpp"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
+#include "score/os/utils/signal_impl.h"
 #include "score/result/error.h"
 #include "score/result/result.h"
 #include <score/expected.hpp>
@@ -137,6 +139,15 @@ void reserveFD(int fd)
 int run(int argc, const char* argv[])
 {
     tracePoint("lm:run_begin");
+
+    // Block the handled signals before any thread is started, so that every thread inherits the mask and only the
+    // signal handler thread receives them.
+    if (!SignalHandler::blockHandledSignals(score::os::SignalImpl{}))
+    {
+        std::cerr << "Failed to block the handled signals.";
+        return EXIT_FAILURE;
+    }
+
     constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
     std::string_view config_path{"etc/launch_manager_config.bin"};
     // Arguments after "--" are ignored and passed to the watchdog implementation instead.
@@ -224,10 +235,16 @@ int run(int argc, const char* argv[])
             config_result.value().takeGraph(), std::move(healthMonitor), recoveryClient, std::move(watchdog));
 
         std::unique_ptr<ControlProvider> control_provider;
+        std::unique_ptr<SignalHandler> signal_handler;
 
         if (process_group_manager->initialize())
         {
             tracePoint("lm:pgm_initialized");
+
+            signal_handler = std::make_unique<SignalHandler>([pgm = process_group_manager.get()]() {
+                pgm->cancel();
+            });
+
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
                 ControlProvider::Create(process_group_manager.get());
             tracePoint("lm:control_provider_initialized");
@@ -250,8 +267,9 @@ int run(int argc, const char* argv[])
 
         if (process_group_manager)
         {
-            // Handlers registered by the control provider hold a pointer to the process group manager,
-            // so stop serving requests before destroying it.
+            // The signal handler and the handlers registered by the control provider hold a pointer to the process
+            // group manager, so stop them before destroying it.
+            signal_handler.reset();
             control_provider.reset();
             process_group_manager->deinitialize();
             process_group_manager.reset();

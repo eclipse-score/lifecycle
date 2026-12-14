@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 #include <chrono>
+#include <thread>
+#include <variant>
 
 namespace score::mw::lifecycle::internal
 {
@@ -173,6 +175,68 @@ TEST_F(ComponentEventQueueTest, PushReturnsFalseAfterStop)
     RecordProperty("Description", "Verify push returns false immediately if the queue has been stopped.");
     queue_.stop();
     EXPECT_FALSE(queue_.push(ActivationSuccessful{IdentifierHash{"process"}}));
+}
+
+TEST_F(ComponentEventQueueTest, RequestedShutdownIsReturnedBeforeQueuedEvents)
+{
+    RecordProperty(
+        "Description", "Verify a requested shutdown is returned by getNextEvent before the events already queued.");
+    EXPECT_TRUE(queue_.push(ActivationSuccessful{IdentifierHash{"process"}}));
+    EXPECT_TRUE(queue_.requestShutdown());
+
+    EXPECT_TRUE(queue_.waitForEvents(std::chrono::milliseconds{0}));
+    auto first = queue_.getNextEvent();
+    ASSERT_TRUE(first.has_value());
+    EXPECT_TRUE(std::holds_alternative<ShutdownRequested>(*first));
+    auto second = queue_.getNextEvent();
+    ASSERT_TRUE(second.has_value());
+    EXPECT_TRUE(std::holds_alternative<ActivationSuccessful>(*second));
+}
+
+TEST_F(ComponentEventQueueTest, RequestedShutdownIsDeliveredOnlyOnce)
+{
+    RecordProperty("Description", "Verify only the first shutdown request is accepted and delivered.");
+    EXPECT_TRUE(queue_.requestShutdown());
+    EXPECT_FALSE(queue_.requestShutdown());
+
+    auto event = queue_.getNextEvent();
+    ASSERT_TRUE(event.has_value());
+    EXPECT_TRUE(std::holds_alternative<ShutdownRequested>(*event));
+    EXPECT_FALSE(queue_.getNextEvent().has_value());
+}
+
+TEST_F(ComponentEventQueueTest, RequestedShutdownIsDeliveredWhenQueueOverflowed)
+{
+    RecordProperty(
+        "Description", "Verify a shutdown request is delivered even if the queue is full and has overflowed.");
+    for (std::size_t i = 0U; i <= queue_.capacity(); ++i)
+    {
+        static_cast<void>(queue_.push(ActivationSuccessful{IdentifierHash{"process"}}));
+    }
+    ASSERT_TRUE(queue_.getOverflow());
+
+    EXPECT_TRUE(queue_.requestShutdown());
+    auto event = queue_.getNextEvent();
+    ASSERT_TRUE(event.has_value());
+    EXPECT_TRUE(std::holds_alternative<ShutdownRequested>(*event));
+}
+
+TEST_F(ComponentEventQueueTest, RequestedShutdownWakesWaitingConsumer)
+{
+    RecordProperty(
+        "Description", "Verify a shutdown request returns a waiting waitForEvents() call before its timeout.");
+    std::thread requester([this]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds{50});
+        static_cast<void>(queue_.requestShutdown());
+    });
+
+    const auto start = std::chrono::steady_clock::now();
+    const bool has_event = queue_.waitForEvents(std::chrono::seconds{10});
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    requester.join();
+
+    EXPECT_TRUE(has_event);
+    EXPECT_LT(elapsed, std::chrono::seconds{5});
 }
 
 }  // namespace score::mw::lifecycle::internal
