@@ -10,32 +10,18 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-#ifndef SCORE_HEALTH_MONITOR_INTERNAL_CONFIGURATION_FILE_H
-#define SCORE_HEALTH_MONITOR_INTERNAL_CONFIGURATION_FILE_H
+#ifndef SCORE_HEALTH_MONITOR_CONFIGURATION_JSON_CONFIGURATION_LOADER_H
+#define SCORE_HEALTH_MONITOR_CONFIGURATION_JSON_CONFIGURATION_LOADER_H
 
+#include "score/health_monitor/src/cpp/configuration/configuration_loader.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/result/result.h"
 
 #include <array>
-#include <cstdint>
 #include <string_view>
 
 namespace score::health_monitor::details
 {
-
-/// @brief Configuration file that `HealthMonitorBuilder::Load()` reads, relative to the working directory.
-const std::string_view kDefaultConfigurationFile{"./etc/hmon_config.json"};
-
-/// @brief `schema_version` that the parser supports.
-constexpr std::uint32_t kSupportedSchemaVersion{1U};
-
-/// @brief Schema default of `supervisor_api_cycle_ms`.
-/// It equals the builder default.
-constexpr std::uint32_t kDefaultSupervisorApiCycleMs{500U};
-
-/// @brief Schema default of `internal_processing_cycle_ms`.
-/// It equals the builder default.
-constexpr std::uint32_t kDefaultInternalProcessingCycleMs{100U};
 
 // Keys of each object of the schema `score/health_monitor/configuration/health_monitor_config_schema.json`.
 // Every key of an object is required, except in the root object and in `thread_parameters`.
@@ -82,26 +68,31 @@ const std::array<std::string_view, 2U> kStateKeys{{"tag", "allowed_states"}};
 /// @brief Keys of a time range.
 const std::array<std::string_view, 2U> kTimeRangeKeys{{"min_ms", "max_ms"}};
 
-/// @brief Parses `json` into a configuration.
-/// The configuration owns its tags, so `json` need not outlive the call.
-/// @return The configuration, or one of these errors:
-/// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not `kSupportedSchemaVersion`.
-/// `ErrorCode::kInvalidConfiguration` if `json` is not valid JSON, breaks the schema, or has `min_ms` above `max_ms`.
-/// @note `HealthMonitorImpl::Create()` checks the rules that the schema only describes, e.g. unique tags.
-/// @note An allocation failure terminates the process.
-score::Result<HealthMonitorConfig> ParseConfiguration(const std::string_view json) noexcept;
+/// @brief Loads the configuration from a JSON file.
+class JsonConfigurationLoader final : public ConfigurationLoader
+{
+  public:
+    /// @brief Parses `json` into a configuration.
+    /// The configuration owns its tags, so `json` need not outlive the call.
+    /// @return The configuration, or one of these errors:
+    /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not `kSupportedSchemaVersion`.
+    /// `ErrorCode::kInvalidConfiguration` if `json` is not JSON, breaks the schema, or has `min_ms` above `max_ms`.
+    /// @note `HealthMonitorImpl::Create()` checks the rules that the schema only describes, e.g. unique tags.
+    /// @note An allocation failure terminates the process.
+    static score::Result<HealthMonitorConfig> Parse(const std::string_view json) noexcept;
 
-/// @brief Parses the JSON configuration file `file_name` into a configuration.
-/// @return The configuration, an error of `ParseConfiguration()`, or one of these errors:
-/// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`, also if a directory of the path is a file.
-/// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
-/// `ErrorCode::kInvalidConfiguration` if `file_name` is not a regular file, e.g. a directory, a FIFO or a device.
-/// `ErrorCode::kInvalidConfiguration` also if the file is larger than `score::json::JsonParser::kMaxFileSize`,
-/// or cannot be read for another reason.
-/// @note A FIFO at `file_name` does not block the call.
-/// @note An allocation failure terminates the process.
-score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view file_name) noexcept;
+    /// @brief Parses the JSON configuration file `file_name` into a configuration.
+    /// @return The configuration, an error of `Parse()`, or one of these errors:
+    /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`, also if a directory of the path is a file.
+    /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
+    /// `ErrorCode::kInvalidConfiguration` if `file_name` is not a regular file, e.g. a directory, a FIFO or a device.
+    /// `ErrorCode::kInvalidConfiguration` also if the file is larger than `score::json::JsonParser::kMaxFileSize`.
+    /// `ErrorCode::kInvalidConfiguration` also if the file cannot be read for another reason.
+    /// @note A FIFO at `file_name` does not block the call.
+    /// @note An allocation failure terminates the process.
+    score::Result<HealthMonitorConfig> Load(const std::string_view file_name) const noexcept override;
+};
 
 }  // namespace score::health_monitor::details
 
-#endif  // SCORE_HEALTH_MONITOR_INTERNAL_CONFIGURATION_FILE_H
+#endif  // SCORE_HEALTH_MONITOR_CONFIGURATION_JSON_CONFIGURATION_LOADER_H

@@ -10,10 +10,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-#include "score/health_monitor/src/cpp/internal/configuration_file.h"
+#include "score/health_monitor/src/cpp/configuration/json_configuration_loader.h"
 
 #include "score/filesystem/filesystem.h"
 #include "score/health_monitor/error.h"
+#include "score/health_monitor/src/cpp/configuration/configuration_loader.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/log_string.h"
 #include "score/health_monitor/src/cpp/internal/logger.h"
@@ -698,7 +699,7 @@ score::Result<std::string> ReadFile(const std::string_view file_name) noexcept
 
 }  // namespace
 
-score::Result<HealthMonitorConfig> ParseConfiguration(const std::string_view json) noexcept
+score::Result<HealthMonitorConfig> JsonConfigurationLoader::Parse(const std::string_view json) noexcept
 {
     // The JSON parser skips a byte order mark, while JSON forbids it and the build-time validation rejects it.
     constexpr std::string_view kByteOrderMark{"\xEF\xBB\xBF"};
@@ -742,7 +743,7 @@ score::Result<HealthMonitorConfig> ParseConfiguration(const std::string_view jso
     return config;
 }
 
-score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view file_name) noexcept
+score::Result<HealthMonitorConfig> JsonConfigurationLoader::Load(const std::string_view file_name) const noexcept
 {
     const score::Result<std::string> json{ReadFile(file_name)};
     if (!json.has_value())
@@ -750,7 +751,7 @@ score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view 
         return score::MakeUnexpected<HealthMonitorConfig>(json.error());
     }
 
-    score::Result<HealthMonitorConfig> config{ParseConfiguration(json.value())};
+    score::Result<HealthMonitorConfig> config{Parse(json.value())};
     if (!config.has_value())
     {
         GetLogger().LogError() << "The configuration file" << ToLogString(file_name) << "is not valid";

@@ -10,11 +10,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-#include "score/health_monitor/src/cpp/internal/configuration_file.h"
+#include "score/health_monitor/src/cpp/configuration/json_configuration_loader.h"
 
 #include "score/filesystem/filesystem_mock.h"
 #include "score/health_monitor/error.h"
 #include "score/health_monitor/health_monitor.h"
+#include "score/health_monitor/src/cpp/configuration/configuration_loader.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_impl.h"
 #include "score/health_monitor/src/cpp/internal/test_helpers.h"
 #include "score/health_monitor/supervisor_client.h"
@@ -102,9 +103,6 @@ std::string WithThreadParameters(const std::string_view thread_parameters)
     return Configuration(std::string{R"("thread_parameters":)"} + std::string{thread_parameters} + ",");
 }
 
-/// @brief Directory of the configuration files that the schema rejects, relative to the main runfiles directory.
-constexpr std::string_view kInvalidFilesDirectory{"scripts/config_mapping/tests/health_monitor/invalid/"};
-
 /// @brief Writes `content` to the file `name` in the test temporary directory and returns its path.
 std::string WriteTemporaryFile(const std::string& name, const std::string& content)
 {
@@ -123,7 +121,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> Create(HealthMonitorConfig&& c
 /// @brief Reads `json` and creates the health monitor from it.
 score::Result<std::unique_ptr<HealthMonitorImpl>> ParseAndCreate(const std::string_view json)
 {
-    score::Result<HealthMonitorConfig> config{ParseConfiguration(json)};
+    score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(json)};
     if (!config.has_value())
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(config.error());
@@ -138,7 +136,7 @@ void ExpectEachError(const std::initializer_list<std::string> configurations, co
     for (const std::string& configuration : configurations)
     {
         SCOPED_TRACE(configuration);
-        ExpectError(ParseConfiguration(configuration), code);
+        ExpectError(JsonConfigurationLoader::Parse(configuration), code);
     }
 }
 
@@ -148,13 +146,13 @@ void ExpectEachCreateError(const std::initializer_list<std::string> configuratio
     for (const std::string& configuration : configurations)
     {
         SCOPED_TRACE(configuration);
-        score::Result<HealthMonitorConfig> config{ParseConfiguration(configuration)};
+        score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(configuration)};
         ASSERT_TRUE(config.has_value());
         ExpectError(Create(*std::move(config)), code);
     }
 }
 
-TEST(ConfigurationFileTest, ParsesMinimalHeartbeatConfiguration)
+TEST(JsonConfigurationLoaderTest, ParsesMinimalHeartbeatConfiguration)
 {
     RecordFormatTest("equivalence-classes", "Check that a configuration with one heartbeat monitor creates it.");
 
@@ -164,14 +162,14 @@ TEST(ConfigurationFileTest, ParsesMinimalHeartbeatConfiguration)
     EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"hb"}).has_value());
 }
 
-TEST(ConfigurationFileTest, TagTextMayGoAwayAfterParse)
+TEST(JsonConfigurationLoaderTest, TagTextMayGoAwayAfterParse)
 {
     RecordFormatTest(
         "equivalence-classes",
         "Check that the configuration keeps its tags after the configuration text is destroyed.");
 
     auto text = std::make_unique<std::string>(Configuration());
-    const score::Result<HealthMonitorConfig> config{ParseConfiguration(*text)};
+    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(*text)};
     text.reset();
 
     ASSERT_TRUE(config.has_value());
@@ -179,12 +177,12 @@ TEST(ConfigurationFileTest, TagTextMayGoAwayAfterParse)
     EXPECT_EQ(config.value().heartbeat_monitors[0].tag, MonitorTagView{"hb"});
 }
 
-TEST(ConfigurationFileTest, ParseFillsTheConfig)
+TEST(JsonConfigurationLoaderTest, ParseFillsTheConfig)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that every key of the configuration is read into the configuration struct.");
 
-    const score::Result<HealthMonitorConfig> config{ParseConfiguration(
+    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(
         R"({"schema_version":1,"supervisor_api_cycle_ms":40,"internal_processing_cycle_ms":20,)"
         R"("thread_parameters":{"scheduler_parameters":{"policy":"RR","priority":5},"affinity":[0,1],)"
         R"("stack_size":262144},)"
@@ -232,13 +230,13 @@ TEST(ConfigurationFileTest, ParseFillsTheConfig)
     EXPECT_TRUE(logic_monitor.states[1].allowed_states.empty());
 }
 
-TEST(ConfigurationFileTest, ParseUsesSchemaDefaults)
+TEST(JsonConfigurationLoaderTest, ParseUsesSchemaDefaults)
 {
     RecordFormatTest(
         "boundary-values",
         "Check that a configuration with only schema_version reads as the schema defaults, without a rule check.");
 
-    const score::Result<HealthMonitorConfig> config{ParseConfiguration(R"({"schema_version":1})")};
+    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(R"({"schema_version":1})")};
 
     ASSERT_TRUE(config.has_value());
     EXPECT_EQ(config.value().supervisor_api_cycle, std::chrono::milliseconds{kDefaultSupervisorApiCycleMs});
@@ -251,7 +249,7 @@ TEST(ConfigurationFileTest, ParseUsesSchemaDefaults)
     EXPECT_FALSE(config.value().thread_parameters.GetStackSize().has_value());
 }
 
-TEST(ConfigurationFileTest, AcceptsNonAsciiTag)
+TEST(JsonConfigurationLoaderTest, AcceptsNonAsciiTag)
 {
     RecordFormatTest("equivalence-classes", "Check that a tag with non-ASCII UTF-8 text can be taken by that text.");
 
@@ -262,7 +260,7 @@ TEST(ConfigurationFileTest, AcceptsNonAsciiTag)
     EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"Überwachung"}).has_value());
 }
 
-TEST(ConfigurationFileTest, RejectsInvalidJson)
+TEST(JsonConfigurationLoaderTest, RejectsInvalidJson)
 {
     RecordFormatTest(
         "equivalence-classes",
@@ -271,15 +269,15 @@ TEST(ConfigurationFileTest, RejectsInvalidJson)
     ExpectEachError({"{", "", "[]", R"({"schema_version":1,"schema_version":1})"}, ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsByteOrderMark)
+TEST(JsonConfigurationLoaderTest, RejectsByteOrderMark)
 {
     RecordFormatTest(
         "error-guessing", "Check that a UTF-8 byte order mark before the JSON is an invalid configuration.");
 
-    ExpectError(ParseConfiguration("\xEF\xBB\xBF" + Configuration()), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader::Parse("\xEF\xBB\xBF" + Configuration()), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsMissingOrNonIntegerSchemaVersion)
+TEST(JsonConfigurationLoaderTest, RejectsMissingOrNonIntegerSchemaVersion)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that a missing or non-integer schema_version is an invalid configuration.");
@@ -290,7 +288,7 @@ TEST(ConfigurationFileTest, RejectsMissingOrNonIntegerSchemaVersion)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsUnsupportedSchemaVersion)
+TEST(JsonConfigurationLoaderTest, RejectsUnsupportedSchemaVersion)
 {
     RecordFormatTest("boundary-values", "Check that a schema_version other than 1 is an unsupported version.");
 
@@ -300,16 +298,18 @@ TEST(ConfigurationFileTest, RejectsUnsupportedSchemaVersion)
         ErrorCode::kUnsupportedConfigurationVersion);
 }
 
-TEST(ConfigurationFileTest, VersionErrorWinsOverUnknownKey)
+TEST(JsonConfigurationLoaderTest, VersionErrorWinsOverUnknownKey)
 {
     RecordFormatTest(
         "error-guessing",
         "Check that an unsupported schema_version is reported before an unknown key of that version.");
 
-    ExpectError(ParseConfiguration(R"({"schema_version":2,"unknown":1})"), ErrorCode::kUnsupportedConfigurationVersion);
+    ExpectError(
+        JsonConfigurationLoader::Parse(R"({"schema_version":2,"unknown":1})"),
+        ErrorCode::kUnsupportedConfigurationVersion);
 }
 
-TEST(ConfigurationFileTest, RejectsUnknownKeys)
+TEST(JsonConfigurationLoaderTest, RejectsUnknownKeys)
 {
     RecordFormatTest(
         "equivalence-classes",
@@ -322,7 +322,7 @@ TEST(ConfigurationFileTest, RejectsUnknownKeys)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsMissingHeartbeatKeys)
+TEST(JsonConfigurationLoaderTest, RejectsMissingHeartbeatKeys)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that a missing required key of a heartbeat monitor is an invalid configuration.");
@@ -335,7 +335,7 @@ TEST(ConfigurationFileTest, RejectsMissingHeartbeatKeys)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsWrongTypes)
+TEST(JsonConfigurationLoaderTest, RejectsWrongTypes)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that a value of the wrong JSON type or width is an invalid configuration.");
@@ -349,47 +349,51 @@ TEST(ConfigurationFileTest, RejectsWrongTypes)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsFractionalNumbers)
+TEST(JsonConfigurationLoaderTest, RejectsFractionalNumbers)
 {
     RecordFormatTest("error-guessing", "Check that a number with a non-zero fraction is not accepted as an integer.");
 
-    ExpectError(ParseConfiguration(WithRange(R"({"min_ms":1.5,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(
+        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":1.5,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, AcceptsIntegralNumbersWithFractionOrExponent)
+TEST(JsonConfigurationLoaderTest, AcceptsIntegralNumbersWithFractionOrExponent)
 {
     RecordFormatTest(
         "equivalence-classes",
         "Check that an integral number written with a fraction or an exponent is an integer, as in the schema.");
 
-    const score::Result<HealthMonitorConfig> config{ParseConfiguration(WithRange(R"({"min_ms":100.0,"max_ms":2e2})"))};
+    const score::Result<HealthMonitorConfig> config{
+        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":100.0,"max_ms":2e2})"))};
 
     ASSERT_TRUE(config.has_value());
     ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
     EXPECT_EQ(config.value().heartbeat_monitors[0].range.Min(), std::chrono::milliseconds{100});
     EXPECT_EQ(config.value().heartbeat_monitors[0].range.Max(), std::chrono::milliseconds{200});
-    EXPECT_TRUE(ParseConfiguration(R"({"schema_version":1.0})").has_value());
+    EXPECT_TRUE(JsonConfigurationLoader::Parse(R"({"schema_version":1.0})").has_value());
 }
 
-TEST(ConfigurationFileTest, RejectsNegativeNumberWithFraction)
+TEST(JsonConfigurationLoaderTest, RejectsNegativeNumberWithFraction)
 {
     RecordFormatTest(
         "boundary-values", "Check that a negative number written with a fraction is out of range for a duration.");
 
-    ExpectError(ParseConfiguration(WithRange(R"({"min_ms":-1.0,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(
+        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":-1.0,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsMinAboveMax)
+TEST(JsonConfigurationLoaderTest, RejectsMinAboveMax)
 {
     RecordRuleTest(
         "comp_req__health_monitor__cfg_time_range",
         "boundary-values",
         "Check that a range with min_ms above max_ms is an invalid configuration and does not abort.");
 
-    ExpectError(ParseConfiguration(WithRange(R"({"min_ms":201,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(
+        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":201,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsZeroCycles)
+TEST(JsonConfigurationLoaderTest, RejectsZeroCycles)
 {
     RecordFormatTest(
         "boundary-values", "Check that a cycle of 0 ms is an invalid configuration, as the schema minimum is 1.");
@@ -399,7 +403,7 @@ TEST(ConfigurationFileTest, RejectsZeroCycles)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, DefaultInternalCycleIs100Ms)
+TEST(JsonConfigurationLoaderTest, DefaultInternalCycleIs100Ms)
 {
     RecordRuleTest(
         "comp_req__health_monitor__hb_cfg",
@@ -410,7 +414,7 @@ TEST(ConfigurationFileTest, DefaultInternalCycleIs100Ms)
     EXPECT_TRUE(ParseAndCreate(WithRange(R"({"min_ms":51,"max_ms":200})")).has_value());
 }
 
-TEST(ConfigurationFileTest, DefaultSupervisorCycleIs500Ms)
+TEST(JsonConfigurationLoaderTest, DefaultSupervisorCycleIs500Ms)
 {
     RecordRuleTest(
         "comp_req__health_monitor__cfg_cycle_multiple",
@@ -426,7 +430,7 @@ TEST(ConfigurationFileTest, DefaultSupervisorCycleIs500Ms)
                     .has_value());
 }
 
-TEST(ConfigurationFileTest, UsesConfiguredCycles)
+TEST(JsonConfigurationLoaderTest, UsesConfiguredCycles)
 {
     RecordRuleTest(
         "comp_req__health_monitor__hb_cfg",
@@ -439,7 +443,7 @@ TEST(ConfigurationFileTest, UsesConfiguredCycles)
                     .has_value());
 }
 
-TEST(ConfigurationFileTest, NoMonitorGivesNoMonitors)
+TEST(JsonConfigurationLoaderTest, NoMonitorGivesNoMonitors)
 {
     RecordRuleTest(
         "comp_req__health_monitor__cfg_no_monitor",
@@ -450,7 +454,7 @@ TEST(ConfigurationFileTest, NoMonitorGivesNoMonitors)
         {R"({"schema_version":1})", R"({"schema_version":1,"heartbeat_monitors":[]})"}, ErrorCode::kNoMonitors);
 }
 
-TEST(ConfigurationFileTest, RepeatedTagGivesInvalidArgument)
+TEST(JsonConfigurationLoaderTest, RepeatedTagGivesInvalidArgument)
 {
     RecordRuleTest(
         "comp_req__health_monitor__monitor_id",
@@ -465,7 +469,7 @@ TEST(ConfigurationFileTest, RepeatedTagGivesInvalidArgument)
         ErrorCode::kInvalidArgument);
 }
 
-TEST(ConfigurationFileTest, ParsesDeadlineMonitor)
+TEST(JsonConfigurationLoaderTest, ParsesDeadlineMonitor)
 {
     RecordFormatTest("equivalence-classes", "Check that a configured deadline monitor and its deadline can be taken.");
 
@@ -478,7 +482,7 @@ TEST(ConfigurationFileTest, ParsesDeadlineMonitor)
     EXPECT_TRUE(deadline_monitor.value()->GetDeadline(DeadlineTagView{"d"}).has_value());
 }
 
-TEST(ConfigurationFileTest, RejectsMalformedDeadlineMonitor)
+TEST(JsonConfigurationLoaderTest, RejectsMalformedDeadlineMonitor)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that a deadline monitor that breaks the schema is an invalid configuration.");
@@ -494,7 +498,7 @@ TEST(ConfigurationFileTest, RejectsMalformedDeadlineMonitor)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, EmptyDeadlinesGiveInvalidArgument)
+TEST(JsonConfigurationLoaderTest, EmptyDeadlinesGiveInvalidArgument)
 {
     RecordRuleTest(
         "comp_req__health_monitor__dl_cfg",
@@ -504,7 +508,7 @@ TEST(ConfigurationFileTest, EmptyDeadlinesGiveInvalidArgument)
     ExpectError(ParseAndCreate(DeadlineMonitor(R"("deadlines":[])")), ErrorCode::kInvalidArgument);
 }
 
-TEST(ConfigurationFileTest, ParsesLogicMonitor)
+TEST(JsonConfigurationLoaderTest, ParsesLogicMonitor)
 {
     RecordFormatTest("equivalence-classes", "Check that a configured logic monitor can be taken.");
 
@@ -515,7 +519,7 @@ TEST(ConfigurationFileTest, ParsesLogicMonitor)
     EXPECT_TRUE(health_monitor.value()->GetLogicMonitor(MonitorTagView{"lm"}).has_value());
 }
 
-TEST(ConfigurationFileTest, RejectsMalformedLogicMonitor)
+TEST(JsonConfigurationLoaderTest, RejectsMalformedLogicMonitor)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that a logic monitor that breaks the schema is an invalid configuration.");
@@ -531,7 +535,7 @@ TEST(ConfigurationFileTest, RejectsMalformedLogicMonitor)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, LogicRuleViolationsGiveInvalidArgument)
+TEST(JsonConfigurationLoaderTest, LogicRuleViolationsGiveInvalidArgument)
 {
     RecordRuleTest(
         "comp_req__health_monitor__lg_cfg_no_state, comp_req__health_monitor__lg_cfg_no_initial, "
@@ -547,7 +551,7 @@ TEST(ConfigurationFileTest, LogicRuleViolationsGiveInvalidArgument)
         ErrorCode::kInvalidArgument);
 }
 
-TEST(ConfigurationFileTest, AcceptsThreadParameters)
+TEST(JsonConfigurationLoaderTest, AcceptsThreadParameters)
 {
     RecordFormatTest("equivalence-classes", "Check that valid thread parameters are accepted.");
 
@@ -561,7 +565,7 @@ TEST(ConfigurationFileTest, AcceptsThreadParameters)
     EXPECT_TRUE(ParseAndCreate(WithThreadParameters("{}")).has_value());
 }
 
-TEST(ConfigurationFileTest, RejectsMalformedThreadParameters)
+TEST(JsonConfigurationLoaderTest, RejectsMalformedThreadParameters)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that thread parameters that break the schema are an invalid configuration.");
@@ -579,7 +583,7 @@ TEST(ConfigurationFileTest, RejectsMalformedThreadParameters)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsNullForOptionalObject)
+TEST(JsonConfigurationLoaderTest, RejectsNullForOptionalObject)
 {
     RecordFormatTest(
         "error-guessing", "Check that null for an optional object is an invalid configuration, not an unset value.");
@@ -589,7 +593,7 @@ TEST(ConfigurationFileTest, RejectsNullForOptionalObject)
         ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, ThreadRuleViolationsGiveInvalidArgument)
+TEST(JsonConfigurationLoaderTest, ThreadRuleViolationsGiveInvalidArgument)
 {
     RecordFormatTest(
         "boundary-values",
@@ -601,69 +605,14 @@ TEST(ConfigurationFileTest, ThreadRuleViolationsGiveInvalidArgument)
         ErrorCode::kInvalidArgument);
 }
 
-TEST(ConfigurationFileTest, LoadsSchemaExample)
-{
-    RecordFormatTest(
-        "equivalence-classes", "Check that the example configuration of the schema creates every monitor.");
-    if (::sysconf(_SC_NPROCESSORS_ONLN) < 2)
-    {
-        GTEST_SKIP() << "The example sets the affinity to CPUs 0 and 1.";
-    }
-
-    score::Result<HealthMonitorConfig> config{
-        LoadConfigurationFile("score/health_monitor/configuration/example/health_monitor_config.json")};
-    ASSERT_TRUE(config.has_value());
-    auto health_monitor = Create(*std::move(config));
-
-    ASSERT_TRUE(health_monitor.has_value());
-    EXPECT_TRUE(health_monitor.value()->GetDeadlineMonitor(MonitorTagView{"ControlLoopDeadlines"}).has_value());
-    EXPECT_TRUE(health_monitor.value()->GetDeadlineMonitor(MonitorTagView{"CommunicationDeadlines"}).has_value());
-    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"PlannerHeartbeat"}).has_value());
-    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"WorkerHeartbeat"}).has_value());
-    EXPECT_TRUE(health_monitor.value()->GetLogicMonitor(MonitorTagView{"OperationModeFlow"}).has_value());
-}
-
-class SchemaInvalidFileTest : public ::testing::TestWithParam<std::string_view>
-{
-};
-
-TEST_P(SchemaInvalidFileTest, IsAnInvalidConfiguration)
-{
-    RecordFormatTest("equivalence-classes", "Check that a file that the schema rejects is an invalid configuration.");
-
-    ExpectError(
-        LoadConfigurationFile(std::string{kInvalidFilesDirectory} + std::string{GetParam()}),
-        ErrorCode::kInvalidConfiguration);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ConfigurationFileTest,
-    SchemaInvalidFileTest,
-    ::testing::Values(
-        "missing_max_ms.json",
-        "missing_min_ms.json",
-        "missing_monitor_tag.json",
-        "missing_schema_version.json",
-        "unknown_key.json"));
-
-TEST(ConfigurationFileTest, RejectsUnsupportedVersionFile)
-{
-    RecordFormatTest(
-        "equivalence-classes", "Check that the schema file with schema_version 2 is an unsupported version.");
-
-    ExpectError(
-        LoadConfigurationFile(std::string{kInvalidFilesDirectory} + "unsupported_schema_version.json"),
-        ErrorCode::kUnsupportedConfigurationVersion);
-}
-
-TEST(ConfigurationFileTest, MissingFile)
+TEST(JsonConfigurationLoaderTest, MissingFile)
 {
     RecordFormatTest("equivalence-classes", "Check that a path without a file gives configuration file not found.");
 
-    ExpectError(LoadConfigurationFile(::testing::TempDir() + "absent.json"), ErrorCode::kConfigFileNotFound);
+    ExpectError(JsonConfigurationLoader{}.Load(::testing::TempDir() + "absent.json"), ErrorCode::kConfigFileNotFound);
 }
 
-TEST(ConfigurationFileTest, UnreadableFile)
+TEST(JsonConfigurationLoaderTest, UnreadableFile)
 {
     RecordFormatTest("equivalence-classes", "Check that a file without read permission gives permission denied.");
     if (::geteuid() == 0)
@@ -674,17 +623,17 @@ TEST(ConfigurationFileTest, UnreadableFile)
     const std::string path{WriteTemporaryFile("unreadable.json", Configuration())};
     ASSERT_EQ(::chmod(path.c_str(), 0), 0);
 
-    ExpectError(LoadConfigurationFile(path), ErrorCode::kConfigFilePermissionDenied);
+    ExpectError(JsonConfigurationLoader{}.Load(path), ErrorCode::kConfigFilePermissionDenied);
 }
 
-TEST(ConfigurationFileTest, DirectoryIsInvalid)
+TEST(JsonConfigurationLoaderTest, DirectoryIsInvalid)
 {
     RecordFormatTest("error-guessing", "Check that a directory is an invalid configuration.");
 
-    ExpectError(LoadConfigurationFile(::testing::TempDir()), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load(::testing::TempDir()), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, FifoIsInvalid)
+TEST(JsonConfigurationLoaderTest, FifoIsInvalid)
 {
     RecordFormatTest("error-guessing", "Check that a FIFO is an invalid configuration and does not block the call.");
 
@@ -692,17 +641,17 @@ TEST(ConfigurationFileTest, FifoIsInvalid)
     score::cpp::ignore = ::unlink(path.c_str());
     ASSERT_EQ(::mkfifo(path.c_str(), S_IRUSR | S_IWUSR), 0);
 
-    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load(path), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, CharacterDeviceIsInvalid)
+TEST(JsonConfigurationLoaderTest, CharacterDeviceIsInvalid)
 {
     RecordFormatTest("error-guessing", "Check that a device without end of file is an invalid configuration.");
 
-    ExpectError(LoadConfigurationFile("/dev/zero"), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load("/dev/zero"), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, RejectsFileAboveSizeLimit)
+TEST(JsonConfigurationLoaderTest, RejectsFileAboveSizeLimit)
 {
     RecordFormatTest("boundary-values", "Check that a file above the size limit is an invalid configuration.");
 
@@ -710,24 +659,24 @@ TEST(ConfigurationFileTest, RejectsFileAboveSizeLimit)
     const std::string path{WriteTemporaryFile("too_large.json", Configuration())};
     ASSERT_EQ(::truncate(path.c_str(), static_cast<off_t>(score::json::JsonParser::kMaxFileSize + 1U)), 0);
 
-    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load(path), ErrorCode::kInvalidConfiguration);
 }
 
-TEST(ConfigurationFileTest, FileInPathIsNotFound)
+TEST(JsonConfigurationLoaderTest, FileInPathIsNotFound)
 {
     RecordFormatTest("equivalence-classes", "Check that a path through a file gives configuration file not found.");
 
     const std::string file{WriteTemporaryFile("not_a_directory", Configuration())};
 
-    ExpectError(LoadConfigurationFile(file + "/hmon_config.json"), ErrorCode::kConfigFileNotFound);
+    ExpectError(JsonConfigurationLoader{}.Load(file + "/hmon_config.json"), ErrorCode::kConfigFileNotFound);
 }
 
-TEST(ConfigurationFileTest, LoadsWrittenFile)
+TEST(JsonConfigurationLoaderTest, LoadsWrittenFile)
 {
     RecordFormatTest("equivalence-classes", "Check that a configuration file is read into the configuration.");
 
     const score::Result<HealthMonitorConfig> config{
-        LoadConfigurationFile(WriteTemporaryFile("minimal.json", Configuration()))};
+        JsonConfigurationLoader{}.Load(WriteTemporaryFile("minimal.json", Configuration()))};
 
     ASSERT_TRUE(config.has_value());
     ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
@@ -735,7 +684,7 @@ TEST(ConfigurationFileTest, LoadsWrittenFile)
 }
 
 /// @brief Replaces the file factory with a mock, to inject errors that a real file cannot give.
-class ConfigurationFileFactoryTest : public ::testing::Test
+class JsonConfigurationLoaderFileFactoryTest : public ::testing::Test
 {
   protected:
     void SetUp() override
@@ -751,17 +700,17 @@ class ConfigurationFileFactoryTest : public ::testing::Test
     ::testing::StrictMock<score::filesystem::FileFactoryMock> file_factory_{};
 };
 
-TEST_F(ConfigurationFileFactoryTest, OpenErrorOfReadableFileIsInvalid)
+TEST_F(JsonConfigurationLoaderFileFactoryTest, OpenErrorOfReadableFileIsInvalid)
 {
     RecordFormatTest("fault-injection", "Check that an open error of a readable file is an invalid configuration.");
     const std::string path{WriteTemporaryFile("open_error.json", Configuration())};
     EXPECT_CALL(file_factory_, OpenRegularFile(::testing::_, ::testing::_))
         .WillOnce(::testing::Return(score::MakeUnexpected(score::filesystem::ErrorCode::kCouldNotOpenFileStream)));
 
-    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load(path), ErrorCode::kInvalidConfiguration);
 }
 
-TEST_F(ConfigurationFileFactoryTest, StreamWithoutSizeIsInvalid)
+TEST_F(JsonConfigurationLoaderFileFactoryTest, StreamWithoutSizeIsInvalid)
 {
     RecordFormatTest("fault-injection", "Check that a stream that cannot give its size is an invalid configuration.");
     EXPECT_CALL(file_factory_, OpenRegularFile(::testing::_, ::testing::_)).WillOnce([](auto&&, auto&&) {
@@ -770,7 +719,7 @@ TEST_F(ConfigurationFileFactoryTest, StreamWithoutSizeIsInvalid)
         return score::Result<std::unique_ptr<std::iostream>>{std::move(stream)};
     });
 
-    ExpectError(LoadConfigurationFile("stream.json"), ErrorCode::kInvalidConfiguration);
+    ExpectError(JsonConfigurationLoader{}.Load("stream.json"), ErrorCode::kInvalidConfiguration);
 }
 
 }  // namespace

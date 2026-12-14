@@ -49,6 +49,12 @@ cc_library(
 cc_library(
     name = "health_monitor_base",
     srcs = [
+        "configuration/configuration_file.cpp",
+        "configuration/configuration_file.h",
+        "configuration/configuration_loader.cpp",
+        "configuration/configuration_loader.h",
+        "configuration/json_configuration_loader.cpp",
+        "configuration/json_configuration_loader.h",
         "deadline.cpp",
         "deadline_monitor/deadline_impl.cpp",
         "deadline_monitor/deadline_impl.h",
@@ -60,8 +66,6 @@ cc_library(
         "heartbeat_monitor/heartbeat_monitor_impl.cpp",
         "heartbeat_monitor/heartbeat_monitor_impl.h",
         "heartbeat_monitor/heartbeat_state.h",
-        "internal/configuration_file.cpp",
-        "internal/configuration_file.h",
         "internal/fetch_update.h",
         "internal/health_monitor_impl.cpp",
         "internal/health_monitor_impl.h",
@@ -197,6 +201,9 @@ cc_library(
 cc_gtest_unit_test(
     name = "tests",
     srcs = [
+        "configuration/configuration_file_test.cpp",
+        "configuration/configuration_schema_test.cpp",
+        "configuration/json_configuration_loader_test.cpp",
         "deadline_monitor/deadline_monitor_impl_test.cpp",
         "deadline_monitor/deadline_state_test.cpp",
         "deadline_test.cpp",
@@ -204,8 +211,6 @@ cc_gtest_unit_test(
         "health_monitor_builder_test.cpp",
         "heartbeat_monitor/heartbeat_monitor_impl_test.cpp",
         "heartbeat_monitor/heartbeat_state_test.cpp",
-        "internal/configuration_file_test.cpp",
-        "internal/configuration_schema_test.cpp",
         "internal/fake_monotonic_time.h",
         "internal/fetch_update_test.cpp",
         "internal/health_monitor_impl_test.cpp",
