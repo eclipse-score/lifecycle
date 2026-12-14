@@ -41,9 +41,7 @@
 #include "score/result/result.h"
 #include <score/assert.hpp>
 #include <stdint.h>
-#include <atomic>
 #include <chrono>
-#include <csignal>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,18 +53,12 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief Set by SIGTERM or cancel() to end the main loop in run().
-static std::atomic_bool em_cancelled{false};
-
-/// @brief SIGTERM handler that ends the main loop.
-static void my_signal_handler(int)
-{
-    em_cancelled.store(true);
-}
-
 void ProcessGroupManager::cancel()
 {
-    my_signal_handler(SIGTERM);
+    if (event_queue_)
+    {
+        static_cast<void>(event_queue_->requestShutdown());
+    }
 }
 
 // codeql[cpp/number-of-parameters-per-function] Dismiss: All parameters required for dependency injection, and building them into a parameter struct would add unnecessary indirection without helping visibility.
@@ -94,23 +86,7 @@ ProcessGroupManager::ProcessGroupManager(
 
 bool ProcessGroupManager::initialize()
 {
-    // setup signal handler
-    em_cancelled.store(false);
-    struct sigaction action;
-
-    action.sa_handler = my_signal_handler;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = 0;
-    sigaction(SIGALRM, &action, NULL);
-    sigaction(SIGHUP, &action, NULL);
-    sigaction(SIGINT, &action, NULL);
-    sigaction(SIGIO, &action, NULL);
-    sigaction(SIGPROF, &action, NULL);
-    sigaction(SIGQUIT, &action, NULL);
-    sigaction(SIGTERM, &action, NULL);
-    sigaction(SIGUSR1, &action, NULL);
-    sigaction(SIGUSR2, &action, NULL);
-    sigaction(SIGVTALRM, &action, NULL);
+    shutdown_requested_ = false;
 
     const std::size_t total_processes = configuration_.components_.size();
 
@@ -230,7 +206,7 @@ bool ProcessGroupManager::run()
 
     if (result)
     {
-        while (!em_cancelled.load())
+        while (true)
         {
             // Wait for something to happen...
             // The wait is kept below the minimum watchdog timeout so that the wait plus per-iteration
@@ -244,11 +220,17 @@ bool ProcessGroupManager::run()
                 processComponentEvents();
             }
 
+            // Checked before the shutdown request: a lost event can keep the shutdown from completing.
             if (event_queue_->getOverflow())
             {
                 watchdog::onCriticalError(
                     watchdog::CriticalErrorType::kQueueOverflow,
                     "ComponentEventQueue overflow - one or more events were lost");
+            }
+
+            if (shutdown_requested_)
+            {
+                break;
             }
 
             if (graph_)
@@ -260,7 +242,7 @@ bool ProcessGroupManager::run()
         }
         if (result)
         {
-            LM_LOG_INFO() << "ProcessGroupManager::run() - received SIGTERM, exiting";
+            LM_LOG_INFO() << "ProcessGroupManager::run() - shutdown requested, exiting";
         }
     }
 
@@ -275,7 +257,13 @@ void ProcessGroupManager::processComponentEvents()
 
     while (auto event = event_queue_->getNextEvent())
     {
-        if (auto* get_active_run_target = std::get_if<GetActiveRunTarget>(&*event))
+        if (std::holds_alternative<ShutdownRequested>(*event))
+        {
+            // The events still queued are handled by allProcessGroupsOff().
+            shutdown_requested_ = true;
+            return;
+        }
+        else if (auto* get_active_run_target = std::get_if<GetActiveRunTarget>(&*event))
         {
             handleGetActiveRunTarget(get_active_run_target);
         }
@@ -303,14 +291,14 @@ void ProcessGroupManager::allProcessGroupsOff()
 
     // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
-    // fight the forced transition to Off.
+    // fight the forced transition to Off. ShutdownRequested is ignored, the shutdown is already ongoing.
     auto drainShutdownEvents = [this]() {
         constexpr std::chrono::milliseconds kMaxSleepInterval{10};
 
         static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
         while (auto event = event_queue_->getNextEvent())
         {
-            if (std::holds_alternative<SupervisionFailure>(*event))
+            if (std::holds_alternative<SupervisionFailure>(*event) || std::holds_alternative<ShutdownRequested>(*event))
             {
                 continue;
             }
