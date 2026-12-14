@@ -50,6 +50,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -214,29 +215,28 @@ score::Result<TimeRange> ReadTimeRange(
     return TimeRange{std::chrono::milliseconds{min.value()}, std::chrono::milliseconds{max.value()}};
 }
 
-/// @brief Returns the cycle `key` of `root`, or `default_ms` if `root` does not set it.
-score::Result<std::chrono::milliseconds>
-ReadCycle(const Object& root, const std::string_view key, const std::uint32_t default_ms)
+/// @brief Returns the cycle `key` of `root`, or an empty optional if `root` does not set it.
+score::Result<std::optional<std::chrono::milliseconds>> ReadCycle(const Object& root, const std::string_view key)
 {
     const auto value = GetAttribute<Number>(std::cref(root), key);
     if (IsAbsent(value))
     {
-        return std::chrono::milliseconds{default_ms};
+        return std::optional<std::chrono::milliseconds>{};
     }
 
     const std::string path{MemberPath(kRootPath, key)};
     const auto cycle = ReadInteger<std::uint32_t>(value, path);
     if (!cycle.has_value())
     {
-        return score::MakeUnexpected<std::chrono::milliseconds>(cycle.error());
+        return score::MakeUnexpected<std::optional<std::chrono::milliseconds>>(cycle.error());
     }
 
     if (cycle.value() == 0U)
     {
-        return score::MakeUnexpected<std::chrono::milliseconds>(Invalid(path, "is below the minimum 1"));
+        return score::MakeUnexpected<std::optional<std::chrono::milliseconds>>(Invalid(path, "is below the minimum 1"));
     }
 
-    return std::chrono::milliseconds{cycle.value()};
+    return std::optional<std::chrono::milliseconds>{std::chrono::milliseconds{cycle.value()}};
 }
 
 /// @brief Calls `parse(element, element_path)` for each element of the list at `path`, until one fails.
@@ -551,21 +551,28 @@ score::Result<void> AddHeartbeatMonitor(const Any& value, const std::string_view
 /// @brief Fills `config` from the members of `root` other than `schema_version`.
 score::Result<void> FillConfig(const Object& root, HealthMonitorConfig& config)
 {
-    const auto supervisor_api_cycle = ReadCycle(root, "supervisor_api_cycle_ms", kDefaultSupervisorApiCycleMs);
+    const auto supervisor_api_cycle = ReadCycle(root, "supervisor_api_cycle_ms");
     if (!supervisor_api_cycle.has_value())
     {
         return score::MakeUnexpected<void>(supervisor_api_cycle.error());
     }
 
-    const auto internal_processing_cycle =
-        ReadCycle(root, "internal_processing_cycle_ms", kDefaultInternalProcessingCycleMs);
+    const auto internal_processing_cycle = ReadCycle(root, "internal_processing_cycle_ms");
     if (!internal_processing_cycle.has_value())
     {
         return score::MakeUnexpected<void>(internal_processing_cycle.error());
     }
 
-    config.supervisor_api_cycle = supervisor_api_cycle.value();
-    config.internal_processing_cycle = internal_processing_cycle.value();
+    // A cycle that the file does not set keeps the default of HealthMonitorConfig.
+    if (supervisor_api_cycle.value().has_value())
+    {
+        config.supervisor_api_cycle = supervisor_api_cycle.value().value();
+    }
+
+    if (internal_processing_cycle.value().has_value())
+    {
+        config.internal_processing_cycle = internal_processing_cycle.value().value();
+    }
 
     const score::Result<void> thread_parameters{SetThreadParameters(root, config)};
     if (!thread_parameters.has_value())

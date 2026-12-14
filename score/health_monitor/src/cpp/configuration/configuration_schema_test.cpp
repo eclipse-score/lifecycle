@@ -12,10 +12,12 @@
 // *******************************************************************************
 #include "score/health_monitor/src/cpp/configuration/json_configuration_loader.h"
 
+#include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/json/json_parser.h"
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <set>
@@ -178,9 +180,13 @@ TEST(ConfigurationSchemaTest, RootKeysAndDefaultsMatchTheParser)
     EXPECT_EQ(RequiredOf(Root()), AsSet(kRootRequiredKeys));
     EXPECT_EQ(IntegerAt(PropertyOf(Root(), "schema_version"), "minimum"), kSupportedSchemaVersion);
     EXPECT_EQ(IntegerAt(PropertyOf(Root(), "schema_version"), "maximum"), kSupportedSchemaVersion);
-    EXPECT_EQ(IntegerAt(PropertyOf(Root(), "supervisor_api_cycle_ms"), "default"), kDefaultSupervisorApiCycleMs);
+    const HealthMonitorConfig defaults{};
     EXPECT_EQ(
-        IntegerAt(PropertyOf(Root(), "internal_processing_cycle_ms"), "default"), kDefaultInternalProcessingCycleMs);
+        std::chrono::milliseconds{IntegerAt(PropertyOf(Root(), "supervisor_api_cycle_ms"), "default")},
+        defaults.supervisor_api_cycle);
+    EXPECT_EQ(
+        std::chrono::milliseconds{IntegerAt(PropertyOf(Root(), "internal_processing_cycle_ms"), "default")},
+        defaults.internal_processing_cycle);
 }
 
 TEST(ConfigurationSchemaTest, ThreadParameterKeysMatchTheParser)

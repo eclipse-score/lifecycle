@@ -239,8 +239,9 @@ TEST(JsonConfigurationLoaderTest, ParseUsesSchemaDefaults)
     const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(R"({"schema_version":1})")};
 
     ASSERT_TRUE(config.has_value());
-    EXPECT_EQ(config.value().supervisor_api_cycle, std::chrono::milliseconds{kDefaultSupervisorApiCycleMs});
-    EXPECT_EQ(config.value().internal_processing_cycle, std::chrono::milliseconds{kDefaultInternalProcessingCycleMs});
+    const HealthMonitorConfig defaults{};
+    EXPECT_EQ(config.value().supervisor_api_cycle, defaults.supervisor_api_cycle);
+    EXPECT_EQ(config.value().internal_processing_cycle, defaults.internal_processing_cycle);
     EXPECT_TRUE(config.value().deadline_monitors.empty());
     EXPECT_TRUE(config.value().heartbeat_monitors.empty());
     EXPECT_TRUE(config.value().logic_monitors.empty());

@@ -25,14 +25,6 @@ namespace score::health_monitor::details
 /// @brief `schema_version` that the loaders support.
 constexpr std::uint32_t kSupportedSchemaVersion{1U};
 
-/// @brief Schema default of `supervisor_api_cycle_ms`.
-/// It equals the builder default.
-constexpr std::uint32_t kDefaultSupervisorApiCycleMs{500U};
-
-/// @brief Schema default of `internal_processing_cycle_ms`.
-/// It equals the builder default.
-constexpr std::uint32_t kDefaultInternalProcessingCycleMs{100U};
-
 /// @brief Loads the configuration from a file of one format.
 /// Each format has its own implementation.
 class ConfigurationLoader
