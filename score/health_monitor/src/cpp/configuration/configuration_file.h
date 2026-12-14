@@ -24,8 +24,11 @@ namespace score::health_monitor::details
 /// @brief Configuration file that `HealthMonitorBuilder::Load()` reads, relative to the working directory.
 const std::string_view kDefaultConfigurationFile{"./etc/hmon_config.json"};
 
-/// @brief Loads the configuration file `file_name`.
-/// @return The configuration, or an error of `JsonConfigurationLoader::Load()`.
+/// @brief Loads the configuration file `file_name` with the loader of its extension.
+/// A `.json` file goes to `JsonConfigurationLoader`.
+/// The extension is checked before the file is opened.
+/// @return The configuration, an error of `JsonConfigurationLoader::Load()`, or this error:
+/// `ErrorCode::kInvalidConfiguration` if `file_name` does not end in `.json`, e.g. a FlatBuffers `.bin` file.
 score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view file_name) noexcept;
 
 }  // namespace score::health_monitor::details

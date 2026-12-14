@@ -24,6 +24,9 @@
 #include <gtest/gtest.h>
 
 #include <unistd.h>
+#include <fstream>
+#include <initializer_list>
+#include <ios>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -45,6 +48,19 @@ void RecordFormatTest(const std::string& technique, const std::string& descripti
 
 /// @brief Directory of the configuration files that the schema rejects, relative to the main runfiles directory.
 constexpr std::string_view kInvalidFilesDirectory{"scripts/config_mapping/tests/health_monitor/invalid/"};
+
+/// @brief Valid configuration with one heartbeat monitor "hb".
+constexpr std::string_view kMinimalConfiguration{
+    R"({"schema_version":1,"heartbeat_monitors":[{"tag":"hb","range":{"min_ms":100,"max_ms":200}}]})"};
+
+/// @brief Writes `content` to the file `name` in the test temporary directory and returns its path.
+std::string WriteTemporaryFile(const std::string& name, const std::string_view content)
+{
+    const std::string path{::testing::TempDir() + name};
+    std::ofstream file{path, std::ios::trunc};
+    file << content;
+    return path;
+}
 
 /// @brief Creates the health monitor from `config`.
 score::Result<std::unique_ptr<HealthMonitorImpl>> Create(HealthMonitorConfig&& config)
@@ -105,6 +121,48 @@ TEST(ConfigurationFileTest, RejectsUnsupportedVersionFile)
     ExpectError(
         LoadConfigurationFile(std::string{kInvalidFilesDirectory} + "unsupported_schema_version.json"),
         ErrorCode::kUnsupportedConfigurationVersion);
+}
+
+TEST(ConfigurationFileTest, LoadsJsonExtension)
+{
+    RecordFormatTest("equivalence-classes", "Check that a file with the extension .json is loaded as JSON.");
+
+    const score::Result<HealthMonitorConfig> config{
+        LoadConfigurationFile(WriteTemporaryFile("extension.json", kMinimalConfiguration))};
+
+    ASSERT_TRUE(config.has_value());
+    EXPECT_EQ(config.value().heartbeat_monitors.size(), 1U);
+}
+
+TEST(ConfigurationFileTest, RejectsFlatBuffersExtension)
+{
+    RecordFormatTest(
+        "equivalence-classes", "Check that a file with the FlatBuffers extension .bin is an invalid configuration.");
+
+    ExpectError(
+        LoadConfigurationFile(WriteTemporaryFile("extension.bin", kMinimalConfiguration)),
+        ErrorCode::kInvalidConfiguration);
+}
+
+TEST(ConfigurationFileTest, RejectsOtherExtensions)
+{
+    RecordFormatTest(
+        "equivalence-classes", "Check that a file with an extension other than .json is an invalid configuration.");
+
+    for (const std::string& name : std::initializer_list<std::string>{"extension.txt", "extension.fbs", "extension"})
+    {
+        SCOPED_TRACE(name);
+        ExpectError(
+            LoadConfigurationFile(WriteTemporaryFile(name, kMinimalConfiguration)), ErrorCode::kInvalidConfiguration);
+    }
+}
+
+TEST(ConfigurationFileTest, ChecksExtensionBeforeFile)
+{
+    RecordFormatTest(
+        "equivalence-classes", "Check that a missing file with the extension .txt is an invalid configuration.");
+
+    ExpectError(LoadConfigurationFile(::testing::TempDir() + "absent.txt"), ErrorCode::kInvalidConfiguration);
 }
 
 }  // namespace
