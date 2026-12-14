@@ -12,7 +12,6 @@
  ********************************************************************************/
 
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <signal.h>
 #include <stdint.h>
@@ -173,29 +172,6 @@ OsalReturnType ProcessLauncher::forceTermination(ProcessID pid)
     else
     {
         LM_LOG_ERROR() << "Invalid process ID: The process ID" << pid << "is invalid.";
-    }
-
-    return result;
-}
-
-OsalReturnType ProcessLauncher::waitForTermination(osal::ProcessID& pid, int32_t& status)
-{
-    int32_t wait_status;
-    osal::OsalReturnType result = osal::OsalReturnType::kFail;
-
-    pid_t terminated_pid = wait(&wait_status);
-
-    if (terminated_pid > 0)
-    {
-        result = osal::OsalReturnType::kSuccess;
-        pid = terminated_pid;
-        status = wait_status;
-    }
-    else
-    {
-        /// exiting with pid == 0 is perfectly normal behaviour when all process groups are in the Off state.
-        LM_LOG_DEBUG() << "wait failed: Unable to wait for any child process to terminate. Error:"
-                       << errno_message(errno);
     }
 
     return result;
