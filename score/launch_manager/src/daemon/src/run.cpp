@@ -242,7 +242,7 @@ int run(int argc, const char* argv[])
             tracePoint("lm:pgm_initialized");
 
             signal_handler = std::make_unique<SignalHandler>([pgm = process_group_manager.get()]() {
-                pgm->cancel();
+                pgm->requestShutdown();
             });
 
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =

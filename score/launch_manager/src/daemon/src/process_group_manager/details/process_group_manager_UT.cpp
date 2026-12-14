@@ -597,5 +597,43 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
 }
 
+TEST_F(ProcessGroupManagerReportingTest, RequestShutdownEndsRunLikeSigterm)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requestShutdown(), also when repeated, ends run() successfully like SIGTERM, and that "
+        "requests afterwards return kShuttingDown.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    std::promise<void> release_running;
+    auto release_future = release_running.get_future().share();
+    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
+        release_future.wait();
+        return osal::OsalReturnType::kSuccess;
+    });
+
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    bool run_result{false};
+    std::thread run_thread([this, &run_result]() {
+        run_result = process_group_manager_->run();
+    });
+
+    release_running.set_value();
+    IRunTargetControl& run_target_control = *process_group_manager_;
+    run_target_control.requestShutdown();
+    run_target_control.requestShutdown();
+    run_thread.join();
+
+    EXPECT_TRUE(run_result);
+
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
+    ASSERT_FALSE(set_result.has_value());
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+}
+
 }  // namespace
 }  // namespace score::mw::lifecycle::internal

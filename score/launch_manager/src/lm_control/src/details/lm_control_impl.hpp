@@ -253,6 +253,33 @@ class BasicLmControlImpl final : public ILmControl
         return response.run_target;
     }
 
+    score::Result<void> lm_shutdown() override
+    {
+        auto* const proxy = connectedProxy();
+        if (proxy == nullptr)
+        {
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        LM_LOG_DEBUG() << "LmControl: lm_shutdown";
+
+        const score::Result<MethodResultPtr<ShutdownResponse>> result = proxy->shutdown();
+        if (!result.has_value())
+        {
+            LM_LOG_ERROR() << "LmControl: lm_shutdown: proxy method call failed with error:" << result.error();
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        const auto& response = *result.value();
+        if (response.status == RequestStatus::kRejected)
+        {
+            LM_LOG_DEBUG() << "LmControl: lm_shutdown: rejected by LM with code" << response.rejection_reason;
+            return score::MakeUnexpected(response.rejection_reason);
+        }
+
+        return {};
+    }
+
     score::Result<void> wait_for_connection(std::chrono::milliseconds timeout, const score::cpp::stop_token& stop_token)
         override
     {
