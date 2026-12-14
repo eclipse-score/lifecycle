@@ -72,6 +72,24 @@
                 }
             }
         },
+        "cpp_health_monitor_supervised_app_from_file": {
+            "component_properties": {
+                "binary_name": "cpp_health_monitor_supervised_app",
+                "application_profile": {
+                    "application_type": "Reporting_And_Supervised"
+                },
+                "process_arguments": [
+                    "-d50",
+                    "-cetc/hmon_config.json"
+                ]
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "cpp_health_monitor_supervised_app_from_file",
+                    "IDENTIFIER": "cpp_health_monitor_supervised_app_from_file"
+                }
+            }
+        },
         "cpp_alive_supervised_app": {
             "component_properties": {
                 "binary_name": "cpp_alive_supervised_app",
@@ -140,6 +158,7 @@
             "depends_on": [
                 "control_daemon",
                 "cpp_health_monitor_supervised_app",
+                "cpp_health_monitor_supervised_app_from_file",
                 "cpp_alive_supervised_app",
                 "rust_health_monitor_supervised_app",
                 "c_alive_supervised_app",

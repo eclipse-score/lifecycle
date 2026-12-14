@@ -28,6 +28,7 @@ integration_test(
     config = ":lifecycle_demo_test.json",
     files = [
         "logging.json",
+        "//examples/cpp_health_monitor_supervised_app:hmon_config.json",
     ],
     target_compatible_with = ["@score_cpp_policies//sanitizers/constraints:no_tsan"],
 )
