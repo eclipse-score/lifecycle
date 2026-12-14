@@ -12,6 +12,7 @@
 // *******************************************************************************
 #include "score/health_monitor/src/cpp/internal/configuration_file.h"
 
+#include "score/filesystem/filesystem_mock.h"
 #include "score/health_monitor/error.h"
 #include "score/health_monitor/health_monitor.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_impl.h"
@@ -19,9 +20,12 @@
 #include "score/health_monitor/supervisor_client.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
+#include "score/json/json_parser.h"
 #include "score/os/time.h"
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <score/utility.hpp>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -30,6 +34,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -679,6 +684,44 @@ TEST(ConfigurationFileTest, DirectoryIsInvalid)
     ExpectError(LoadConfigurationFile(::testing::TempDir()), ErrorCode::kInvalidConfiguration);
 }
 
+TEST(ConfigurationFileTest, FifoIsInvalid)
+{
+    RecordFormatTest("error-guessing", "Check that a FIFO is an invalid configuration and does not block the call.");
+
+    const std::string path{::testing::TempDir() + "fifo.json"};
+    score::cpp::ignore = ::unlink(path.c_str());
+    ASSERT_EQ(::mkfifo(path.c_str(), S_IRUSR | S_IWUSR), 0);
+
+    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+}
+
+TEST(ConfigurationFileTest, CharacterDeviceIsInvalid)
+{
+    RecordFormatTest("error-guessing", "Check that a device without end of file is an invalid configuration.");
+
+    ExpectError(LoadConfigurationFile("/dev/zero"), ErrorCode::kInvalidConfiguration);
+}
+
+TEST(ConfigurationFileTest, RejectsFileAboveSizeLimit)
+{
+    RecordFormatTest("boundary-values", "Check that a file above the size limit is an invalid configuration.");
+
+    // The file is sparse, so it takes no disk space.
+    const std::string path{WriteTemporaryFile("too_large.json", Configuration())};
+    ASSERT_EQ(::truncate(path.c_str(), static_cast<off_t>(score::json::JsonParser::kMaxFileSize + 1U)), 0);
+
+    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+}
+
+TEST(ConfigurationFileTest, FileInPathIsNotFound)
+{
+    RecordFormatTest("equivalence-classes", "Check that a path through a file gives configuration file not found.");
+
+    const std::string file{WriteTemporaryFile("not_a_directory", Configuration())};
+
+    ExpectError(LoadConfigurationFile(file + "/hmon_config.json"), ErrorCode::kConfigFileNotFound);
+}
+
 TEST(ConfigurationFileTest, LoadsWrittenFile)
 {
     RecordFormatTest("equivalence-classes", "Check that a configuration file is read into the configuration.");
@@ -689,6 +732,45 @@ TEST(ConfigurationFileTest, LoadsWrittenFile)
     ASSERT_TRUE(config.has_value());
     ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
     EXPECT_EQ(config.value().heartbeat_monitors[0].tag, MonitorTagView{"hb"});
+}
+
+/// @brief Replaces the file factory with a mock, to inject errors that a real file cannot give.
+class ConfigurationFileFactoryTest : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        score::filesystem::IFileFactory::set_testing_instance(file_factory_);
+    }
+
+    void TearDown() override
+    {
+        score::filesystem::IFileFactory::restore_instance();
+    }
+
+    ::testing::StrictMock<score::filesystem::FileFactoryMock> file_factory_{};
+};
+
+TEST_F(ConfigurationFileFactoryTest, OpenErrorOfReadableFileIsInvalid)
+{
+    RecordFormatTest("fault-injection", "Check that an open error of a readable file is an invalid configuration.");
+    const std::string path{WriteTemporaryFile("open_error.json", Configuration())};
+    EXPECT_CALL(file_factory_, OpenRegularFile(::testing::_, ::testing::_))
+        .WillOnce(::testing::Return(score::MakeUnexpected(score::filesystem::ErrorCode::kCouldNotOpenFileStream)));
+
+    ExpectError(LoadConfigurationFile(path), ErrorCode::kInvalidConfiguration);
+}
+
+TEST_F(ConfigurationFileFactoryTest, StreamWithoutSizeIsInvalid)
+{
+    RecordFormatTest("fault-injection", "Check that a stream that cannot give its size is an invalid configuration.");
+    EXPECT_CALL(file_factory_, OpenRegularFile(::testing::_, ::testing::_)).WillOnce([](auto&&, auto&&) {
+        auto stream = std::make_unique<std::stringstream>(Configuration());
+        stream->setstate(std::ios::failbit);
+        return score::Result<std::unique_ptr<std::iostream>>{std::move(stream)};
+    });
+
+    ExpectError(LoadConfigurationFile("stream.json"), ErrorCode::kInvalidConfiguration);
 }
 
 }  // namespace
