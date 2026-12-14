@@ -46,11 +46,14 @@ class HealthMonitorBuilder final
     /// A key that the file does not set takes the default of the builder.
     /// @param file_name Path of the file, absolute or relative to the working directory.
     /// @return The health monitor, an error of `Build()`, or one of these errors:
-    /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`.
+    /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`, also if a directory of the path is a file.
     /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
     /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not supported.
     /// `ErrorCode::kInvalidConfiguration` if the file is not valid JSON, breaks the schema, or cannot be read.
     /// `ErrorCode::kInvalidConfiguration` also if a range has `min_ms` above `max_ms`.
+    /// `ErrorCode::kInvalidConfiguration` also if `file_name` is not a regular file, e.g. a FIFO or a device.
+    /// `ErrorCode::kInvalidConfiguration` also if the file is larger than 64 MiB.
+    /// @note A FIFO at `file_name` does not block the call.
     static score::Result<std::unique_ptr<HealthMonitor>> Load(const std::string_view file_name) noexcept;
 
     /// @brief Adds a deadline monitor under `tag`.

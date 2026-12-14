@@ -12,6 +12,7 @@
 // *******************************************************************************
 #include "score/health_monitor/src/cpp/internal/configuration_file.h"
 
+#include "score/filesystem/filesystem.h"
 #include "score/health_monitor/error.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/log_string.h"
@@ -27,7 +28,6 @@
 #include "score/mw/log/log_types.h"
 #include "score/mw/log/logger.h"
 #include "score/os/errno.h"
-#include "score/os/fcntl.h"
 #include "score/os/unistd.h"
 #include "score/result/error.h"
 #include "score/string_manipulation/string_comparison_adaptor.h"
@@ -42,13 +42,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <ios>
+#include <istream>
 #include <iterator>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include <sys/types.h>
 
 namespace score::health_monitor::details
 {
@@ -618,32 +618,81 @@ score::Result<void> CheckSchemaVersion(const Object& root)
     return {};
 }
 
-/// @brief Reads all of the file `file_name` as text.
-/// The error keeps errno, so the caller can tell a missing file from a file that it may not read.
-score::os::Result<std::string> ReadFile(const std::string& file_name) noexcept
+/// @brief Logs that the file `file_name` cannot be read because of `error`.
+/// @return `kConfigFileNotFound` or `kConfigFilePermissionDenied` for the matching errno, else `kInvalidConfiguration`.
+score::result::Error ReadError(const std::string_view file_name, const score::os::Error& error) noexcept
 {
-    const score::os::Result<std::int32_t> file{
-        score::os::Fcntl::instance().open(file_name.c_str(), score::os::Fcntl::Open::kReadOnly)};
-    if (!file.has_value())
+    GetLogger().LogError() << "Cannot read the configuration file" << ToLogString(file_name) << ", errno"
+                           << error.GetOsDependentErrorCode();
+    if ((error == score::os::Error::Code::kNoSuchFileOrDirectory) || (error == score::os::Error::Code::kNotADirectory))
     {
-        return score::cpp::make_unexpected(file.error());
+        return MakeError(ErrorCode::kConfigFileNotFound);
     }
 
-    std::string text{};
-    std::array<char, 4096U> chunk{};
-    score::os::Result<ssize_t> count{score::os::Unistd::instance().read(file.value(), chunk.data(), chunk.size())};
-    while (count.has_value() && (count.value() > 0))
+    if (error == score::os::Error::Code::kPermissionDenied)
     {
-        score::cpp::ignore = text.append(chunk.data(), static_cast<std::size_t>(count.value()));
-        count = score::os::Unistd::instance().read(file.value(), chunk.data(), chunk.size());
+        return MakeError(ErrorCode::kConfigFilePermissionDenied);
     }
 
-    score::cpp::ignore = score::os::Unistd::instance().close(file.value());
-    if (!count.has_value())
+    return MakeError(ErrorCode::kInvalidConfiguration);
+}
+
+/// @brief Logs that the file `file_name` is not a valid configuration file because of `reason`.
+score::result::Error InvalidFile(const std::string_view file_name, const std::string_view reason) noexcept
+{
+    GetLogger().LogError() << "The configuration file" << ToLogString(file_name) << ToLogString(reason);
+    return MakeError(ErrorCode::kInvalidConfiguration);
+}
+
+/// @brief Reads all of the regular file `file_name` as text.
+/// Rejects a file that is larger than `score::json::JsonParser::kMaxFileSize`.
+score::Result<std::string> ReadFile(const std::string_view file_name) noexcept
+{
+    const score::filesystem::Path path{std::string{file_name}};
+    const auto stream =
+        score::filesystem::IFileFactory::instance().OpenRegularFile(path, std::ios::in | std::ios::binary);
+    if (!stream.has_value())
     {
-        return score::cpp::make_unexpected(count.error());
+        if (stream.error() == score::filesystem::ErrorCode::kNotARegularFile)
+        {
+            return score::MakeUnexpected<std::string>(InvalidFile(file_name, "is not a regular file"));
+        }
+
+        // The open error has no errno, so ask the path for the reason.
+        const auto access = score::os::Unistd::instance().access(path.CStr(), score::os::Unistd::AccessMode::kRead);
+        if (!access.has_value())
+        {
+            return score::MakeUnexpected<std::string>(ReadError(file_name, access.error()));
+        }
+
+        return score::MakeUnexpected<std::string>(InvalidFile(file_name, "cannot be opened"));
     }
 
+    std::istream& file{*stream.value()};
+    score::cpp::ignore = file.seekg(0, std::ios::end);
+    const std::streamoff size{file.tellg()};
+    score::cpp::ignore = file.seekg(0, std::ios::beg);
+    if (file.fail() || (size < 0))
+    {
+        return score::MakeUnexpected<std::string>(InvalidFile(file_name, "has no size"));
+    }
+
+    if (static_cast<std::size_t>(size) > score::json::JsonParser::kMaxFileSize)
+    {
+        GetLogger().LogError() << "The configuration file" << ToLogString(file_name) << "has" << size
+                               << "bytes, the limit is" << score::json::JsonParser::kMaxFileSize;
+        return score::MakeUnexpected<std::string>(MakeError(ErrorCode::kInvalidConfiguration));
+    }
+
+    // A file that grows after `tellg` is read only up to `size`, so the limit holds.
+    std::string text(static_cast<std::size_t>(size), '\0');
+    score::cpp::ignore = file.read(text.data(), static_cast<std::streamsize>(size));
+    if (file.bad())
+    {
+        return score::MakeUnexpected<std::string>(InvalidFile(file_name, "cannot be read"));
+    }
+
+    text.resize(static_cast<std::size_t>(file.gcount()));
     return text;
 }
 
@@ -695,23 +744,10 @@ score::Result<HealthMonitorConfig> ParseConfiguration(const std::string_view jso
 
 score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view file_name) noexcept
 {
-    const score::os::Result<std::string> json{ReadFile(std::string{file_name})};
+    const score::Result<std::string> json{ReadFile(file_name)};
     if (!json.has_value())
     {
-        const score::os::Error& error{json.error()};
-        GetLogger().LogError() << "Cannot read the configuration file" << ToLogString(file_name) << ", errno"
-                               << error.GetOsDependentErrorCode();
-        if (error == score::os::Error::Code::kNoSuchFileOrDirectory)
-        {
-            return score::MakeUnexpected(ErrorCode::kConfigFileNotFound);
-        }
-
-        if (error == score::os::Error::Code::kPermissionDenied)
-        {
-            return score::MakeUnexpected(ErrorCode::kConfigFilePermissionDenied);
-        }
-
-        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
+        return score::MakeUnexpected<HealthMonitorConfig>(json.error());
     }
 
     score::Result<HealthMonitorConfig> config{ParseConfiguration(json.value())};

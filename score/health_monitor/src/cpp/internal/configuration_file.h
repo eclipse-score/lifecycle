@@ -93,9 +93,12 @@ score::Result<HealthMonitorConfig> ParseConfiguration(const std::string_view jso
 
 /// @brief Parses the JSON configuration file `file_name` into a configuration.
 /// @return The configuration, an error of `ParseConfiguration()`, or one of these errors:
-/// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`.
+/// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`, also if a directory of the path is a file.
 /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
-/// `ErrorCode::kInvalidConfiguration` if the file cannot be read for another reason, e.g. it is a directory.
+/// `ErrorCode::kInvalidConfiguration` if `file_name` is not a regular file, e.g. a directory, a FIFO or a device.
+/// `ErrorCode::kInvalidConfiguration` also if the file is larger than `score::json::JsonParser::kMaxFileSize`,
+/// or cannot be read for another reason.
+/// @note A FIFO at `file_name` does not block the call.
 /// @note An allocation failure terminates the process.
 score::Result<HealthMonitorConfig> LoadConfigurationFile(const std::string_view file_name) noexcept;
 
