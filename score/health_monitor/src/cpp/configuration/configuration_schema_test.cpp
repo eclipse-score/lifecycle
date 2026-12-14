@@ -10,7 +10,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-#include "score/health_monitor/src/cpp/internal/configuration_file.h"
+#include "score/health_monitor/src/cpp/configuration/json_configuration_loader.h"
 
 #include "score/json/json_parser.h"
 

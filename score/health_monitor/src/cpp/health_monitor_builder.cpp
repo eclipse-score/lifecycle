@@ -13,7 +13,7 @@
 
 #include "score/health_monitor/health_monitor_builder.h"
 
-#include "score/health_monitor/src/cpp/internal/configuration_file.h"
+#include "score/health_monitor/src/cpp/configuration/configuration_file.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_impl.h"
 #include "score/health_monitor/supervisor_client.h"
