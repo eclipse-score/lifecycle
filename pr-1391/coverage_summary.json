@@ -3,7 +3,7 @@
     {
       "branches": {
         "percent": 94,
-        "total": 532
+        "total": 536
       },
       "files": {
         "measured": 61,
@@ -11,14 +11,14 @@
       },
       "lines": {
         "percent": 96,
-        "total": 3710
+        "total": 3838
       },
       "primary_need_id": "comp__health_monitor"
     },
     {
       "branches": {
         "percent": 80,
-        "total": 2130
+        "total": 2142
       },
       "files": {
         "measured": 143,
@@ -26,7 +26,7 @@
       },
       "lines": {
         "percent": 88,
-        "total": 7184
+        "total": 7186
       },
       "primary_need_id": "comp__lifecycle_launch_manager"
     }
