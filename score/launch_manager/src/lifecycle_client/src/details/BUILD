@@ -12,7 +12,7 @@
 # *******************************************************************************
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@score_baselibs//score/language/safecpp:toolchain_features.bzl", "COMPILER_WARNING_FEATURES")
-load("//tests/utils/bazel:unit_test.bzl", "linker_wrap_symbols", "lm_cc_test")
+load("//tests/utils/bazel:unit_test.bzl", "MOCK_SYSCALLS_WRAPPED_SYMBOLS", "linker_wrap_symbols", "lm_cc_test")
 
 cc_library(
     name = "report_running_impl",
@@ -58,32 +58,7 @@ lm_cc_test(
     name = "report_running_impl_UT",
     srcs = ["report_running_impl_UT.cpp"],
     copts = ["-DUNIT_TEST"],
-    linkopts = linker_wrap_symbols([
-        "fstat",
-        "close",
-        "getpid",
-        "mmap",
-        "fork",
-        "execve",
-        "kill",
-        "wait",
-        "shm_open",
-        "shm_unlink",
-        "ftruncate",
-        "access",
-        "munmap",
-        "setpgid",
-        "setgid",
-        "setuid",
-        "sched_setscheduler",
-        "chdir",
-        "setrlimit",
-        "fcntl",
-        "sem_destroy",
-        "msync",
-        "clock_gettime",
-        "clock_getres",
-    ]),
+    linkopts = linker_wrap_symbols(MOCK_SYSCALLS_WRAPPED_SYMBOLS),
     linkstatic = True,
     # Some system calls are inlined on tsan build (compiles with -O1) which breaks the --wrap=fstat mock usage
     target_compatible_with = ["@score_cpp_policies//sanitizers/constraints:no_tsan"],

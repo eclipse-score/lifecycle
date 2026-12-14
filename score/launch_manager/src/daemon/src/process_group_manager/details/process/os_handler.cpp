@@ -14,6 +14,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include <score/expected.hpp>
+#include <sys/wait.h>
 #include <stdint.h>
 #include <stdlib.h>
 

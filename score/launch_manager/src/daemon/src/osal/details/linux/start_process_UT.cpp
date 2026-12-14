@@ -189,6 +189,39 @@ TEST_F(StartProcessTest, handleCommsFailsFnctl)
 
     UseComms();
     ExpectChildProcessStarts();
+    EXPECT_CALL(*g_syscall_mock, dup2(kCommsFd, IpcCommsSync::sync_fd)).WillOnce(Return(IpcCommsSync::sync_fd));
+    EXPECT_CALL(*g_syscall_mock, fcntl).WillOnce(Return(-1));
+
+    EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), SysExitException);
+}
+
+TEST_F(StartProcessTest, handleCommsFailsDup2)
+{
+    RecordProperty(
+        "Description", "Verify that the forked process exits if duplicating the comms fd fails during comms setup");
+
+    UseComms();
+    ExpectChildProcessStarts();
+    EXPECT_CALL(*g_syscall_mock, dup2(kCommsFd, IpcCommsSync::sync_fd)).WillOnce(SetErrnoAndReturn(EBADF, -1));
+
+    EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), SysExitException);
+}
+
+TEST_F(StartProcessTest, handleCommsRetriesDup2OnEintr)
+{
+    RecordProperty(
+        "Description", "Verify that dup2 is retried when interrupted by a signal (EINTR) while setting up comms");
+
+    UseComms();
+    ExpectChildProcessStarts();
+    EXPECT_CALL(*g_syscall_mock, dup2(kCommsFd, IpcCommsSync::sync_fd))
+        .WillOnce(SetErrnoAndReturn(EINTR, -1))
+        .WillOnce(Return(IpcCommsSync::sync_fd));
+    // Reaching fcntl proves the EINTR retry succeeded; fail it to end the flow deterministically.
     EXPECT_CALL(*g_syscall_mock, fcntl).WillOnce(Return(-1));
 
     EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
@@ -514,6 +547,7 @@ TEST_F(StartProcessTest, startProcessChildSuccess)
 
     EXPECT_CALL(*g_syscall_mock, fork).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, getpid).WillRepeatedly(Return(forked_pid_));
+    EXPECT_CALL(*g_syscall_mock, dup2(kCommsFd, IpcCommsSync::sync_fd)).WillOnce(Return(IpcCommsSync::sync_fd));
     EXPECT_CALL(*g_syscall_mock, fcntl(IpcCommsSync::sync_fd, F_SETFD, _)).WillOnce(Return(0));
     EXPECT_CALL(*g_syscall_mock, setpgid(0, forked_pid_));
     EXPECT_CALL(*g_syscall_mock, sched_setscheduler(0, scheduler, _)).WillOnce(Return(0));
