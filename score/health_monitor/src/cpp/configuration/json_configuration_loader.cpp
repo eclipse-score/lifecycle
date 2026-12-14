@@ -12,7 +12,9 @@
 // *******************************************************************************
 #include "score/health_monitor/src/cpp/configuration/json_configuration_loader.h"
 
-#include "score/filesystem/filesystem.h"
+#include "score/filesystem/error.h"
+#include "score/filesystem/filestream/i_file_factory.h"
+#include "score/filesystem/path.h"
 #include "score/health_monitor/error.h"
 #include "score/health_monitor/src/cpp/configuration/configuration_loader.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
@@ -34,7 +36,6 @@
 #include "score/result/error.h"
 #include "score/string_manipulation/string_comparison_adaptor.h"
 
-#include <score/expected.hpp>
 #include <score/span.hpp>
 #include <score/utility.hpp>
 
@@ -48,6 +49,7 @@
 #include <istream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
