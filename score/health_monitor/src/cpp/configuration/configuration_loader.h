@@ -31,7 +31,7 @@ class ConfigurationLoader
 {
   public:
     ConfigurationLoader() noexcept = default;
-    virtual ~ConfigurationLoader();
+    virtual ~ConfigurationLoader() = default;
 
     /// @brief Loads the configuration file `file_name`.
     /// @return The configuration, or an error of the implementation.

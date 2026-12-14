@@ -49,7 +49,6 @@ cc_library(
 cc_library(
     name = "health_monitor_base",
     srcs = [
-        "configuration/configuration_loader.cpp",
         "configuration/configuration_loader.h",
         "configuration/json_configuration_loader.cpp",
         "configuration/json_configuration_loader.h",
