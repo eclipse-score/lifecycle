@@ -346,11 +346,32 @@ TEST(ConfigurationFileTest, RejectsWrongTypes)
 
 TEST(ConfigurationFileTest, RejectsFractionalNumbers)
 {
-    RecordFormatTest("error-guessing", "Check that a number with a decimal point is not accepted as an integer.");
+    RecordFormatTest("error-guessing", "Check that a number with a non-zero fraction is not accepted as an integer.");
 
-    ExpectEachError(
-        {WithRange(R"({"min_ms":1.5,"max_ms":200})"), WithRange(R"({"min_ms":100.0,"max_ms":200})")},
-        ErrorCode::kInvalidConfiguration);
+    ExpectError(ParseConfiguration(WithRange(R"({"min_ms":1.5,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+}
+
+TEST(ConfigurationFileTest, AcceptsIntegralNumbersWithFractionOrExponent)
+{
+    RecordFormatTest(
+        "equivalence-classes",
+        "Check that an integral number written with a fraction or an exponent is an integer, as in the schema.");
+
+    const score::Result<HealthMonitorConfig> config{ParseConfiguration(WithRange(R"({"min_ms":100.0,"max_ms":2e2})"))};
+
+    ASSERT_TRUE(config.has_value());
+    ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
+    EXPECT_EQ(config.value().heartbeat_monitors[0].range.Min(), std::chrono::milliseconds{100});
+    EXPECT_EQ(config.value().heartbeat_monitors[0].range.Max(), std::chrono::milliseconds{200});
+    EXPECT_TRUE(ParseConfiguration(R"({"schema_version":1.0})").has_value());
+}
+
+TEST(ConfigurationFileTest, RejectsNegativeNumberWithFraction)
+{
+    RecordFormatTest(
+        "boundary-values", "Check that a negative number written with a fraction is out of range for a duration.");
+
+    ExpectError(ParseConfiguration(WithRange(R"({"min_ms":-1.0,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
 TEST(ConfigurationFileTest, RejectsMinAboveMax)
