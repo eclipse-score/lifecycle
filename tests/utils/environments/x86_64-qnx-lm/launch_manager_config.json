@@ -164,12 +164,9 @@
             "description": "SSH daemon (ITF test harness communicates via SSH)",
             "component_properties": {
                 "binary_name": "sshd",
-                "process_arguments": ["-f", "/var/ssh/sshd_config"],
+                "process_arguments": ["-D", "-f", "/var/ssh/sshd_config"],
                 "depends_on": ["ifconfig", "random", "chmod_tmp"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "ready_condition": {"process_state": "Running"}
             }
         }
     },
