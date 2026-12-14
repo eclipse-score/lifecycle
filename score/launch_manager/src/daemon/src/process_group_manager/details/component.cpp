@@ -142,24 +142,6 @@ Component::Component(
 {
 }
 
-Component::Component(
-    std::unique_ptr<const IStartAction>&& start_action,
-    std::unique_ptr<const IStopAction>&& stop_action,
-    std::unique_ptr<const IForceStopAction>&& force_stop_action,
-    std::unique_ptr<const IReadyCondition>&& ready_condition,
-    ISupervisionFactory& supervision_factory,
-    std::shared_ptr<configuration::ComponentConfig>&& config)
-    : Component(
-          std::move(start_action),
-          std::move(stop_action),
-          std::move(force_stop_action),
-          std::move(ready_condition),
-          RecoveryAction{},
-          supervision_factory,
-          std::move(config))
-{
-}
-
 IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
 {
     const std::uint32_t attempts = config_->deployment_config.activation_attempts;

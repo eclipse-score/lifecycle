@@ -74,14 +74,6 @@ class Component final : public IComponent
         ISupervisionFactory& supervision_factory,
         std::shared_ptr<configuration::ComponentConfig>&& config);
 
-    Component(
-        std::unique_ptr<const IStartAction>&& start_action,
-        std::unique_ptr<const IStopAction>&& stop_action,
-        std::unique_ptr<const IForceStopAction>&& force_stop_action,
-        std::unique_ptr<const IReadyCondition>&& ready_condition,
-        ISupervisionFactory& supervision_factory,
-        std::shared_ptr<configuration::ComponentConfig>&& config);
-
     /// @brief Start the resource and set the component to active.
     /// @details If an attempt fails, the resource is stopped and its termination is waited for, so that
     ///          nothing is left running. The resource is started up to `activation_attempts` times in
