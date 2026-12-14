@@ -685,6 +685,64 @@ TEST(JsonConfigurationLoaderTest, LoadsWrittenFile)
     EXPECT_EQ(config.value().heartbeat_monitors[0].tag, MonitorTagView{"hb"});
 }
 
+TEST(JsonConfigurationLoaderTest, LoadsSchemaExample)
+{
+    RecordFormatTest(
+        "equivalence-classes", "Check that the example configuration of the schema creates every monitor.");
+    if (::sysconf(_SC_NPROCESSORS_ONLN) < 2)
+    {
+        GTEST_SKIP() << "The example sets the affinity to CPUs 0 and 1.";
+    }
+
+    score::Result<HealthMonitorConfig> config{
+        JsonConfigurationLoader{}.Load("score/health_monitor/configuration/example/health_monitor_config.json")};
+    ASSERT_TRUE(config.has_value());
+    auto health_monitor = Create(*std::move(config));
+
+    ASSERT_TRUE(health_monitor.has_value());
+    EXPECT_TRUE(health_monitor.value()->GetDeadlineMonitor(MonitorTagView{"ControlLoopDeadlines"}).has_value());
+    EXPECT_TRUE(health_monitor.value()->GetDeadlineMonitor(MonitorTagView{"CommunicationDeadlines"}).has_value());
+    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"PlannerHeartbeat"}).has_value());
+    EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"WorkerHeartbeat"}).has_value());
+    EXPECT_TRUE(health_monitor.value()->GetLogicMonitor(MonitorTagView{"OperationModeFlow"}).has_value());
+}
+
+/// @brief Directory of the configuration files that the schema rejects, relative to the main runfiles directory.
+constexpr std::string_view kInvalidFilesDirectory{"scripts/config_mapping/tests/health_monitor/invalid/"};
+
+class SchemaInvalidFileTest : public ::testing::TestWithParam<std::string_view>
+{
+};
+
+TEST_P(SchemaInvalidFileTest, IsAnInvalidConfiguration)
+{
+    RecordFormatTest("equivalence-classes", "Check that a file that the schema rejects is an invalid configuration.");
+
+    ExpectError(
+        JsonConfigurationLoader{}.Load(std::string{kInvalidFilesDirectory} + std::string{GetParam()}),
+        ErrorCode::kInvalidConfiguration);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    JsonConfigurationLoaderTest,
+    SchemaInvalidFileTest,
+    ::testing::Values(
+        "missing_max_ms.json",
+        "missing_min_ms.json",
+        "missing_monitor_tag.json",
+        "missing_schema_version.json",
+        "unknown_key.json"));
+
+TEST(JsonConfigurationLoaderTest, RejectsUnsupportedVersionFile)
+{
+    RecordFormatTest(
+        "equivalence-classes", "Check that the schema file with schema_version 2 is an unsupported version.");
+
+    ExpectError(
+        JsonConfigurationLoader{}.Load(std::string{kInvalidFilesDirectory} + "unsupported_schema_version.json"),
+        ErrorCode::kUnsupportedConfigurationVersion);
+}
+
 /// @brief Replaces the file factory with a mock, to inject errors that a real file cannot give.
 class JsonConfigurationLoaderFileFactoryTest : public ::testing::Test
 {
