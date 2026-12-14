@@ -115,3 +115,13 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details:recovery_action",
     ],
 )
+
+lm_cc_test(
+    name = "run_target_UT",
+    srcs = ["run_target_UT.cpp"],
+    deps = [
+        ":run_target",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:mock_global_recovery_action",
+        "@googletest//:gtest_main",
+    ],
+)
