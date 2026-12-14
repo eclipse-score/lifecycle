@@ -54,7 +54,7 @@ SafeProcessMapReturnType SafeProcessMap::findTerminated(osal::ProcessID key, int
 
 SafeProcessMapInsertResult SafeProcessMap::insertIfNotTerminated(osal::ProcessID key, IComponent* component)
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT(component != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(component != nullptr);
 
     const TryInsertResult<int32_t> result =
         tryInsert<std::reference_wrapper<IComponent>, int32_t>(key, std::ref(*component));
