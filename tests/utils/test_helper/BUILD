@@ -215,3 +215,10 @@ cc_binary(
         "//score/launch_manager:lifecycle_cc",
     ],
 )
+
+cc_library(
+    name = "named_semaphore",
+    srcs = ["named_semaphore.cpp"],
+    hdrs = ["named_semaphore.hpp"],
+    visibility = ["//tests:__subpackages__"],
+)
