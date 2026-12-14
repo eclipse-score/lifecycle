@@ -20,6 +20,7 @@
 #include "score/health_monitor/thread_parameters.h"
 #include "score/health_monitor/time_range.h"
 #include "score/json/any.h"
+#include "score/json/error.h"
 #include "score/json/json_parser.h"
 #include "score/json/number.h"
 #include "score/mw/log/log_stream.h"
@@ -44,7 +45,6 @@
 #include <iterator>
 #include <map>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -150,19 +150,9 @@ score::Result<std::string_view> ReadString(const Any& value, const std::string_v
     return text.value();
 }
 
-/// @brief Tells whether a JSON number is stored as an integer, i.e. it was written without a fraction or exponent.
-class IsStoredAsInteger final
-{
-  public:
-    template <typename Stored>
-    bool operator()(const Stored /*value*/) const noexcept
-    {
-        return std::is_integral_v<Stored>;
-    }
-};
-
 /// @brief Returns the integer at `path` as `T`.
-/// Rejects a number written with a fraction or an exponent, and a value outside `T`.
+/// Accepts a number with a fraction or an exponent if its value is integral.
+/// Rejects a value outside `T`.
 template <typename T>
 score::Result<T> ReadInteger(const Any& value, const std::string_view path)
 {
@@ -172,16 +162,15 @@ score::Result<T> ReadInteger(const Any& value, const std::string_view path)
         return score::MakeUnexpected<T>(Invalid(path, "is not an integer"));
     }
 
-    const bool integral{number.value().get().Visit(IsStoredAsInteger{})};
-    if (!integral)
-    {
-        return score::MakeUnexpected<T>(Invalid(path, "is not an integer"));
-    }
-
     const score::Result<T> result{number.value().get().As<T>()};
     if (!result.has_value())
     {
-        return score::MakeUnexpected<T>(Invalid(path, "is out of range"));
+        if (result.error() == score::json::Error::kOutOfRange)
+        {
+            return score::MakeUnexpected<T>(Invalid(path, "is out of range"));
+        }
+
+        return score::MakeUnexpected<T>(Invalid(path, "is not an integer"));
     }
 
     return result.value();
