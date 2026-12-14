@@ -26,6 +26,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <ratio>
 #include <string>
@@ -801,11 +802,12 @@ void RecordLoadTest(const std::string& description)
     ::testing::Test::RecordProperty("Description", description);
 }
 
-/// @brief Creates the empty directory `name` in the test temporary directory and returns its path.
-std::string MakeTemporaryDirectory(const std::string& name)
+/// @brief Creates a new empty directory in the test temporary directory and returns its path.
+/// The name starts with `prefix` and is different on each call, so the tests can run again in the same directory.
+std::string MakeTemporaryDirectory(const std::string& prefix)
 {
-    const std::string path{::testing::TempDir() + name};
-    EXPECT_EQ(::mkdir(path.c_str(), 0700), 0);
+    std::string path{::testing::TempDir() + prefix + "_XXXXXX"};
+    EXPECT_NE(::mkdtemp(path.data()), nullptr);
     return path;
 }
 
