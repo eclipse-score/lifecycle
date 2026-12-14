@@ -344,6 +344,7 @@ TEST(JsonConfigurationLoaderTest, RejectsWrongTypes)
         {R"({"schema_version":1,"heartbeat_monitors":[{"tag":5,"range":{"min_ms":100,"max_ms":200}}]})",
          Configuration("", R"("range":"x")"),
          R"({"schema_version":1,"heartbeat_monitors":{}})",
+         WithRange(R"({"min_ms":true,"max_ms":200})"),
          WithRange(R"({"min_ms":-1,"max_ms":200})"),
          WithRange(R"({"min_ms":4294967296,"max_ms":4294967297})")},
         ErrorCode::kInvalidConfiguration);

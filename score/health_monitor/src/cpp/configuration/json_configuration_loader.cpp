@@ -25,6 +25,7 @@
 #include "score/json/error.h"
 #include "score/json/json_parser.h"
 #include "score/json/number.h"
+#include "score/json/object.h"
 #include "score/mw/log/log_stream.h"
 #include "score/mw/log/log_types.h"
 #include "score/mw/log/logger.h"
@@ -58,6 +59,7 @@ namespace
 {
 
 using score::json::Any;
+using score::json::GetAttribute;
 using score::json::List;
 using score::json::Number;
 using score::json::Object;
@@ -84,24 +86,37 @@ score::result::Error Invalid(const std::string_view path, const std::string_view
     return MakeError(ErrorCode::kInvalidConfiguration);
 }
 
-/// @brief Returns member `key` of `object`, or a null pointer if `object` has no such member.
-const Any* Find(const Object& object, const std::string_view key) noexcept
+/// @brief Logs why the value at `path` was not read and returns `kInvalidConfiguration`.
+/// `kKeyNotFound` gives "is required but missing", any other error gives `reason`.
+score::result::Error
+ReadFailure(const score::result::Error& error, const std::string_view path, const std::string_view reason) noexcept
 {
-    const auto member = object.find(score::string_manipulation::StringComparisonAdaptor{key});
-    return (member == object.cend()) ? nullptr : &member->second;
+    if (error == score::json::Error::kKeyNotFound)
+    {
+        return Invalid(path, "is required but missing");
+    }
+
+    return Invalid(path, reason);
+}
+
+/// @brief Returns whether `member`, a result of `GetAttribute`, failed because the object has no such key.
+template <typename T>
+bool IsAbsent(const score::Result<T>& member) noexcept
+{
+    return (!member.has_value()) && (member.error() == score::json::Error::kKeyNotFound);
 }
 
 /// @brief Returns the object at `path` after checking that it has only `keys` and every key of `required`.
 score::Result<std::reference_wrapper<const Object>> ReadObject(
-    const Any& value,
+    const score::Result<std::reference_wrapper<const Object>>& object,
     const std::string_view path,
     const score::cpp::span<const std::string_view> keys,
     const score::cpp::span<const std::string_view> required)
 {
-    const auto object = value.As<Object>();
     if (!object.has_value())
     {
-        return score::MakeUnexpected<std::reference_wrapper<const Object>>(Invalid(path, "is not an object"));
+        return score::MakeUnexpected<std::reference_wrapper<const Object>>(
+            ReadFailure(object.error(), path, "is not an object"));
     }
 
     const Object& members{object.value().get()};
@@ -117,7 +132,7 @@ score::Result<std::reference_wrapper<const Object>> ReadObject(
 
     for (const std::string_view key : required)
     {
-        if (Find(members, key) == nullptr)
+        if (members.find(score::string_manipulation::StringComparisonAdaptor{key}) == members.cend())
         {
             return score::MakeUnexpected<std::reference_wrapper<const Object>>(
                 Invalid(MemberPath(path, key), "is required but missing"));
@@ -127,25 +142,12 @@ score::Result<std::reference_wrapper<const Object>> ReadObject(
     return object.value();
 }
 
-/// @brief Returns the list at `path`.
-score::Result<std::reference_wrapper<const List>> ReadList(const Any& value, const std::string_view path)
+/// @brief Returns the string at `path`, as a view into the JSON value.
+score::Result<std::string_view> ReadString(const score::Result<std::string_view>& text, const std::string_view path)
 {
-    const auto list = value.As<List>();
-    if (!list.has_value())
-    {
-        return score::MakeUnexpected<std::reference_wrapper<const List>>(Invalid(path, "is not a list"));
-    }
-
-    return list.value();
-}
-
-/// @brief Returns the string at `path`, as a view into `value`.
-score::Result<std::string_view> ReadString(const Any& value, const std::string_view path)
-{
-    const auto text = value.As<std::string_view>();
     if (!text.has_value())
     {
-        return score::MakeUnexpected<std::string_view>(Invalid(path, "is not a string"));
+        return score::MakeUnexpected<std::string_view>(ReadFailure(text.error(), path, "is not a string"));
     }
 
     return text.value();
@@ -154,16 +156,16 @@ score::Result<std::string_view> ReadString(const Any& value, const std::string_v
 /// @brief Returns the integer at `path` as `T`.
 /// Accepts a number with a fraction or an exponent if its value is integral.
 /// Rejects a value outside `T`.
+/// @note The caller reads a `Number`, because `Any::As<T>()` converts a JSON boolean to `T`.
 template <typename T>
-score::Result<T> ReadInteger(const Any& value, const std::string_view path)
+score::Result<T> ReadInteger(const score::Result<Number>& number, const std::string_view path)
 {
-    const auto number = value.As<Number>();
     if (!number.has_value())
     {
-        return score::MakeUnexpected<T>(Invalid(path, "is not an integer"));
+        return score::MakeUnexpected<T>(ReadFailure(number.error(), path, "is not an integer"));
     }
 
-    const score::Result<T> result{number.value().get().As<T>()};
+    const score::Result<T> result{number.value().As<T>()};
     if (!result.has_value())
     {
         if (result.error() == score::json::Error::kOutOfRange)
@@ -178,7 +180,9 @@ score::Result<T> ReadInteger(const Any& value, const std::string_view path)
 }
 
 /// @brief Returns the time range at `path`, after checking that `min_ms` does not exceed `max_ms`.
-score::Result<TimeRange> ReadTimeRange(const Any& value, const std::string_view path)
+score::Result<TimeRange> ReadTimeRange(
+    const score::Result<std::reference_wrapper<const Object>>& value,
+    const std::string_view path)
 {
     const auto object = ReadObject(value, path, kTimeRangeKeys, kTimeRangeKeys);
     if (!object.has_value())
@@ -186,14 +190,15 @@ score::Result<TimeRange> ReadTimeRange(const Any& value, const std::string_view 
         return score::MakeUnexpected<TimeRange>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto min = ReadInteger<std::uint32_t>(*Find(members, "min_ms"), MemberPath(path, "min_ms"));
+    const auto min =
+        ReadInteger<std::uint32_t>(GetAttribute<Number>(object.value(), "min_ms"), MemberPath(path, "min_ms"));
     if (!min.has_value())
     {
         return score::MakeUnexpected<TimeRange>(min.error());
     }
 
-    const auto max = ReadInteger<std::uint32_t>(*Find(members, "max_ms"), MemberPath(path, "max_ms"));
+    const auto max =
+        ReadInteger<std::uint32_t>(GetAttribute<Number>(object.value(), "max_ms"), MemberPath(path, "max_ms"));
     if (!max.has_value())
     {
         return score::MakeUnexpected<TimeRange>(max.error());
@@ -211,14 +216,14 @@ score::Result<TimeRange> ReadTimeRange(const Any& value, const std::string_view 
 score::Result<std::chrono::milliseconds>
 ReadCycle(const Object& root, const std::string_view key, const std::uint32_t default_ms)
 {
-    const Any* const value{Find(root, key)};
-    if (value == nullptr)
+    const auto value = GetAttribute<Number>(std::cref(root), key);
+    if (IsAbsent(value))
     {
         return std::chrono::milliseconds{default_ms};
     }
 
     const std::string path{MemberPath(kRootPath, key)};
-    const auto cycle = ReadInteger<std::uint32_t>(*value, path);
+    const auto cycle = ReadInteger<std::uint32_t>(value, path);
     if (!cycle.has_value())
     {
         return score::MakeUnexpected<std::chrono::milliseconds>(cycle.error());
@@ -234,12 +239,12 @@ ReadCycle(const Object& root, const std::string_view key, const std::uint32_t de
 
 /// @brief Calls `parse(element, element_path)` for each element of the list at `path`, until one fails.
 template <typename Parse>
-score::Result<void> ForEachElement(const Any& value, const std::string_view path, Parse parse)
+score::Result<void>
+ForEachElement(const score::Result<std::reference_wrapper<const List>>& list, const std::string_view path, Parse parse)
 {
-    const auto list = ReadList(value, path);
     if (!list.has_value())
     {
-        return score::MakeUnexpected<void>(list.error());
+        return score::MakeUnexpected<void>(ReadFailure(list.error(), path, "is not a list"));
     }
 
     const List& elements{list.value().get()};
@@ -262,32 +267,31 @@ score::Result<void> ForEachElement(const Any& value, const std::string_view path
 template <typename Parse>
 score::Result<void> ForEachRootElement(const Object& root, const std::string_view key, Parse parse)
 {
-    const Any* const value{Find(root, key)};
-    if (value == nullptr)
+    const auto list = GetAttribute<List>(std::cref(root), key);
+    if (IsAbsent(list))
     {
         return {};
     }
 
-    return ForEachElement(*value, MemberPath(kRootPath, key), parse);
+    return ForEachElement(list, MemberPath(kRootPath, key), parse);
 }
 
 /// @brief Adds the deadline at `path` to `monitor`.
 score::Result<void> AddDeadline(const Any& value, const std::string_view path, DeadlineMonitorConfig& monitor)
 {
-    const auto object = ReadObject(value, path, kDeadlineKeys, kDeadlineKeys);
+    const auto object = ReadObject(value.As<Object>(), path, kDeadlineKeys, kDeadlineKeys);
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto tag = ReadString(*Find(members, "tag"), MemberPath(path, "tag"));
+    const auto tag = ReadString(GetAttribute<std::string_view>(object.value(), "tag"), MemberPath(path, "tag"));
     if (!tag.has_value())
     {
         return score::MakeUnexpected<void>(tag.error());
     }
 
-    const auto range = ReadTimeRange(*Find(members, "range"), MemberPath(path, "range"));
+    const auto range = ReadTimeRange(GetAttribute<Object>(object.value(), "range"), MemberPath(path, "range"));
     if (!range.has_value())
     {
         return score::MakeUnexpected<void>(range.error());
@@ -300,14 +304,13 @@ score::Result<void> AddDeadline(const Any& value, const std::string_view path, D
 /// @brief Adds the deadline monitor at `path` to `config`.
 score::Result<void> AddDeadlineMonitor(const Any& value, const std::string_view path, HealthMonitorConfig& config)
 {
-    const auto object = ReadObject(value, path, kDeadlineMonitorKeys, kDeadlineMonitorKeys);
+    const auto object = ReadObject(value.As<Object>(), path, kDeadlineMonitorKeys, kDeadlineMonitorKeys);
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto tag = ReadString(*Find(members, "tag"), MemberPath(path, "tag"));
+    const auto tag = ReadString(GetAttribute<std::string_view>(object.value(), "tag"), MemberPath(path, "tag"));
     if (!tag.has_value())
     {
         return score::MakeUnexpected<void>(tag.error());
@@ -315,7 +318,7 @@ score::Result<void> AddDeadlineMonitor(const Any& value, const std::string_view 
 
     DeadlineMonitorConfig monitor{MonitorTag{tag.value()}, {}};
     const score::Result<void> deadlines{ForEachElement(
-        *Find(members, "deadlines"),
+        GetAttribute<List>(object.value(), "deadlines"),
         MemberPath(path, "deadlines"),
         [&monitor](const Any& element, const std::string_view element_path) {
             return AddDeadline(element, element_path, monitor);
@@ -332,14 +335,13 @@ score::Result<void> AddDeadlineMonitor(const Any& value, const std::string_view 
 /// @brief Adds the logic monitor state at `path`, with its allowed states, to `monitor`.
 score::Result<void> AddState(const Any& value, const std::string_view path, LogicMonitorConfig& monitor)
 {
-    const auto object = ReadObject(value, path, kStateKeys, kStateKeys);
+    const auto object = ReadObject(value.As<Object>(), path, kStateKeys, kStateKeys);
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto tag = ReadString(*Find(members, "tag"), MemberPath(path, "tag"));
+    const auto tag = ReadString(GetAttribute<std::string_view>(object.value(), "tag"), MemberPath(path, "tag"));
     if (!tag.has_value())
     {
         return score::MakeUnexpected<void>(tag.error());
@@ -347,10 +349,10 @@ score::Result<void> AddState(const Any& value, const std::string_view path, Logi
 
     std::vector<StateTag> allowed_states{};
     const score::Result<void> allowed{ForEachElement(
-        *Find(members, "allowed_states"),
+        GetAttribute<List>(object.value(), "allowed_states"),
         MemberPath(path, "allowed_states"),
         [&allowed_states](const Any& element, const std::string_view element_path) {
-            const auto allowed_state = ReadString(element, element_path);
+            const auto allowed_state = ReadString(element.As<std::string_view>(), element_path);
             if (!allowed_state.has_value())
             {
                 return score::MakeUnexpected<void>(allowed_state.error());
@@ -371,20 +373,20 @@ score::Result<void> AddState(const Any& value, const std::string_view path, Logi
 /// @brief Adds the logic monitor at `path` to `config`.
 score::Result<void> AddLogicMonitor(const Any& value, const std::string_view path, HealthMonitorConfig& config)
 {
-    const auto object = ReadObject(value, path, kLogicMonitorKeys, kLogicMonitorKeys);
+    const auto object = ReadObject(value.As<Object>(), path, kLogicMonitorKeys, kLogicMonitorKeys);
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto tag = ReadString(*Find(members, "tag"), MemberPath(path, "tag"));
+    const auto tag = ReadString(GetAttribute<std::string_view>(object.value(), "tag"), MemberPath(path, "tag"));
     if (!tag.has_value())
     {
         return score::MakeUnexpected<void>(tag.error());
     }
 
-    const auto initial_state = ReadString(*Find(members, "initial_state"), MemberPath(path, "initial_state"));
+    const auto initial_state =
+        ReadString(GetAttribute<std::string_view>(object.value(), "initial_state"), MemberPath(path, "initial_state"));
     if (!initial_state.has_value())
     {
         return score::MakeUnexpected<void>(initial_state.error());
@@ -392,7 +394,7 @@ score::Result<void> AddLogicMonitor(const Any& value, const std::string_view pat
 
     LogicMonitorConfig monitor{MonitorTag{tag.value()}, StateTag{initial_state.value()}, {}};
     const score::Result<void> states{ForEachElement(
-        *Find(members, "states"),
+        GetAttribute<List>(object.value(), "states"),
         MemberPath(path, "states"),
         [&monitor](const Any& element, const std::string_view element_path) {
             return AddState(element, element_path, monitor);
@@ -407,7 +409,9 @@ score::Result<void> AddLogicMonitor(const Any& value, const std::string_view pat
 }
 
 /// @brief Returns the scheduling policy and priority at `path`.
-score::Result<SchedulerParameters> ReadSchedulerParameters(const Any& value, const std::string_view path)
+score::Result<SchedulerParameters> ReadSchedulerParameters(
+    const score::Result<std::reference_wrapper<const Object>>& value,
+    const std::string_view path)
 {
     // Same order as kSchedulingPolicies.
     constexpr std::array<SchedulerPolicy, kSchedulingPolicies.size()> kPolicies{
@@ -419,9 +423,8 @@ score::Result<SchedulerParameters> ReadSchedulerParameters(const Any& value, con
         return score::MakeUnexpected<SchedulerParameters>(object.error());
     }
 
-    const Object& members{object.value().get()};
     const std::string policy_path{MemberPath(path, "policy")};
-    const auto policy_name = ReadString(*Find(members, "policy"), policy_path);
+    const auto policy_name = ReadString(GetAttribute<std::string_view>(object.value(), "policy"), policy_path);
     if (!policy_name.has_value())
     {
         return score::MakeUnexpected<SchedulerParameters>(policy_name.error());
@@ -433,7 +436,8 @@ score::Result<SchedulerParameters> ReadSchedulerParameters(const Any& value, con
         return score::MakeUnexpected<SchedulerParameters>(Invalid(policy_path, "is not OTHER, FIFO or RR"));
     }
 
-    const auto priority = ReadInteger<std::int32_t>(*Find(members, "priority"), MemberPath(path, "priority"));
+    const auto priority =
+        ReadInteger<std::int32_t>(GetAttribute<Number>(object.value(), "priority"), MemberPath(path, "priority"));
     if (!priority.has_value())
     {
         return score::MakeUnexpected<SchedulerParameters>(priority.error());
@@ -448,27 +452,26 @@ score::Result<void> SetThreadParameters(const Object& root, HealthMonitorConfig&
 {
     static_assert(sizeof(std::size_t) >= sizeof(std::uint64_t), "stack_size is a uint64 in the schema");
 
-    const Any* const value{Find(root, "thread_parameters")};
-    if (value == nullptr)
+    const auto value = GetAttribute<Object>(std::cref(root), "thread_parameters");
+    if (IsAbsent(value))
     {
         return {};
     }
 
     const std::string path{MemberPath(kRootPath, "thread_parameters")};
-    const auto object = ReadObject(*value, path, kThreadParametersKeys, {});
+    const auto object = ReadObject(value, path, kThreadParametersKeys, {});
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
     ThreadParameters thread_parameters{};
 
-    const Any* const scheduler_value{Find(members, "scheduler_parameters")};
-    if (scheduler_value != nullptr)
+    const auto scheduler_value = GetAttribute<Object>(object.value(), "scheduler_parameters");
+    if (!IsAbsent(scheduler_value))
     {
         const auto scheduler_parameters =
-            ReadSchedulerParameters(*scheduler_value, MemberPath(path, "scheduler_parameters"));
+            ReadSchedulerParameters(scheduler_value, MemberPath(path, "scheduler_parameters"));
         if (!scheduler_parameters.has_value())
         {
             return score::MakeUnexpected<void>(scheduler_parameters.error());
@@ -477,15 +480,15 @@ score::Result<void> SetThreadParameters(const Object& root, HealthMonitorConfig&
         thread_parameters = std::move(thread_parameters).WithSchedulerParameters(scheduler_parameters.value());
     }
 
-    const Any* const affinity_value{Find(members, "affinity")};
-    if (affinity_value != nullptr)
+    const auto affinity_value = GetAttribute<List>(object.value(), "affinity");
+    if (!IsAbsent(affinity_value))
     {
         std::vector<std::size_t> cpus{};
         const score::Result<void> affinity{ForEachElement(
-            *affinity_value,
+            affinity_value,
             MemberPath(path, "affinity"),
             [&cpus](const Any& element, const std::string_view element_path) {
-                const auto cpu = ReadInteger<std::uint32_t>(element, element_path);
+                const auto cpu = ReadInteger<std::uint32_t>(element.As<Number>(), element_path);
                 if (!cpu.has_value())
                 {
                     return score::MakeUnexpected<void>(cpu.error());
@@ -502,10 +505,10 @@ score::Result<void> SetThreadParameters(const Object& root, HealthMonitorConfig&
         thread_parameters = std::move(thread_parameters).WithAffinity(cpus);
     }
 
-    const Any* const stack_size_value{Find(members, "stack_size")};
-    if (stack_size_value != nullptr)
+    const auto stack_size_value = GetAttribute<Number>(object.value(), "stack_size");
+    if (!IsAbsent(stack_size_value))
     {
-        const auto stack_size = ReadInteger<std::uint64_t>(*stack_size_value, MemberPath(path, "stack_size"));
+        const auto stack_size = ReadInteger<std::uint64_t>(stack_size_value, MemberPath(path, "stack_size"));
         if (!stack_size.has_value())
         {
             return score::MakeUnexpected<void>(stack_size.error());
@@ -521,20 +524,19 @@ score::Result<void> SetThreadParameters(const Object& root, HealthMonitorConfig&
 /// @brief Adds the heartbeat monitor at `path` to `config`.
 score::Result<void> AddHeartbeatMonitor(const Any& value, const std::string_view path, HealthMonitorConfig& config)
 {
-    const auto object = ReadObject(value, path, kHeartbeatMonitorKeys, kHeartbeatMonitorKeys);
+    const auto object = ReadObject(value.As<Object>(), path, kHeartbeatMonitorKeys, kHeartbeatMonitorKeys);
     if (!object.has_value())
     {
         return score::MakeUnexpected<void>(object.error());
     }
 
-    const Object& members{object.value().get()};
-    const auto tag = ReadString(*Find(members, "tag"), MemberPath(path, "tag"));
+    const auto tag = ReadString(GetAttribute<std::string_view>(object.value(), "tag"), MemberPath(path, "tag"));
     if (!tag.has_value())
     {
         return score::MakeUnexpected<void>(tag.error());
     }
 
-    const auto range = ReadTimeRange(*Find(members, "range"), MemberPath(path, "range"));
+    const auto range = ReadTimeRange(GetAttribute<Object>(object.value(), "range"), MemberPath(path, "range"));
     if (!range.has_value())
     {
         return score::MakeUnexpected<void>(range.error());
@@ -597,13 +599,7 @@ score::Result<void> FillConfig(const Object& root, HealthMonitorConfig& config)
 score::Result<void> CheckSchemaVersion(const Object& root)
 {
     const std::string path{MemberPath(kRootPath, "schema_version")};
-    const Any* const value{Find(root, "schema_version")};
-    if (value == nullptr)
-    {
-        return score::MakeUnexpected<void>(Invalid(path, "is required but missing"));
-    }
-
-    const auto version = ReadInteger<std::uint32_t>(*value, path);
+    const auto version = ReadInteger<std::uint32_t>(GetAttribute<Number>(std::cref(root), "schema_version"), path);
     if (!version.has_value())
     {
         return score::MakeUnexpected<void>(version.error());
@@ -726,7 +722,7 @@ score::Result<HealthMonitorConfig> JsonConfigurationLoader::Parse(const std::str
         return score::MakeUnexpected<HealthMonitorConfig>(version.error());
     }
 
-    const auto keys = ReadObject(root.value(), kRootPath, kRootKeys, kRootRequiredKeys);
+    const auto keys = ReadObject(root_object, kRootPath, kRootKeys, kRootRequiredKeys);
     if (!keys.has_value())
     {
         return score::MakeUnexpected<HealthMonitorConfig>(keys.error());
