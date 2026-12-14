@@ -161,6 +161,10 @@ Service types
     {
       "methodName": "GetActiveRunTarget",
       "methodId": 3
+    },
+    {
+      "methodName": "Shutdown",
+      "methodId": 4
     }
 
 Service instances
@@ -218,8 +222,8 @@ Two instances of ``LmControlService`` are required, one used by the
 
   ``.serviceInstances[].instances[].methods[].queueSize`` - 
   Number of calls that can be queued by ``mw::com`` for the method.
-  The example configures 1 for both ``ActivateRunTarget`` and
-  ``GetActiveRunTarget``.
+  The example configures 1 for ``ActivateRunTarget``, ``GetActiveRunTarget``
+  and ``Shutdown``.
 
   .. code-block:: json
 
@@ -241,6 +245,10 @@ Two instances of ``LmControlService`` are required, one used by the
         },
         {
           "methodName": "GetActiveRunTarget",
+          "queueSize": 1
+        },
+        {
+          "methodName": "Shutdown",
           "queueSize": 1
         }
       ]
@@ -346,6 +354,17 @@ Manager ready, which can lead to errors.
 
 Additionally, the State Manager component must have
 ``application_profile.application_type`` set to ``State_Manager``.
+
+The **State Manager** can request a regular shutdown of the Launch Manager with
+``lm_shutdown()`` instead of sending it a ``SIGTERM`` signal. The shutdown is the
+same as on ``SIGTERM``: the Launch Manager cancels any queued or ongoing Run Target
+activation, activates the ``Off`` Run Target, which stops all components, and then
+exits with exit code 0.
+``lm_shutdown()`` returns as soon as the Launch Manager has accepted the request.
+The **State Manager** itself is stopped like every other component, so it must
+handle the ``SIGTERM`` signal it receives afterwards.
+A repeated request is accepted without further effect. Once the Launch Manager
+has stopped serving requests, ``lm_shutdown()`` fails with ``kCommunicationError``.
 
 Example
 ^^^^^^^

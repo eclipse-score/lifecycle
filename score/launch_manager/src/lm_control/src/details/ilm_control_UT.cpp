@@ -69,6 +69,11 @@ class FakeLmControl final : public ILmControl
         return RunTargetName{kValidSpecifier};
     }
 
+    score::Result<void> lm_shutdown() override
+    {
+        return {};
+    }
+
     static void reset() noexcept
     {
         next_init_error.reset();
@@ -113,6 +118,11 @@ class RecordingLmControl final : public ILmControl
     score::Result<RunTargetName> get_active_run_target() override
     {
         return RunTargetName{kValidSpecifier};
+    }
+
+    score::Result<void> lm_shutdown() override
+    {
+        return {};
     }
 
     std::string last_run_target_name{};

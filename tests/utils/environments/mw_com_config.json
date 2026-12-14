@@ -24,6 +24,10 @@
             {
               "methodName": "GetActiveRunTarget",
               "methodId": 3
+            },
+            {
+              "methodName": "Shutdown",
+              "methodId": 4
             }
           ]
         }
@@ -58,6 +62,10 @@
             {
               "methodName": "GetActiveRunTarget",
               "queueSize": 1
+            },
+            {
+              "methodName": "Shutdown",
+              "queueSize": 1
             }
           ]
         }
@@ -87,6 +95,10 @@
             },
             {
               "methodName": "GetActiveRunTarget",
+              "queueSize": 1
+            },
+            {
+              "methodName": "Shutdown",
               "queueSize": 1
             }
           ]

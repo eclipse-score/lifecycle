@@ -616,4 +616,9 @@ void ProcessGroupManager::registerActiveRunTargetCallback(ActivationCallbackT ca
     graph_->registerActiveRunTargetCallback(callback);
 }
 
+void ProcessGroupManager::requestShutdown() noexcept
+{
+    cancel();
+}
+
 }  // namespace score::mw::lifecycle::internal

@@ -32,7 +32,13 @@ note over LM,sm
 The Run Target "Running" is currently active.
 end note
 
-[-> LM : SIGTERM
+alt SIGTERM
+  [-> LM : SIGTERM
+else Shutdown request from the State Manager
+  sm -> LM : Shutdown
+  LM --> sm : accepted
+end
+
 LM -> LM : Determine transition plan to Run Target "Off"
 
 ref over LM, app1

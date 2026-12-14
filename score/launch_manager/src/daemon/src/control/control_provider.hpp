@@ -84,6 +84,12 @@ class BasicControlProvider
             return MakeUnexpected(static_cast<ExecErrc>(*setup_get_active_run_target_result.error()));
         }
 
+        const Result<void> setup_shutdown_result = control_provider->setupShutdown();
+        if (!setup_shutdown_result.has_value())
+        {
+            return MakeUnexpected(static_cast<ExecErrc>(*setup_shutdown_result.error()));
+        }
+
         control_provider->setupActivationResult();
 
         const Result<void> offer_service_result = control_provider->offerService();
@@ -187,6 +193,32 @@ class BasicControlProvider
         const RunTargetName run_target{result.value().get_name()};
 
         response = GetActiveRunTargetResponse{QueryStatus::kAvailable, run_target};
+    }
+
+    /// @brief Register the handler for shutdown.
+    Result<void> setupShutdown() noexcept
+    {
+        const auto result = skeleton_.shutdown.RegisterHandler([this](ShutdownResponse& response) {
+            this->handleShutdown(response);
+        });
+
+        if (!result.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to register handler for shutdown:" << result.error().Message();
+            return MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        return {};
+    }
+
+    /// @brief Handle a shutdown request.
+    /// @details Only requests the shutdown, so that it takes the same path as SIGTERM.
+    ///          A repeated request is accepted again and has no further effect.
+    void handleShutdown(ShutdownResponse& response) noexcept
+    {
+        LM_LOG_INFO() << "Shutdown requested via LmControl";
+        graph_->requestShutdown();
+        response = ShutdownResponse{RequestStatus::kAccepted};
     }
 
     /// @brief Register the handler for activation_result.

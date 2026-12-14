@@ -24,7 +24,7 @@ namespace score::mw::lifecycle::internal
 /// @brief Callback receiving the newly active Run Target and the reason it was activated.
 using ActivationCallbackT = std::function<void(IdentifierHash, RunTargetActivationSource)>;
 
-/// @brief Interface to query the active Run Target and to request a new one.
+/// @brief Interface to query the active Run Target, to request a new one and to request a shutdown.
 class IRunTargetControl
 {
   public:
@@ -40,6 +40,10 @@ class IRunTargetControl
 
     /// @brief Register a callback to be fired when the active Run Target changes.
     virtual void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept = 0;
+
+    /// @brief Request a regular shutdown, with the same effect as SIGTERM.
+    /// @details Returns immediately; the shutdown runs on the main thread. Repeated requests have no further effect.
+    virtual void requestShutdown() noexcept = 0;
 };
 
 }  // namespace score::mw::lifecycle::internal

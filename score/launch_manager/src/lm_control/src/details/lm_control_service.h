@@ -86,6 +86,23 @@ struct GetActiveRunTargetResponse
 };
 
 // ============================================================================
+// shutdown
+// ============================================================================
+
+/// @brief Synchronous response to a shutdown request.
+///
+/// Carries only the immediate acceptance/rejection decision. The Launch Manager
+/// shuts down asynchronously after it accepted the request.
+struct ShutdownResponse
+{
+    /// @brief Whether the Launch Manager accepted or rejected the request.
+    RequestStatus status{RequestStatus::kRejected};
+
+    /// @brief Reason for rejection. Only meaningful when status == RequestStatus::kRejected.
+    ExecErrc rejection_reason{ExecErrc::kGeneralError};
+};
+
+// ============================================================================
 // activation_result event
 // ============================================================================
 
@@ -135,6 +152,13 @@ class LmControlService : public Trait::Base
     /// in progress, status is QueryStatus::kNotAvailable. The caller should wait
     /// for the activation_result event and retry if needed.
     typename Trait::template Method<GetActiveRunTargetResponse()> get_active_run_target{*this, "GetActiveRunTarget"};
+
+    /// @brief Request a regular shutdown of the Launch Manager.
+    ///
+    /// Returns a `ShutdownResponse` synchronously indicating whether the request
+    /// was accepted. If accepted, the Launch Manager shuts down asynchronously,
+    /// in the same way as on SIGTERM.
+    typename Trait::template Method<ShutdownResponse()> shutdown{*this, "Shutdown"};
 
     /// @brief Event fired by the Launch Manager when a Run Target activation completes.
     typename Trait::template Event<ActivationResult> activation_result{*this, "ActivationResult"};

@@ -109,6 +109,9 @@ class ProcessGroupManager final : public IRunTargetControl
 
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept override;
 
+    /// @brief Same as cancel(): run() leaves its main loop and transitions all process groups to "Off".
+    void requestShutdown() noexcept override;
+
   private:
     /// @brief Drains every ComponentEvent currently queued to the (single) graph managed by this
     /// ProcessGroupManager.
