@@ -27,15 +27,17 @@ namespace score::mw::lifecycle::internal
 
 /// @brief Receives the signals handled by the Launch Manager on a dedicated thread and turns them into a
 /// ShutdownRequested event.
-/// @details The handled signals are SIGTERM and SIGINT. They must be blocked with blockHandledSignals() before any
-/// other thread is started, so that every thread inherits the mask and only this thread receives them.
+/// @details The handled signals are SIGTERM and SIGINT. The signals must be blocked with blockSignals() before any
+/// other thread is started, so that every thread inherits the mask and only this thread receives the handled signals.
+/// The other blocked signals are never received and have no effect.
 class SignalHandler final
 {
   public:
-    /// @brief Blocks the handled signals in the calling thread. Threads started afterwards inherit the mask.
+    /// @brief Blocks all signals in the calling thread, except the signals raised by a fault of the thread itself
+    /// (e.g. SIGSEGV). Threads started afterwards inherit the mask.
     /// @param signal OS abstraction used to build and apply the signal mask.
     /// @return False if the signal mask could not be applied.
-    [[nodiscard]] static bool blockHandledSignals(const score::os::Signal& signal);
+    [[nodiscard]] static bool blockSignals(const score::os::Signal& signal);
 
     /// @brief Starts the signal handler thread.
     /// @param event_publisher Receives ShutdownRequested once when a handled signal is received. The thread ends

@@ -66,6 +66,7 @@ test_suite(
         "//tests/integration/sandbox_options/root:sandbox_options",
         "//tests/integration/shared_dependency_shutdown",
         "//tests/integration/shutdown_signal",
+        "//tests/integration/signal_mask",
         "//tests/integration/smoke",
         "//tests/integration/stress_tests/health_monitor",
         "//tests/integration/stress_tests/launch_manager",

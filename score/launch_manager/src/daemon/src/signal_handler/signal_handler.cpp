@@ -15,6 +15,7 @@
 
 #include <array>
 #include <csignal>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -34,15 +35,22 @@ namespace
 /// @brief The signals that request the shutdown of the Launch Manager.
 constexpr std::array<std::int32_t, 2U> kShutdownSignals{{SIGTERM, SIGINT}};
 
-/// @brief Builds the set of the handled signals.
+/// @brief The signals raised by a fault of the thread itself. They are not blocked, so that they keep their action.
+constexpr std::array<std::int32_t, 5U> kFaultSignals{{SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP}};
+
+/// @brief Builds a set of the given signals.
 /// @return False if the set could not be built.
-bool makeHandledSignalSet(const score::os::Signal& signal, sigset_t& signals)
+template <std::size_t N>
+bool makeSignalSet(
+    const score::os::Signal& signal,
+    const std::array<std::int32_t, N>& signal_numbers,
+    sigset_t& signals)
 {
     if (!signal.SigEmptySet(signals).has_value())
     {
         return false;
     }
-    for (const std::int32_t signal_number : kShutdownSignals)
+    for (const std::int32_t signal_number : signal_numbers)
     {
         if (!signal.SigAddSet(signals, signal_number).has_value())
         {
@@ -61,14 +69,19 @@ bool succeeded(const score::cpp::expected<std::int32_t, score::os::Error>& resul
 
 }  // namespace
 
-bool SignalHandler::blockHandledSignals(const score::os::Signal& signal)
+bool SignalHandler::blockSignals(const score::os::Signal& signal)
 {
-    sigset_t signals{};
-    if (!makeHandledSignalSet(signal, signals))
+    sigset_t all_signals{};
+    if (!signal.SigFillSet(all_signals).has_value() || !succeeded(signal.PthreadSigMask(SIG_BLOCK, all_signals)))
     {
         return false;
     }
-    return succeeded(signal.PthreadSigMask(SIG_BLOCK, signals));
+    sigset_t fault_signals{};
+    if (!makeSignalSet(signal, kFaultSignals, fault_signals))
+    {
+        return false;
+    }
+    return succeeded(signal.PthreadSigMask(SIG_UNBLOCK, fault_signals));
 }
 
 SignalHandler::SignalHandler(IComponentEventPublisher& event_publisher, std::unique_ptr<score::os::Signal> signal)
@@ -98,7 +111,7 @@ SignalHandler::~SignalHandler()
 void SignalHandler::run(const score::cpp::stop_token& stop_token)
 {
     sigset_t signals{};
-    if (!makeHandledSignalSet(*signal_, signals))
+    if (!makeSignalSet(*signal_, kShutdownSignals, signals))
     {
         watchdog::onCriticalError(watchdog::CriticalErrorType::kOsError, "Failed to build the set of handled signals");
     }
