@@ -104,7 +104,8 @@ class BasicLmControlImpl final : public ILmControl
     ///       function is noexcept.
     score::Result<void> init(std::string_view instance_specifier) noexcept
     {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(!find_handle_.has_value(), "LmControl::init() called more than once");
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
+            !find_handle_.has_value(), "LmControl::init() called more than once");
 
         try
         {
