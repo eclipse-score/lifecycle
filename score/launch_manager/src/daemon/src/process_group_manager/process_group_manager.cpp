@@ -41,9 +41,7 @@
 #include "score/result/result.h"
 #include <score/assert.hpp>
 #include <stdint.h>
-#include <atomic>
 #include <chrono>
-#include <csignal>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,27 +53,14 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief Set by SIGTERM or cancel() to end the main loop in run().
-static std::atomic_bool em_cancelled{false};
-
-/// @brief SIGTERM handler that ends the main loop.
-static void my_signal_handler(int)
-{
-    em_cancelled.store(true);
-}
-
-void ProcessGroupManager::cancel()
-{
-    my_signal_handler(SIGTERM);
-}
-
 // codeql[cpp/number-of-parameters-per-function] Dismiss: All parameters required for dependency injection, and building them into a parameter struct would add unnecessary indirection without helping visibility.
 ProcessGroupManager::ProcessGroupManager(
     configuration::GraphConfig&& config,
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
     std::shared_ptr<IRecoveryClient> recovery_client,
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
-    std::unique_ptr<osal::IProcess> process_interface)
+    std::unique_ptr<osal::IProcess> process_interface,
+    std::unique_ptr<score::os::Signal> signal)
     : configuration_(std::move(config)),
       process_interface_(std::move(process_interface)),
       file_waiter_(),
@@ -83,6 +68,7 @@ ProcessGroupManager::ProcessGroupManager(
       thread_pool_(nullptr),
       worker_jobs_(nullptr),
       alive_monitor_(std::move(alive_monitor)),
+      signal_(std::move(signal)),
       recovery_client_(recovery_client),
       watchdog_(std::move(watchdog))
 {
@@ -90,27 +76,12 @@ ProcessGroupManager::ProcessGroupManager(
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(recovery_client_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(watchdog_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(signal_ != nullptr);
 }
 
 bool ProcessGroupManager::initialize()
 {
-    // setup signal handler
-    em_cancelled.store(false);
-    struct sigaction action;
-
-    action.sa_handler = my_signal_handler;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = 0;
-    sigaction(SIGALRM, &action, NULL);
-    sigaction(SIGHUP, &action, NULL);
-    sigaction(SIGINT, &action, NULL);
-    sigaction(SIGIO, &action, NULL);
-    sigaction(SIGPROF, &action, NULL);
-    sigaction(SIGQUIT, &action, NULL);
-    sigaction(SIGTERM, &action, NULL);
-    sigaction(SIGUSR1, &action, NULL);
-    sigaction(SIGUSR2, &action, NULL);
-    sigaction(SIGVTALRM, &action, NULL);
+    shutdown_requested_ = false;
 
     const std::size_t total_processes = configuration_.components_.size();
 
@@ -152,6 +123,9 @@ bool ProcessGroupManager::initialize()
 void ProcessGroupManager::deinitialize()
 {
     watchdog_->deinit();
+
+    // Stopped before the event queue it publishes to.
+    signal_handler_.reset();
 
     pending_activation_queue_.stop();
 
@@ -210,6 +184,9 @@ void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_proce
     LM_LOG_DEBUG() << "Creating OS handler...";
     os_handler_ = std::make_unique<OsHandler>(*process_map_);
 
+    LM_LOG_DEBUG() << "Creating signal handler...";
+    signal_handler_ = std::make_unique<SignalHandler>(*event_queue_, std::move(signal_));
+
     LM_LOG_DEBUG() << "Creating job queue with capacity" << static_cast<std::size_t>(ProcessLimits::kMaxProcesses);
     worker_jobs_ = std::make_shared<WorkerQueue>();
 
@@ -224,7 +201,7 @@ void ProcessGroupManager::run()
 
     startInitialTransition();
 
-    while (!em_cancelled.load())
+    while (true)
     {
         // Wait for something to happen...
         // The wait is kept below the minimum watchdog timeout so that the wait plus per-iteration
@@ -238,6 +215,7 @@ void ProcessGroupManager::run()
             processComponentEvents();
         }
 
+        // Checked before the shutdown request: a lost event can keep the shutdown from completing.
         if (event_queue_->getOverflow())
         {
             watchdog::onCriticalError(
@@ -245,12 +223,17 @@ void ProcessGroupManager::run()
                 "ComponentEventQueue overflow - one or more events were lost");
         }
 
+        if (shutdown_requested_)
+        {
+            break;
+        }
+
         SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph pointer must be valid during execution");
         processGroupHandler(*graph_);
 
         watchdog_->serviceWatchdog();
     }
-    LM_LOG_INFO() << "ProcessGroupManager::run() - received SIGTERM, exiting";
+    LM_LOG_INFO() << "ProcessGroupManager::run() - shutdown requested, exiting";
 
     allProcessGroupsOff();
 }
@@ -261,7 +244,13 @@ void ProcessGroupManager::processComponentEvents()
 
     while (auto event = event_queue_->getNextEvent())
     {
-        if (auto* get_active_run_target = std::get_if<GetActiveRunTarget>(&*event))
+        if (std::holds_alternative<ShutdownRequested>(*event))
+        {
+            // The events still queued are handled by allProcessGroupsOff().
+            shutdown_requested_ = true;
+            return;
+        }
+        else if (auto* get_active_run_target = std::get_if<GetActiveRunTarget>(&*event))
         {
             handleGetActiveRunTarget(get_active_run_target);
         }
@@ -288,14 +277,14 @@ void ProcessGroupManager::allProcessGroupsOff()
 
     // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
-    // fight the forced transition to Off.
+    // fight the forced transition to Off. ShutdownRequested is ignored, the shutdown is already ongoing.
     auto drainShutdownEvents = [this]() {
         constexpr std::chrono::milliseconds kMaxSleepInterval{10};
 
         static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
         while (auto event = event_queue_->getNextEvent())
         {
-            if (std::holds_alternative<SupervisionFailure>(*event))
+            if (std::holds_alternative<SupervisionFailure>(*event) || std::holds_alternative<ShutdownRequested>(*event))
             {
                 continue;
             }

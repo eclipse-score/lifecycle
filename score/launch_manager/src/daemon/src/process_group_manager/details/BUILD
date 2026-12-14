@@ -201,7 +201,10 @@ cc_library(
     hdrs = ["component_event.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
+    visibility = [
+        "//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__",
+        "//score/launch_manager/src/daemon/src/signal_handler:__pkg__",
+    ],
     deps = [
         ":completion_slot",
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
@@ -229,7 +232,10 @@ cc_library(
     hdrs = ["icomponent_event_publisher_consumer.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
+    visibility = [
+        "//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__",
+        "//score/launch_manager/src/daemon/src/signal_handler:__pkg__",
+    ],
     deps = [":component_event"],
 )
 
@@ -353,6 +359,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_iwatchdog",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/os/utils/mocklib:signal_mock",
     ],
 )
 
