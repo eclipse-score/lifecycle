@@ -56,6 +56,7 @@ class SignalHandlerTest : public Test
     static std::unique_ptr<NiceMock<score::os::SignalMock>> createSignalMock()
     {
         auto signal = std::make_unique<NiceMock<score::os::SignalMock>>();
+        ON_CALL(*signal, SigFillSet(_)).WillByDefault(Return(SigResult{0}));
         ON_CALL(*signal, SigEmptySet(_)).WillByDefault(Return(SigResult{0}));
         ON_CALL(*signal, SigAddSet(_, _)).WillByDefault(Return(SigResult{0}));
         ON_CALL(*signal, SendSelfSigterm()).WillByDefault(Return(SigResult{0}));
@@ -71,48 +72,59 @@ MATCHER(IsShutdownRequested, "")
     return std::holds_alternative<ShutdownRequested>(arg);
 }
 
-TEST_F(SignalHandlerTest, BlockHandledSignalsBlocksOnlySigtermAndSigint)
+TEST_F(SignalHandlerTest, BlockSignalsBlocksAllButFaultSignals)
 {
     RecordProperty(
-        "Description",
-        "SIGTERM and SIGINT are blocked in the calling thread, synchronous signals and the other signals are not.");
+        "Description", "All signals are blocked in the calling thread, except the signals raised by a fault.");
 
     // Runs on a separate thread, so that the signal mask of the test thread is not changed.
     std::thread thread([]() {
         const score::os::SignalImpl signal{};
-        ASSERT_TRUE(SignalHandler::blockHandledSignals(signal));
+        ASSERT_TRUE(SignalHandler::blockSignals(signal));
 
         sigset_t blocked{};
         ASSERT_EQ(pthread_sigmask(SIG_BLOCK, nullptr, &blocked), 0);
-        EXPECT_EQ(sigismember(&blocked, SIGTERM), 1);
-        EXPECT_EQ(sigismember(&blocked, SIGINT), 1);
-        for (const int not_handled : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGHUP, SIGUSR1, SIGUSR2})
+        for (const int signal_number :
+             {SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1, SIGUSR2, SIGPIPE, SIGALRM, SIGCHLD, SIGRTMIN, SIGRTMAX})
         {
-            EXPECT_EQ(sigismember(&blocked, not_handled), 0) << "signal " << not_handled;
+            EXPECT_EQ(sigismember(&blocked, signal_number), 1) << "Signal " << signal_number << " is not blocked";
+        }
+        for (const int fault_signal : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP})
+        {
+            EXPECT_EQ(sigismember(&blocked, fault_signal), 0) << "Signal " << fault_signal << " is blocked";
         }
     });
     thread.join();
 }
 
-TEST_F(SignalHandlerTest, BlockHandledSignalsReturnsFalseWhenTheMaskCannotBeApplied)
+TEST_F(SignalHandlerTest, BlockSignalsReturnsFalseWhenTheSignalsCannotBeBlocked)
 {
-    RecordProperty("Description", "A failure to apply the signal mask is reported to the caller.");
+    RecordProperty("Description", "A failure to block the signals is reported to the caller.");
     auto signal = createSignalMock();
-    EXPECT_CALL(*signal, SigAddSet(_, SIGTERM)).WillOnce(Return(SigResult{0}));
-    EXPECT_CALL(*signal, SigAddSet(_, SIGINT)).WillOnce(Return(SigResult{0}));
     EXPECT_CALL(*signal, PthreadSigMask(SIG_BLOCK, _))
         .WillOnce(Return(score::cpp::unexpected(score::os::Error::createFromErrno(EINVAL))));
 
-    EXPECT_FALSE(SignalHandler::blockHandledSignals(*signal));
+    EXPECT_FALSE(SignalHandler::blockSignals(*signal));
 }
 
-TEST_F(SignalHandlerTest, BlockHandledSignalsReturnsFalseWhenPthreadSigMaskReturnsAnErrorNumber)
+TEST_F(SignalHandlerTest, BlockSignalsReturnsFalseWhenTheFaultSignalsCannotBeUnblocked)
+{
+    RecordProperty("Description", "A failure to unblock the signals raised by a fault is reported to the caller.");
+    auto signal = createSignalMock();
+    EXPECT_CALL(*signal, PthreadSigMask(SIG_BLOCK, _)).WillOnce(Return(SigResult{0}));
+    EXPECT_CALL(*signal, PthreadSigMask(SIG_UNBLOCK, _))
+        .WillOnce(Return(score::cpp::unexpected(score::os::Error::createFromErrno(EINVAL))));
+
+    EXPECT_FALSE(SignalHandler::blockSignals(*signal));
+}
+
+TEST_F(SignalHandlerTest, BlockSignalsReturnsFalseWhenPthreadSigMaskReturnsAnErrorNumber)
 {
     RecordProperty("Description", "An error number returned by pthread_sigmask() as a value is reported as failure.");
     auto signal = createSignalMock();
     EXPECT_CALL(*signal, PthreadSigMask(SIG_BLOCK, _)).WillOnce(Return(SigResult{EINVAL}));
 
-    EXPECT_FALSE(SignalHandler::blockHandledSignals(*signal));
+    EXPECT_FALSE(SignalHandler::blockSignals(*signal));
 }
 
 class SignalHandlerShutdownSignalTest : public SignalHandlerTest, public WithParamInterface<std::int32_t>

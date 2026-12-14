@@ -17,6 +17,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <string>
 
 namespace score::mw::lifecycle::watchdog
 {
@@ -45,8 +46,8 @@ MockCriticalError* MockCriticalError::instance() noexcept
 
 [[noreturn]] void onCriticalError(CriticalErrorType type, std::string_view msg) noexcept
 {
-    // Written to stderr, so that death tests can match it (EXPECT_DEATH only captures stderr).
-    std::cerr << "onCriticalError(" << toString(type) << "): " << msg << std::endl;
+    // Written to stderr in one piece, so that death tests can match it (EXPECT_DEATH only captures stderr).
+    std::cerr << (std::string{"onCriticalError("} + std::string{toString(type)} + "): " + std::string{msg} + "\n");
 
     MockCriticalError* const mock{MockCriticalError::instance()};
     if (mock == nullptr)

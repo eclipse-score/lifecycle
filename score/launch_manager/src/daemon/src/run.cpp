@@ -120,11 +120,11 @@ int run(int argc, const char* argv[])
 {
     tracePoint("lm:run_begin");
 
-    // Block the handled signals before any thread is started, so that every thread inherits the mask and only the
-    // signal handler thread receives them.
-    if (!SignalHandler::blockHandledSignals(score::os::SignalImpl{}))
+    // Block the signals before any thread is started, so that every thread inherits the mask and only the signal
+    // handler thread receives the handled signals. The other signals have no effect.
+    if (!SignalHandler::blockSignals(score::os::SignalImpl{}))
     {
-        std::cerr << "Failed to block the handled signals.";
+        std::cerr << "Failed to block the signals.";
         return EXIT_FAILURE;
     }
 
