@@ -12,8 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-Detailed Design for Component: Launch Manager, Graph Functionality
-==================================================================
+Detailed Design for Component: Launch Manager, Run Target Activator Functionality
+=================================================================================
 
 Description
 -----------
@@ -32,8 +32,8 @@ This detailed design focuses on the graph functionality including:
 Dynamic Diagrams for Unit Interactions
 --------------------------------------
 
-Graph State Machine
-~~~~~~~~~~~~~~~~~~~
+RunTargetActivator State Machine
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The graph is the internal state machine of the Launch Manager and tracks
 the process of a Run Target transition.
@@ -198,7 +198,7 @@ The Launch Manager is composed of many units.
 This detailed design focuses on the central dependency graph logic and its interaction with surrounding units.
 
 * ProcessGroupManager: Implements the main loop of the Launch Manager
-* Graph: Implements the state machine for the Run Target transition logic
+* RunTargetActivator: Implements the state machine for the Run Target transition logic
 * OSHandler: Waits for any child process to terminate, then forwards the process termination to process monitor
 * ComponentEventQueue: Synchronizes the component events
 * SafeProcessMap: Maintains a thread-safe mapping PID to component. Mapping is used to forward process termination event to the right component.

@@ -26,12 +26,12 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/run_target_activator.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/watchdog/critical_error.hpp"
@@ -174,7 +174,7 @@ void ProcessGroupManager::deinitialize()
     worker_jobs_.reset();
     os_handler_.reset();
 
-    graph_.reset();
+    activator_.reset();
     process_map_.reset();
     process_monitor_.reset();
 }
@@ -182,7 +182,7 @@ void ProcessGroupManager::deinitialize()
 bool ProcessGroupManager::initializeProcessGroups()
 {
     tracePoint("lm:create_graph_begin");
-    graph_ = std::make_shared<Graph>(
+    activator_ = std::make_shared<RunTargetActivator>(
         // size is +2 for fallback + off
         configuration_.components_.size() + configuration_.run_targets_.size() + 2,
         configuration_,
@@ -191,7 +191,7 @@ bool ProcessGroupManager::initializeProcessGroups()
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
     tracePoint("lm:create_graph_end");
 
-    LM_LOG_DEBUG() << "Graph initialized successfully";
+    LM_LOG_DEBUG() << "RunTargetActivator initialized successfully";
     return true;
 }
 
@@ -237,7 +237,7 @@ bool ProcessGroupManager::run()
             // processing stays within budget for servicing the watchdog each cycle.
 
             // Wait for a graph-relevant event (activation/deactivation completion or
-            // unexpected termination). All Graph state mutations happen here, on the main thread.
+            // unexpected termination). All RunTargetActivator state mutations happen here, on the main thread.
             if (event_queue_->waitForEvents(
                     std::chrono::milliseconds(score::mw::lifecycle::internal::kMainLoopCycleTimeMs)))
             {
@@ -251,9 +251,9 @@ bool ProcessGroupManager::run()
                     "ComponentEventQueue overflow - one or more events were lost");
             }
 
-            if (graph_)
+            if (activator_)
             {
-                processGroupHandler(*graph_);
+                processGroupHandler(*activator_);
             }
 
             watchdog_->serviceWatchdog();
@@ -271,7 +271,7 @@ bool ProcessGroupManager::run()
 
 void ProcessGroupManager::processComponentEvents()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(activator_), "RunTargetActivator not initialized");
 
     while (auto event = event_queue_->getNextEvent())
     {
@@ -285,21 +285,21 @@ void ProcessGroupManager::processComponentEvents()
         }
         else
         {
-            graph_->handleComponentEvent(*event);
+            activator_->handleComponentEvent(*event);
         }
     }
 }
 
 bool ProcessGroupManager::startInitialTransition()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
-    graph_->startInitialTransition(IdentifierHash{configuration_.initial_run_target_});
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(activator_), "RunTargetActivator not initialized");
+    activator_->startInitialTransition(IdentifierHash{configuration_.initial_run_target_});
     return true;
 }
 
 void ProcessGroupManager::allProcessGroupsOff()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(activator_), "RunTargetActivator not initialized");
 
     // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
@@ -320,7 +320,7 @@ void ProcessGroupManager::allProcessGroupsOff()
             }
             else
             {
-                graph_->handleComponentEvent(*event);
+                activator_->handleComponentEvent(*event);
             }
         }
 
@@ -332,19 +332,19 @@ void ProcessGroupManager::allProcessGroupsOff()
     bool off_fails{false};
 
     // First, check if we're already transitioning to Off - if so, no need to cancel
-    if (!graph_->isTransitioningToOff())
+    if (!activator_->isTransitioningToOff())
     {
         LM_LOG_DEBUG() << "Cancel transition";
-        graph_->cancel();
+        activator_->cancel();
 
         LM_LOG_DEBUG() << "Wait for transition cancellation";
-        while (graph_->getState() == GraphState::kAborting)
+        while (activator_->getState() == RunTargetActivatorState::kAborting)
         {
             drainShutdownEvents();
         }
 
         LM_LOG_DEBUG() << "Start transitioning to Off Run Target";
-        off_fails = !graph_->startTransitionToOffState();
+        off_fails = !activator_->startTransitionToOffState();
     }
     else
     {
@@ -353,19 +353,19 @@ void ProcessGroupManager::allProcessGroupsOff()
 
     LM_LOG_DEBUG() << "Wait for transition completion";
     // The transition to Off is bounded by its own transition timeout, like any other Run Target.
-    while (!off_fails && (graph_->getState() == GraphState::kInTransition))
+    while (!off_fails && (activator_->getState() == RunTargetActivatorState::kInTransition))
     {
         drainShutdownEvents();
-        static_cast<void>(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+        static_cast<void>(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
     }
 
-    if (off_fails || (graph_->getState() != GraphState::kSuccess))
+    if (off_fails || (activator_->getState() != RunTargetActivatorState::kSuccess))
     {
         // Last resort: force-kill whatever is left and tear down the worker pool
         // so shutdown can still proceed.
         LM_LOG_ERROR() << "NOTE: Transition to Off Run Target did not complete";
         thread_pool_->stop();
-        graph_->forceKillProcesses();
+        activator_->forceKillProcesses();
     }
 
     if (event_queue_)
@@ -378,18 +378,19 @@ void ProcessGroupManager::allProcessGroupsOff()
     }
 }
 
-void ProcessGroupManager::processGroupHandler(Graph& pg)
+void ProcessGroupManager::processGroupHandler(RunTargetActivator& activator)
 {
     // check to see if there is a state change request to process
-    // If current pg not in transition and there is a pending request state
+    // If current activator not in transition and there is a pending request state
     // start the transition, produce immediate response if that fails.
-    GraphState graph_state = pg.getState();
+    RunTargetActivatorState activator_state = activator.getState();
 
-    if (GraphState::kSuccess == graph_state || GraphState::kUndefinedState == graph_state)
+    if (RunTargetActivatorState::kSuccess == activator_state ||
+        RunTargetActivatorState::kUndefinedState == activator_state)
     {
-        RunTargetActivationSource last_source = pg.getPendingTransition().source;
+        RunTargetActivationSource last_source = activator.getPendingTransition().source;
         const bool busy = isActivationBusy();
-        IdentifierHash last_state = pg.setPendingState(IdentifierHash(""));
+        IdentifierHash last_state = activator.setPendingState(IdentifierHash(""));
 
         if (!busy)
         {
@@ -397,28 +398,28 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // skipping any that would not change the active Run Target.
             while (const std::optional<IdentifierHash> next = pending_activation_queue_.tryPop())
             {
-                if (next.value() != pg.getRequestedRunTarget())
+                if (next.value() != activator.getRequestedRunTarget())
                 {
                     last_state = next.value();
                     last_source = RunTargetActivationSource::kStateManagerRequest;
-                    pg.setRequestStartTime();
+                    activator.setRequestStartTime();
                     break;
                 }
             }
         }
 
-        if ((last_state != IdentifierHash("")) &&
-            ((last_state != pg.getRequestedRunTarget()) || (GraphState::kUndefinedState == graph_state)))
+        if ((last_state != IdentifierHash("")) && ((last_state != activator.getRequestedRunTarget()) ||
+                                                   (RunTargetActivatorState::kUndefinedState == activator_state)))
         {
             LM_LOG_DEBUG() << "Start transition to" << last_state;
 
             // Already rejected via isValidRunTarget() in processStateTransition() (#541) if invalid.
-            [[maybe_unused]] const bool started = pg.startTransition(last_state, last_source);
+            [[maybe_unused]] const bool started = activator.startTransition(last_state, last_source);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
                 started, "pending Run Target was not rejected by isValidRunTarget()");
         }
 
-        if (GraphState::kUndefinedState == pg.getState())
+        if (RunTargetActivatorState::kUndefinedState == activator.getState())
         {
             // At the moment graph is not running...
             // i.e. it is not in kInTransition or kAborting state
@@ -429,20 +430,21 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // We will try to perform recovery action
 
             // req-id: comp_req__launch_man__ra_log
-            LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
+            LM_LOG_WARN() << "Problem discovered, activating recovery state:"
+                          << RunTargetActivator::recovery_state_name;
 
             // No point checking errors here: nobody requested this transition, so there is nowhere
             // to communicate an error. If the transition fails, the unrecoverable failure callback
             // registered with the graph fires immediately at the point of detection.
-            pg.setRequestStartTime();
-            [[maybe_unused]] const bool started =
-                pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
+            activator.setRequestStartTime();
+            [[maybe_unused]] const bool started = activator.startTransition(
+                RunTargetActivator::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(started, "fallback Run Target node missing");
         }
     }
-    else if (GraphState::kInTransition == graph_state)
+    else if (RunTargetActivatorState::kInTransition == activator_state)
     {
-        static_cast<void>(pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+        static_cast<void>(activator.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
     }
 }
 
@@ -450,16 +452,16 @@ void ProcessGroupManager::handleGetActiveRunTarget(GetActiveRunTarget* event) co
 {
     Result<IdentifierHash> result;
 
-    switch (graph_->getState())
+    switch (activator_->getState())
     {
-        case GraphState::kSuccess:
-        case GraphState::kComponentRecovery:
+        case RunTargetActivatorState::kSuccess:
+        case RunTargetActivatorState::kComponentRecovery:
             // The Run Target stays active while one of its components is being recovered.
-            result = graph_->getRequestedRunTarget();
+            result = activator_->getRequestedRunTarget();
             break;
-        case GraphState::kAborting:
-        case GraphState::kInTransition:
-        case GraphState::kUndefinedState:
+        case RunTargetActivatorState::kAborting:
+        case RunTargetActivatorState::kInTransition:
+        case RunTargetActivatorState::kUndefinedState:
             result = score::MakeUnexpected(ExecErrc::kActivationInProgress);
             break;
     }
@@ -495,8 +497,8 @@ Result<IdentifierHash> ProcessGroupManager::getActiveRunTarget() const noexcept
 bool ProcessGroupManager::isActivationBusy() const noexcept
 {
     // A forced request may have set a pending Run Target that the main loop has not started yet.
-    return (graph_->getState() != GraphState::kSuccess) ||
-           (graph_->getPendingTransition().run_target != IdentifierHash(""));
+    return (activator_->getState() != RunTargetActivatorState::kSuccess) ||
+           (activator_->getPendingTransition().run_target != IdentifierHash(""));
 }
 
 void ProcessGroupManager::clearQueuedActivations(std::string_view reason) noexcept
@@ -509,12 +511,12 @@ void ProcessGroupManager::clearQueuedActivations(std::string_view reason) noexce
 
 void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* event) noexcept
 {
-    GraphState graph_state = graph_->getState();
+    RunTargetActivatorState activator_state = activator_->getState();
     Result<void> response = {};
 
-    if (!graph_->isValidRunTarget(event->run_target))
+    if (!activator_->isValidRunTarget(event->run_target))
     {
-        // Reject before this can reach Graph::startTransition() with no matching node (#541).
+        // Reject before this can reach RunTargetActivator::startTransition() with no matching node (#541).
         response = score::MakeUnexpected(ExecErrc::kRunTargetDoesntExist);
     }
     else if (!event->forced && isActivationBusy())
@@ -535,50 +537,50 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
     }
     else
     {
-        const IdentifierHash old_state = graph_->getRequestedRunTarget();
+        const IdentifierHash old_state = activator_->getRequestedRunTarget();
 
         if (event->forced)
         {
             clearQueuedActivations("forced activation");
         }
 
-        if (graph_state == GraphState::kInTransition)
+        if (activator_state == RunTargetActivatorState::kInTransition)
         {
             if (old_state != event->run_target)
             {
-                (void)graph_->setPendingState(event->run_target);
+                (void)activator_->setPendingState(event->run_target);
                 // get state transition start time stamp
-                graph_->setRequestStartTime();
-                graph_->cancel();
+                activator_->setRequestStartTime();
+                activator_->cancel();
             }
             else
             {
                 response = score::MakeUnexpected(ExecErrc::kInTransitionToSameState);
             }
         }
-        else if (graph_state == GraphState::kComponentRecovery)
+        else if (activator_state == RunTargetActivatorState::kComponentRecovery)
         {
             if (old_state != event->run_target)
             {
                 // Stop the ongoing component recoveries; the pending Run Target is started once they have finished.
-                (void)graph_->setPendingState(event->run_target);
-                graph_->setRequestStartTime();
-                graph_->cancel();
+                (void)activator_->setPendingState(event->run_target);
+                activator_->setRequestStartTime();
+                activator_->cancel();
             }
             else
             {
                 response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
             }
         }
-        else if (graph_state == GraphState::kSuccess && old_state == event->run_target)
+        else if (activator_state == RunTargetActivatorState::kSuccess && old_state == event->run_target)
         {
             response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
         }
         else
         {
-            (void)graph_->setPendingState(event->run_target);
+            (void)activator_->setPendingState(event->run_target);
             // get state transition start time stamp
-            graph_->setRequestStartTime();
+            activator_->setRequestStartTime();
         }
     }
 
@@ -592,9 +594,9 @@ bool ProcessGroupManager::unblockRequests(const ComponentEvent& event, ExecErrc 
 {
     if (std::holds_alternative<GetActiveRunTarget>(event) || std::holds_alternative<SetRequestedRunTarget>(event))
     {
-        if (graph_)
+        if (activator_)
         {
-            graph_->unblockComponentEvent(event, reason);
+            activator_->unblockComponentEvent(event, reason);
         }
         return true;
     }
@@ -625,7 +627,7 @@ Result<void> ProcessGroupManager::setRequestedRunTarget(IdentifierHash run_targe
 
 void ProcessGroupManager::registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept
 {
-    graph_->registerActiveRunTargetCallback(callback);
+    activator_->registerActiveRunTargetCallback(callback);
 }
 
 }  // namespace score::mw::lifecycle::internal

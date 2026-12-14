@@ -253,9 +253,9 @@ lm_cc_test(
 )
 
 cc_library(
-    name = "graph",
-    srcs = ["graph.cpp"],
-    hdrs = ["graph.hpp"],
+    name = "run_target_activator",
+    srcs = ["run_target_activator.cpp"],
+    hdrs = ["run_target_activator.hpp"],
     include_prefix = "score/mw/launch_manager/process_group_manager/details",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = [
@@ -294,10 +294,10 @@ cc_library(
 )
 
 lm_cc_test(
-    name = "graph_UT",
-    srcs = ["graph_UT.cpp"],
+    name = "run_target_activator_UT",
+    srcs = ["run_target_activator_UT.cpp"],
     deps = [
-        ":graph",
+        ":run_target_activator",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:config",

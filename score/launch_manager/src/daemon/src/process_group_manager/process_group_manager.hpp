@@ -30,12 +30,12 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/run_target_activator.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
@@ -112,21 +112,21 @@ class ProcessGroupManager final : public IRunTargetControl
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept override;
 
   private:
-    /// @brief Drains every ComponentEvent currently queued to the (single) graph managed by this
+    /// @brief Drains every ComponentEvent currently queued to the (single) activator managed by this
     /// ProcessGroupManager.
     void processComponentEvents();
 
     /// @brief Manage the process group by starting any pending transitions that were requested
-    /// @details If the Graph is in the correct state to start a transition (i.e. `kSuccess` or `kUndefined`)
-    /// and the pending state is valid and not equal to the last requested state, attempt to start
-    /// the transition. If starting the transition fails, it must be because the requested state
-    /// is invalid, so set the pending response to `kSetStateInvalidArguments`.
-    /// @param pg Reference of the process group to manage.
-    void processGroupHandler(Graph& pg);
+    /// @details If the RunTargetActivator is in the correct state to start a transition (i.e. `kSuccess` or
+    /// `kUndefined`) and the pending state is valid and not equal to the last requested state, attempt to start the
+    /// transition. If starting the transition fails, it must be because the requested state is invalid, so set the
+    /// pending response to `kSetStateInvalidArguments`.
+    /// @param activator Reference of the RunTargetActivator to manage.
+    void processGroupHandler(RunTargetActivator& activator);
 
     /// @brief Start the initial transition to the machine process group startup state.
-    /// @details Starts the transition of the graph to the initial Run Target of the configuration by calling the
-    /// graph's `startInitialTransition()` method.
+    /// @details Starts the transition of the activator to the initial Run Target of the configuration by calling the
+    /// activator's `startInitialTransition()` method.
     /// @return Always true.
     bool startInitialTransition();
 
@@ -145,7 +145,7 @@ class ProcessGroupManager final : public IRunTargetControl
     void processGetExecutionError();
 
     /// @brief process a request to get the initial machine state transition result
-    /// @details if `graph_` is a null pointer:\n
+    /// @details if `activator_` is a null pointer:\n
     ///     set the request code of the message to `kInitialMachineStateNotSet`\n
     /// else:\n
     ///     wait for `initial_state_transition_result_` to be not equal to `kInitialMachineStateNotSet`\n
@@ -202,8 +202,8 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Queue of component tasks consumed by the worker pool.
     std::shared_ptr<WorkerQueue> worker_jobs_;
 
-    /// @brief Dependency graph managing component and Run Target transitions.
-    std::shared_ptr<Graph> graph_{nullptr};
+    /// @brief RunTargetActivator managing component and Run Target transitions.
+    std::shared_ptr<RunTargetActivator> activator_{nullptr};
 
     /// @brief Monitors component health and supplies the factory for alive supervision.
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor_;
@@ -215,7 +215,7 @@ class ProcessGroupManager final : public IRunTargetControl
     std::unique_ptr<OsHandler> os_handler_;
 
     /// @brief Queue of ComponentEvents produced by worker/OS-handler threads and drained by run()
-    /// on the main thread, so all Graph state mutations happen from a single thread.
+    /// on the main thread, so all RunTargetActivator state mutations happen from a single thread.
     std::unique_ptr<ComponentEventQueue> event_queue_{};
 
     /// @brief Run Target requests waiting for the ongoing transition to finish.

@@ -39,7 +39,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details:component_event",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:component_event_queue",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:component_task",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:graph",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details:run_target_activator",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:os_handler",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_handling",

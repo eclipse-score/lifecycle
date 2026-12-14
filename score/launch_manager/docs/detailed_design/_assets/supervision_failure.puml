@@ -17,7 +17,7 @@ title Supervision Failure
 
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
-participant "Graph" as Graph
+participant "RunTargetActivator" as RunTargetActivator
 end box
 
 box "Worker or Main Thread" #f0faf4
@@ -35,7 +35,7 @@ box "User Application" #FAEEDD
 participant "Supervised Process" as Process
 end box
 
-note over Graph: graph is in state kSuccess:\nthe Run Target is active
+note over RunTargetActivator: activator is in state kSuccess:\nthe Run Target is active
 
 ' --- detection ---------------------------------------------------------------
 activate Process
@@ -56,7 +56,7 @@ else #Pink the configured tolerance is exceeded
     deactivate Recovery
     note right of Supervision
       The process identifier and the timestamp of the failure are
-      reported. The supervision thread never touches the graph and
+      reported. The supervision thread never touches the activator and
       never stops the process itself.
     end note
 
@@ -69,8 +69,8 @@ deactivate Supervision
 
 ' --- reaction ----------------------------------------------------------------
 EventQueue -> PGM ++: component event
-PGM -> Graph ++: apply the component event
-Graph -> Component ++: notify the component of the supervision failure
+PGM -> RunTargetActivator ++: apply the component event
+RunTargetActivator -> Component ++: notify the component of the supervision failure
 
 alt #White the component is not ready
     note over Component
@@ -96,13 +96,13 @@ else #Pink the failure belongs to the running process
 end
 
 deactivate Component
-deactivate Graph
+deactivate RunTargetActivator
 deactivate PGM
 
 ' --- recovery ----------------------------------------------------------------
 note over PGM
   The killed process is detected by the OsHandler thread and reported
-  as an unexpected termination. The graph leaves the active Run Target
+  as an unexpected termination. The activator leaves the active Run Target
   and the main loop starts a transition to the fallback Run Target -
   see Process Termination.
 end note

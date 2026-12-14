@@ -39,8 +39,8 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/run_target_activator.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
@@ -62,9 +62,9 @@ namespace
 
 /// @brief States in which the graph dispatches jobs to the worker pool. All jobs share the graph's stop source,
 ///        so that the jobs still in flight can be stopped when the graph leaves the state.
-bool dispatchesJobs(const GraphState state)
+bool dispatchesJobs(const RunTargetActivatorState state)
 {
-    return state == GraphState::kInTransition || state == GraphState::kComponentRecovery;
+    return state == RunTargetActivatorState::kInTransition || state == RunTargetActivatorState::kComponentRecovery;
 }
 
 /// @brief Adds the nodes and dependencies for all components and Run Targets of the configuration.
@@ -73,7 +73,7 @@ bool dispatchesJobs(const GraphState state)
 /// @param process_handling The interfaces used to start, stop and report on the OS processes.
 /// @param off_state_transition_timeout Set to the transition timeout of the Off Run Target.
 void CreateDependencyGraph(
-    DependencyGraph<IdentifierHash, Graph::Node>& graph,
+    DependencyGraph<IdentifierHash, RunTargetActivator::Node>& graph,
     configuration::GraphConfig& config,
     ProcessHandling process_handling,
     std::chrono::milliseconds& off_state_transition_timeout)
@@ -116,7 +116,7 @@ void CreateDependencyGraph(
             std::chrono::milliseconds{run_target.transition_timeout_ms});
         LM_LOG_DEBUG() << "Creating Run Target node:" << run_target.name << "at index" << index;
 
-        if (run_target.name == Graph::off_state_name)
+        if (run_target.name == RunTargetActivator::off_state_name)
         {
             off_rt_defined = true;
             off_state_transition_timeout = std::chrono::milliseconds(run_target.transition_timeout_ms);
@@ -128,18 +128,18 @@ void CreateDependencyGraph(
     if (!off_rt_defined)
     {
         graph.try_emplace(
-            IdentifierHash{Graph::off_state_name},
+            IdentifierHash{RunTargetActivator::off_state_name},
             std::in_place_type<RunTarget>,
-            IdentifierHash{Graph::off_state_name},
+            IdentifierHash{RunTargetActivator::off_state_name},
             internal::kDefaultOffStateTransitionTimeout);
         off_state_transition_timeout = internal::kDefaultOffStateTransitionTimeout;
     }
 
     // handle the fallback target
     const auto fallback_index = graph.try_emplace(
-        IdentifierHash{Graph::recovery_state_name},
+        IdentifierHash{RunTargetActivator::recovery_state_name},
         std::in_place_type<RunTarget>,
-        IdentifierHash{Graph::recovery_state_name},
+        IdentifierHash{RunTargetActivator::recovery_state_name},
         std::chrono::milliseconds{config.fallback_run_target_.transition_timeout_ms});
     pending_dependencies.emplace_back(fallback_index, config.fallback_run_target_.depends_on);
 
@@ -159,16 +159,16 @@ void CreateDependencyGraph(
 
 }  // anonymous namespace
 
-const IdentifierHash Graph::fallback_run_target_id{Graph::recovery_state_name};
+const IdentifierHash RunTargetActivator::fallback_run_target_id{RunTargetActivator::recovery_state_name};
 
-Graph::Graph(
+RunTargetActivator::RunTargetActivator(
     uint32_t max_num_nodes,
     configuration::GraphConfig& configuration,
     std::shared_ptr<WorkerQueue> job_queue,
     ProcessHandling process_handling)
     : nodes_(max_num_nodes),
       transition_builder_(nodes_),
-      state_(GraphState::kSuccess),
+      state_(RunTargetActivatorState::kSuccess),
       configuration_(configuration),
       job_queue_(job_queue),
       process_handling_(std::move(process_handling)),
@@ -177,21 +177,22 @@ Graph::Graph(
     CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
 }
 
-Graph::~Graph()
+RunTargetActivator::~RunTargetActivator()
 {
-    LM_LOG_DEBUG() << "Graph destroyed";
+    LM_LOG_DEBUG() << "RunTargetActivator destroyed";
 }
 
-bool Graph::isValidRunTarget(IdentifierHash pg_state)
+bool RunTargetActivator::isValidRunTarget(IdentifierHash run_target)
 {
-    auto it = nodes_.find(pg_state);
+    auto it = nodes_.find(run_target);
     return it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second);
 }
 
-bool Graph::setState(const GraphState new_state)
+bool RunTargetActivator::setState(const RunTargetActivatorState new_state)
 {
-    GraphState old_state = getState();
-    const GraphState target_state = state_results[static_cast<uint8_t>(new_state)][static_cast<uint8_t>(old_state)];
+    RunTargetActivatorState old_state = getState();
+    const RunTargetActivatorState target_state =
+        state_results[static_cast<uint8_t>(new_state)][static_cast<uint8_t>(old_state)];
 
     state_ = target_state;
 
@@ -211,9 +212,10 @@ bool Graph::setState(const GraphState new_state)
         static_cast<void>(stop_source_.request_stop());
     }
 
-    const bool transition_successful = target_state == GraphState::kSuccess && old_state == GraphState::kInTransition;
+    const bool transition_successful =
+        target_state == RunTargetActivatorState::kSuccess && old_state == RunTargetActivatorState::kInTransition;
     const bool recovery_successful =
-        target_state == GraphState::kSuccess && old_state == GraphState::kComponentRecovery;
+        target_state == RunTargetActivatorState::kSuccess && old_state == RunTargetActivatorState::kComponentRecovery;
 
     if (transition_successful)
     {
@@ -229,7 +231,7 @@ bool Graph::setState(const GraphState new_state)
     return target_state == new_state;
 }
 
-void Graph::updateRunTargetInPlace(RunTarget& run_target, ComponentTaskType task_type)
+void RunTargetActivator::updateRunTargetInPlace(RunTarget& run_target, ComponentTaskType task_type)
 {
     // RunTargets are updated in place, no need to queue them on the thread pool.
     if (task_type == ComponentTaskType::kActivate)
@@ -247,7 +249,7 @@ void Graph::updateRunTargetInPlace(RunTarget& run_target, ComponentTaskType task
     current_transition_->onNodeFinished(run_target.getIdentifier());
 }
 
-void Graph::queueReadyNodes()
+void RunTargetActivator::queueReadyNodes()
 {
     // Range-for consumes the frontier via the transition's iterator (nextReady()); RunTarget
     // completions reported inside the loop append successors that this same iteration picks up.
@@ -258,7 +260,7 @@ void Graph::queueReadyNodes()
         LM_LOG_DEBUG() << "Node" << node << "is ready for"
                        << (task_type == ComponentTaskType::kActivate ? std::string_view("activation")
                                                                      : std::string_view("deactivation"));
-        Graph::Node& graph_node = nodes_[node];
+        RunTargetActivator::Node& graph_node = nodes_[node];
         if (RunTarget* const run_target = std::get_if<RunTarget>(&graph_node))
         {
             updateRunTargetInPlace(*run_target, task_type);
@@ -272,7 +274,7 @@ void Graph::queueReadyNodes()
     }
 }
 
-void Graph::finalizeTransitionSuccess()
+void RunTargetActivator::finalizeTransitionSuccess()
 {
     // Also checked here; the main loop only samples every kMainLoopCycleTimeMs.
     if (cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
@@ -304,11 +306,11 @@ void Graph::finalizeTransitionSuccess()
         LM_LOG_DEBUG() << "successful initial transition at" << TIMESTAMP_MS();
     }
 
-    setState(GraphState::kSuccess);
+    setState(RunTargetActivatorState::kSuccess);
     tracePoint("lm:graph_transition_complete");
 }
 
-void Graph::tryQueueNode(ComponentTask task)
+void RunTargetActivator::tryQueueNode(ComponentTask task)
 {
     while (dispatchesJobs(getState()))
     {
@@ -335,43 +337,43 @@ void Graph::tryQueueNode(ComponentTask task)
     }
 }
 
-void Graph::startComponentRecovery(IComponent& component)
+void RunTargetActivator::startComponentRecovery(IComponent& component)
 {
     LM_LOG_WARN() << "Component" << component.getIdentifier()
                   << "terminated unexpectedly, starting its recovery action";
-    setState(GraphState::kComponentRecovery);
+    setState(RunTargetActivatorState::kComponentRecovery);
     tryQueueNode(ComponentTask{ComponentTaskType::kRecover, component, stop_source_.get_token()});
 }
 
-bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource source)
+bool RunTargetActivator::startTransition(IdentifierHash run_target, RunTargetActivationSource source)
 {
     tracePoint("lm:graph_transition_started");
-    LM_LOG_DEBUG() << "Graph starting transition to" << pg_state;
+    LM_LOG_DEBUG() << "RunTargetActivator starting transition to" << run_target;
     IdentifierHash old_state_name;
     {
         std::lock_guard<std::mutex> lock(requested_state_mutex_);
         // Set before the transition can finish synchronously below, which reports the activation source.
         transition_source_ = source;
         old_state_name = requested_state_;
-        requested_state_ = pg_state;
+        requested_state_ = run_target;
     }
 
-    if (!isValidRunTarget(pg_state))
+    if (!isValidRunTarget(run_target))
     {
         // Last-resort guard — callers should already reject via isValidRunTarget() (#541).
-        LM_LOG_ERROR() << "Invalid Run Target" << pg_state;
+        LM_LOG_ERROR() << "Invalid Run Target" << run_target;
         return false;
     }
 
     // Not request_start_time_, which also covers cancelling a transition that was still in flight.
     transition_start_time_ = std::chrono::steady_clock::now();
 
-    bool reached_transition = setState(GraphState::kInTransition);
+    bool reached_transition = setState(RunTargetActivatorState::kInTransition);
     static_cast<void>(reached_transition);
     // startTransition() should not be called while the graph is not in a final state
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(reached_transition, "Setting state to kInTransition failed");
 
-    current_transition_ = &transition_builder_.createTransition(pg_state, [this](IdentifierHash node) {
+    current_transition_ = &transition_builder_.createTransition(run_target, [this](IdentifierHash node) {
         return componentOf(nodes_[node]).active();
     });
     queueReadyNodes();
@@ -382,23 +384,23 @@ bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource s
     return true;
 }
 
-void Graph::startInitialTransition(IdentifierHash pg_state)
+void RunTargetActivator::startInitialTransition(IdentifierHash run_target)
 {
     is_initial_state_transition_ = true;
     setRequestStartTime();
-    if (!startTransition(pg_state))
+    if (!startTransition(run_target))
     {
         is_initial_state_transition_ = false;
     }
 }
 
-bool Graph::startTransitionToOffState()
+bool RunTargetActivator::startTransitionToOffState()
 {
     // The Off state always has a RunTarget node (guaranteed by the configuration layer), so this
     // is an ordinary transition to that node: everything the Off target doesn't need is stopped,
     // and the (dependency-less) Off node is activated.
     setRequestStartTime();
-    if (setState(GraphState::kInTransition))
+    if (setState(RunTargetActivatorState::kInTransition))
     {
         // The Off state always has a RunTarget node, so this cannot fail.
         [[maybe_unused]] const bool started = startTransition(off_state_);
@@ -408,13 +410,13 @@ bool Graph::startTransitionToOffState()
     return false;
 }
 
-bool Graph::isTransitioningToOff() const
+bool RunTargetActivator::isTransitioningToOff() const
 {
     std::lock_guard<std::mutex> lock(requested_state_mutex_);
-    return (getState() == GraphState::kInTransition) && (requested_state_ == off_state_);
+    return (getState() == RunTargetActivatorState::kInTransition) && (requested_state_ == off_state_);
 }
 
-void Graph::handleComponentEvent(const ComponentEvent& event)
+void RunTargetActivator::handleComponentEvent(const ComponentEvent& event)
 {
     std::visit(
         [this](const auto& data) {
@@ -436,7 +438,8 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 // kInTransition guards against the forced-cancellation case: a forced request
                 // moves the graph to kAborting synchronously before this event is processed,
                 // so kInTransition here means the failure is genuine, not a cancelled job.
-                if (getRequestedRunTarget() == fallback_run_target_id && getState() == GraphState::kInTransition)
+                if (getRequestedRunTarget() == fallback_run_target_id &&
+                    getState() == RunTargetActivatorState::kInTransition)
                 {
                     LM_LOG_FATAL() << "Component" << data.node_identifier << "failed to activate during "
                                    << recovery_state_name << " transition. Triggering watchdog reset.";
@@ -474,10 +477,10 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 // was intentionally cancelled and the callback must not fire.
                 // kInTransition is included: a component crash during fallback activation is
                 // just as unrecoverable as one after it became active.
-                const GraphState current_state = getState();
-                const bool fallback_is_active = current_state == GraphState::kSuccess ||
-                                                current_state == GraphState::kComponentRecovery ||
-                                                current_state == GraphState::kInTransition;
+                const RunTargetActivatorState current_state = getState();
+                const bool fallback_is_active = current_state == RunTargetActivatorState::kSuccess ||
+                                                current_state == RunTargetActivatorState::kComponentRecovery ||
+                                                current_state == RunTargetActivatorState::kInTransition;
                 if (getRequestedRunTarget() == fallback_run_target_id && fallback_is_active)
                 {
                     LM_LOG_FATAL() << "Component" << failingComponent.getIdentifier()
@@ -503,9 +506,9 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                     {
                         // The component recovers itself. This is only possible while the active Run Target is stable,
                         // a failure during a transition aborts the transition instead.
-                        const GraphState state = getState();
-                        const bool in_recoverable_state =
-                            state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
+                        const RunTargetActivatorState state = getState();
+                        const bool in_recoverable_state = state == RunTargetActivatorState::kSuccess ||
+                                                          state == RunTargetActivatorState::kComponentRecovery;
                         if (in_recoverable_state)
                         {
                             startComponentRecovery(failingComponent);
@@ -550,7 +553,7 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
         event);
 }
 
-void Graph::unblockComponentEvent(const ComponentEvent& event, const ExecErrc reason)
+void RunTargetActivator::unblockComponentEvent(const ComponentEvent& event, const ExecErrc reason)
 {
     std::visit(
         [reason](const auto& data) {
@@ -579,7 +582,7 @@ void Graph::unblockComponentEvent(const ComponentEvent& event, const ExecErrc re
         event);
 }
 
-void Graph::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
+void RunTargetActivator::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
 {
     bool was_last_in_queue = --jobs_in_progress_ == 0;
 
@@ -589,9 +592,9 @@ void Graph::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
         return;
     }
 
-    GraphState current_state = getState();
+    RunTargetActivatorState current_state = getState();
 
-    if (current_state == GraphState::kInTransition)
+    if (current_state == RunTargetActivatorState::kInTransition)
     {
         current_transition_->onNodeFinished(node);
         // Checked before queueing successors, so no further components start after the deadline.
@@ -605,22 +608,22 @@ void Graph::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
             finalizeTransitionSuccess();
         }
     }
-    else if (current_state == GraphState::kComponentRecovery)
+    else if (current_state == RunTargetActivatorState::kComponentRecovery)
     {
         // The active Run Target did not change, so the activation callback is not called.
         if (was_last_in_queue)
         {
-            setState(GraphState::kSuccess);
+            setState(RunTargetActivatorState::kSuccess);
         }
     }
     else if (was_last_in_queue)
     {
         // Last outstanding job of a cancelled transition or recovery
-        setState(GraphState::kUndefinedState);
+        setState(RunTargetActivatorState::kUndefinedState);
     }
 }
 
-void Graph::cancel()
+void RunTargetActivator::cancel()
 {
     if (is_initial_state_transition_)
     {
@@ -628,17 +631,17 @@ void Graph::cancel()
         LM_LOG_DEBUG() << "Failed initial transition at" << TIMESTAMP_MS();
     }
 
-    setState(GraphState::kAborting);
+    setState(RunTargetActivatorState::kAborting);
 
     // Jobs still in flight finish the abort through nodeExecuted() once the last one reports back.
     if (jobs_in_progress_ == 0)
     {
-        setState(GraphState::kUndefinedState);
+        setState(RunTargetActivatorState::kUndefinedState);
     }
     tracePoint("lm:graph_transition_cancelled");
 }
 
-void Graph::forceKillProcesses()
+void RunTargetActivator::forceKillProcesses()
 {
     for (const auto [id, node] : nodes_)
     {
@@ -649,18 +652,18 @@ void Graph::forceKillProcesses()
     }
 }
 
-GraphState Graph::getState() const
+RunTargetActivatorState RunTargetActivator::getState() const
 {
     return state_;
 }
 
-IdentifierHash Graph::getRequestedRunTarget()
+IdentifierHash RunTargetActivator::getRequestedRunTarget()
 {
     std::lock_guard<std::mutex> lock(requested_state_mutex_);
     return requested_state_;
 }
 
-IdentifierHash Graph::setPendingState(IdentifierHash new_state, RunTargetActivationSource source)
+IdentifierHash RunTargetActivator::setPendingState(IdentifierHash new_state, RunTargetActivationSource source)
 {
     IdentifierHash old_state = pending_.run_target;
 
@@ -669,46 +672,46 @@ IdentifierHash Graph::setPendingState(IdentifierHash new_state, RunTargetActivat
     return old_state;
 }
 
-PendingTransition Graph::getPendingTransition() const
+PendingTransition RunTargetActivator::getPendingTransition() const
 {
     return pending_;
 }
 
-std::string_view Graph::toString(GraphState state)
+std::string_view RunTargetActivator::toString(RunTargetActivatorState state)
 {
     switch (state)
     {
-        case GraphState::kAborting:
+        case RunTargetActivatorState::kAborting:
             return "kAborting";
 
-        case GraphState::kInTransition:
+        case RunTargetActivatorState::kInTransition:
             return "kInTransition";
 
-        case GraphState::kSuccess:
+        case RunTargetActivatorState::kSuccess:
             return "kSuccess";
 
-        case GraphState::kUndefinedState:
+        case RunTargetActivatorState::kUndefinedState:
             return "kUndefinedState";
 
-        case GraphState::kComponentRecovery:
+        case RunTargetActivatorState::kComponentRecovery:
             return "kComponentRecovery";
 
         default:
-            return "Unknown Graph State";
+            return "Unknown RunTargetActivator State";
     }
 }
 
-void Graph::setRequestStartTime()
+void RunTargetActivator::setRequestStartTime()
 {
     request_start_time_ = std::chrono::steady_clock::now();
 }
 
-std::chrono::time_point<std::chrono::steady_clock> Graph::getRequestStartTime()
+std::chrono::time_point<std::chrono::steady_clock> RunTargetActivator::getRequestStartTime()
 {
     return request_start_time_;
 }
 
-std::chrono::milliseconds Graph::getRequestedRunTargetTransitionTimeout()
+std::chrono::milliseconds RunTargetActivator::getRequestedRunTargetTransitionTimeout()
 {
     auto it = nodes_.find(getRequestedRunTarget());
     if ((it == nodes_.end()) || !std::holds_alternative<RunTarget>((*it).second))
@@ -719,9 +722,9 @@ std::chrono::milliseconds Graph::getRequestedRunTargetTransitionTimeout()
 }
 
 // req-id: comp_req__launch_man__rt_activate_tout
-bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono::steady_clock> now)
+bool RunTargetActivator::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono::steady_clock> now)
 {
-    if (getState() != GraphState::kInTransition)
+    if (getState() != RunTargetActivatorState::kInTransition)
     {
         return false;
     }
@@ -756,12 +759,12 @@ bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono
     return true;
 }
 
-std::chrono::milliseconds Graph::getOffStateTransitionTimeout() const
+std::chrono::milliseconds RunTargetActivator::getOffStateTransitionTimeout() const
 {
     return off_state_transition_timeout_;
 }
 
-void Graph::registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept
+void RunTargetActivator::registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept
 {
     active_run_target_callback_ = callback;
 }

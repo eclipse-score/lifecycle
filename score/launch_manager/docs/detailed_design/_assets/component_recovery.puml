@@ -17,7 +17,7 @@ title Component Recovery
 
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
-participant "Graph" as Graph
+participant "RunTargetActivator" as RunTargetActivator
 end box
 
 queue "Worker Queue" as WorkerQueue
@@ -50,16 +50,16 @@ end group
 
 ' --- reaction ----------------------------------------------------------------
 EventQueue -> PGM ++: component event
-PGM -> Graph ++: handleComponentEvent()
+PGM -> RunTargetActivator ++: handleComponentEvent()
 
-Graph -> Component ++: getRecoveryAction()
+RunTargetActivator -> Component ++: getRecoveryAction()
 return configured recovery action, if any
 
-alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kComponentRecovery
+alt kLocal recovery action (RestartAction) && RunTargetActivator State == kSuccess || kComponentRecovery
   group #White Executing the local recovery action
-    Graph -> Graph: setState(kComponentRecovery)
-    Graph -> WorkerQueue: ComponentTask{kRecover}
-    deactivate Graph
+    RunTargetActivator -> RunTargetActivator: setState(kComponentRecovery)
+    RunTargetActivator -> WorkerQueue: ComponentTask{kRecover}
+    deactivate RunTargetActivator
     deactivate PGM
 
     WorkerQueue -> Monitor ++: task is taken by a free worker
@@ -94,43 +94,43 @@ alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kCompon
 
   ' --- result ---------------------------------------------------------------
   EventQueue -> PGM ++: component event
-  PGM -> Graph ++: handleComponentEvent()
+  PGM -> RunTargetActivator ++: handleComponentEvent()
   alt ComponentRecoverySuccessful
-    note over Graph
+    note over RunTargetActivator
       Last job: kComponentRecovery -> kSuccess,
       otherwise stays in kComponentRecovery.
       The active Run Target did not change,
       so no activation is reported.
     end note
   else ComponentRecoveryFailed
-    Graph -> Graph: cancel()
-    note over Graph
+    RunTargetActivator -> RunTargetActivator: cancel()
+    note over RunTargetActivator
       kAborting while other jobs are running,
       kUndefinedState after the last one.
     end note
   else JobSkipped
-    note over Graph
+    note over RunTargetActivator
       Only happens in kAborting.
       kUndefinedState after the last job.
     end note
   end alt
-  deactivate Graph
+  deactivate RunTargetActivator
   deactivate PGM
-else no recovery action || kGlobal recovery action || other Graph State
-  Graph -> Graph: cancel()
-  note over Graph
+else no recovery action || kGlobal recovery action || other RunTargetActivator State
+  RunTargetActivator -> RunTargetActivator: cancel()
+  note over RunTargetActivator
     kAborting while jobs are running, kUndefinedState otherwise.
     kGlobal actions (SwitchRunTargetAction) currently
     always switch to the fallback Run Target.
   end note
-  deactivate Graph
+  deactivate RunTargetActivator
   deactivate PGM
 end alt
 
 legend bottom
   In kUndefinedState the main loop starts the pending Run Target, or the fallback Run Target otherwise.
   A request for a different Run Target, or a shutdown, while in kComponentRecovery cancels the
-  ongoing recoveries: the Graph moves to kAborting and stops their stop token.
+  ongoing recoveries: the RunTargetActivator moves to kAborting and stops their stop token.
   A request for the active Run Target is answered with kAlreadyInState and does not interrupt the recovery.
 end legend
 

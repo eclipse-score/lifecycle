@@ -17,7 +17,7 @@ title Component Activation
 
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
-participant "Graph" as Graph
+participant "RunTargetActivator" as RunTargetActivator
 participant "Transition" as Transition
 end box
 
@@ -42,19 +42,19 @@ end box
 participant "Alive Supervision" as Supervision
 participant "Operating System" as OS
 
-note over Graph: graph is in state kInTransition
+note over RunTargetActivator: activator is in state kInTransition
 
 ' --- dispatch ----------------------------------------------------------------
-activate Graph
-Graph -> Transition ++: get components ready to be started
-Transition --> Graph --: component is ready to be started
-Graph -> WorkerQueue: activation of the component
-note over Graph
-  The graph only counts the component as in flight.
+activate RunTargetActivator
+RunTargetActivator -> Transition ++: get components ready to be started
+Transition --> RunTargetActivator --: component is ready to be started
+RunTargetActivator -> WorkerQueue: activation of the component
+note over RunTargetActivator
+  The activator only counts the component as in flight.
   The main loop does not wait for it and returns to
   consuming events.
 end note
-deactivate Graph
+deactivate RunTargetActivator
 
 ' --- execution ---------------------------------------------------------------
 WorkerQueue -> Monitor ++: activation is taken by a free worker
@@ -156,31 +156,31 @@ deactivate Monitor
 
 ' --- completion --------------------------------------------------------------
 EventQueue -> PGM ++: component event
-PGM -> Graph ++: apply the component event
+PGM -> RunTargetActivator ++: apply the component event
 
 alt the event reports a successful activation
-    Graph -> Transition ++: component has finished
-    Transition --> Graph --: next components ready to be started
-    note over Graph
+    RunTargetActivator -> Transition ++: component has finished
+    Transition --> RunTargetActivator --: next components ready to be started
+    note over RunTargetActivator
       Once the transition reports that nothing is left,
-      the graph moves to kSuccess.
+      the activator moves to kSuccess.
     end note
 
 else the event reports a failed activation
-    Graph -> Graph: leave the transition
-    note over Graph
-      The graph moves to kAborting. The components still in
+    RunTargetActivator -> RunTargetActivator: leave the transition
+    note over RunTargetActivator
+      The activator moves to kAborting. The components still in
       flight finish their current step and report back.
       Components that are already running stay running.
     end note
 end
 
-deactivate Graph
+deactivate RunTargetActivator
 deactivate PGM
 
 legend bottom
-  The two queues are the only interaction between the threads: the graph never
-  touches a component directly and a worker never touches the graph. All graph
+  The two queues are the only interaction between the threads: the activator never
+  touches a component directly and a worker never touches the activator. All activator
   and transition state stays confined to the main loop thread.
 
   Several components may be in flight at the same time; a single one is shown
