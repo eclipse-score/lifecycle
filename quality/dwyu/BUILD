@@ -19,9 +19,13 @@ load(":canonical.bzl", "canonical")
 dwyu_make_cc_info_mapping(
     name = "target_mapping",
     mapping = {
-        # score/filesystem/path.h is in :path, which :filesystem depends on.
+        # score/filesystem/path.h, error.h and filestream/i_file_factory.h are in targets that :filesystem depends on.
         "@score_baselibs//score/filesystem": {
-            MAP_EXPLICIT_DEPS: [canonical("@score_baselibs//score/filesystem:path")],
+            MAP_EXPLICIT_DEPS: [
+                canonical("@score_baselibs//score/filesystem:error"),
+                canonical("@score_baselibs//score/filesystem:path"),
+                canonical("@score_baselibs//score/filesystem/filestream"),
+            ],
         },
         # score/json/any.h and number.h are in :model, which only score/json can depend on.
         "@score_baselibs//score/json:json_parser": {
