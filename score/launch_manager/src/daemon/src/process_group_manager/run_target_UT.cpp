@@ -53,9 +53,18 @@ TEST(RunTargetTest, RecoverRequiresGlobalRecoveryAction)
     MockGraph graph;
     RunTarget run_target{IdentifierHash{"target"}, std::chrono::milliseconds{100}};
 
-    EXPECT_DEATH(
-        static_cast<void>(run_target.recover(cpp::stop_token{}, graph)),
-        "Run Target recovery requires a global action");
+    EXPECT_EQ(run_target.recover(cpp::stop_token{}, graph), IComponent::RequestResult::kFailure);
+}
+
+TEST(RunTargetTest, RecoverRejectsNullGlobalRecoveryAction)
+{
+    MockGraph graph;
+    RunTarget run_target{
+        IdentifierHash{"target"},
+        std::chrono::milliseconds{100},
+        RecoveryAction{std::unique_ptr<const IGlobalRecoveryAction>{}}};
+
+    EXPECT_EQ(run_target.recover(cpp::stop_token{}, graph), IComponent::RequestResult::kFailure);
 }
 
 }  // namespace

@@ -17,7 +17,6 @@
 #include "score/mw/launch_manager/process_group_manager/details/igraph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
-#include <score/assert.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -74,8 +73,11 @@ class RunTarget final : public IComponent
     RequestResult recover(cpp::stop_token stop_token, IGraph& graph)
     {
         const auto* const global_action = std::get_if<std::unique_ptr<const IGlobalRecoveryAction>>(&recovery_action_);
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
-            global_action != nullptr, "Run Target recovery requires a global action");
+        if (global_action == nullptr || *global_action == nullptr)
+        {
+            LM_LOG_ERROR() << identifier_ << "Run Target recovery requires a global action";
+            return RequestResult::kFailure;
+        }
         LM_LOG_INFO() << identifier_ << "executing Run Target recovery action";
         return (*global_action)->recover(stop_token, graph);
     }

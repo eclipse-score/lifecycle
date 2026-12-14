@@ -3338,7 +3338,22 @@ TEST(ComponentTest, RecoverRejectsGlobalRecoveryAction)
         factory,
         configWithRestartAction());
 
-    EXPECT_DEATH(static_cast<void>(component.recover(cpp::stop_token{})), "component recovery requires a local action");
+    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+}
+
+TEST(ComponentTest, RecoverRejectsNullLocalRecoveryAction)
+{
+    NiceMock<MockSupervisionFactory> factory;
+    Component component(
+        std::make_unique<StrictMock<MockStartAction>>(),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<StrictMock<MockReadyCondition>>(),
+        RecoveryAction{std::unique_ptr<const ILocalRecoveryAction>{}},
+        factory,
+        configWithRestartAction());
+
+    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
 }
 
 /// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.

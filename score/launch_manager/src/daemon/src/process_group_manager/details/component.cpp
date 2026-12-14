@@ -603,7 +603,11 @@ const std::optional<configuration::RecoveryAction>& Component::getRecoveryAction
 IComponent::RequestResult Component::recover(cpp::stop_token stop_token)
 {
     const auto* const local_action = std::get_if<std::unique_ptr<const ILocalRecoveryAction>>(&recovery_action_);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(local_action != nullptr, "component recovery requires a local action");
+    if (local_action == nullptr || *local_action == nullptr)
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name} << "component recovery requires a local action";
+        return RequestResult::kFailure;
+    }
     LM_LOG_INFO() << ComponentId{config_->name} << "executing component recovery action";
     return (*local_action)->recover(stop_token, *this);
 }
