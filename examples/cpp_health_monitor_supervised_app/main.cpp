@@ -97,14 +97,6 @@ std::optional<Config> parseOptions(int argc, char* const* argv) noexcept
     return config;
 }
 
-// The tags match those in hmon_config.json.
-constexpr score::health_monitor::MonitorTagView kDeadlineMonitor{"deadline_monitor"};
-constexpr score::health_monitor::MonitorTagView kHeartbeatMonitor{"heartbeat_monitor"};
-constexpr score::health_monitor::MonitorTagView kLogicMonitor{"logic_monitor"};
-constexpr score::health_monitor::DeadlineTagView kDeadline1{"deadline_1"};
-constexpr score::health_monitor::StateTagView kIdle{"idle"};
-constexpr score::health_monitor::StateTagView kMeasuring{"measuring"};
-
 /// @brief Builds the health monitor in code.
 /// With the default `-m`, the monitors equal those in hmon_config.json.
 score::Result<std::unique_ptr<score::health_monitor::HealthMonitor>> BuildInCode(const Config& config) noexcept
@@ -116,7 +108,8 @@ score::Result<std::unique_ptr<score::health_monitor::HealthMonitor>> BuildInCode
     auto deadline_builder =
         DeadlineMonitorBuilder{}
             .AddDeadline(
-                kDeadline1, TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config.deadlineMaxInMs)})
+                DeadlineTagView{"deadline_1"},
+                TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config.deadlineMaxInMs)})
             .AddDeadline(
                 DeadlineTagView{"deadline_2"},
                 TimeRange{
@@ -128,9 +121,15 @@ score::Result<std::unique_ptr<score::health_monitor::HealthMonitor>> BuildInCode
     HeartbeatMonitorBuilder heartbeat_builder{
         TimeRange{std::chrono::milliseconds(10), std::chrono::milliseconds(config.deadlineMaxInMs + 100U)}};
 
+    const StateTag kIdle{"idle"};
+    const StateTag kMeasuring{"measuring"};
     const std::array<StateTagView, 1> from_idle{{kMeasuring}};
     const std::array<StateTagView, 1> from_measuring{{kIdle}};
     auto logic_builder = LogicMonitorBuilder{kIdle}.AddState(kIdle, from_idle).AddState(kMeasuring, from_measuring);
+
+    const MonitorTag kDeadlineMonitor{"deadline_monitor"};
+    const MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
+    const MonitorTag kLogicMonitor{"logic_monitor"};
 
     // The internal processing cycle is well below the heartbeat period, so no cycle sees two heartbeats.
     return HealthMonitorBuilder{}
@@ -192,6 +191,13 @@ int main(int argc, char** argv)
 
     using namespace score::health_monitor;
 
+    // The tags match those in BuildInCode() and hmon_config.json.
+    const MonitorTag kDeadlineMonitor{"deadline_monitor"};
+    const MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
+    const MonitorTag kLogicMonitor{"logic_monitor"};
+    const StateTag kIdle{"idle"};
+    const StateTag kMeasuring{"measuring"};
+
     {
         auto hm_res =
             config->configFile.empty() ? BuildInCode(*config) : HealthMonitorBuilder::Load(config->configFile);
@@ -223,7 +229,7 @@ int main(int argc, char** argv)
         const auto heartbeat_mon = std::move(heartbeat_monitor_res).value();
         const auto logic_mon = std::move(logic_monitor_res).value();
 
-        auto deadline_res = deadline_mon->GetDeadline(kDeadline1);
+        auto deadline_res = deadline_mon->GetDeadline(DeadlineTagView{"deadline_1"});
         if (!deadline_res.has_value())
         {
             std::cerr << "Failed to get deadline" << std::endl;
