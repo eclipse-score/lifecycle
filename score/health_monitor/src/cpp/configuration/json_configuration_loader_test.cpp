@@ -112,6 +112,12 @@ std::string WriteTemporaryFile(const std::string& name, const std::string& conte
     return path;
 }
 
+/// @brief Writes `json` to a temporary file and loads it.
+score::Result<HealthMonitorConfig> LoadText(const std::string_view json)
+{
+    return JsonConfigurationLoader{}.Load(WriteTemporaryFile("configuration.json", std::string{json}));
+}
+
 /// @brief Creates the health monitor from `config`.
 score::Result<std::unique_ptr<HealthMonitorImpl>> Create(HealthMonitorConfig&& config)
 {
@@ -121,7 +127,7 @@ score::Result<std::unique_ptr<HealthMonitorImpl>> Create(HealthMonitorConfig&& c
 /// @brief Reads `json` and creates the health monitor from it.
 score::Result<std::unique_ptr<HealthMonitorImpl>> ParseAndCreate(const std::string_view json)
 {
-    score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(json)};
+    score::Result<HealthMonitorConfig> config{LoadText(json)};
     if (!config.has_value())
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitorImpl>>(config.error());
@@ -136,7 +142,7 @@ void ExpectEachError(const std::initializer_list<std::string> configurations, co
     for (const std::string& configuration : configurations)
     {
         SCOPED_TRACE(configuration);
-        ExpectError(JsonConfigurationLoader::Parse(configuration), code);
+        ExpectError(LoadText(configuration), code);
     }
 }
 
@@ -146,7 +152,7 @@ void ExpectEachCreateError(const std::initializer_list<std::string> configuratio
     for (const std::string& configuration : configurations)
     {
         SCOPED_TRACE(configuration);
-        score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(configuration)};
+        score::Result<HealthMonitorConfig> config{LoadText(configuration)};
         ASSERT_TRUE(config.has_value());
         ExpectError(Create(*std::move(config)), code);
     }
@@ -162,27 +168,12 @@ TEST(JsonConfigurationLoaderTest, ParsesMinimalHeartbeatConfiguration)
     EXPECT_TRUE(health_monitor.value()->GetHeartbeatMonitor(MonitorTagView{"hb"}).has_value());
 }
 
-TEST(JsonConfigurationLoaderTest, TagTextMayGoAwayAfterParse)
-{
-    RecordFormatTest(
-        "equivalence-classes",
-        "Check that the configuration keeps its tags after the configuration text is destroyed.");
-
-    auto text = std::make_unique<std::string>(Configuration());
-    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(*text)};
-    text.reset();
-
-    ASSERT_TRUE(config.has_value());
-    ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
-    EXPECT_EQ(config.value().heartbeat_monitors[0].tag, MonitorTagView{"hb"});
-}
-
 TEST(JsonConfigurationLoaderTest, ParseFillsTheConfig)
 {
     RecordFormatTest(
         "equivalence-classes", "Check that every key of the configuration is read into the configuration struct.");
 
-    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(
+    const score::Result<HealthMonitorConfig> config{LoadText(
         R"({"schema_version":1,"supervisor_api_cycle_ms":40,"internal_processing_cycle_ms":20,)"
         R"("thread_parameters":{"scheduler_parameters":{"policy":"RR","priority":5},"affinity":[0,1],)"
         R"("stack_size":262144},)"
@@ -236,7 +227,7 @@ TEST(JsonConfigurationLoaderTest, ParseUsesSchemaDefaults)
         "boundary-values",
         "Check that a configuration with only schema_version reads as the schema defaults, without a rule check.");
 
-    const score::Result<HealthMonitorConfig> config{JsonConfigurationLoader::Parse(R"({"schema_version":1})")};
+    const score::Result<HealthMonitorConfig> config{LoadText(R"({"schema_version":1})")};
 
     ASSERT_TRUE(config.has_value());
     const HealthMonitorConfig defaults{};
@@ -275,7 +266,7 @@ TEST(JsonConfigurationLoaderTest, RejectsByteOrderMark)
     RecordFormatTest(
         "error-guessing", "Check that a UTF-8 byte order mark before the JSON is an invalid configuration.");
 
-    ExpectError(JsonConfigurationLoader::Parse("\xEF\xBB\xBF" + Configuration()), ErrorCode::kInvalidConfiguration);
+    ExpectError(LoadText("\xEF\xBB\xBF" + Configuration()), ErrorCode::kInvalidConfiguration);
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsMissingOrNonIntegerSchemaVersion)
@@ -305,9 +296,7 @@ TEST(JsonConfigurationLoaderTest, VersionErrorWinsOverUnknownKey)
         "error-guessing",
         "Check that an unsupported schema_version is reported before an unknown key of that version.");
 
-    ExpectError(
-        JsonConfigurationLoader::Parse(R"({"schema_version":2,"unknown":1})"),
-        ErrorCode::kUnsupportedConfigurationVersion);
+    ExpectError(LoadText(R"({"schema_version":2,"unknown":1})"), ErrorCode::kUnsupportedConfigurationVersion);
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsUnknownKeys)
@@ -355,8 +344,7 @@ TEST(JsonConfigurationLoaderTest, RejectsFractionalNumbers)
 {
     RecordFormatTest("error-guessing", "Check that a number with a non-zero fraction is not accepted as an integer.");
 
-    ExpectError(
-        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":1.5,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(LoadText(WithRange(R"({"min_ms":1.5,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
 TEST(JsonConfigurationLoaderTest, AcceptsIntegralNumbersWithFractionOrExponent)
@@ -365,14 +353,13 @@ TEST(JsonConfigurationLoaderTest, AcceptsIntegralNumbersWithFractionOrExponent)
         "equivalence-classes",
         "Check that an integral number written with a fraction or an exponent is an integer, as in the schema.");
 
-    const score::Result<HealthMonitorConfig> config{
-        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":100.0,"max_ms":2e2})"))};
+    const score::Result<HealthMonitorConfig> config{LoadText(WithRange(R"({"min_ms":100.0,"max_ms":2e2})"))};
 
     ASSERT_TRUE(config.has_value());
     ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
     EXPECT_EQ(config.value().heartbeat_monitors[0].range.Min(), std::chrono::milliseconds{100});
     EXPECT_EQ(config.value().heartbeat_monitors[0].range.Max(), std::chrono::milliseconds{200});
-    EXPECT_TRUE(JsonConfigurationLoader::Parse(R"({"schema_version":1.0})").has_value());
+    EXPECT_TRUE(LoadText(R"({"schema_version":1.0})").has_value());
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsNegativeNumberWithFraction)
@@ -380,8 +367,7 @@ TEST(JsonConfigurationLoaderTest, RejectsNegativeNumberWithFraction)
     RecordFormatTest(
         "boundary-values", "Check that a negative number written with a fraction is out of range for a duration.");
 
-    ExpectError(
-        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":-1.0,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(LoadText(WithRange(R"({"min_ms":-1.0,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsMinAboveMax)
@@ -391,8 +377,7 @@ TEST(JsonConfigurationLoaderTest, RejectsMinAboveMax)
         "boundary-values",
         "Check that a range with min_ms above max_ms is an invalid configuration and does not abort.");
 
-    ExpectError(
-        JsonConfigurationLoader::Parse(WithRange(R"({"min_ms":201,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
+    ExpectError(LoadText(WithRange(R"({"min_ms":201,"max_ms":200})")), ErrorCode::kInvalidConfiguration);
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsZeroCycles)

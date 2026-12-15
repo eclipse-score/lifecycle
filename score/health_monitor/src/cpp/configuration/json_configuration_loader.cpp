@@ -702,9 +702,9 @@ score::Result<std::string> ReadFile(const std::string_view file_name) noexcept
     return text;
 }
 
-}  // namespace
-
-score::Result<HealthMonitorConfig> JsonConfigurationLoader::Parse(const std::string_view json) noexcept
+/// @brief Parses `json` into a configuration.
+/// The configuration copies every tag, so `json` need not outlive the call.
+score::Result<HealthMonitorConfig> Parse(const std::string_view json) noexcept
 {
     // The JSON parser skips a byte order mark, while JSON forbids it and the build-time validation rejects it.
     constexpr std::string_view kByteOrderMark{"\xEF\xBB\xBF"};
@@ -747,6 +747,8 @@ score::Result<HealthMonitorConfig> JsonConfigurationLoader::Parse(const std::str
 
     return config;
 }
+
+}  // namespace
 
 score::Result<HealthMonitorConfig> JsonConfigurationLoader::Load(const std::string_view file_name) const noexcept
 {
