@@ -55,7 +55,7 @@ template <class Stream>
 Stream& operator<<(Stream& stream, const ComponentId& component_id)
 {
     stream << "Component:" << component_id.name;
-    if (component_id.handle != nullptr)
+    if ((component_id.handle != nullptr) && isAlive(*component_id.handle))
     {
         stream << *component_id.handle;
     }
