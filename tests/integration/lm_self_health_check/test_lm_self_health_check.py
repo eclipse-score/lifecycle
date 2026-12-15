@@ -13,6 +13,7 @@
 """The test watchdog (test_watchdog.cpp) is built into the Launch Manager and logs each call; the tests read that log."""
 
 import logging
+import statistics
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 # The Launch Manager services its watchdog once per main loop iteration of 50 ms (kMainLoopCycleTimeMs).
 # That cycle is small next to stalls of the target of about 1 s, so the bound is twice such a stall.
 MAX_SERVICE_GAP_MS = 2000
+# Typical gap between service calls: one per main loop cycle of 50 ms, with ample slack for a loaded target.
+MAX_TYPICAL_SERVICE_GAP_MS = 500
 
 
 @dataclass
@@ -59,6 +62,7 @@ class WatchdogLog:
     def summary(self) -> str:
         return (
             f"init {self.times('init')}, {len(self.services())} services, "
+            f"median gap {_median_gap_ms(self.services())} ms, "
             f"largest gap {_largest_gap_ms(self.services())} ms, deinit {self.times('deinit')}"
         )
 
@@ -158,13 +162,17 @@ def launch_manager(target, remote_test_dir):
 
 
 @add_test_properties(
-    partially_verifies=["feat_req__lifecycle__lm_self_health_check"],
+    partially_verifies=[
+        "feat_req__lifecycle__lm_self_health_check",
+        "comp_req__launch_man__lm_ext_watchdog_notify",
+    ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )
 def test_launch_manager_services_watchdog_cyclically(launch_manager):
     """
-    Objective: Verifies that the Launch Manager initializes its watchdog once and services it cyclically until its orderly shutdown.
+    Objective: Verifies that the Launch Manager initializes its watchdog once and services it cyclically, for each control loop cycle, until its orderly shutdown
+    (comp_req__launch_man__lm_ext_watchdog_notify).
 
     Test steps:
     1. Start the Launch Manager built with the test watchdog.
@@ -173,6 +181,7 @@ def test_launch_manager_services_watchdog_cyclically(launch_manager):
 
     Expected Behaviour: The first watchdog call is the only init.
     No gap between two service calls, also during the shutdown, reaches the largest allowed gap.
+    The service calls follow the main loop cycle: the median gap between two calls is far below the largest allowed gap.
     The last watchdog call is the only deinit, after the last service call.
     """
     observation_ms = 3 * MAX_SERVICE_GAP_MS
@@ -194,6 +203,10 @@ def test_launch_manager_services_watchdog_cyclically(launch_manager):
     assert _largest_gap_ms(service_and_deinit) < MAX_SERVICE_GAP_MS, (
         f"The Launch Manager did not service the watchdog for {_largest_gap_ms(service_and_deinit)} ms, "
         f"not within {MAX_SERVICE_GAP_MS} ms"
+    )
+    assert _median_gap_ms(log.services()) < MAX_TYPICAL_SERVICE_GAP_MS, (
+        f"The Launch Manager did not notify the watchdog for each control loop cycle: "
+        f"median gap {_median_gap_ms(log.services())} ms"
     )
     assert names[-1] == "deinit" and names.count("deinit") == 1, (
         f"The Launch Manager did not deinitialize the watchdog once after the last service call: {names[-5:]}"
@@ -268,3 +281,7 @@ def _span_ms(times: List[int]) -> int:
 
 def _largest_gap_ms(times: List[int]) -> int:
     return max((later - earlier for earlier, later in zip(times, times[1:])), default=0)
+
+
+def _median_gap_ms(times: List[int]) -> float:
+    return statistics.median(later - earlier for earlier, later in zip(times, times[1:])) if len(times) > 1 else 0
