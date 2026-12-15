@@ -13,12 +13,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("//:defs.bzl", "health_monitor_config")
 
-# The demo verification deploys the file to the etc/ directory of the second app instance.
-exports_files(
-    ["hmon_config.json"],
-    visibility = ["//examples/demo_verification:__pkg__"],
-)
-
 # Building this target validates hmon_config.json against the JSON schema.
 health_monitor_config(
     name = "hmon_config",

@@ -23,7 +23,6 @@ The test verifies the following scenarios end-to-end:
 
 - Launch manager starts and enters `Startup` Run Target
 - Transition to `Running` — all demo apps start
-  A second `cpp_health_monitor_supervised_app` starts with `-c etc/hmon_config.json` and loads its monitors from the file.
 - Transition back to `Startup` — all demo apps stop
 - Transition to `Running` again
 - Process crash: `cpp_health_monitor_supervised_app` is killed with SIGKILL — recovery to `fallback_run_target` is triggered
