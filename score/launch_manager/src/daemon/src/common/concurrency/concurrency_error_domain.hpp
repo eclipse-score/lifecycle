@@ -45,6 +45,7 @@ class ConcurrencyErrorDomain final : public score::result::ErrorDomain
     {
         switch (static_cast<ConcurrencyErrc>(code))
         {
+            // COV_JUSTIFIED_START enum-logging
             case ConcurrencyErrc::kOsError:
                 return "OS call returned an error";
             case ConcurrencyErrc::kOverflow:
@@ -55,6 +56,7 @@ class ConcurrencyErrorDomain final : public score::result::ErrorDomain
                 return "Timeout was triggered";
             default:
                 return "Unknown concurrency error";
+                // COV_JUSTIFIED_END
         }
     }
 };
@@ -72,6 +74,7 @@ inline std::ostream& operator<<(std::ostream& os, ConcurrencyErrc errc) noexcept
 {
     switch (errc)
     {
+        // COV_JUSTIFIED_START enum-logging
         case ConcurrencyErrc::kOsError:
             return os << "kOsError";
         case ConcurrencyErrc::kOverflow:
@@ -82,6 +85,7 @@ inline std::ostream& operator<<(std::ostream& os, ConcurrencyErrc errc) noexcept
             return os << "kTimeout";
         default:
             return os << static_cast<score::result::ErrorCode>(errc);
+            // COV_JUSTIFIED_END
     }
 }
 
@@ -97,6 +101,7 @@ inline score::mw::log::LogStream& operator<<(score::mw::log::LogStream& os, Conc
 {
     switch (errc)
     {
+        // COV_JUSTIFIED_START enum-logging
         case ConcurrencyErrc::kOsError:
             return os << "kOsError";
         case ConcurrencyErrc::kOverflow:
@@ -107,6 +112,7 @@ inline score::mw::log::LogStream& operator<<(score::mw::log::LogStream& os, Conc
             return os << "kTimeout";
         default:
             return os << static_cast<score::result::ErrorCode>(errc);
+            // COV_JUSTIFIED_END
     }
 }
 
