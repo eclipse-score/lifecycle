@@ -60,7 +60,7 @@ pid_t activateDaemon(ILmControl& client, const RunTargetName& run_target)
 {
     const auto result = client.activate_run_target(run_target, ActivationType::Forced);
     EXPECT_TRUE(result.has_value()) << result.error().Message();
-    pop_event([&run_target](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([&run_target](RunTargetActivationSource source, RunTargetName target) {
         EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);
         EXPECT_EQ(target, run_target);
     });
@@ -129,7 +129,7 @@ TEST_F(DaemonExitStatus, ControlClientTestDriver)
         // The Launch Manager observes the signal, so the termination is unexpected also for a self-terminating
         // component.
         ASSERT_TRUE(touch_file(daemon_crash_trigger_file));
-        pop_event(
+        wait_for_activation(
             [](RunTargetActivationSource source, RunTargetName target) {
                 EXPECT_EQ(source, RunTargetActivationSource::kRecoveryAction);
                 EXPECT_EQ(target, "fallback_run_target");

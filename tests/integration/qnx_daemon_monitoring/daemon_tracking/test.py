@@ -47,6 +47,7 @@ def test_qnx_daemon_tracking(target, setup_test, assert_test_results, remote_tes
         binary_path=str(remote_test_dir / "launch_manager"),
         args=["-c", str(remote_test_dir / "etc/config.bin")],
         cwd=str(remote_test_dir),
+        timeout=30,
     )
 
     assert_test_results({"control_client_test_driver.xml"})

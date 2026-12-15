@@ -70,6 +70,7 @@
     },
     "run_targets": {
         "Startup": {
+            "transition_timeout_ms": 15000,
             "depends_on": [
                 "control_client_test_driver"
             ]
