@@ -27,6 +27,7 @@ namespace score::health_monitor::details
 // Every key of an object is required, except in the root object and in `thread_parameters`.
 
 /// @brief Keys of the root object.
+/// Only `schema_version` is required.
 const std::array<std::string_view, 7U> kRootKeys{
     {"schema_version",
      "supervisor_api_cycle_ms",
@@ -35,9 +36,6 @@ const std::array<std::string_view, 7U> kRootKeys{
      "deadline_monitors",
      "heartbeat_monitors",
      "logic_monitors"}};
-
-/// @brief Required keys of the root object.
-const std::array<std::string_view, 1U> kRootRequiredKeys{{"schema_version"}};
 
 /// @brief Keys of `thread_parameters`.
 /// None is required.

@@ -512,8 +512,10 @@ TEST(JsonConfigurationLoaderTest, RejectsMalformedLogicMonitor)
         "equivalence-classes", "Check that a logic monitor that breaks the schema is an invalid configuration.");
 
     ExpectEachError(
-        {LogicMonitor(R"("states":[{"tag":"Init","allowed_states":[]}])"),
+        {Root(R"("logic_monitors":[{"initial_state":"Init","states":[{"tag":"Init","allowed_states":[]}]}])"),
+         LogicMonitor(R"("states":[{"tag":"Init","allowed_states":[]}])"),
          LogicMonitor(R"("initial_state":"Init")"),
+         LogicMonitor(R"("initial_state":"Init","states":[{"allowed_states":[]}])"),
          LogicMonitor(R"("initial_state":"Init","states":[{"tag":"Init"}])"),
          LogicMonitor(R"("initial_state":"Init","states":[{"tag":"Init","allowed_states":[1]}])"),
          LogicMonitor(R"("initial_state":"Init","states":[{"tag":"Init","allowed_states":[],"unknown":1}])"),
@@ -564,6 +566,7 @@ TEST(JsonConfigurationLoaderTest, RejectsMalformedThreadParameters)
          WithThreadParameters(R"({"scheduler_parameters":{"policy":"OTHER","priority":2147483648}})"),
          WithThreadParameters(R"({"scheduler_parameters":{"policy":"OTHER","priority":0,"unknown":1}})"),
          WithThreadParameters(R"({"affinity":[-1]})"),
+         WithThreadParameters(R"({"affinity":[true]})"),
          WithThreadParameters(R"({"affinity":"0"})"),
          WithThreadParameters(R"({"stack_size":-1})"),
          WithThreadParameters(R"({"unknown":1})")},

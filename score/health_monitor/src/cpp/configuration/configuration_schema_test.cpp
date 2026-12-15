@@ -177,7 +177,7 @@ TEST(ConfigurationSchemaTest, RootKeysAndDefaultsMatchTheParser)
         "Check that the root keys, the schema version and the cycle defaults of the parser match the schema.");
 
     EXPECT_EQ(PropertiesOf(Root()), AsSet(kRootKeys));
-    EXPECT_EQ(RequiredOf(Root()), AsSet(kRootRequiredKeys));
+    EXPECT_EQ(RequiredOf(Root()), std::set<std::string>{"schema_version"});
     EXPECT_EQ(IntegerAt(PropertyOf(Root(), "schema_version"), "minimum"), kSupportedSchemaVersion);
     EXPECT_EQ(IntegerAt(PropertyOf(Root(), "schema_version"), "maximum"), kSupportedSchemaVersion);
     const HealthMonitorConfig defaults{};
