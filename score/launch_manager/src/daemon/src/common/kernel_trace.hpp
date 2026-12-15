@@ -61,7 +61,7 @@ inline int traceMarkerFd() noexcept
 inline void tracePoint(const char* label) noexcept
 {
 #if defined(__QNX__) && defined(ENABLE_KERNEL_TRACE_EVENTS)
-    static_cast<void>(trace_logf(_NTO_TRACE_USERFIRST, label));
+    static_cast<void>(trace_logf(_NTO_TRACE_USERFIRST, "%s", label));
 #elif defined(__linux__) && defined(ENABLE_KERNEL_TRACE_EVENTS)
     const int fd = detail::traceMarkerFd();
     if (fd >= 0)
