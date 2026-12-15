@@ -47,43 +47,37 @@ namespace
 /// @brief Loads the configuration file `file_name` with the loader of its extension.
 /// The extension is checked before the file is opened.
 /// @return The configuration, an error of `JsonConfigurationLoader::Load()`, or this error:
-/// `ErrorCode::kInvalidConfiguration` if `file_name` does not end in `.json`, e.g. a FlatBuffers `.bin` file.
+/// `ErrorCode::kInvalidConfiguration` if `file_name` extension is invalid or unsupported.
 score::Result<details::HealthMonitorConfig> LoadConfiguration(const std::string_view file_name) noexcept
 {
+    using namespace details;
     const std::string_view kJsonExtension{".json"};
-    // Extension of a FlatBuffers configuration file, as the `flatc` rules of this repository write it.
     const std::string_view kFlatBuffersExtension{".bin"};
 
     const score::filesystem::Path path{std::string{file_name}};
     const score::filesystem::Path extension{path.Extension()};
     if (extension.Native() == kJsonExtension)
     {
-        return details::JsonConfigurationLoader{}.Load(file_name);
+        return JsonConfigurationLoader{}.Load(file_name);
     }
 
     if (extension.Native() == kFlatBuffersExtension)
     {
         // TODO: load FlatBuffers configuration files.
-        details::GetLogger().LogError() << "The configuration file" << details::ToLogString(file_name)
-                                        << "is a FlatBuffers file, which is not supported yet";
-        return score::MakeUnexpected<details::HealthMonitorConfig>(MakeError(ErrorCode::kInvalidConfiguration));
+        GetLogger().LogError() << "The configuration file" << ToLogString(file_name)
+                               << "is a FlatBuffers file, which is not supported yet";
+        return score::MakeUnexpected<HealthMonitorConfig>(MakeError(ErrorCode::kInvalidConfiguration));
     }
 
-    details::GetLogger().LogError() << "The configuration file" << details::ToLogString(file_name) << "does not end in"
-                                    << details::ToLogString(kJsonExtension);
-    return score::MakeUnexpected<details::HealthMonitorConfig>(MakeError(ErrorCode::kInvalidConfiguration));
+    GetLogger().LogError() << "The configuration file extension is invalid" << extension.Native();
+    return score::MakeUnexpected<HealthMonitorConfig>(MakeError(ErrorCode::kInvalidConfiguration));
 }
 
 /// @brief Creates the health monitor from `config`, or passes on its error.
-score::Result<std::unique_ptr<HealthMonitor>> Create(score::Result<details::HealthMonitorConfig>&& config) noexcept
+score::Result<std::unique_ptr<HealthMonitor>> Create(details::HealthMonitorConfig&& config) noexcept
 {
-    if (!config.has_value())
-    {
-        return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(config.error());
-    }
-
     auto health_monitor =
-        details::HealthMonitorImpl::Create(*std::move(config), SupervisorClient::Create(), score::os::Time::instance());
+        details::HealthMonitorImpl::Create(std::move(config), SupervisorClient::Create(), score::os::Time::instance());
     if (!health_monitor.has_value())
     {
         return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(health_monitor.error());
@@ -96,12 +90,19 @@ score::Result<std::unique_ptr<HealthMonitor>> Create(score::Result<details::Heal
 
 score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Load() noexcept
 {
-    return Create(LoadConfiguration("./etc/hmon_config.json"));
+    // TODO: handle multiple default candidates once Flatbuffers are available.
+    return Load("./etc/hmon_config.json");
 }
 
 score::Result<std::unique_ptr<HealthMonitor>> HealthMonitorBuilder::Load(const std::string_view file_name) noexcept
 {
-    return Create(LoadConfiguration(file_name));
+    auto config = LoadConfiguration(file_name);
+    if (!config.has_value())
+    {
+        return score::MakeUnexpected<std::unique_ptr<HealthMonitor>>(config.error());
+    }
+
+    return Create(*std::move(config));
 }
 
 HealthMonitorBuilder HealthMonitorBuilder::AddDeadlineMonitor(
