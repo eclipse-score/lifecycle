@@ -65,6 +65,7 @@ class SyscallMock
     MOCK_METHOD(std::int32_t, setaffinity, (std::uint64_t cpumask), ());
     MOCK_METHOD(pid_t, getpid, (), ());
     MOCK_METHOD(int, fcntl, (int __fd, int __cmd, void* arg), ());
+    MOCK_METHOD(int, dup2, (int __oldfd, int __newfd), ());
     MOCK_METHOD(int, setgroups, (size_t n, const gid_t* groups), ());
     MOCK_METHOD(int, sem_destroy, (sem_t * __sem), ());
     MOCK_METHOD(int, msync, (void* __addr, size_t __len, int __flags), ());
@@ -356,6 +357,17 @@ int __wrap_close(int __fd)
         return g_syscall_mock->close(__fd);
     }
     return __real_close(__fd);
+}
+
+// wrap for dup2
+extern int __real_dup2(int __oldfd, int __newfd);
+int __wrap_dup2(int __oldfd, int __newfd)
+{
+    if (g_syscall_mock)
+    {
+        return g_syscall_mock->dup2(__oldfd, __newfd);
+    }
+    return __real_dup2(__oldfd, __newfd);
 }
 
 // wrap for fstat

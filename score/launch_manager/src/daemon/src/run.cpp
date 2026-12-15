@@ -83,7 +83,11 @@ void reserveFD(int fd)
         std::abort();
     }
 
-    int tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    int tmp_fd;
+    do
+    {
+        tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    } while ((tmp_fd == -1) && (errno == EINTR));
     if (tmp_fd < 0)
     {
         std::cerr << "Failed to reserve required file descriptor (" << fd << "), failed to open temporary file. "
@@ -93,7 +97,12 @@ void reserveFD(int fd)
 
     if (fd != tmp_fd)
     {
-        if (::dup2(tmp_fd, fd) == -1)
+        int dup_result;
+        do
+        {
+            dup_result = ::dup2(tmp_fd, fd);
+        } while ((dup_result == -1) && (errno == EINTR));
+        if (dup_result == -1)
         {
             ::close(tmp_fd);
 
@@ -102,6 +111,7 @@ void reserveFD(int fd)
             std::abort();
         }
 
+        // F_SETFD does not block, so it cannot be interrupted by a signal; no EINTR retry is needed.
         if (::fcntl(fd, F_SETFD, FD_CLOEXEC) == -1)
         {
             ::close(tmp_fd);

@@ -320,6 +320,7 @@ MOCK_SYSCALLS_WRAPPED_SYMBOLS = [
     "setrlimit",
     "getpid",
     "fcntl",
+    "dup2",
     "sem_destroy",
     "msync",
     "close",
