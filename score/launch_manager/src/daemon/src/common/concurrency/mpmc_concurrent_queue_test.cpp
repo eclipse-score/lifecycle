@@ -139,8 +139,8 @@ TEST_F(MPMCConcurrentQueueTest_Basic, PopIsNotInterruptedBySignal)
     // Only now make an item available; this is what must unblock the consumer.
     ASSERT_TRUE(queue_.push(7));
 
-    consumer.join();
     signaller.join();
+    consumer.join();
 
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, 7);
