@@ -20,7 +20,11 @@ pub struct ScoreSupervisorAPIClient {
     supervisor_link: alive_rs::Alive,
 }
 
-unsafe impl Send for ScoreSupervisorAPIClient {} // Just assuming it's safe to send across threads, this is a temporary solution
+// SAFETY:
+// The client moves to the monitoring thread once, in `UniqueThreadRunner::start`.
+// Only that thread uses it afterwards.
+// `alive_rs` does not state whether `Alive` can move between threads, so this impl is an assumption.
+unsafe impl Send for ScoreSupervisorAPIClient {}
 
 impl ScoreSupervisorAPIClient {
     pub fn new() -> Self {

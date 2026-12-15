@@ -10,7 +10,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{duration_to_int, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange};
+use crate::common::{
+    duration_to_int, Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange,
+};
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
 use crate::error::ErrorCode;
@@ -20,7 +22,6 @@ use crate::tag::{DeadlineTag, DeadlineTagView, MonitorTag, MonitorTagView};
 use core::hash::Hash;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Deadline evaluation errors.
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
@@ -133,7 +134,10 @@ impl Deadline {
     ///  - Err(ErrorCode::DeadlineFailed) - if the deadline was already missed before
     ///
     pub fn start(&mut self) -> Result<DeadlineHandle<'_>, ErrorCode> {
-        // Safety: We ensure that the caller upholds the safety contract for FFI usage by using &'a mut self lifetime in DeadlineHandle
+        // SAFETY:
+        // `DeadlineHandle` borrows the deadline mutably until its `Drop` calls `stop_internal`.
+        // Safe code cannot call `start` again before the deadline stops.
+        // If the handle leaks, `start_internal` sees the running state and returns `DeadlineFailed`.
         unsafe { self.start_internal().map(|_| DeadlineHandle(self)) }
     }
 
@@ -334,6 +338,7 @@ impl DeadlineMonitorInner {
 mod tests {
     use super::*;
     use crate::error::ErrorCode;
+    use crate::mock_time::MockClock;
 
     fn create_monitor_with_deadlines() -> DeadlineMonitor {
         let allocator = ProtectedMemoryAllocator {};
@@ -407,7 +412,7 @@ mod tests {
         let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
-        std::thread::sleep(core::time::Duration::from_millis(1001)); // Sleep to simulate work within the deadline range
+        MockClock::advance(core::time::Duration::from_millis(1001)); // Simulate work within the deadline range
 
         drop(handle); // stop the deadline
 
@@ -501,6 +506,8 @@ mod tests {
         let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast")).unwrap();
         let handle = deadline.start().unwrap();
 
+        MockClock::advance(core::time::Duration::from_millis(51)); // Simulate work after the deadline range
+
         drop(handle); // stop the deadline
 
         monitor
@@ -530,7 +537,7 @@ mod tests {
         let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast3")).unwrap();
         let _handle3 = deadline.start().unwrap();
 
-        std::thread::sleep(core::time::Duration::from_millis(51)); // Sleep to simulate work within the deadline range
+        MockClock::advance(core::time::Duration::from_millis(51)); // Simulate work after the deadline range
 
         let mut cnt = 0;
 

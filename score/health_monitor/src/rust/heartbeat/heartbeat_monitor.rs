@@ -12,7 +12,8 @@
 // *******************************************************************************
 
 use crate::common::{
-    duration_to_int, time_offset, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange,
+    duration_to_int, time_offset, Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator,
+    TimeRange,
 };
 use crate::error::ErrorCode;
 use crate::heartbeat::heartbeat_state::HeartbeatState;
@@ -23,7 +24,6 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use core::time::Duration;
 use score_log::ScoreDebug;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Heartbeat evaluation errors.
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
@@ -258,17 +258,14 @@ impl HeartbeatMonitorInner {
 
 #[cfg(test)]
 mod test_common {
-    use crate::common::TimeRange;
+    use crate::common::{Instant, TimeRange};
+    use crate::mock_time::MockClock;
     use core::time::Duration;
-    use std::thread::sleep;
-    use std::time::Instant;
 
     pub(super) const TAG: &str = "heartbeat_monitor";
 
-    pub(super) fn sleep_until(target: Duration, start: Instant) {
-        let elapsed = start.elapsed();
-        let diff = target.saturating_sub(elapsed);
-        sleep(diff)
+    pub(super) fn advance_to(target: Duration, start: Instant) {
+        MockClock::advance(target.saturating_sub(start.elapsed()));
     }
 
     pub(super) fn range_from_ms(min: u64, max: u64) -> TimeRange {
@@ -279,17 +276,14 @@ mod test_common {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, MonitorEvaluationError, MonitorEvaluator, TimeRange};
+    use crate::common::{Instant, Monitor, MonitorEvaluationError, MonitorEvaluator, TimeRange};
     use crate::error::ErrorCode;
-    use crate::heartbeat::heartbeat_monitor::test_common::{range_from_ms, sleep_until, TAG};
+    use crate::heartbeat::heartbeat_monitor::test_common::{advance_to, range_from_ms, TAG};
     use crate::heartbeat::{HeartbeatEvaluationError, HeartbeatMonitor, HeartbeatMonitorBuilder};
+    use crate::mock_time::MockClock;
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::MonitorTag;
-    use core::sync::atomic::{AtomicBool, Ordering};
     use core::time::Duration;
-    use std::sync::Arc;
-    use std::thread::{sleep, spawn};
-    use std::time::Instant;
 
     #[test]
     fn heartbeat_monitor_builder_build_ok() {
@@ -335,14 +329,13 @@ mod tests {
     }
 
     #[test]
-    #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_no_beat_evaluate_in_range() {
         let range = range_from_ms(80, 120);
         let monitor = create_monitor_single_cycle(range);
         let hmon_starting_point = Instant::now();
 
         // Wait until middle of range.
-        sleep_until(Duration::from_millis(100), hmon_starting_point);
+        advance_to(Duration::from_millis(100), hmon_starting_point);
 
         // No beat happened, no error is expected.
         monitor
@@ -359,7 +352,7 @@ mod tests {
         let hmon_starting_point = Instant::now();
 
         // Wait until late.
-        sleep_until(Duration::from_millis(150), hmon_starting_point);
+        advance_to(Duration::from_millis(150), hmon_starting_point);
 
         // No beat happened, too late error is expected.
         monitor
@@ -380,11 +373,11 @@ mod tests {
         let hmon_starting_point = Instant::now();
 
         // Wait and beat.
-        sleep_until(beat_time, hmon_starting_point);
+        advance_to(beat_time, hmon_starting_point);
         monitor.heartbeat();
 
         // Wait and evaluate.
-        sleep_until(eval_time, hmon_starting_point);
+        advance_to(eval_time, hmon_starting_point);
         monitor.get_eval_handle().evaluate(hmon_starting_point, on_error);
     }
 
@@ -444,14 +437,14 @@ mod tests {
         let hmon_starting_point = Instant::now();
 
         // Wait and beat.
-        sleep_until(beat_time, hmon_starting_point);
+        advance_to(beat_time, hmon_starting_point);
         const NUM_BEATS: usize = 10;
         for _ in 0..NUM_BEATS {
             monitor.heartbeat();
         }
 
         // Wait and evaluate.
-        sleep_until(eval_time, hmon_starting_point);
+        advance_to(eval_time, hmon_starting_point);
         monitor
             .get_eval_handle()
             .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
@@ -490,170 +483,104 @@ mod tests {
         multiple_beats_eval_test(Duration::from_millis(150), Duration::from_millis(200))
     }
 
-    fn create_monitor_multiple_cycles(cycle: Duration) -> Arc<HeartbeatMonitor> {
+    const CYCLE: Duration = Duration::from_millis(20);
+
+    /// Error handler of [`MonitorEvaluator::evaluate`].
+    type OnError<'a> = dyn FnMut(&MonitorTag, MonitorEvaluationError) + 'a;
+
+    fn create_monitor_multiple_cycles() -> HeartbeatMonitor {
         let range = range_from_ms(80, 120);
         let monitor_tag = MonitorTag::new(TAG);
         let allocator = ProtectedMemoryAllocator {};
-        let monitor = HeartbeatMonitorBuilder::new(range)
-            .build(monitor_tag, cycle, &allocator)
-            .unwrap();
-        Arc::new(monitor)
+        HeartbeatMonitorBuilder::new(range)
+            .build(monitor_tag, CYCLE, &allocator)
+            .unwrap()
+    }
+
+    /// Run heartbeats and evaluations in one thread, as the worker cycles do.
+    /// Time moves by [`CYCLE`] until the last heartbeat.
+    /// On each step, a heartbeat due at this time comes first, then `evaluate` runs.
+    /// Returns the reported errors.
+    fn run_cycles(
+        monitor: &HeartbeatMonitor,
+        beat_times_ms: &[u64],
+        evaluate: &dyn Fn(Instant, &mut OnError),
+    ) -> Vec<MonitorEvaluationError> {
+        let hmon_starting_point = Instant::now();
+        let last_beat_time = Duration::from_millis(*beat_times_ms.last().unwrap());
+        let mut errors = Vec::new();
+
+        let mut now = Duration::ZERO;
+        while now < last_beat_time {
+            now += CYCLE;
+            advance_to(now, hmon_starting_point);
+            if beat_times_ms.iter().any(|&t| Duration::from_millis(t) == now) {
+                monitor.heartbeat();
+            }
+            evaluate(hmon_starting_point, &mut |monitor_tag, error| {
+                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
+                errors.push(error);
+            });
+        }
+
+        errors
     }
 
     #[test]
-    #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_early() {
-        let cycle = Duration::from_millis(20);
-        let monitor = create_monitor_multiple_cycles(cycle);
-        let hmon_starting_point = Instant::now();
+        let monitor = create_monitor_multiple_cycles();
+        let eval_handle = monitor.get_eval_handle();
 
-        // Run heartbeat thread.
-        let monitor_clone = monitor.clone();
-        let heartbeat_finished = Arc::new(AtomicBool::new(false));
-        let heartbeat_finished_clone = heartbeat_finished.clone();
-        let heartbeat_thread = spawn(move || {
-            const NUM_BEATS: u32 = 3;
-            const BEAT_INTERVAL: Duration = Duration::from_millis(100);
-            for i in 1..NUM_BEATS {
-                sleep_until(i * BEAT_INTERVAL, hmon_starting_point);
-                monitor_clone.heartbeat();
-            }
-
-            // Perform a last heartbeat in shorter interval.
-            sleep_until(
-                NUM_BEATS * BEAT_INTERVAL - Duration::from_millis(40),
-                hmon_starting_point,
-            );
-            monitor_clone.heartbeat();
-
-            heartbeat_finished_clone.store(true, Ordering::Release);
+        // Last heartbeat comes 40 ms early.
+        let errors = run_cycles(&monitor, &[100, 200, 260], &|hmon_starting_point, on_error| {
+            eval_handle.evaluate(hmon_starting_point, on_error)
         });
 
-        // Run evaluation thread.
-        let eval_handle = monitor.get_eval_handle();
-        while !heartbeat_finished.load(Ordering::Acquire) {
-            sleep(cycle);
-            // Too early error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooEarly.into());
-            });
-        }
-
-        heartbeat_thread.join().unwrap();
+        assert_eq!(
+            errors,
+            [MonitorEvaluationError::from(HeartbeatEvaluationError::TooEarly)]
+        );
     }
 
     #[test]
-    #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_in_range() {
-        let cycle = Duration::from_millis(20);
-        let monitor = create_monitor_multiple_cycles(cycle);
-        let hmon_starting_point = Instant::now();
+        let monitor = create_monitor_multiple_cycles();
+        let eval_handle = monitor.get_eval_handle();
 
-        // Run heartbeat thread.
-        let monitor_clone = monitor.clone();
-        let heartbeat_finished = Arc::new(AtomicBool::new(false));
-        let heartbeat_finished_clone = heartbeat_finished.clone();
-        let heartbeat_thread = spawn(move || {
-            const NUM_BEATS: u32 = 3;
-            const BEAT_INTERVAL: Duration = Duration::from_millis(100);
-            for i in 1..=NUM_BEATS {
-                sleep_until(i * BEAT_INTERVAL, hmon_starting_point);
-                monitor_clone.heartbeat();
-            }
-            heartbeat_finished_clone.store(true, Ordering::Release);
+        let errors = run_cycles(&monitor, &[100, 200, 300], &|hmon_starting_point, on_error| {
+            eval_handle.evaluate(hmon_starting_point, on_error)
         });
 
-        // Run evaluation thread.
-        let eval_handle = monitor.get_eval_handle();
-        while !heartbeat_finished.load(Ordering::Acquire) {
-            sleep(cycle);
-            // No error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-            });
-        }
-
-        heartbeat_thread.join().unwrap();
+        assert!(errors.is_empty(), "unexpected errors: {errors:?}");
     }
 
     #[test]
-    #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_cycle_late() {
-        let cycle = Duration::from_millis(20);
-        let monitor = create_monitor_multiple_cycles(cycle);
-        let hmon_starting_point = Instant::now();
+        let monitor = create_monitor_multiple_cycles();
+        let eval_handle = monitor.get_eval_handle();
 
-        // Run heartbeat thread.
-        let monitor_clone = monitor.clone();
-        let heartbeat_finished = Arc::new(AtomicBool::new(false));
-        let heartbeat_finished_clone = heartbeat_finished.clone();
-        let heartbeat_thread = spawn(move || {
-            const NUM_BEATS: u32 = 3;
-            const BEAT_INTERVAL: Duration = Duration::from_millis(100);
-            for i in 1..NUM_BEATS {
-                sleep_until(i * BEAT_INTERVAL, hmon_starting_point);
-                monitor_clone.heartbeat();
-            }
-
-            // Perform a last heartbeat in shorter interval.
-            sleep_until(
-                NUM_BEATS * BEAT_INTERVAL + Duration::from_millis(40),
-                hmon_starting_point,
-            );
-            monitor_clone.heartbeat();
-
-            heartbeat_finished_clone.store(true, Ordering::Release);
+        // Last heartbeat comes 40 ms late.
+        let errors = run_cycles(&monitor, &[100, 200, 340], &|hmon_starting_point, on_error| {
+            eval_handle.evaluate(hmon_starting_point, on_error)
         });
 
-        // Run evaluation thread.
-        let eval_handle = monitor.get_eval_handle();
-        while !heartbeat_finished.load(Ordering::Acquire) {
-            sleep(cycle);
-            // No heartbeat or too late error is expected.
-            eval_handle.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                assert_eq!(*monitor_tag, MonitorTag::new(TAG));
-                assert_eq!(error, HeartbeatEvaluationError::TooLate.into());
-            });
-        }
-
-        heartbeat_thread.join().unwrap();
+        assert_eq!(
+            errors,
+            [MonitorEvaluationError::from(HeartbeatEvaluationError::TooLate)]
+        );
     }
 
     #[test]
-    #[cfg_attr(miri, ignore)]
     fn heartbeat_monitor_multiple_eval_handles() {
-        let cycle = Duration::from_millis(20);
-        let monitor = create_monitor_multiple_cycles(cycle);
-        let hmon_starting_point = Instant::now();
+        let monitor = create_monitor_multiple_cycles();
 
-        // Run heartbeat thread.
-        let monitor_clone = monitor.clone();
-        let heartbeat_finished = Arc::new(AtomicBool::new(false));
-        let heartbeat_finished_clone = heartbeat_finished.clone();
-        let heartbeat_thread = spawn(move || {
-            const NUM_BEATS: u32 = 3;
-            const BEAT_INTERVAL: Duration = Duration::from_millis(100);
-            for i in 1..=NUM_BEATS {
-                sleep_until(i * BEAT_INTERVAL, hmon_starting_point);
-                monitor_clone.heartbeat();
-            }
-            heartbeat_finished_clone.store(true, Ordering::Release);
+        // NOTE: this is not an expected use of `get_eval_handle`.
+        // It is normally used once before evaluation cycle starts.
+        let errors = run_cycles(&monitor, &[100, 200, 300], &|hmon_starting_point, on_error| {
+            monitor.get_eval_handle().evaluate(hmon_starting_point, on_error)
         });
 
-        // Run evaluation thread.
-        while !heartbeat_finished.load(Ordering::Acquire) {
-            sleep(cycle);
-            // NOTE: this is not an expected use of `get_eval_handle`.
-            // It is normally used once before evaluation cycle starts.
-            monitor
-                .get_eval_handle()
-                .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                    panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-                });
-        }
-
-        heartbeat_thread.join().unwrap();
+        assert!(errors.is_empty(), "unexpected errors: {errors:?}");
     }
 
     #[test]
@@ -662,15 +589,15 @@ mod tests {
         let monitor = create_monitor_single_cycle(range);
 
         // Move away monitor creation and HMON starting point.
-        sleep(Duration::from_millis(300));
+        MockClock::advance(Duration::from_millis(300));
         let hmon_starting_point = Instant::now();
 
         // Wait and beat.
-        sleep_until(Duration::from_millis(90), hmon_starting_point);
+        advance_to(Duration::from_millis(90), hmon_starting_point);
         monitor.heartbeat();
 
         // Wait and evaluate.
-        sleep_until(Duration::from_millis(100), hmon_starting_point);
+        advance_to(Duration::from_millis(100), hmon_starting_point);
         monitor
             .get_eval_handle()
             .evaluate(hmon_starting_point, &mut |monitor_tag, error| {
@@ -681,15 +608,14 @@ mod tests {
 
 #[cfg(all(test, loom))]
 mod loom_tests {
-    use crate::common::{Monitor, MonitorEvaluator, TimeRange};
-    use crate::heartbeat::heartbeat_monitor::test_common::{range_from_ms, sleep_until, TAG};
+    use crate::common::{Instant, Monitor, MonitorEvaluator, TimeRange};
+    use crate::heartbeat::heartbeat_monitor::test_common::{advance_to, range_from_ms, TAG};
     use crate::heartbeat::{HeartbeatEvaluationError, HeartbeatMonitor, HeartbeatMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::MonitorTag;
     use core::time::Duration;
     use loom::thread::spawn;
     use std::sync::Arc;
-    use std::time::Instant;
 
     fn create_monitor_single_cycle(range: TimeRange) -> Arc<HeartbeatMonitor> {
         let monitor_tag = MonitorTag::new(TAG);
@@ -732,7 +658,7 @@ mod loom_tests {
             let hmon_starting_point = Instant::now();
 
             // Wait until in range.
-            sleep_until(Duration::from_millis(50), hmon_starting_point);
+            advance_to(Duration::from_millis(50), hmon_starting_point);
 
             // Perform heartbeat in a separate thread.
             let monitor_clone = monitor.clone();
@@ -757,7 +683,7 @@ mod loom_tests {
             let hmon_starting_point = Instant::now();
 
             // Wait until too late.
-            sleep_until(Duration::from_millis(100), hmon_starting_point);
+            advance_to(Duration::from_millis(100), hmon_starting_point);
 
             // Perform heartbeat in a separate thread.
             let monitor_clone = monitor.clone();
