@@ -19294,7 +19294,7 @@
   {
     "name": "test_component_activation_log",
     "file": "tests/integration/logs/activations/test.py",
-    "line": "25",
+    "line": "65",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
