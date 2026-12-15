@@ -13,6 +13,7 @@
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//tests/utils/bazel:unit_test.bzl", "cc_gtest_unit_test")
 
 exports_files(
     # Export these to allow us to rename the binary if desired
@@ -39,6 +40,13 @@ cc_library(
 cc_library(
     name = "arg_parser",
     hdrs = ["arg_parser.hpp"],
+    visibility = ["//tests:__subpackages__"],
+)
+
+cc_library(
+    name = "named_semaphore",
+    srcs = ["named_semaphore.cpp"],
+    hdrs = ["named_semaphore.hpp"],
     visibility = ["//tests:__subpackages__"],
 )
 
@@ -148,6 +156,7 @@ cc_binary(
     visibility = ["//tests:__subpackages__"],
     deps = [
         ":arg_parser",
+        ":named_semaphore",
         ":test_helper",
         "//score/launch_manager:lifecycle_cc",
     ],
@@ -179,6 +188,7 @@ cc_binary(
     visibility = ["//tests:__subpackages__"],
     deps = [
         ":arg_parser",
+        ":named_semaphore",
         ":test_helper",
     ],
 )
