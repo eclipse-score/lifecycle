@@ -20,7 +20,7 @@
  * configured with (r = 3.99), which exhibits chaotic behaviour.
  * This unpredictability is good for avoiding compiler optimizations.
  * Each step depends on the previous one, so the work cannot be vectorized, parallelized or replaced,
- * and it needs no memory beyond a single double.
+ * and it needs very little memory. This algorithm loads the CPU with floating point operations.
  *
  * With --post-to-semaphore the process posts once to the named semaphore after it is up (after reporting running,
  * if requested) and before the load starts. This allows a test to count the processes that have been started.
@@ -33,6 +33,7 @@
 #include "tests/utils/test_helper/named_semaphore.hpp"
 #include <score/mw/lifecycle/report_running.h>
 #include <score/stop_token.hpp>
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -149,6 +150,19 @@ class DutyCyclePacer
     std::chrono::steady_clock::time_point slice_start_;
 };
 
+/// @brief Iterates the logistic map `n` times and returns the new state.
+/// @details Kept out of line on purpose. Inlined into the caller, GCC keeps x in a stack slot (because x is live across
+/// the pacing calls) and every iteration pays a store-forward. As a separate function x lives in a register, so the
+/// load is a pure FP dependency chain.
+__attribute__((noinline)) static double IterateLogisticMap(double x, StepsType n)
+{
+    for (StepsType i = 0; i < n; i++)
+    {
+        x = LOGISTIC_R * x * (1.0 - x);
+    }
+    return x;
+}
+
 /// @brief Iterates the logistic map for `steps` steps, starting from a fixed seed.
 /// @details Pacing is checked every CHECK_INTERVAL steps to keep the overhead of the clock reads negligible.
 /// @return true if all steps completed, false if stopped early. The final state is written to `result`.
@@ -160,17 +174,17 @@ bool calcChaoticSequence(
 {
     constexpr StepsType CHECK_INTERVAL = 1024;
     double x = LOGISTIC_SEED;
-    for (StepsType i = 0; i < steps; i++)
+    StepsType i = 0;
+    while (i < steps)
     {
-        if (i % CHECK_INTERVAL == 0)
+        if (stop_token.stop_requested())
         {
-            if (stop_token.stop_requested())
-            {
-                return false;
-            }
-            pacer.Pace(stop_token);
+            return false;
         }
-        x = LOGISTIC_R * x * (1.0 - x);
+        pacer.Pace(stop_token);
+        const StepsType end = std::min(steps, i + CHECK_INTERVAL);
+        x = IterateLogisticMap(x, end - i);
+        i = end;
     }
     result = x;
     return true;

@@ -204,6 +204,7 @@ cc_library(
 cc_binary(
     name = "cpu_load_process",
     srcs = ["cpu_load_process.cpp"],
+    copts = ["-O2"],
     visibility = [
         "//tests:__subpackages__",
         "//visibility:public",
