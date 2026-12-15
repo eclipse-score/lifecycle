@@ -72,22 +72,16 @@ const std::array<std::string_view, 2U> kTimeRangeKeys{{"min_ms", "max_ms"}};
 class JsonConfigurationLoader final : public ConfigurationLoader
 {
   public:
-    /// @brief Parses `json` into a configuration.
-    /// The configuration owns its tags, so `json` need not outlive the call.
+    /// @brief Parses the JSON configuration file `file_name` into a configuration.
     /// @return The configuration, or one of these errors:
     /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not `kSupportedSchemaVersion`.
-    /// `ErrorCode::kInvalidConfiguration` if `json` is not JSON, breaks the schema, or has `min_ms` above `max_ms`.
-    /// @note `HealthMonitorImpl::Create()` checks the rules that the schema only describes, e.g. unique tags.
-    /// @note An allocation failure terminates the process.
-    static score::Result<HealthMonitorConfig> Parse(const std::string_view json) noexcept;
-
-    /// @brief Parses the JSON configuration file `file_name` into a configuration.
-    /// @return The configuration, an error of `Parse()`, or one of these errors:
+    /// `ErrorCode::kInvalidConfiguration` if the file is not JSON, breaks the schema, or has `min_ms` above `max_ms`.
     /// `ErrorCode::kConfigFileNotFound` if no file exists at `file_name`, also if a directory of the path is a file.
     /// `ErrorCode::kConfigFilePermissionDenied` if the process may not read the file.
     /// `ErrorCode::kInvalidConfiguration` if `file_name` is not a regular file, e.g. a directory, a FIFO or a device.
     /// `ErrorCode::kInvalidConfiguration` also if the file is larger than `score::json::JsonParser::kMaxFileSize`.
     /// `ErrorCode::kInvalidConfiguration` also if the file cannot be read for another reason.
+    /// @note `HealthMonitorImpl::Create()` checks the rules that the schema only describes, e.g. unique tags.
     /// @note A FIFO at `file_name` does not block the call.
     /// @note An allocation failure terminates the process.
     score::Result<HealthMonitorConfig> Load(const std::string_view file_name) const noexcept override;
