@@ -33,8 +33,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/icomponent_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/process_group_manager/run_target.hpp"
@@ -173,12 +172,13 @@ class Graph final
     /// @param max_num_nodes Maximum number of nodes this graph can hold.
     /// @param configuration Configuration containing Run Target and component information.
     /// @param job_queue Queue to push component jobs to for multithreaded processing.
-    /// @param process_handling The interfaces used to start, stop and report on the OS processes.
+    /// @param component_factory Creates the component nodes. Only used during construction; the
+    ///                          dependencies of the created components must outlive the graph.
     Graph(
         uint32_t max_num_nodes,
         configuration::GraphConfig& configuration,
         std::shared_ptr<WorkerQueue> job_queue,
-        ProcessHandling process_handling);
+        const IComponentFactory& component_factory);
 
     /// @brief Destructor to clean up resources used by the Graph object.
     ~Graph();
@@ -351,9 +351,6 @@ class Graph final
 
     /// @brief Queue to push component tasks to
     std::shared_ptr<WorkerQueue> job_queue_;
-
-    /// @brief The interfaces passed to the process nodes to control their OS processes
-    ProcessHandling process_handling_;
 
     /// @brief True while the initial Run Target transition is being handled.
     bool is_initial_state_transition_{false};

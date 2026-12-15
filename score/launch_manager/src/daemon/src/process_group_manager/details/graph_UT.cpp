@@ -31,6 +31,7 @@
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/osal/mock_ifile_waiter.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
@@ -73,11 +74,8 @@ class GraphTest : public ::testing::Test
 
         // The Graph builds its nodes from the configuration, so it can only be created once the
         // (fixture-specific) config is in place.
-        graph_ = std::make_unique<Graph>(
-            10U,
-            graph_config_,
-            job_queue_,
-            ProcessHandling{&process_interface_, mock_process_map_, &file_waiter_, mock_factory_});
+        const ComponentFactory component_factory{process_interface_, *mock_process_map_, file_waiter_, mock_factory_};
+        graph_ = std::make_unique<Graph>(10U, graph_config_, job_queue_, component_factory);
     }
 
     void TearDown() override

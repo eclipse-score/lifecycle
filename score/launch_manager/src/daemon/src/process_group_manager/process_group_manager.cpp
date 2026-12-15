@@ -25,11 +25,11 @@
 #include "score/mw/launch_manager/process_group_manager/details/completion_slot.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
@@ -182,13 +182,16 @@ void ProcessGroupManager::deinitialize()
 bool ProcessGroupManager::initializeProcessGroups()
 {
     tracePoint("lm:create_graph_begin");
+    // The factory is only needed while the graph creates its components. The components refer to the
+    // dependencies given to it, which are members of this class and outlive the graph.
+    const ComponentFactory component_factory{
+        *process_interface_, *process_map_, file_waiter_, alive_monitor_->getSupervisionFactory()};
     graph_ = std::make_shared<Graph>(
         // size is +2 for fallback + off
         configuration_.components_.size() + configuration_.run_targets_.size() + 2,
         configuration_,
         worker_jobs_,
-        ProcessHandling{
-            process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
+        component_factory);
     tracePoint("lm:create_graph_end");
 
     LM_LOG_DEBUG() << "Graph initialized successfully";

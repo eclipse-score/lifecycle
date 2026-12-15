@@ -18,6 +18,7 @@
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/osal/ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/icomponent_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/result/result.h"
@@ -43,7 +44,7 @@ namespace score::mw::lifecycle::internal
 ///          Each returned component owns its actions and shares ownership of its configuration,
 ///          so it stays valid without the factory. It still refers to the dependencies given to
 ///          the factory, so those must outlive the component.
-class ComponentFactory final
+class ComponentFactory final : public IComponentFactory
 {
   public:
     /// @brief Creates a new component factory.
@@ -65,7 +66,7 @@ class ComponentFactory final
     /// @return The created component instance.
     ///         The concrete type is returned, because the graph needs Component::forceStop().
     [[nodiscard]] Result<std::unique_ptr<Component>> create(
-        std::shared_ptr<configuration::ComponentConfig> config) const;
+        std::shared_ptr<configuration::ComponentConfig> config) const override;
 
   private:
     /// @brief Used by the process actions to start, stop and wait for POSIX processes.
