@@ -148,11 +148,11 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
     // The actions refer to the configuration, which is kept alive by the component they belong to.
     auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
 
-    std::unique_ptr<const ILocalRecoveryAction> recovery_action{};
+    RecoveryAction recovery_action{};
     if (config->deployment_config.recovery_action.has_value() &&
         std::holds_alternative<configuration::RestartAction>(*config->deployment_config.recovery_action))
     {
-        recovery_action = std::make_unique<const RestartRecoveryAction>();
+        recovery_action = std::make_shared<const RestartRecoveryAction>();
     }
 
     return std::make_unique<Component>(

@@ -15,18 +15,6 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
-    name = "recovery_action",
-    hdrs = ["recovery_action.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
-    deps = [
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:iglobal_recovery_action",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
-    ],
-)
-
-cc_library(
     name = "component",
     srcs = ["component.cpp"],
     hdrs = ["component.hpp"],
@@ -35,7 +23,6 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":handle",
-        ":recovery_action",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:ialive_supervision_handle",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
@@ -67,6 +54,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:mock_global_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
@@ -133,6 +121,7 @@ cc_library(
     visibility = ["//score:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
         "@score_baselibs//score/language/futurecpp",
     ],
 )

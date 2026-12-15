@@ -137,6 +137,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:icomponent_controller",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:icomponent_event_publisher_consumer",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -148,6 +149,7 @@ lm_cc_test(
         ":process_monitor",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component_event_queue",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
         "@googletest//:gtest_main",
     ],
 )

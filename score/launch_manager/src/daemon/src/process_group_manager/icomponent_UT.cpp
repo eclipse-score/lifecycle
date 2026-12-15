@@ -45,12 +45,12 @@ TEST(IComponentTest, HandleSupervisionFailureIsForwardedToSubclass)
     icomponent.handleSupervisionFailure(std::chrono::nanoseconds{42});
 }
 
-TEST(IComponentTest, DefaultRecoveryActionIsNotConfigured)
+TEST(IComponentTest, RecoveryActionIsEmptyByDefault)
 {
     StrictMock<MockSupervisedComponent> component;
     const IComponent& icomponent = component;
 
-    EXPECT_FALSE(icomponent.IComponent::getRecoveryAction().has_value());
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(icomponent.IComponent::getRecoveryAction()));
 }
 
 }  // namespace

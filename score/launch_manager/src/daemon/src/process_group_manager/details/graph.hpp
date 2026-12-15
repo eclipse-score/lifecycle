@@ -302,8 +302,8 @@ class Graph final : public IGraph
     /// @param task The task to enqueue.
     void tryQueueNode(ComponentTask task);
 
-    /// @brief Enters kComponentRecovery and queues the recovery action of @p component.
-    void startComponentRecovery(IComponent& component);
+    /// @brief Enters kComponentRecovery and queues the local recovery action of @p component.
+    void startComponentRecovery(IComponent& component, std::shared_ptr<const ILocalRecoveryAction> recovery_action);
 
     /// @brief Every node that is ready to execute is either executed in place (RunTarget) or queued for execution
     /// (Component).

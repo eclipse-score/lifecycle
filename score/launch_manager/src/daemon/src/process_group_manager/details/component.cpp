@@ -128,7 +128,7 @@ Component::Component(
     std::unique_ptr<const IStopAction>&& stop_action,
     std::unique_ptr<const IForceStopAction>&& force_stop_action,
     std::unique_ptr<const IReadyCondition>&& ready_condition,
-    RecoveryAction&& recovery_action,
+    RecoveryAction recovery_action,
     ISupervisionFactory& supervision_factory,
     std::shared_ptr<configuration::ComponentConfig>&& config)
     : start_action_(std::move(start_action)),
@@ -595,21 +595,9 @@ bool Component::active() const
     return std::holds_alternative<ReadyState>(state_);
 }
 
-const std::optional<configuration::RecoveryAction>& Component::getRecoveryAction() const
+RecoveryAction Component::getRecoveryAction() const
 {
-    return config_->deployment_config.recovery_action;
-}
-
-IComponent::RequestResult Component::recover(cpp::stop_token stop_token)
-{
-    const auto* const local_action = std::get_if<std::unique_ptr<const ILocalRecoveryAction>>(&recovery_action_);
-    if (local_action == nullptr || *local_action == nullptr)
-    {
-        LM_LOG_ERROR() << ComponentId{config_->name} << "component recovery requires a local action";
-        return RequestResult::kFailure;
-    }
-    LM_LOG_INFO() << ComponentId{config_->name} << "executing component recovery action";
-    return (*local_action)->recover(stop_token, *this);
+    return recovery_action_;
 }
 
 std::optional<std::chrono::nanoseconds> Component::activateSupervision() const

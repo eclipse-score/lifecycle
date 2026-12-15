@@ -331,12 +331,13 @@ void Graph::tryQueueNode(ComponentTask task)
     }
 }
 
-void Graph::startComponentRecovery(IComponent& component)
+void Graph::startComponentRecovery(IComponent& component, std::shared_ptr<const ILocalRecoveryAction> recovery_action)
 {
     LM_LOG_WARN() << "Component" << component.getIdentifier()
                   << "terminated unexpectedly, starting its recovery action";
     setState(GraphState::kComponentRecovery);
-    tryQueueNode(ComponentTask{ComponentTaskType::kRecover, component, stop_source_.get_token()});
+    tryQueueNode(
+        ComponentTask{ComponentTaskType::kRecover, component, stop_source_.get_token(), std::move(recovery_action)});
 }
 
 bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource source)
@@ -481,43 +482,41 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 }
                 else
                 {
-                    const std::optional<configuration::RecoveryAction>& recovery_action =
-                        failingComponent.getRecoveryAction();
-
-                    if (!recovery_action.has_value())
-                    {
-                        // No recovery action configured: escalate.
-                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                      << "terminated unexpectedly with no configured recovery action, aborting";
-                        cancel();
-                    }
-                    else if (configuration::getScope(*recovery_action) == configuration::RecoveryActionScope::kLocal)
-                    {
-                        // The component recovers itself. This is only possible while the active Run Target is stable,
-                        // a failure during a transition aborts the transition instead.
-                        const GraphState state = getState();
-                        const bool in_recoverable_state =
-                            state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
-                        if (in_recoverable_state)
-                        {
-                            startComponentRecovery(failingComponent);
-                        }
-                        else
-                        {
-                            LM_LOG_WARN()
-                                << "Component" << failingComponent.getIdentifier() << "terminated unexpectedly during"
-                                << toString(state) << "its recovery action is not executed, aborting";
-                            cancel();
-                        }
-                    }
-                    else
-                    {
-                        // TODO: Implement SwitchRunTargetAction
-                        // Currently always switching to fallback_run_target
-                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                      << "terminated unexpectedly, switching to fallback Run Target";
-                        cancel();
-                    }
+                    std::visit(
+                        [this, &failingComponent](const auto action) {
+                            using Action = std::decay_t<decltype(action)>;
+                            if constexpr (std::is_same_v<Action, std::monostate>)
+                            {
+                                LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                              << "terminated unexpectedly with no configured recovery action, aborting";
+                                cancel();
+                            }
+                            else if constexpr (std::is_same_v<Action, std::shared_ptr<const ILocalRecoveryAction>>)
+                            {
+                                SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(action != nullptr);
+                                const GraphState state = getState();
+                                const bool in_recoverable_state =
+                                    state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
+                                if (in_recoverable_state)
+                                {
+                                    startComponentRecovery(failingComponent, action);
+                                }
+                                else
+                                {
+                                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                                  << "terminated unexpectedly during" << toString(state)
+                                                  << "its recovery action is not executed, aborting";
+                                    cancel();
+                                }
+                            }
+                            else
+                            {
+                                LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                              << "terminated unexpectedly, switching to fallback Run Target";
+                                cancel();
+                            }
+                        },
+                        failingComponent.getRecoveryAction());
                 }
             }
             else if constexpr (std::is_same_v<T, JobSkipped>)

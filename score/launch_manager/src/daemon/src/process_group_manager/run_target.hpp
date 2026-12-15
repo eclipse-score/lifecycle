@@ -14,8 +14,6 @@
 #ifndef SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 #define SCORE_LCM_RUN_TARGET_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/igraph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 
 #include <atomic>
@@ -68,18 +66,9 @@ class RunTarget final : public IComponent
         return RequestResult::kSuccess;
     }
 
-    using IComponent::recover;
-
-    RequestResult recover(cpp::stop_token stop_token, IGraph& graph)
+    RecoveryAction getRecoveryAction() const override
     {
-        const auto* const global_action = std::get_if<std::unique_ptr<const IGlobalRecoveryAction>>(&recovery_action_);
-        if (global_action == nullptr || *global_action == nullptr)
-        {
-            LM_LOG_ERROR() << identifier_ << "Run Target recovery requires a global action";
-            return RequestResult::kFailure;
-        }
-        LM_LOG_INFO() << identifier_ << "executing Run Target recovery action";
-        return (*global_action)->recover(stop_token, graph);
+        return recovery_action_;
     }
 
     TerminationResult tryHandleTermination(const Handle&, int32_t) override

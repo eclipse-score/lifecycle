@@ -11,6 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/mock_local_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/mock_component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/mock_component.hpp"
@@ -130,7 +131,9 @@ TEST_F(ProcessMonitorTest, DoWorkSuccessfulRecovery)
     RecordProperty(
         "Description", "Verify that a successful recover task pushes ComponentRecoverySuccessful to the event queue");
 
-    EXPECT_CALL(mock_component_, recover).WillOnce(Return(IComponent::RequestResult::kSuccess));
+    auto recovery_action = std::make_shared<StrictMock<MockLocalRecoveryAction>>();
+    EXPECT_CALL(*recovery_action, recover(_, Ref(mock_component_)))
+        .WillOnce(Return(IComponent::RequestResult::kSuccess));
     EXPECT_CALL(
         mock_queue_,
         push(
@@ -138,7 +141,8 @@ TEST_F(ProcessMonitorTest, DoWorkSuccessfulRecovery)
                 Field(&ComponentRecoverySuccessful::node_identifier, kDefaultIdentifier))))
         .Times(1);
 
-    process_monitor_.doWork(ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token()});
+    process_monitor_.doWork(
+        ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token(), recovery_action});
 }
 
 TEST_F(ProcessMonitorTest, DoWorkFailedRecovery)
@@ -148,7 +152,8 @@ TEST_F(ProcessMonitorTest, DoWorkFailedRecovery)
         "Verify that a failed recover task pushes ComponentRecoveryFailed with the failure reason to the event queue");
 
     auto errc = IComponent::RequestResult::kTimeout;
-    EXPECT_CALL(mock_component_, recover).WillOnce(Return(errc));
+    auto recovery_action = std::make_shared<StrictMock<MockLocalRecoveryAction>>();
+    EXPECT_CALL(*recovery_action, recover(_, Ref(mock_component_))).WillOnce(Return(errc));
     EXPECT_CALL(
         mock_queue_,
         push(
@@ -157,7 +162,8 @@ TEST_F(ProcessMonitorTest, DoWorkFailedRecovery)
                 Field(&ComponentRecoveryFailed::reason, errc)))))
         .Times(1);
 
-    process_monitor_.doWork(ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token()});
+    process_monitor_.doWork(
+        ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token(), recovery_action});
 }
 
 TEST_F(ProcessMonitorTest, DoWorkRecoveryCancelledWhileRunning)
@@ -167,12 +173,14 @@ TEST_F(ProcessMonitorTest, DoWorkRecoveryCancelledWhileRunning)
         "Verify that a recover task that fails after its stop token was stopped pushes JobSkipped instead of "
         "ComponentRecoveryFailed");
 
-    EXPECT_CALL(mock_component_, recover).WillOnce(InvokeWithoutArgs([this]() {
+    auto recovery_action = std::make_shared<StrictMock<MockLocalRecoveryAction>>();
+    EXPECT_CALL(*recovery_action, recover(_, Ref(mock_component_))).WillOnce(InvokeWithoutArgs([this]() {
         stop_source_.request_stop();
         return IComponent::RequestResult::kFailure;
     }));
     EXPECT_CALL(mock_queue_, push(VariantWith<JobSkipped>(Field(&JobSkipped::node_identifier, kDefaultIdentifier))))
         .Times(1);
 
-    process_monitor_.doWork(ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token()});
+    process_monitor_.doWork(
+        ComponentTask{ComponentTaskType::kRecover, mock_component_, stop_source_.get_token(), recovery_action});
 }

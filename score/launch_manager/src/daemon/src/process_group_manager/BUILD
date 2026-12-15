@@ -112,7 +112,7 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":icomponent",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details:recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:iglobal_recovery_action",
     ],
 )
 
@@ -122,6 +122,7 @@ lm_cc_test(
     deps = [
         ":run_target",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:mock_global_recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
         "@googletest//:gtest_main",
     ],
 )

@@ -15,8 +15,8 @@
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/mock_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/mock_global_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/mock_local_recovery_action.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/mock_ready_condition.hpp"
@@ -3205,40 +3205,46 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileStarting)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, RecoveryActionIsTakenFromConfiguration)
+TEST(ComponentTest, GlobalRecoveryActionIsStored)
 {
-    RecordProperty(
-        "Description",
-        "Given a component configured with a restart recovery action. "
-        "When its recovery action is queried. "
-        "Then the configured action is returned.");
-
     NiceMock<MockSupervisionFactory> factory;
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    config->deployment_config.recovery_action = configuration::RestartAction{};
+    auto recovery_action = std::make_shared<StrictMock<MockGlobalRecoveryAction>>();
 
     const Component component(
         std::make_unique<MockStartAction>(),
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
-        RecoveryAction{},
+        RecoveryAction{recovery_action},
         factory,
-        std::move(config));
+        std::make_shared<configuration::ComponentConfig>());
 
-    const auto& recovery_action = component.getRecoveryAction();
-    ASSERT_TRUE(recovery_action.has_value());
-    EXPECT_TRUE(std::holds_alternative<configuration::RestartAction>(*recovery_action));
+    const RecoveryAction action = component.getRecoveryAction();
+    ASSERT_TRUE(std::holds_alternative<std::shared_ptr<const IGlobalRecoveryAction>>(action));
+    EXPECT_EQ(std::get<std::shared_ptr<const IGlobalRecoveryAction>>(action), recovery_action);
 }
 
-TEST(ComponentTest, RecoveryActionIsEmptyIfNotConfigured)
+TEST(ComponentTest, LocalRecoveryActionIsStored)
 {
-    RecordProperty(
-        "Description",
-        "Given a component without a configured recovery action. "
-        "When its recovery action is queried. "
-        "Then no action is returned.");
+    NiceMock<MockSupervisionFactory> factory;
+    auto recovery_action = std::make_shared<StrictMock<MockLocalRecoveryAction>>();
 
+    const Component component(
+        std::make_unique<MockStartAction>(),
+        std::make_unique<MockStopAction>(),
+        std::make_unique<MockForceStopAction>(),
+        std::make_unique<MockReadyCondition>(),
+        RecoveryAction{recovery_action},
+        factory,
+        std::make_shared<configuration::ComponentConfig>());
+
+    const RecoveryAction action = component.getRecoveryAction();
+    ASSERT_TRUE(std::holds_alternative<std::shared_ptr<const ILocalRecoveryAction>>(action));
+    EXPECT_EQ(std::get<std::shared_ptr<const ILocalRecoveryAction>>(action), recovery_action);
+}
+
+TEST(ComponentTest, RecoveryActionIsEmptyByDefault)
+{
     NiceMock<MockSupervisionFactory> factory;
 
     const Component component(
@@ -3250,110 +3256,7 @@ TEST(ComponentTest, RecoveryActionIsEmptyIfNotConfigured)
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
-    EXPECT_FALSE(component.getRecoveryAction().has_value());
-}
-
-/// @brief Configuration with a restart recovery action which retries a failed activation once.
-std::shared_ptr<configuration::ComponentConfig> configWithRestartAction()
-{
-    auto config = configWithAttempts(2U);
-    config->deployment_config.recovery_action = configuration::RestartAction{};
-    return config;
-}
-
-TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
-{
-    RecordProperty(
-        "Description",
-        "Given an active component with a restart recovery action and activation retries whose process terminated "
-        "unexpectedly. "
-        "When it is recovered and the first restart attempt fails. "
-        "Then the attempt is retried like during an activation, recovery succeeds and the component is active.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _))
-        .WillOnce(kStartsProcess)
-        .WillOnce(kRestartsProcess)
-        .WillOnce(kRestartsProcess);
-
-    auto stop_action = std::make_unique<MockStopAction>();
-    auto* const stop_action_ptr = stop_action.get();
-
-    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
-    EXPECT_CALL(*ready_condition, wait(_, _, _))
-        .WillOnce(Return(Result<void>{}))
-        .WillOnce(Return(Result<void>{MakeUnexpected(ExecErrc::kGeneralError)}))
-        .WillOnce(Return(Result<void>{}));
-
-    Component component(
-        std::move(start_action),
-        std::move(stop_action),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::move(ready_condition),
-        std::make_unique<const RestartRecoveryAction>(),
-        factory,
-        configWithRestartAction());
-
-    cpp::jthread termination_thread;
-    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
-
-    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    ASSERT_EQ(terminateFromOtherThread(component, 1), IComponent::TerminationResult::kFailure);
-    ASSERT_FALSE(component.active());
-
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    EXPECT_TRUE(component.active());
-}
-
-TEST(ComponentTest, RecoverCallsLocalRecoveryAction)
-{
-    NiceMock<MockSupervisionFactory> factory;
-    auto recovery_action = std::make_unique<StrictMock<MockLocalRecoveryAction>>();
-    auto* const recovery_action_ptr = recovery_action.get();
-
-    Component component(
-        std::make_unique<StrictMock<MockStartAction>>(),
-        std::make_unique<StrictMock<MockStopAction>>(),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::make_unique<StrictMock<MockReadyCondition>>(),
-        std::move(recovery_action),
-        factory,
-        configWithRestartAction());
-
-    EXPECT_CALL(*recovery_action_ptr, recover(_, Ref(component))).WillOnce(Return(IComponent::RequestResult::kSuccess));
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-}
-
-TEST(ComponentTest, RecoverRejectsGlobalRecoveryAction)
-{
-    NiceMock<MockSupervisionFactory> factory;
-    Component component(
-        std::make_unique<StrictMock<MockStartAction>>(),
-        std::make_unique<StrictMock<MockStopAction>>(),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::make_unique<StrictMock<MockReadyCondition>>(),
-        RecoveryAction{std::in_place_type<std::unique_ptr<const IGlobalRecoveryAction>>},
-        factory,
-        configWithRestartAction());
-
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
-}
-
-TEST(ComponentTest, RecoverRejectsNullLocalRecoveryAction)
-{
-    NiceMock<MockSupervisionFactory> factory;
-    Component component(
-        std::make_unique<StrictMock<MockStartAction>>(),
-        std::make_unique<StrictMock<MockStopAction>>(),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::make_unique<StrictMock<MockReadyCondition>>(),
-        RecoveryAction{std::unique_ptr<const ILocalRecoveryAction>{}},
-        factory,
-        configWithRestartAction());
-
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(component.getRecoveryAction()));
 }
 
 /// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.

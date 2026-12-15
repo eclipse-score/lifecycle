@@ -55,7 +55,7 @@ PGM -> Graph ++: handleComponentEvent()
 Graph -> Component ++: getRecoveryAction()
 return configured recovery action, if any
 
-alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kComponentRecovery
+alt local recovery action (RestartAction) && Graph State == kSuccess || kComponentRecovery
   group #White Executing the local recovery action
     Graph -> Graph: setState(kComponentRecovery)
     Graph -> WorkerQueue: ComponentTask{kRecover}
@@ -116,11 +116,11 @@ alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kCompon
   end alt
   deactivate Graph
   deactivate PGM
-else no recovery action || kGlobal recovery action || other Graph State
+else no recovery action || global recovery action || other Graph State
   Graph -> Graph: cancel()
   note over Graph
     kAborting while jobs are running, kUndefinedState otherwise.
-    kGlobal actions (SwitchRunTargetAction) currently
+    global actions (SwitchRunTargetAction) currently
     always switch to the fallback Run Target.
   end note
   deactivate Graph
