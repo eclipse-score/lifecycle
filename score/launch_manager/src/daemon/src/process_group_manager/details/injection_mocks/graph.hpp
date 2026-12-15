@@ -128,6 +128,7 @@ class Graph
 
     static constexpr std::string_view off_state_name{"Off"};
     static constexpr std::string_view recovery_state_name{"fallback_run_target"};
+    inline static const IdentifierHash fallback_run_target_id{recovery_state_name};
 
     Graph(
         uint32_t max_num_nodes,

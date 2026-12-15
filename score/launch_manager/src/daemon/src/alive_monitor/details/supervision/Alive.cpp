@@ -17,6 +17,7 @@
 #include <time.h>
 #include <optional>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/ObservableEvent.hpp"

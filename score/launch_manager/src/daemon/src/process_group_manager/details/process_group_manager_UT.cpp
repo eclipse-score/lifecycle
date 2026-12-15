@@ -574,13 +574,13 @@ TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
     // Graph needs to unblock request events
     EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<GetActiveRunTarget>(_), ExecErrc::kShuttingDown));
     EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SetRequestedRunTarget>(_), ExecErrc::kShuttingDown));
-    // Graph should not handle supervision failures
-    EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SupervisionFailure>(_), _)).Times(0);
-    EXPECT_CALL(*g_mock_graph, handleComponentEvent(VariantWith<SupervisionFailure>(_))).Times(0);
     // Graph should handle the rest of the events to get out of its transition
     EXPECT_CALL(*g_mock_graph, handleComponentEvent(_)).Times(AtLeast(1)).WillRepeatedly([&graph_state]() {
         graph_state = GraphState::kUndefinedState;
     });
+    // Graph should not handle supervision failures
+    EXPECT_CALL(*g_mock_graph, unblockComponentEvent(VariantWith<SupervisionFailure>(_), _)).Times(0);
+    EXPECT_CALL(*g_mock_graph, handleComponentEvent(VariantWith<SupervisionFailure>(_))).Times(0);
 
     process_group_manager_->run();
 }
@@ -702,7 +702,9 @@ TEST_F(ProcessGroupHandlerTest, TransitionsAreQueued)
             pending_transition = {new_state, source};
             return old_state;
         });
-    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault([&pending_transition]() {
+        return pending_transition;
+    });
 
     CompletionSlot<Result<void>> completion_slot{};
     auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};

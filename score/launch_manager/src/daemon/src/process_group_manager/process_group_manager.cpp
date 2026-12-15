@@ -245,7 +245,7 @@ void ProcessGroupManager::run()
                 "ComponentEventQueue overflow - one or more events were lost");
         }
 
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph), "Graph pointer must be valid during execution");
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph pointer must be valid during execution");
         processGroupHandler(*graph_);
 
         watchdog_->serviceWatchdog();

@@ -522,7 +522,7 @@ TEST_F(AliveSupervisionTest, TimeOverflowCausesExpiration)
 
     fix.activateProcess(std::chrono::nanoseconds::max() - 1ns);
 
-    fix.alive->evaluate(10ns);
+    fix.alive->evaluate(std::chrono::nanoseconds::max());
     EXPECT_EQ(fix.alive->getStatus(), EStatus::kExpired);
 }
 
