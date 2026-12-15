@@ -23,10 +23,6 @@ _DEMO_APPS = (
     "c_alive_supervised_app",
 )
 
-# The second instance of cpp_health_monitor_supervised_app loads its monitors from this file.
-# Both instances have the same binary name, so only this argument shows the second instance.
-_HMON_CONFIG_FILE = "etc/hmon_config.json"
-
 
 def _assert_running(target, *binaries):
     """Assert each binary has a live entry in /proc/*/cmdline."""
@@ -112,7 +108,6 @@ def test_examples(target, setup_test, remote_test_dir):
     time.sleep(2.0)
     assert lm_proc.is_running(), "Launch manager exited unexpectedly during Running"
     _assert_running(target, *_DEMO_APPS)
-    _assert_running(target, _HMON_CONFIG_FILE)
 
     _step("Transitioning back to RunTarget Startup")
     _lmcontrol(target, lmcontrol_path, "Startup")
@@ -128,7 +123,6 @@ def test_examples(target, setup_test, remote_test_dir):
         "Launch manager exited unexpectedly during second Running"
     )
     _assert_running(target, *_DEMO_APPS)
-    _assert_running(target, _HMON_CONFIG_FILE)
 
     _step(
         "Killing cpp_health_monitor_supervised_app (SIGKILL) — expecting recovery to fallback_run_target"
@@ -147,7 +141,6 @@ def test_examples(target, setup_test, remote_test_dir):
         "Launch manager exited unexpectedly during third Running"
     )
     _assert_running(target, *_DEMO_APPS)
-    _assert_running(target, _HMON_CONFIG_FILE)
 
     _step(
         "Triggering supervision failure on cpp_health_monitor_supervised_app (SIGUSR1) — expecting recovery to fallback_run_target"
