@@ -60,7 +60,7 @@ TEST_F(ComponentActivationTimeout, ReadyTimeoutFailsActivation)
     }
 
     // should see fallback because component times out
-    pop_event(
+    wait_for_activation(
         [](RunTargetActivationSource source, RunTargetName target) {
             TEST_STEP("Callback for the fallback Run Target")
             {

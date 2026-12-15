@@ -78,7 +78,7 @@ TEST_F(ComponentFailureDuringSwitch, ControlClientTestDriver)
 
     TEST_STEP("Callback for Run Target fallback")
     {
-        pop_event(
+        wait_for_activation(
             [](RunTargetActivationSource source, RunTargetName target) {
                 EXPECT_EQ(source, RunTargetActivationSource::kRecoveryAction);
                 EXPECT_EQ(target, "fallback_run_target");

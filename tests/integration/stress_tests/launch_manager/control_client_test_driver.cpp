@@ -89,7 +89,7 @@ void activate_run_target(ILmControl& client, const std::string& name, std::int64
     const auto result = client.activate_run_target(RunTargetName{name}, score::mw::lifecycle::ActivationType::Forced);
     ASSERT_TRUE(result.has_value()) << "Activation of " << name << " failed: " << result.error().Message();
 
-    pop_event(
+    wait_for_activation(
         [&name](RunTargetActivationSource source, RunTargetName target) {
             EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);
             EXPECT_EQ(target.as_string_view(), name);
@@ -117,7 +117,7 @@ TEST(StressLaunch, ControlClientTestDriver)
 
     TEST_STEP("Register callback")
     {
-        const auto result = client->register_run_target_activation_callback(push_event);
+        const auto result = client->register_run_target_activation_callback(activation_received_callback);
         ASSERT_TRUE(result.has_value());
     }
 
@@ -131,7 +131,7 @@ TEST(StressLaunch, ControlClientTestDriver)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target Startup")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);

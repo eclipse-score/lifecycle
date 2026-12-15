@@ -35,7 +35,7 @@ class ControlClientFixture : public ::testing::Test
         }
         client = std::move(client_result).value();
 
-        const auto register_result = client->register_run_target_activation_callback(push_event);
+        const auto register_result = client->register_run_target_activation_callback(activation_received_callback);
         if (!register_result.has_value())
         {
             return score::MakeUnexpected<std::unique_ptr<score::mw::lifecycle::ILmControl>>(register_result.error());
