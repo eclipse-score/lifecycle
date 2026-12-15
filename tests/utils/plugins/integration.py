@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 
 import pytest
+from score.itf.plugins.core import determine_target_scope
 
 # Before any test module imports them, so that pytest explains failed asserts in these helpers.
 pytest.register_assert_rewrite(
@@ -70,3 +71,20 @@ def pytest_configure(config):
     test_runner = config.getoption("--test_runner", default=None)
     if test_runner is not None:
         os.environ["SCORE_TEST_RUNNER"] = test_runner
+
+
+_TRACEFS = "/sys/kernel/tracing"
+KERNEL_TRACE_ENV = "SCORE_KERNEL_TRACE"
+
+
+@pytest.fixture(scope=determine_target_scope)
+def docker_configuration():
+    """
+    If the environment variable `SCORE_KERNEL_TRACE=1` is set (`bazel test --test_env=SCORE_KERNEL_TRACE=1`),
+    the host's tracefs is bind mounted into the container, so that the kernel trace points of the
+    Launch Manager end up in the host's kernel trace.
+    """
+    volumes = {}
+    if os.environ.get(KERNEL_TRACE_ENV) == "1":
+        volumes[_TRACEFS] = {"bind": _TRACEFS, "mode": "rw"}
+    return {"volumes": volumes}
