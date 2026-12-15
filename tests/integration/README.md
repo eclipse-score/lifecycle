@@ -62,3 +62,95 @@ If a test ends the Launch Manager, all later tests fail; look at the first failu
 
 The tests check the gaps between the service calls against `MAX_SERVICE_GAP_MS`.
 Limitation: `mw::log` writes under one mutex, so a watchdog serviced from its own thread passes the hang test if that thread logs.
+
+# Kernel tracing
+
+The Launch Manager marks milestones (config loading, graph creation, graph transitions, ...) with `tracePoint()`, see
+[`kernel_trace.hpp`](../../score/launch_manager/src/daemon/src/common/kernel_trace.hpp).
+`tracePoint()` is only active when compiled in with `--config=bench`.
+
+## Linux
+
+On Linux, each `tracePoint()` call writes to the ftrace `trace_marker` file, so it shows up as a `print` event in the
+kernel trace.
+
+### Requirements
+
+- Linux with tracefs mounted at `/sys/kernel/tracing`.
+  If it is missing: `sudo mount -t tracefs nodev /sys/kernel/tracing`.
+  (The Launch Manager also falls back to `/sys/kernel/debug/tracing`, but the Docker mount below only
+  covers `/sys/kernel/tracing`.)
+- Docker, as for any integration test on `--config=x86_64-linux`.
+
+### 1. Configuring the kernel
+
+```sh
+TRACEFS=/sys/kernel/tracing
+sudo sh -c "echo 0 > $TRACEFS/tracing_on"
+sudo sh -c "echo > $TRACEFS/trace"                      # clear the buffer
+sudo sh -c "echo 16384 > $TRACEFS/buffer_size_kb"       # per CPU, avoids dropped events
+sudo sh -c "echo 1 > $TRACEFS/tracing_on"
+```
+
+## 2. Run the integration test
+
+Pick any `integration_test` target, e.g. `smoke`:
+
+```sh
+bazel test --config=x86_64-linux --config=bench \
+    --test_env=SCORE_KERNEL_TRACE=1 \
+    --cache_test_results=no \
+    --test_output=all \
+    //tests/integration/smoke:smoke
+```
+
+Pay special attention to these arguments:
+- `--config=bench` defines `ENABLE_KERNEL_TRACE_EVENTS`.
+- `--test_env=SCORE_KERNEL_TRACE=1` mounts tracefs into the container.
+- `--cache_test_results=no` makes sure the test actually runs.
+
+## 3. View the trace
+
+```sh
+sudo sh -c "echo 0 > $TRACEFS/tracing_on"
+sudo cat $TRACEFS/trace | grep -E "tracing_mark_write|sched_process_exec"
+```
+
+An example trace looks like this:
+```
+launch_manager-23345   [003] ...1. 16091.603488: tracing_mark_write: lm:run_begin
+launch_manager-23345   [003] ...1. 16091.603506: tracing_mark_write: lm:config_loader_start
+launch_manager-23345   [003] ...1. 16091.603573: tracing_mark_write: lm:config_loader_end
+launch_manager-23345   [003] ...1. 16091.605320: tracing_mark_write: lm:create_process_components_begin
+launch_manager-23345   [003] ...1. 16091.605909: tracing_mark_write: lm:create_process_components_end
+launch_manager-23345   [003] ...1. 16091.605910: tracing_mark_write: lm:create_graph_begin
+launch_manager-23345   [003] ...1. 16091.606102: tracing_mark_write: lm:create_graph_end
+launch_manager-23345   [003] ...1. 16091.606153: tracing_mark_write: lm:pgm_initialized
+launch_manager-23345   [003] ...1. 16091.610217: tracing_mark_write: lm:control_provider_initialized
+launch_manager-23345   [003] ...1. 16091.610228: tracing_mark_write: lm:graph_transition_started
+launch_manager-23345   [003] ...1. 16091.623541: tracing_mark_write: lm:graph_transition_complete
+launch_manager-23345   [003] ...1. 16091.623984: tracing_mark_write: lm:graph_transition_started
+launch_manager-23345   [003] ...1. 16091.626282: tracing_mark_write: lm:graph_transition_complete
+launch_manager-23345   [003] ...1. 16091.627812: tracing_mark_write: lm:graph_transition_started
+launch_manager-23345   [003] ...1. 16091.706188: tracing_mark_write: lm:graph_transition_complete
+launch_manager-23345   [006] ...1. 16091.757255: tracing_mark_write: lm:graph_transition_cancelled
+launch_manager-23345   [006] ...1. 16091.757266: tracing_mark_write: lm:graph_transition_started
+launch_manager-23345   [006] ...1. 16091.782538: tracing_mark_write: lm:graph_transition_complete
+launch_manager-23345   [006] ...1. 16091.883128: tracing_mark_write: lm:run_end
+```
+
+The text after `tracing_mark_write:` is the label passed to `tracePoint()`.
+
+## 4. Save the trace for later analysis
+
+```sh
+sudo cp $TRACEFS/trace /tmp/lm_trace.txt
+```
+
+## 5. Clean up
+
+```sh
+sudo sh -c "echo 0 > $TRACEFS/events/sched/sched_process_exec/enable"
+sudo sh -c "echo 0 > $TRACEFS/events/sched/sched_process_exit/enable"
+sudo sh -c "echo > $TRACEFS/trace"
+```
