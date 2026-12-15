@@ -74,7 +74,6 @@ cc_library(
     visibility = ["//score:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
-        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
         "@score_baselibs//score/language/futurecpp",
     ],
@@ -112,7 +111,6 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":icomponent",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:iglobal_recovery_action",
     ],
 )
 

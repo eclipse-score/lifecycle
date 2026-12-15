@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
+#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/restart_recovery_action.hpp"
@@ -23,7 +24,9 @@
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <score/assert.hpp>
+#include <optional>
 #include <type_traits>
 #include <utility>
 #include <variant>

@@ -21,6 +21,7 @@
 #include <score/assert.hpp>
 #include <score/stop_token.hpp>
 #include <functional>
+#include <memory>
 
 namespace score::mw::lifecycle::internal
 {
