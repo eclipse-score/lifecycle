@@ -40,6 +40,7 @@
 #include "score/mw/launch_manager/process_group_manager/run_target.hpp"
 #include "score/mw/lifecycle/details/lm_control_service.h"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
+#include "score/result/result.h"
 #include <score/stop_token.hpp>
 
 namespace score::mw::lifecycle::internal
@@ -169,12 +170,14 @@ class Graph final
     /// @brief Pre-computed IdentifierHash of fallback_run_target, cached for direct comparison.
     static const IdentifierHash fallback_run_target_id;
 
-    /// @brief Constructor to initialize a Graph object.
+    /// @brief Creates a Graph and builds its nodes from the configuration.
     /// @param max_num_nodes Maximum number of nodes this graph can hold.
     /// @param configuration Configuration containing Run Target and component information.
     /// @param job_queue Queue to push component jobs to for multithreaded processing.
     /// @param process_handling The interfaces used to start, stop and report on the OS processes.
-    Graph(
+    /// @return The graph, or an error if a node could not be created (e.g. a supervised component
+    /// whose alive supervision could not be set up). Startup must fail in that case.
+    [[nodiscard]] static Result<std::unique_ptr<Graph>> Create(
         uint32_t max_num_nodes,
         configuration::GraphConfig& configuration,
         std::shared_ptr<WorkerQueue> job_queue,
@@ -287,6 +290,17 @@ class Graph final
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept;
 
   private:
+    /// @brief Constructor to initialize a Graph object. Use Create() to also build the nodes.
+    /// @param max_num_nodes Maximum number of nodes this graph can hold.
+    /// @param configuration Configuration containing Run Target and component information.
+    /// @param job_queue Queue to push component jobs to for multithreaded processing.
+    /// @param process_handling The interfaces used to start, stop and report on the OS processes.
+    Graph(
+        uint32_t max_num_nodes,
+        configuration::GraphConfig& configuration,
+        std::shared_ptr<WorkerQueue> job_queue,
+        ProcessHandling process_handling);
+
     /// @brief Reports that a node has finished executing, enqueuing successors or updating the graph state if a
     /// transition has finished.
     void nodeExecuted(IdentifierHash node, IComponent::RequestResult result);

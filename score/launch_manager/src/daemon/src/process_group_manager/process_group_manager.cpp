@@ -182,14 +182,20 @@ void ProcessGroupManager::deinitialize()
 bool ProcessGroupManager::initializeProcessGroups()
 {
     tracePoint("lm:create_graph_begin");
-    graph_ = std::make_shared<Graph>(
+    auto graph = Graph::Create(
         // size is +2 for fallback + off
-        configuration_.components_.size() + configuration_.run_targets_.size() + 2,
+        static_cast<uint32_t>(configuration_.components_.size() + configuration_.run_targets_.size() + 2U),
         configuration_,
         worker_jobs_,
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
     tracePoint("lm:create_graph_end");
+    if (!graph.has_value())
+    {
+        LM_LOG_ERROR() << "Failed to create the process group graph:" << graph.error().Message();
+        return false;
+    }
+    graph_ = std::move(graph).value();
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;

@@ -60,6 +60,11 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
     component.name = "comp_a";
     component.component_properties.application_profile.application_type = application_type;
     component.component_properties.application_profile.is_self_terminating = true;
+    if (application_type == ApplicationType::ReportingAndSupervised ||
+        application_type == ApplicationType::StateManager)
+    {
+        component.component_properties.application_profile.alive_supervision = ComponentAliveSupervision{};
+    }
     component.component_properties.ready_condition = ReadyCondition{ProcessState::Running};
     component.deployment_config.ready_timeout_ms = 500U;
     component.deployment_config.shutdown_timeout_ms = 500U;
@@ -351,6 +356,38 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenWatchdogInitFails_ExpectInitializeF
     EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
     EXPECT_CALL(*alive_monitor_, startMonitoring());
     EXPECT_CALL(*watchdog_, init()).WillOnce(Return(false));
+    // deinitialize() is called in TearDown() even though initialize() failed
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    // When
+    auto initialize_result = process_group_manager_->initialize();
+
+    // Then
+    EXPECT_FALSE(initialize_result);
+}
+
+class ProcessGroupManagerSupervisionFailureTest : public ProcessGroupManagerWatchdogTest
+{
+  protected:
+    ApplicationType applicationType() const override
+    {
+        return ApplicationType::ReportingAndSupervised;
+    }
+};
+
+TEST_F(ProcessGroupManagerSupervisionFailureTest, GivenSupervisionConstructionFails_ExpectInitializeFails)
+{
+    // Given
+    ON_CALL(factory_, constructSupervision)
+        .WillByDefault(InvokeWithoutArgs([]() -> std::unique_ptr<IAliveSupervisionHandle> {
+            return nullptr;
+        }));
+
+    // Expected
+    EXPECT_CALL(*alive_monitor_, init()).WillOnce(Return(true));
+    EXPECT_CALL(*alive_monitor_, startMonitoring()).Times(0);
+    EXPECT_CALL(*watchdog_, init()).Times(0);
     // deinitialize() is called in TearDown() even though initialize() failed
     EXPECT_CALL(*watchdog_, deinit()).Times(1);
     EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);

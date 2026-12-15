@@ -73,11 +73,13 @@ class GraphTest : public ::testing::Test
 
         // The Graph builds its nodes from the configuration, so it can only be created once the
         // (fixture-specific) config is in place.
-        graph_ = std::make_unique<Graph>(
+        auto graph = Graph::Create(
             10U,
             graph_config_,
             job_queue_,
             ProcessHandling{&process_interface_, mock_process_map_, &file_waiter_, mock_factory_});
+        ASSERT_TRUE(graph.has_value());
+        graph_ = std::move(graph).value();
     }
 
     void TearDown() override
@@ -1560,6 +1562,30 @@ TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
 
     // A failure timestamped after the supervision was started
     graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
+}
+
+TEST_F(GraphSupervisionFailureTest, CreateFailsWhenSupervisionCannotBeConstructed)
+{
+    RecordProperty(
+        "Description",
+        "Test that creating the graph fails when the alive supervision of a supervised component cannot be "
+        "constructed");
+
+    // The fixture's graph refers to the configuration, whose components were moved out by the first Create.
+    graph_.reset();
+    SetConfig();
+    ON_CALL(mock_factory_, constructSupervision)
+        .WillByDefault(InvokeWithoutArgs([]() -> std::unique_ptr<IAliveSupervisionHandle> {
+            return nullptr;
+        }));
+
+    auto graph = Graph::Create(
+        10U,
+        graph_config_,
+        job_queue_,
+        ProcessHandling{&process_interface_, mock_process_map_, &file_waiter_, mock_factory_});
+
+    EXPECT_FALSE(graph.has_value());
 }
 
 class GraphTransitionFailuresTest : public GraphTest

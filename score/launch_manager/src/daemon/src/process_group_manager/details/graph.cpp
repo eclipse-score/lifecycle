@@ -72,7 +72,7 @@ bool dispatchesJobs(const GraphState state)
 /// @param config The configuration containing components and Run Targets.
 /// @param process_handling The interfaces used to start, stop and report on the OS processes.
 /// @param off_state_transition_timeout Set to the transition timeout of the Off Run Target.
-void CreateDependencyGraph(
+Result<void> CreateDependencyGraph(
     DependencyGraph<IdentifierHash, Graph::Node>& graph,
     configuration::GraphConfig& config,
     ProcessHandling process_handling,
@@ -97,7 +97,11 @@ void CreateDependencyGraph(
 
         Result<std::unique_ptr<Component>> component =
             factory.create(std::make_shared<configuration::ComponentConfig>(std::move(component_config)));
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(component.has_value(), "Failed to create component");
+        if (!component.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to create component" << name;
+            return score::MakeUnexpected(static_cast<ExecErrc>(*component.error()));
+        }
         const auto index = graph.try_emplace(
             IdentifierHash{name}, std::in_place_type<std::unique_ptr<Component>>, std::move(component).value());
 
@@ -155,6 +159,7 @@ void CreateDependencyGraph(
     }
 
     LM_LOG_DEBUG() << "Created dependency graph with" << graph.size() << "total nodes";
+    return {};
 }
 
 }  // anonymous namespace
@@ -174,7 +179,24 @@ Graph::Graph(
       process_handling_(std::move(process_handling)),
       active_run_target_callback_(std::nullopt)
 {
-    CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
+}
+
+Result<std::unique_ptr<Graph>> Graph::Create(
+    uint32_t max_num_nodes,
+    configuration::GraphConfig& configuration,
+    std::shared_ptr<WorkerQueue> job_queue,
+    ProcessHandling process_handling)
+{
+    // The constructor is private and make_unique cannot reach it.
+    std::unique_ptr<Graph> graph{
+        new Graph(max_num_nodes, configuration, std::move(job_queue), std::move(process_handling))};
+    const Result<void> built = CreateDependencyGraph(
+        graph->nodes_, graph->configuration_, graph->process_handling_, graph->off_state_transition_timeout_);
+    if (!built.has_value())
+    {
+        return score::MakeUnexpected(static_cast<ExecErrc>(*built.error()));
+    }
+    return graph;
 }
 
 Graph::~Graph()
