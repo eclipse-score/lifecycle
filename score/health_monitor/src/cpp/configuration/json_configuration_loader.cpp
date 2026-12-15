@@ -67,16 +67,6 @@ using score::json::List;
 using score::json::Number;
 using score::json::Object;
 
-/// @brief Name of the root value in the log messages, as it has no key.
-const std::string_view kRootName{"root"};
-
-/// @brief Logs that the value of `key` breaks the schema and returns `kInvalidConfiguration`.
-score::result::Error Invalid(const std::string_view key, const std::string_view reason) noexcept
-{
-    GetLogger().LogError() << "Configuration value" << ToLogString(key) << ToLogString(reason);
-    return MakeError(ErrorCode::kInvalidConfiguration);
-}
-
 /// @brief Logs why the value of `key` was not read and returns `kInvalidConfiguration`.
 /// `kKeyNotFound` gives "is required but missing", any other error gives `reason`.
 score::result::Error
@@ -84,10 +74,12 @@ ReadFailure(const score::result::Error& error, const std::string_view key, const
 {
     if (error == score::json::Error::kKeyNotFound)
     {
-        return Invalid(key, "is required but missing");
+        GetLogger().LogError() << "Configuration value" << ToLogString(key) << "is required but missing";
+        return MakeError(ErrorCode::kInvalidConfiguration);
     }
 
-    return Invalid(key, reason);
+    GetLogger().LogError() << "Configuration value" << ToLogString(key) << ToLogString(reason);
+    return MakeError(ErrorCode::kInvalidConfiguration);
 }
 
 /// @brief Returns whether `object` has the member `key`, also if its value is `null`.
@@ -104,7 +96,8 @@ score::Result<void> CheckKeys(const Object& object, const score::cpp::span<const
         const std::string_view key{member.first.GetAsStringView()};
         if (std::find(keys.begin(), keys.end(), key) == keys.end())
         {
-            return score::MakeUnexpected<void>(Invalid(key, "is not a key of the schema"));
+            GetLogger().LogError() << "Configuration value" << ToLogString(key) << "is not a key of the schema";
+            return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
         }
     }
 
@@ -174,10 +167,12 @@ score::Result<T> ReadInteger(const Object& object, const std::string_view key)
     {
         if (result.error() == score::json::Error::kOutOfRange)
         {
-            return score::MakeUnexpected<T>(Invalid(key, "is out of range"));
+            GetLogger().LogError() << "Configuration value" << ToLogString(key) << "is out of range";
+            return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
         }
 
-        return score::MakeUnexpected<T>(Invalid(key, "is not an integer"));
+        GetLogger().LogError() << "Configuration value" << ToLogString(key) << "is not an integer";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     return result.value();
@@ -206,7 +201,8 @@ score::Result<TimeRange> ReadTimeRange(const Object& object, const std::string_v
 
     if (min.value() > max.value())
     {
-        return score::MakeUnexpected<TimeRange>(Invalid(key, "has min_ms above max_ms"));
+        GetLogger().LogError() << "Configuration value" << ToLogString(key) << "has min_ms above max_ms";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     return TimeRange{std::chrono::milliseconds{min.value()}, std::chrono::milliseconds{max.value()}};
@@ -228,7 +224,8 @@ score::Result<std::optional<std::chrono::milliseconds>> ReadCycle(const Object& 
 
     if (cycle.value() == 0U)
     {
-        return score::MakeUnexpected<std::optional<std::chrono::milliseconds>>(Invalid(key, "is below the minimum 1"));
+        GetLogger().LogError() << "Configuration value" << ToLogString(key) << "is below the minimum 1";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     return std::optional<std::chrono::milliseconds>{std::chrono::milliseconds{cycle.value()}};
@@ -254,7 +251,9 @@ score::Result<void> ForEachObject(
         const auto element = value.As<Object>();
         if (!element.has_value())
         {
-            return score::MakeUnexpected<void>(Invalid(key, "has an element that is not an object"));
+            GetLogger().LogError() << "Configuration value" << ToLogString(key)
+                                   << "has an element that is not an object";
+            return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
         }
 
         const score::Result<void> known_keys{CheckKeys(element.value(), keys)};
@@ -352,7 +351,8 @@ score::Result<void> AddState(const Object& object, LogicMonitorConfig& monitor)
         const auto allowed_state = element.As<std::string_view>();
         if (!allowed_state.has_value())
         {
-            return score::MakeUnexpected<void>(Invalid("allowed_states", "has an element that is not a string"));
+            GetLogger().LogError() << "Configuration value allowed_states has an element that is not a string";
+            return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
         }
 
         score::cpp::ignore = allowed_states.emplace_back(allowed_state.value());
@@ -412,7 +412,8 @@ score::Result<SchedulerParameters> ReadSchedulerParameters(const Object& object,
     const auto policy = std::find(kSchedulingPolicies.cbegin(), kSchedulingPolicies.cend(), policy_name.value());
     if (policy == kSchedulingPolicies.cend())
     {
-        return score::MakeUnexpected<SchedulerParameters>(Invalid("policy", "is not OTHER, FIFO or RR"));
+        GetLogger().LogError() << "Configuration value policy is not OTHER, FIFO or RR";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     const auto priority = ReadInteger<std::int32_t>(parameters.value(), "priority");
@@ -469,13 +470,15 @@ score::Result<void> SetThreadParameters(const Object& root, HealthMonitorConfig&
             const auto number = element.As<Number>();
             if (!number.has_value())
             {
-                return score::MakeUnexpected<void>(Invalid("affinity", "has an element that is not an integer"));
+                GetLogger().LogError() << "Configuration value affinity has an element that is not an integer";
+                return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
             }
 
             const auto cpu = number.value().get().As<std::uint32_t>();
             if (!cpu.has_value())
             {
-                return score::MakeUnexpected<void>(Invalid("affinity", "has an element that is not a uint32"));
+                GetLogger().LogError() << "Configuration value affinity has an element that is not a uint32";
+                return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
             }
 
             cpus.push_back(cpu.value());
@@ -676,19 +679,22 @@ score::Result<HealthMonitorConfig> Parse(const std::string_view json) noexcept
     constexpr std::string_view kByteOrderMark{"\xEF\xBB\xBF"};
     if (json.substr(0U, kByteOrderMark.size()) == kByteOrderMark)
     {
-        return score::MakeUnexpected<HealthMonitorConfig>(Invalid(kRootName, "starts with a byte order mark"));
+        GetLogger().LogError() << "Configuration value root starts with a byte order mark";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     const score::Result<Any> root{score::json::JsonParser{}.FromBuffer(json)};
     if (!root.has_value())
     {
-        return score::MakeUnexpected<HealthMonitorConfig>(Invalid(kRootName, "is not valid JSON"));
+        GetLogger().LogError() << "Configuration value root is not valid JSON";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     const auto root_object = root.value().As<Object>();
     if (!root_object.has_value())
     {
-        return score::MakeUnexpected<HealthMonitorConfig>(Invalid(kRootName, "is not an object"));
+        GetLogger().LogError() << "Configuration value root is not an object";
+        return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 
     const score::Result<void> version{CheckSchemaVersion(root_object.value().get())};
