@@ -2,7 +2,7 @@
     "schema_version": 3,
     "defaults": {
         "deployment_config": {
-            "bin_dir": "/tmp/tests/qnx_daemon_crash_abort",
+            "bin_dir": "/tmp/tests/qnx_daemon_exit_status",
             "ready_timeout_ms": 2000,
             "shutdown_timeout_ms": 2000,
             "recovery_action": {
@@ -38,18 +38,34 @@
                 }
             }
         },
-        "crashing_daemon_component": {
+        "self_terminating_daemon_exit": {
             "component_properties": {
                 "binary_name": "daemon_component",
+                "process_arguments": [
+                    "exit"
+                ],
                 "application_profile": {
-                    "application_type": "Reporting"
+                    "application_type": "Reporting",
+                    "is_self_terminating": true
                 },
                 "ready_condition": {
                     "process_state": "Running"
-                },
+                }
+            }
+        },
+        "self_terminating_daemon_abort": {
+            "component_properties": {
+                "binary_name": "daemon_component",
                 "process_arguments": [
                     "abort"
-                ]
+                ],
+                "application_profile": {
+                    "application_type": "Reporting",
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Running"
+                }
             }
         },
         "verification_component": {
@@ -74,10 +90,16 @@
                 "control_client_test_driver"
             ]
         },
-        "rt_crashing_daemon": {
+        "rt_self_terminating_exit": {
             "depends_on": [
                 "control_client_test_driver",
-                "crashing_daemon_component"
+                "self_terminating_daemon_exit"
+            ]
+        },
+        "rt_self_terminating_abort": {
+            "depends_on": [
+                "control_client_test_driver",
+                "self_terminating_daemon_abort"
             ]
         },
         "Off": {

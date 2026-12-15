@@ -11,14 +11,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//tests/utils/bazel:integration.bzl", "integration_test")
 
-# Shared by abort/ and exit/: activates the Run Target with the crashing daemon, checks that it is tracked, makes it
-# crash and expects the recovery to activate the fallback Run Target.
+# Lets a self-terminating daemon exit with EXIT_FAILURE, then another one crash with SIGABRT, and checks which of
+# the terminations start a recovery.
 cc_binary(
     name = "control_client_test_driver",
     srcs = ["control_client_test_driver.cpp"],
     target_compatible_with = ["@platforms//os:qnx"],
-    visibility = ["//tests/integration/qnx_daemon_monitoring/daemon_crash:__subpackages__"],
     deps = [
         "//score/launch_manager:control_cc",
         "//score/launch_manager:lifecycle_cc",
@@ -27,4 +27,19 @@ cc_binary(
         "//tests/utils/test_helper",
         "@googletest//:gtest_main",
     ],
+)
+
+# For a self-terminating component that called procmgr_daemon(EXIT_SUCCESS, ...), exiting with EXIT_FAILURE is an
+# expected termination (the Launch Manager observes EXIT_SUCCESS), while crashing with SIGABRT starts its recovery.
+integration_test(
+    name = "qnx_daemon_exit_status",
+    srcs = ["test.py"],
+    binaries = [
+        ":control_client_test_driver",
+        "//score/launch_manager",
+        "//tests/integration/qnx_daemon_monitoring:daemon_component",
+        "//tests/utils/test_helper:verification_process",
+    ],
+    config = ":config.json",
+    target_compatible_with = ["@platforms//os:qnx"],
 )

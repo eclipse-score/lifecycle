@@ -40,7 +40,7 @@
 
 using namespace score::mw::lifecycle;
 
-using DaemonSelfTerminating = ActivationFixture;
+using DaemonExitStatus = ActivationFixture;
 
 namespace
 {
@@ -76,7 +76,7 @@ pid_t activateDaemon(ILmControl& client, const RunTargetName& run_target)
 }
 }  // namespace
 
-TEST_F(DaemonSelfTerminating, ControlClientTestDriver)
+TEST_F(DaemonExitStatus, ControlClientTestDriver)
 {
     ASSERT_TRUE(check_clean({fallback_file, daemon_pid_file, daemon_crash_trigger_file}));
 

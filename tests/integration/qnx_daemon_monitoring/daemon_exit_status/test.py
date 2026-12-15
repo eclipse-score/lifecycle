@@ -26,19 +26,24 @@ from attribute_plugin import add_test_properties
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )
-def test_qnx_daemon_crash_exit(
+def test_qnx_daemon_exit_status(
     target, setup_test, assert_test_results, remote_test_dir
 ):
     """
-    Objective: Verifies that the Launch Manager detects the termination of a process that detached from it with
-    procmgr_daemon() (QNX) and exits with a failure, and executes its recovery action.
+    Objective: Verifies which exit status the Launch Manager observes for a self-terminating process that detached
+    from it with procmgr_daemon() (QNX), by whether its termination starts a recovery.
 
-    For a daemon that exits, the Launch Manager observes the status passed to procmgr_daemon() (EXIT_SUCCESS), not
-    its real exit status. The termination is unexpected anyway, as the component is not self-terminating.
+    A self-terminating component terminating with status 0 is expected, any other status starts its recovery.
+    Both daemons call procmgr_daemon(EXIT_SUCCESS, ...) and report running. The control client checks that each daemon
+    is tracked before it makes it terminate.
 
     Expected Behaviour:
-      - The termination starts the recovery of the daemon (fallback Run Target) exactly once.
-      - The Launch Manager reaps the terminated daemon.
+      - A daemon exiting with EXIT_FAILURE is an expected termination and starts no recovery: for a daemon that
+        exits, the Launch Manager observes the status passed to procmgr_daemon() (EXIT_SUCCESS), not its real exit
+        status.
+      - A daemon crashing with std::abort() starts its recovery (fallback Run Target) exactly once: for a daemon
+        killed by a signal, the Launch Manager observes the signal.
+      - The Launch Manager reaps both daemons.
     """
 
     run_test(
