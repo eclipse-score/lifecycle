@@ -366,7 +366,9 @@ bool Graph::startTransition(IdentifierHash pg_state, RunTargetActivationSource s
     // startTransition() should not be called while the graph is not in a final state
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(reached_transition, "Setting state to kInTransition failed");
 
-    current_transition_ = &transition_builder_.createTransition(pg_state);
+    current_transition_ = &transition_builder_.createTransition(pg_state, [this](IdentifierHash node) {
+        return componentOf(nodes_[node]).active();
+    });
     queueReadyNodes();
     if (current_transition_->isFinished())
     {
