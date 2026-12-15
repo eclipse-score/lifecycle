@@ -11090,7 +11090,7 @@
   {
     "name": "EmptyGraphDeathTest__CreateTransitionAssertsOnOutOfRangeTarget",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "159",
+    "line": "167",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11104,7 +11104,7 @@
   {
     "name": "EmptyGraphTest__BuilderConstructsButGraphIsEmpty",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "149",
+    "line": "157",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11118,7 +11118,7 @@
   {
     "name": "SingleNodeGraphTest__TransitionStartsTheNode",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "187",
+    "line": "195",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11132,7 +11132,7 @@
   {
     "name": "SingleNodeGraphTest__TransitionToAlreadyActiveNodeIsImmediatelyFinished",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "205",
+    "line": "213",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11146,7 +11146,7 @@
   {
     "name": "SingleNodeGraphTest__TransitionToOffStopsTheRunningNodeThenStartsOff",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "220",
+    "line": "228",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11160,7 +11160,7 @@
   {
     "name": "SingleNodeGraphTest__TransitionToOffFromAllStoppedStartsTheOffNode",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "247",
+    "line": "255",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11174,7 +11174,7 @@
   {
     "name": "SharedNodeGraphTest__TransitionStartsDependenciesBeforeDependent",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "317",
+    "line": "325",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11188,7 +11188,21 @@
   {
     "name": "SharedNodeGraphTest__NextReadyInterleavedWithOnNodeFinishedKeepsPendingSibling",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "341",
+    "line": "349",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "SharedNodeGraphTest__DependentBecomesReadyOnceWhenItsDependenciesFinishTogether",
+    "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
+    "line": "381",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11202,7 +11216,7 @@
   {
     "name": "SharedNodeGraphTest__TransitionBetweenRunTargetsKeepsSharedNodeActive",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "373",
+    "line": "409",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11216,7 +11230,7 @@
   {
     "name": "SharedNodeGraphTest__OnNodeFinishedDuringIterationDrivesWholeTransitionInOneLoop",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "406",
+    "line": "442",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11230,7 +11244,7 @@
   {
     "name": "SharedNodeGraphTest__FailedTransitionIsRecoveredByAFreshFallbackTransition",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "442",
+    "line": "478",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11244,7 +11258,7 @@
   {
     "name": "SharedNodeGraphTest__StopsOrphanLeftRunningOutsideTheLastTargetSubgraph",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "484",
+    "line": "520",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11258,7 +11272,7 @@
   {
     "name": "LinearGraphTest__TransitionToAStartsChainBottomUp",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "585",
+    "line": "621",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11272,7 +11286,7 @@
   {
     "name": "LinearGraphTest__TransitionToOffStopsChainTopDownThenStartsOff",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "607",
+    "line": "643",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11286,7 +11300,7 @@
   {
     "name": "LinearGraphTest__TransitionToCStopsNodesNotNeededByC",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "636",
+    "line": "672",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -11300,7 +11314,7 @@
   {
     "name": "SharedDependencyOfTwoRootsTest__SharedDependencyWaitsForEveryDependentToActuallyFinish",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/transition_UT.cpp",
-    "line": "699",
+    "line": "735",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
