@@ -7226,7 +7226,7 @@
   {
     "name": "test_component_activation_log",
     "file": "tests/integration/logs/activations/test.py",
-    "line": 25,
+    "line": 65,
     "need": "comp_req__launch_man__process_log",
     "verify_type": "partially",
     "result": "passed",
