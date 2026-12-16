@@ -35,6 +35,9 @@ constexpr const char* kSigtermReceivedFile = "sigterm_received";
 /// @brief Name of the signal handler thread of the Launch Manager.
 constexpr const char* kSignalHandlerThreadName = "lm_signal";
 
+/// @brief Name of the thread of the Launch Manager that waits for SIGCHLD.
+constexpr const char* kOsHandlerThreadName = "os_handler";
+
 /// @return Bit of the signal in a SigBlk mask of /proc/<pid>/task/<tid>/status.
 std::uint64_t bitOf(const int signal_number)
 {
@@ -117,6 +120,11 @@ TEST(SignalMask, LaunchManagerThreadsBlockTheHandledSignals)
         }
         EXPECT_NE(blocked & bitOf(SIGTERM), 0U) << "SIGTERM is not blocked in thread " << thread;
         EXPECT_NE(blocked & bitOf(SIGINT), 0U) << "SIGINT is not blocked in thread " << thread;
+        if (name != kOsHandlerThreadName)
+        {
+            // While waiting in sigwait(), the kernel unblocks SIGCHLD for the OsHandler thread.
+            EXPECT_NE(blocked & bitOf(SIGCHLD), 0U) << "SIGCHLD is not blocked in thread " << thread;
+        }
     }
 
     EXPECT_GT(threads, 1U) << "Expected the Launch Manager to run several threads";

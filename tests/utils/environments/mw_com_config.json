@@ -28,6 +28,10 @@
             {
               "methodName": "Shutdown",
               "methodId": 4
+            },
+            {
+              "methodName": "FastShutdown",
+              "methodId": 5
             }
           ]
         }
@@ -66,6 +70,10 @@
             {
               "methodName": "Shutdown",
               "queueSize": 1
+            },
+            {
+              "methodName": "FastShutdown",
+              "queueSize": 1
             }
           ]
         }
@@ -99,6 +107,10 @@
             },
             {
               "methodName": "Shutdown",
+              "queueSize": 1
+            },
+            {
+              "methodName": "FastShutdown",
               "queueSize": 1
             }
           ]

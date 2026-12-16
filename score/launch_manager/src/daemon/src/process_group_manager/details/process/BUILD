@@ -115,9 +115,10 @@ cc_library(
     deps = [
         ":safe_process_map",
         "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:sys_wait",
-        "@score_baselibs//score/os/utils:thread",
+        "@score_baselibs//score/os/utils:signal",
     ],
 )
 
@@ -161,8 +162,12 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/common:constants",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:mock_component_controller",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
         "@score_baselibs//score/os/mocklib:sys_wait_mock",
+        "@score_baselibs//score/os/utils:signal",
+        "@score_baselibs//score/os/utils/mocklib:signal_mock",
     ],
 )
 

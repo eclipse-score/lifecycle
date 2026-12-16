@@ -61,5 +61,7 @@ Launch Manager shutdown
    When the Launch Manager receives a SIGTERM signal or a shutdown request from the State Manager via the Control interface, it will initiate transition to Run Target `Off` which leads to termination of all components.
    Afterwards, the Launch Manager process itself exits.
 
+   On a fast shutdown request from the State Manager via the Control interface, the Launch Manager cancels the ongoing transition and exits right away, without the transition to Run Target `Off`: all components keep running.
+
    For the detailed Run Target activation sequence, refer to :doc:`./run_target_activation`.
 

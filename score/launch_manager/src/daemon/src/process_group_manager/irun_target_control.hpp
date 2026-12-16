@@ -43,7 +43,14 @@ class IRunTargetControl
 
     /// @brief Request a regular shutdown, with the same effect as SIGTERM.
     /// @details Returns immediately; the shutdown runs on the main thread. Repeated requests have no further effect.
-    virtual void requestShutdown() noexcept = 0;
+    /// @return kShuttingDown if a fast shutdown was already requested.
+    [[nodiscard]] virtual score::Result<void> requestShutdown() noexcept = 0;
+
+    /// @brief Request a fast shutdown: the Launch Manager exits without stopping any process it started.
+    /// @details Returns immediately; the shutdown runs on the main thread. setRequestedRunTarget() fails with
+    ///          kShuttingDown afterwards.
+    /// @return kShuttingDown if a shutdown, regular or fast, was already requested.
+    [[nodiscard]] virtual score::Result<void> requestFastShutdown() noexcept = 0;
 };
 
 }  // namespace score::mw::lifecycle::internal

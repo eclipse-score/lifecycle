@@ -221,6 +221,60 @@ TEST_F(ComponentEventQueueTest, RequestedShutdownIsDeliveredWhenQueueOverflowed)
     EXPECT_TRUE(std::holds_alternative<ShutdownRequested>(*event));
 }
 
+TEST_F(ComponentEventQueueTest, RequestedFastShutdownIsReturnedBeforeQueuedEvents)
+{
+    RecordProperty(
+        "Description",
+        "Verify a requested fast shutdown is returned once by getNextEvent, as FastShutdownRequested, before the "
+        "events already queued.");
+    EXPECT_TRUE(queue_.push(ActivationSuccessful{IdentifierHash{"process"}}));
+    EXPECT_TRUE(queue_.requestFastShutdown());
+    EXPECT_TRUE(queue_.isFastShutdownRequested());
+
+    EXPECT_TRUE(queue_.waitForEvents(std::chrono::milliseconds{0}));
+    auto first = queue_.getNextEvent();
+    ASSERT_TRUE(first.has_value());
+    EXPECT_TRUE(std::holds_alternative<FastShutdownRequested>(*first));
+    auto second = queue_.getNextEvent();
+    ASSERT_TRUE(second.has_value());
+    EXPECT_TRUE(std::holds_alternative<ActivationSuccessful>(*second));
+    EXPECT_FALSE(queue_.getNextEvent().has_value());
+}
+
+TEST_F(ComponentEventQueueTest, ShutdownRequestAfterFastShutdownRequestIsRejected)
+{
+    RecordProperty(
+        "Description",
+        "Verify that after a fast shutdown request, every further shutdown request, regular or fast, is rejected "
+        "and the fast shutdown is still the one delivered.");
+    EXPECT_TRUE(queue_.requestFastShutdown());
+    EXPECT_FALSE(queue_.requestFastShutdown());
+    EXPECT_FALSE(queue_.requestShutdown());
+    EXPECT_TRUE(queue_.isFastShutdownRequested());
+
+    auto event = queue_.getNextEvent();
+    ASSERT_TRUE(event.has_value());
+    EXPECT_TRUE(std::holds_alternative<FastShutdownRequested>(*event));
+    EXPECT_FALSE(queue_.getNextEvent().has_value());
+}
+
+TEST_F(ComponentEventQueueTest, FastShutdownRequestAfterShutdownRequestIsRejected)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a fast shutdown request after a regular shutdown request is rejected and the regular shutdown "
+        "is the one delivered.");
+    EXPECT_FALSE(queue_.isFastShutdownRequested());
+    EXPECT_TRUE(queue_.requestShutdown());
+    EXPECT_FALSE(queue_.requestFastShutdown());
+    EXPECT_FALSE(queue_.isFastShutdownRequested());
+
+    auto event = queue_.getNextEvent();
+    ASSERT_TRUE(event.has_value());
+    EXPECT_TRUE(std::holds_alternative<ShutdownRequested>(*event));
+    EXPECT_FALSE(queue_.getNextEvent().has_value());
+}
+
 TEST_F(ComponentEventQueueTest, RequestedShutdownWakesWaitingConsumer)
 {
     RecordProperty(

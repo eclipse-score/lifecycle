@@ -46,11 +46,15 @@ New Features
 
 - The State Manager can request a regular shutdown of the Launch Manager with the new method
   ``ILmControl::lm_shutdown()``. The shutdown is the same as on ``SIGTERM``.
+- The State Manager can request a fast shutdown of the Launch Manager with the new method
+  ``ILmControl::lm_fast_shutdown()``. The Launch Manager then exits without stopping any component.
 
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- The Launch Manager waits for ``SIGCHLD`` to collect terminated child processes, instead of blocking in ``wait()``.
+  So it no longer polls while it has no child process, and it can exit while child processes are still running.
+  ``SIGCHLD`` is blocked in all threads of the Launch Manager, like ``SIGTERM`` and ``SIGINT``.
 
 Bug Fixes
 ~~~~~~~~~
@@ -97,5 +101,8 @@ Upgrade Instructions
   instances, as in the example configuration (see :ref:`lm_integration`). Without it, the Launch Manager terminates
   when it offers the service, and the State Manager when it connects to the Launch Manager.
 - Classes that implement or mock ``ILmControl`` must implement the new method ``lm_shutdown()``.
+- The ``LmControlService`` has the new method ``FastShutdown`` as well. Add it to the ``mw::com`` configuration like
+  ``Shutdown``, with its own ``methodId``.
+- Classes that implement or mock ``ILmControl`` must implement the new method ``lm_fast_shutdown()``.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

@@ -144,6 +144,7 @@ class SkeletonMock
         GetActiveRunTargetRegisterHandler,
         (std::function<void(GetActiveRunTargetResponse&)>));
     MOCK_METHOD(score::Result<void>, ShutdownRegisterHandler, (std::function<void(ShutdownResponse&)>));
+    MOCK_METHOD(score::Result<void>, FastShutdownRegisterHandler, (std::function<void(ShutdownResponse&)>));
     MOCK_METHOD(score::Result<FakeAllocateePtr>, Allocate, ());
     MOCK_METHOD(score::Result<void>, Send, (FakeAllocateePtr));
 };
@@ -187,6 +188,18 @@ struct FakeShutdownMethod
     }
 };
 
+/// @brief Adapter for skeleton_.fast_shutdown — delegates RegisterHandler to SkeletonMock.
+struct FakeFastShutdownMethod
+{
+    SkeletonMock* mock;
+
+    template <typename Callable>
+    score::Result<void> RegisterHandler(Callable&& cb)
+    {
+        return mock->FastShutdownRegisterHandler(std::function<void(ShutdownResponse&)>(std::forward<Callable>(cb)));
+    }
+};
+
 /// @brief Adapter for skeleton_.activation_result — delegates Allocate/Send to SkeletonMock.
 struct FakeActivationResultEvent
 {
@@ -202,7 +215,7 @@ struct FakeActivationResultEvent
     }
 };
 
-/// @brief Drop-in replacement for LmControlSkeleton. Holds the four adapter members
+/// @brief Drop-in replacement for LmControlSkeleton. Holds the five adapter members
 ///        and routes Create()/OfferService() through the static mock pointer.
 struct FakeLmControlSkeleton
 {
@@ -211,10 +224,15 @@ struct FakeLmControlSkeleton
     FakeActivateMethod activate_run_target;
     FakeGetActiveMethod get_active_run_target;
     FakeShutdownMethod shutdown;
+    FakeFastShutdownMethod fast_shutdown;
     FakeActivationResultEvent activation_result;
 
     FakeLmControlSkeleton()
-        : activate_run_target{mock}, get_active_run_target{mock}, shutdown{mock}, activation_result{mock}
+        : activate_run_target{mock},
+          get_active_run_target{mock},
+          shutdown{mock},
+          fast_shutdown{mock},
+          activation_result{mock}
     {
     }
 
@@ -256,7 +274,8 @@ class MockRunTargetControl : public IRunTargetControl
     MOCK_METHOD(score::Result<IdentifierHash>, getActiveRunTarget, (), (const, noexcept, override));
     MOCK_METHOD(score::Result<void>, setRequestedRunTarget, (IdentifierHash, bool), (noexcept, override));
     MOCK_METHOD(void, registerActiveRunTargetCallback, (ActivationCallbackT), (noexcept, override));
-    MOCK_METHOD(void, requestShutdown, (), (noexcept, override));
+    MOCK_METHOD(score::Result<void>, requestShutdown, (), (noexcept, override));
+    MOCK_METHOD(score::Result<void>, requestFastShutdown, (), (noexcept, override));
 };
 
 using TestControlProvider = BasicControlProvider<FakeLmControlSkeleton, FakeSpecifierFactory>;
@@ -284,6 +303,8 @@ class ControlProviderUT : public ::testing::Test
             .WillByDefault(DoAll(SaveArg<0>(&on_get_active_), Return(score::Result<void>{})));
         ON_CALL(skeleton_mock_, ShutdownRegisterHandler(_))
             .WillByDefault(DoAll(SaveArg<0>(&on_shutdown_), Return(score::Result<void>{})));
+        ON_CALL(skeleton_mock_, FastShutdownRegisterHandler(_))
+            .WillByDefault(DoAll(SaveArg<0>(&on_fast_shutdown_), Return(score::Result<void>{})));
         ON_CALL(skeleton_mock_, OfferService()).WillByDefault(Return(score::Result<void>{}));
         ON_CALL(skeleton_mock_, Allocate()).WillByDefault(Return(score::Result<FakeAllocateePtr>{FakeAllocateePtr{}}));
         ON_CALL(skeleton_mock_, Send(_)).WillByDefault(Return(score::Result<void>{}));
@@ -327,6 +348,7 @@ class ControlProviderUT : public ::testing::Test
     std::function<void(ActivateRunTargetResponse&, const ActivateRunTargetRequest&)> on_activate_;
     std::function<void(GetActiveRunTargetResponse&)> on_get_active_;
     std::function<void(ShutdownResponse&)> on_shutdown_;
+    std::function<void(ShutdownResponse&)> on_fast_shutdown_;
     ActivationCallbackT activation_callback_;
 };
 
@@ -432,6 +454,22 @@ TEST_F(ControlProviderUT, Create_RegisterShutdownHandlerFails_ReturnsCommunicati
     EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
 }
 
+TEST_F(ControlProviderUT, Create_RegisterFastShutdownHandlerFails_ReturnsCommunicationError)
+{
+    RecordProperty(
+        "Description",
+        "When registering the fast shutdown handler fails, Create() returns kCommunicationError without offering the "
+        "service.");
+
+    EXPECT_CALL(skeleton_mock_, FastShutdownRegisterHandler(_))
+        .WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
+    EXPECT_CALL(skeleton_mock_, OfferService()).Times(0);
+
+    const auto result = TestControlProvider::Create(&graph_);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
+}
+
 TEST_F(ControlProviderUT, Create_OfferServiceFails_ReturnsCommunicationError)
 {
     RecordProperty("Description", "When OfferService fails, Create() returns kCommunicationError.");
@@ -454,6 +492,7 @@ TEST_F(ControlProviderUT, Create_Success_RegistersHandlersAndOffersService)
     EXPECT_CALL(skeleton_mock_, ActivateRunTargetRegisterHandler(_)).Times(1);
     EXPECT_CALL(skeleton_mock_, GetActiveRunTargetRegisterHandler(_)).Times(1);
     EXPECT_CALL(skeleton_mock_, ShutdownRegisterHandler(_)).Times(1);
+    EXPECT_CALL(skeleton_mock_, FastShutdownRegisterHandler(_)).Times(1);
     EXPECT_CALL(graph_, registerActiveRunTargetCallback(_)).Times(1);
     EXPECT_CALL(skeleton_mock_, OfferService()).Times(1);
 
@@ -698,6 +737,68 @@ TEST_F(ControlProviderUT, Shutdown_RepeatedRequest_AcceptedAgain)
 
     EXPECT_EQ(first.status, RequestStatus::kAccepted);
     EXPECT_EQ(second.status, RequestStatus::kAccepted);
+}
+
+TEST_F(ControlProviderUT, Shutdown_AfterFastShutdown_Rejected)
+{
+    RecordProperty(
+        "Description",
+        "A shutdown request is rejected with the reason from the graph, kShuttingDown, if a fast shutdown was "
+        "already requested.");
+
+    auto provider = MakeProvider();
+    ASSERT_TRUE(on_shutdown_) << "shutdown handler was not registered";
+
+    EXPECT_CALL(graph_, requestShutdown()).WillOnce(Return(MakeUnexpected(ExecErrc::kShuttingDown)));
+
+    ShutdownResponse response{};
+    on_shutdown_(response);
+
+    EXPECT_EQ(response.status, RequestStatus::kRejected);
+    EXPECT_EQ(response.rejection_reason, ExecErrc::kShuttingDown);
+}
+
+// ============================================================================
+// handleFastShutdown
+// ============================================================================
+
+TEST_F(ControlProviderUT, FastShutdown_RequestsFastShutdownAndAccepts)
+{
+    RecordProperty(
+        "Description",
+        "A fast shutdown request is forwarded to the graph as a fast shutdown request, and nothing else, and is "
+        "answered with kAccepted.");
+
+    auto provider = MakeProvider();
+    ASSERT_TRUE(on_fast_shutdown_) << "fast shutdown handler was not registered";
+
+    EXPECT_CALL(graph_, requestFastShutdown()).Times(1);
+    EXPECT_CALL(graph_, requestShutdown()).Times(0);
+    EXPECT_CALL(graph_, setRequestedRunTarget(_, _)).Times(0);
+
+    ShutdownResponse response{};
+    on_fast_shutdown_(response);
+
+    EXPECT_EQ(response.status, RequestStatus::kAccepted);
+}
+
+TEST_F(ControlProviderUT, FastShutdown_ShutdownAlreadyRequested_Rejected)
+{
+    RecordProperty(
+        "Description",
+        "A fast shutdown request is rejected with kShuttingDown if a shutdown, regular or fast, was already "
+        "requested by any trigger.");
+
+    auto provider = MakeProvider();
+    ASSERT_TRUE(on_fast_shutdown_) << "fast shutdown handler was not registered";
+
+    EXPECT_CALL(graph_, requestFastShutdown()).WillOnce(Return(MakeUnexpected(ExecErrc::kShuttingDown)));
+
+    ShutdownResponse response{};
+    on_fast_shutdown_(response);
+
+    EXPECT_EQ(response.status, RequestStatus::kRejected);
+    EXPECT_EQ(response.rejection_reason, ExecErrc::kShuttingDown);
 }
 
 // ============================================================================

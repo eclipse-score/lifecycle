@@ -156,6 +156,14 @@ IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
             return result;
         }
 
+        // The fast shutdown leaves every process running. No further attempt is made, so no second instance can be
+        // started.
+        if (stop_token.stop_requested() && keep_running_.stop_requested())
+        {
+            LM_LOG_DEBUG() << ComponentId{config_->name} << "activation was cancelled, leaving the resource running";
+            return result;
+        }
+
         // A failed attempt must not leave anything running. If the resource may still be running, another
         // attempt could start a second instance of it.
         if (!stopAfterFailedActivation())
@@ -341,6 +349,11 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         return true;
     }
 
+    if (keep_running_.stop_requested())
+    {
+        return leaveRunning(handle);
+    }
+
     if (config_->deployment_config.shutdown_timeout_ms == 0U)
     {
         return stopForcefullyAndWait(lock, handle);
@@ -368,6 +381,11 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         return true;
     }
 
+    if (keep_running_.stop_requested())
+    {
+        return leaveRunning(handle);
+    }
+
     LM_LOG_WARN() << ComponentId{config_->name, &handle}
                   << "did not terminate within the shutdown timeout, stopping it forcefully";
     return stopForcefullyAndWait(lock, handle);
@@ -375,6 +393,11 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
 
 bool Component::stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle)
 {
+    if (keep_running_.stop_requested())
+    {
+        return leaveRunning(handle);
+    }
+
     const Result<RequestResult> forced = force_stop_action_->forceStop(cpp::stop_token{}, handle);
 
     // A forced stop also fails if the resource has terminated in the meantime,
@@ -397,9 +420,16 @@ bool Component::stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const 
     return false;
 }
 
+bool Component::leaveRunning(const Handle& handle)
+{
+    LM_LOG_INFO() << ComponentId{config_->name, &handle} << "is left running for the fast shutdown";
+    state_ = TerminatedState{};
+    return false;
+}
+
 bool Component::waitUntilTerminated(std::unique_lock<std::mutex>& lock, std::chrono::milliseconds timeout)
 {
-    return termination_handled_.wait_for(lock, timeout, [this] {
+    return termination_handled_.wait_for(lock, keep_running_.get_token(), timeout, [this] {
         return !std::holds_alternative<TerminatingState>(state_);
     });
 }
@@ -564,6 +594,11 @@ Handle* Component::currentHandle()
         return &terminating->handle_;
     }
     return nullptr;
+}
+
+void Component::keepRunningWhenCancelled() noexcept
+{
+    static_cast<void>(keep_running_.request_stop());
 }
 
 void Component::forceStop()

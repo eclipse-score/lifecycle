@@ -59,11 +59,12 @@ class SignalHandlerTest : public Test
     }
 };
 
-TEST_F(SignalHandlerTest, BlockHandledSignalsBlocksOnlySigtermAndSigint)
+TEST_F(SignalHandlerTest, BlockHandledSignalsBlocksOnlySigtermSigintAndSigchld)
 {
     RecordProperty(
         "Description",
-        "SIGTERM and SIGINT are blocked in the calling thread, synchronous signals and the other signals are not.");
+        "SIGTERM, SIGINT and SIGCHLD are blocked in the calling thread, synchronous signals and the other signals "
+        "are not.");
 
     // Runs on a separate thread, so that the signal mask of the test thread is not changed.
     std::thread thread([]() {
@@ -74,6 +75,7 @@ TEST_F(SignalHandlerTest, BlockHandledSignalsBlocksOnlySigtermAndSigint)
         ASSERT_EQ(pthread_sigmask(SIG_BLOCK, nullptr, &blocked), 0);
         EXPECT_EQ(sigismember(&blocked, SIGTERM), 1);
         EXPECT_EQ(sigismember(&blocked, SIGINT), 1);
+        EXPECT_EQ(sigismember(&blocked, SIGCHLD), 1);
         for (const int not_handled : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGHUP, SIGUSR1, SIGUSR2})
         {
             EXPECT_EQ(sigismember(&blocked, not_handled), 0) << "signal " << not_handled;
@@ -88,6 +90,7 @@ TEST_F(SignalHandlerTest, BlockHandledSignalsReturnsFalseWhenTheMaskCannotBeAppl
     auto signal = createSignalMock();
     EXPECT_CALL(*signal, SigAddSet(_, SIGTERM)).WillOnce(Return(SigResult{0}));
     EXPECT_CALL(*signal, SigAddSet(_, SIGINT)).WillOnce(Return(SigResult{0}));
+    EXPECT_CALL(*signal, SigAddSet(_, SIGCHLD)).WillOnce(Return(SigResult{0}));
     EXPECT_CALL(*signal, PthreadSigMask(SIG_BLOCK, _))
         .WillOnce(Return(score::cpp::unexpected(score::os::Error::createFromErrno(EINVAL))));
 

@@ -89,7 +89,7 @@ struct GetActiveRunTargetResponse
 // shutdown
 // ============================================================================
 
-/// @brief Synchronous response to a shutdown request.
+/// @brief Synchronous response to a shutdown request, regular or fast.
 ///
 /// Carries only the immediate acceptance/rejection decision. The Launch Manager
 /// shuts down asynchronously after it accepted the request.
@@ -159,6 +159,13 @@ class LmControlService : public Trait::Base
     /// was accepted. If accepted, the Launch Manager shuts down asynchronously,
     /// in the same way as on SIGTERM.
     typename Trait::template Method<ShutdownResponse()> shutdown{*this, "Shutdown"};
+
+    /// @brief Request a fast shutdown of the Launch Manager.
+    ///
+    /// Returns a `ShutdownResponse` synchronously indicating whether the request
+    /// was accepted. If accepted, the Launch Manager exits asynchronously without
+    /// stopping any process it started.
+    typename Trait::template Method<ShutdownResponse()> fast_shutdown{*this, "FastShutdown"};
 
     /// @brief Event fired by the Launch Manager when a Run Target activation completes.
     typename Trait::template Event<ActivationResult> activation_result{*this, "ActivationResult"};

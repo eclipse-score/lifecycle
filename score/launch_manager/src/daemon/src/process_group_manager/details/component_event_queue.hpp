@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 
 #include "score/mw/launch_manager/common/concurrency/concurrency_error_domain.hpp"
@@ -101,29 +102,48 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
 
     /// @brief Returns the next available event without blocking, or std::nullopt if none right
     /// now. Call repeatedly until nullopt to drain everything currently queued.
-    /// @details A requested shutdown is returned once as ShutdownRequested, before any queued event.
+    /// @details A requested shutdown is returned once, before any queued event: as ShutdownRequested or as
+    /// FastShutdownRequested, depending on the first request.
     [[nodiscard]] std::optional<ComponentEvent> getNextEvent() override
     {
-        if (!shutdown_delivered_ && shutdown_requested_.load(std::memory_order_acquire))
+        if (!shutdown_delivered_)
         {
-            shutdown_delivered_ = true;
-            return ComponentEvent{ShutdownRequested{}};
+            const ShutdownKind requested = shutdown_requested_.load(std::memory_order_acquire);
+            if (requested != ShutdownKind::kNone)
+            {
+                shutdown_delivered_ = true;
+                if (requested == ShutdownKind::kFast)
+                {
+                    return ComponentEvent{FastShutdownRequested{}};
+                }
+                return ComponentEvent{ShutdownRequested{}};
+            }
         }
         return queue_.tryPop();
     }
 
     /// @brief Requests the shutdown, which getNextEvent() returns as ShutdownRequested.
     /// @details The request does not take a slot of the queue, so it is delivered even if the queue is full or has
-    /// overflowed. Only the first request is delivered.
+    /// overflowed. Only the first shutdown request, regular or fast, is delivered.
     /// @returns False if a shutdown was already requested.
     [[nodiscard]] bool requestShutdown()
     {
-        if (shutdown_requested_.exchange(true, std::memory_order_acq_rel))
-        {
-            return false;
-        }
-        queue_.wake();
-        return true;
+        return request(ShutdownKind::kRegular);
+    }
+
+    /// @brief Requests the fast shutdown, which getNextEvent() returns as FastShutdownRequested.
+    /// @details Like requestShutdown(), it does not take a slot of the queue and only the first shutdown request is
+    /// delivered.
+    /// @returns False if a shutdown, regular or fast, was already requested.
+    [[nodiscard]] bool requestFastShutdown()
+    {
+        return request(ShutdownKind::kFast);
+    }
+
+    /// @return True if the first shutdown request was a fast shutdown.
+    [[nodiscard]] bool isFastShutdownRequested() const
+    {
+        return shutdown_requested_.load(std::memory_order_acquire) == ShutdownKind::kFast;
     }
 
     /// @return True if an event was ever dropped due to the queue being full.
@@ -146,14 +166,35 @@ class ComponentEventQueue final : public IComponentEventPublisherConsumer
     }
 
   private:
+    /// @brief The kind of the first shutdown request.
+    enum class ShutdownKind : std::uint8_t
+    {
+        kNone,
+        kRegular,
+        kFast,
+    };
+
+    /// @brief Records the first shutdown request and wakes the consumer.
+    /// @returns False if a shutdown was already requested.
+    [[nodiscard]] bool request(const ShutdownKind kind)
+    {
+        ShutdownKind expected{ShutdownKind::kNone};
+        if (!shutdown_requested_.compare_exchange_strong(expected, kind, std::memory_order_acq_rel))
+        {
+            return false;
+        }
+        queue_.wake();
+        return true;
+    }
+
     /// @brief Bounded queue transferring events from producer threads to the main thread.
     mw::lifecycle::internal::MpscBoundedQueue<ComponentEvent> queue_;
     /// @brief Maximum number of events that can be queued.
     std::size_t capacity_;
     /// @brief Sticky flag indicating that an event was dropped because the queue was full.
     std::atomic<bool> overflow_{false};
-    /// @brief Set by the first requestShutdown().
-    std::atomic<bool> shutdown_requested_{false};
+    /// @brief Set by the first requestShutdown() or requestFastShutdown(). Every shutdown trigger sets it.
+    std::atomic<ShutdownKind> shutdown_requested_{ShutdownKind::kNone};
     /// @brief True once getNextEvent() returned the requested shutdown. Only accessed by the consumer thread.
     bool shutdown_delivered_{false};
 };

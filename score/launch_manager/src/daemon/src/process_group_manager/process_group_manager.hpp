@@ -110,7 +110,12 @@ class ProcessGroupManager final : public IRunTargetControl
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept override;
 
     /// @brief Same as cancel(): run() leaves its main loop and transitions all process groups to "Off".
-    void requestShutdown() noexcept override;
+    /// @return kShuttingDown if a fast shutdown was already requested.
+    [[nodiscard]] score::Result<void> requestShutdown() noexcept override;
+
+    /// @brief Posts FastShutdownRequested, so run() leaves its main loop and returns without stopping any process.
+    /// @return kShuttingDown if a shutdown, regular or fast, was already requested.
+    [[nodiscard]] score::Result<void> requestFastShutdown() noexcept override;
 
   private:
     /// @brief Drains every ComponentEvent currently queued to the (single) graph managed by this
@@ -160,6 +165,20 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @warning Side effect: Depending if it is needed to forcefully terminate processes, worker jobs might be stopped
     /// after this call
     void allProcessGroupsOff();
+
+    /// @brief Ends the Launch Manager without stopping any process, for the fast shutdown.
+    /// @details Drops the queued activations and cancels the ongoing transition or recovery, but skips the transition
+    /// to "Off": every started process keeps running, also one whose activation is cancelled.
+    void leaveAllProcessesRunning();
+
+    /// @brief Cancels the ongoing transition or recovery and waits until the cancellation is finished.
+    void cancelOngoingTransition();
+
+    /// @brief Handles the events that arrive while waiting for a transition during the shutdown.
+    void drainShutdownEvents();
+
+    /// @brief Stops the event queue and rejects the requests still queued with kShuttingDown.
+    void stopAcceptingRequests();
 
     /// @brief Initializes the process groups.
     /// @return Returns true if initialization was successful, false otherwise.
@@ -229,8 +248,12 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief The watchdog serviced during the main loop.
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
 
-    /// @brief Set when the main loop processes ShutdownRequested. Only accessed from the main loop thread.
+    /// @brief Set when the main loop processes ShutdownRequested or FastShutdownRequested. Only accessed from the
+    /// main loop thread.
     bool shutdown_requested_{false};
+
+    /// @brief Set when the main loop processes FastShutdownRequested. Only accessed from the main loop thread.
+    bool fast_shutdown_requested_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal

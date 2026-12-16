@@ -35,7 +35,8 @@ class SignalHandler final
     /// @brief Called on the signal handler thread when a handled signal is received.
     using ShutdownCallback = std::function<void()>;
 
-    /// @brief Blocks the handled signals in the calling thread. Threads started afterwards inherit the mask.
+    /// @brief Blocks the handled signals and SIGCHLD in the calling thread. Threads started afterwards inherit the
+    /// mask. SIGCHLD is received by the OsHandler thread, which waits for it.
     /// @param signal OS abstraction used to build and apply the signal mask.
     /// @return False if the signal mask could not be applied.
     [[nodiscard]] static bool blockHandledSignals(const score::os::Signal& signal);

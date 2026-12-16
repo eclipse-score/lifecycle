@@ -87,6 +87,7 @@ ProcessGroupManager::ProcessGroupManager(
 bool ProcessGroupManager::initialize()
 {
     shutdown_requested_ = false;
+    fast_shutdown_requested_ = false;
 
     const std::size_t total_processes = configuration_.components_.size();
 
@@ -242,11 +243,26 @@ bool ProcessGroupManager::run()
         }
         if (result)
         {
-            LM_LOG_INFO() << "ProcessGroupManager::run() - shutdown requested, exiting";
+            // Two literals instead of a conditional: mw::log deprecates logging a plain character pointer.
+            if (fast_shutdown_requested_)
+            {
+                LM_LOG_INFO() << "ProcessGroupManager::run() - fast shutdown requested, exiting";
+            }
+            else
+            {
+                LM_LOG_INFO() << "ProcessGroupManager::run() - shutdown requested, exiting";
+            }
         }
     }
 
-    allProcessGroupsOff();
+    if (fast_shutdown_requested_)
+    {
+        leaveAllProcessesRunning();
+    }
+    else
+    {
+        allProcessGroupsOff();
+    }
 
     return result;
 }
@@ -261,6 +277,13 @@ void ProcessGroupManager::processComponentEvents()
         {
             // The events still queued are handled by allProcessGroupsOff().
             shutdown_requested_ = true;
+            return;
+        }
+        else if (std::holds_alternative<FastShutdownRequested>(*event))
+        {
+            // The events still queued are handled by leaveAllProcessesRunning().
+            shutdown_requested_ = true;
+            fast_shutdown_requested_ = true;
             return;
         }
         else if (auto* get_active_run_target = std::get_if<GetActiveRunTarget>(&*event))
@@ -285,35 +308,60 @@ bool ProcessGroupManager::startInitialTransition()
     return true;
 }
 
+void ProcessGroupManager::drainShutdownEvents()
+{
+    // SupervisionFailure is intentionally ignored here so recovery transitions do not
+    // fight the forced transition to Off. A shutdown request is ignored, the shutdown is already ongoing.
+    constexpr std::chrono::milliseconds kMaxSleepInterval{10};
+
+    static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
+    while (auto event = event_queue_->getNextEvent())
+    {
+        if (std::holds_alternative<SupervisionFailure>(*event) || std::holds_alternative<ShutdownRequested>(*event) ||
+            std::holds_alternative<FastShutdownRequested>(*event))
+        {
+            continue;
+        }
+        // We need to complete any slots here to prevent them causing a hang
+        else if (unblockRequests(*event, ExecErrc::kShuttingDown))
+        {
+        }
+        else
+        {
+            graph_->handleComponentEvent(*event);
+        }
+    }
+
+    watchdog_->serviceWatchdog();
+}
+
+void ProcessGroupManager::cancelOngoingTransition()
+{
+    LM_LOG_DEBUG() << "Cancel transition";
+    graph_->cancel();
+
+    LM_LOG_DEBUG() << "Wait for transition cancellation";
+    while (graph_->getState() == GraphState::kAborting)
+    {
+        drainShutdownEvents();
+    }
+}
+
+void ProcessGroupManager::stopAcceptingRequests()
+{
+    if (event_queue_)
+    {
+        event_queue_->stop();  // prevent more requests coming in
+        while (auto event = event_queue_->getNextEvent())
+        {
+            unblockRequests(*event, ExecErrc::kShuttingDown);
+        }
+    }
+}
+
 void ProcessGroupManager::allProcessGroupsOff()
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
-
-    // Handles the events that arrived while waiting for the transitions during shutdown.
-    // SupervisionFailure is intentionally ignored here so recovery transitions do not
-    // fight the forced transition to Off. ShutdownRequested is ignored, the shutdown is already ongoing.
-    auto drainShutdownEvents = [this]() {
-        constexpr std::chrono::milliseconds kMaxSleepInterval{10};
-
-        static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
-        while (auto event = event_queue_->getNextEvent())
-        {
-            if (std::holds_alternative<SupervisionFailure>(*event) || std::holds_alternative<ShutdownRequested>(*event))
-            {
-                continue;
-            }
-            // We need to complete any slots here to prevent them causing a hang
-            else if (unblockRequests(*event, ExecErrc::kShuttingDown))
-            {
-            }
-            else
-            {
-                graph_->handleComponentEvent(*event);
-            }
-        }
-
-        watchdog_->serviceWatchdog();
-    };
 
     clearQueuedActivations("shutdown");
 
@@ -322,14 +370,7 @@ void ProcessGroupManager::allProcessGroupsOff()
     // First, check if we're already transitioning to Off - if so, no need to cancel
     if (!graph_->isTransitioningToOff())
     {
-        LM_LOG_DEBUG() << "Cancel transition";
-        graph_->cancel();
-
-        LM_LOG_DEBUG() << "Wait for transition cancellation";
-        while (graph_->getState() == GraphState::kAborting)
-        {
-            drainShutdownEvents();
-        }
+        cancelOngoingTransition();
 
         LM_LOG_DEBUG() << "Start transitioning to Off Run Target";
         off_fails = !graph_->startTransitionToOffState();
@@ -356,14 +397,22 @@ void ProcessGroupManager::allProcessGroupsOff()
         graph_->forceKillProcesses();
     }
 
-    if (event_queue_)
-    {
-        event_queue_->stop();  // prevent more requests coming in
-        while (auto event = event_queue_->getNextEvent())
-        {
-            unblockRequests(*event, ExecErrc::kShuttingDown);
-        }
-    }
+    stopAcceptingRequests();
+}
+
+void ProcessGroupManager::leaveAllProcessesRunning()
+{
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+
+    clearQueuedActivations("fast shutdown");
+
+    // No process is stopped, also not one whose activation is cancelled now. Ongoing deactivations stop waiting for
+    // their processes, so the cancellation does not wait for any process.
+    graph_->keepProcessesRunningWhenCancelled();
+    cancelOngoingTransition();
+
+    LM_LOG_INFO() << "Fast shutdown: all started processes are left running";
+    stopAcceptingRequests();
 }
 
 void ProcessGroupManager::processGroupHandler(Graph& pg)
@@ -616,9 +665,25 @@ void ProcessGroupManager::registerActiveRunTargetCallback(ActivationCallbackT ca
     graph_->registerActiveRunTargetCallback(callback);
 }
 
-void ProcessGroupManager::requestShutdown() noexcept
+score::Result<void> ProcessGroupManager::requestShutdown() noexcept
 {
     cancel();
+    // Only the first shutdown request counts. A regular request after it has no effect, but the requester must know
+    // that the processes are not stopped if that first request was a fast shutdown.
+    if (event_queue_ && event_queue_->isFastShutdownRequested())
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+    return {};
+}
+
+score::Result<void> ProcessGroupManager::requestFastShutdown() noexcept
+{
+    if (!event_queue_ || !event_queue_->requestFastShutdown())
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+    return {};
 }
 
 }  // namespace score::mw::lifecycle::internal

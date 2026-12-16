@@ -242,7 +242,8 @@ int run(int argc, const char* argv[])
             tracePoint("lm:pgm_initialized");
 
             signal_handler = std::make_unique<SignalHandler>([pgm = process_group_manager.get()]() {
-                pgm->requestShutdown();
+                // An error only means that a fast shutdown was already requested, which leaves nothing to do here.
+                static_cast<void>(pgm->requestShutdown());
             });
 
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =

@@ -29,11 +29,12 @@ def test_signal_mask(target, setup_test, assert_test_results, remote_test_dir):
     Objective: Verifies the signal masks of the Launch Manager and of the processes it launches.
 
     The Launch Manager blocks SIGTERM and SIGINT in all of its threads and receives them on its signal handler thread.
+    It blocks SIGCHLD as well, which only its OsHandler thread receives.
     A launched process checks its own mask and the masks of the Launch Manager threads, then ends the test with SIGTERM.
     Expected Behaviour:
     - The launched process has no blocked signals.
-    - On Linux, every thread of the Launch Manager blocks SIGTERM and SIGINT, and one of them is the signal handler
-      thread.
+    - On Linux, every thread of the Launch Manager blocks SIGTERM, SIGINT and SIGCHLD, and one of them is the signal
+      handler thread.
     - The Launch Manager shuts down on SIGTERM and stops the launched process with SIGTERM.
     """
 

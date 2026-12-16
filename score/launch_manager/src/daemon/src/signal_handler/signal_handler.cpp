@@ -55,7 +55,8 @@ bool makeHandledSignalSet(const score::os::Signal& signal, sigset_t& signals)
 bool SignalHandler::blockHandledSignals(const score::os::Signal& signal)
 {
     sigset_t signals{};
-    if (!makeHandledSignalSet(signal, signals))
+    // SIGCHLD is blocked as well: only the OsHandler thread receives it, by waiting for it.
+    if (!makeHandledSignalSet(signal, signals) || !signal.SigAddSet(signals, SIGCHLD).has_value())
     {
         return false;
     }

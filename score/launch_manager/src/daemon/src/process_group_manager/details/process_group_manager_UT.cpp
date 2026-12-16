@@ -155,8 +155,8 @@ class ProcessGroupManagerWatchdogTest : public Test
         // A reporting component waits on and posts to the semaphore, so it must be initialised.
         ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
 
-        // Do not use the real wait() call, as tsan may also use fork
-        ON_CALL(*sys_wait_mock_, wait(_))
+        // Do not use the real waitpid() call, as tsan may also use fork
+        ON_CALL(*sys_wait_mock_, waitpid(_, _, _))
             .WillByDefault(Return(score::cpp::unexpected(score::os::Error::createFromErrno(ECHILD))));
 
         // Mock the proc launcher calls
@@ -624,8 +624,8 @@ TEST_F(ProcessGroupManagerReportingTest, RequestShutdownEndsRunLikeSigterm)
 
     release_running.set_value();
     IRunTargetControl& run_target_control = *process_group_manager_;
-    run_target_control.requestShutdown();
-    run_target_control.requestShutdown();
+    EXPECT_TRUE(run_target_control.requestShutdown().has_value());
+    EXPECT_TRUE(run_target_control.requestShutdown().has_value());
     run_thread.join();
 
     EXPECT_TRUE(run_result);
@@ -633,6 +633,125 @@ TEST_F(ProcessGroupManagerReportingTest, RequestShutdownEndsRunLikeSigterm)
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
     ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(ProcessGroupManagerReportingTest, ShutdownRequestsAfterFastShutdownRequestAreRejected)
+{
+    RecordProperty(
+        "Description",
+        "Verify that only the first shutdown request counts: after a fast shutdown request, further fast and regular "
+        "shutdown requests return kShuttingDown.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    EXPECT_TRUE(process_group_manager_->requestFastShutdown().has_value());
+
+    const auto fast_again = process_group_manager_->requestFastShutdown();
+    ASSERT_FALSE(fast_again.has_value());
+    EXPECT_EQ(fast_again.error(), ExecErrc::kShuttingDown);
+
+    const auto regular = process_group_manager_->requestShutdown();
+    ASSERT_FALSE(regular.has_value());
+    EXPECT_EQ(regular.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(ProcessGroupManagerReportingTest, FastShutdownRequestAfterShutdownRequestIsRejected)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a fast shutdown request after a regular shutdown request returns kShuttingDown, while a "
+        "repeated regular request still succeeds without effect.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    EXPECT_TRUE(process_group_manager_->requestShutdown().has_value());
+
+    const auto fast = process_group_manager_->requestFastShutdown();
+    ASSERT_FALSE(fast.has_value());
+    EXPECT_EQ(fast.error(), ExecErrc::kShuttingDown);
+
+    EXPECT_TRUE(process_group_manager_->requestShutdown().has_value());
+}
+
+TEST_F(ProcessGroupManagerReportingTest, FastShutdownEndsRunWithoutStoppingAnyProcess)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requestFastShutdown() ends run() successfully without stopping any process: no process is "
+        "terminated or killed, and requests afterwards return kShuttingDown.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+    EXPECT_CALL(*process_interface_, requestTermination(_)).Times(0);
+    EXPECT_CALL(*process_interface_, forceTermination(_)).Times(0);
+
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    // The main loop reports the activation of "Startup", so the process is running once this is set.
+    std::promise<void> startup_active;
+    process_group_manager_->registerActiveRunTargetCallback(
+        [&startup_active](IdentifierHash run_target, RunTargetActivationSource) {
+            if (run_target == IdentifierHash{"Startup"})
+            {
+                startup_active.set_value();
+            }
+        });
+
+    bool run_result{false};
+    std::thread run_thread([this, &run_result]() {
+        run_result = process_group_manager_->run();
+    });
+
+    startup_active.get_future().wait();
+    EXPECT_TRUE(process_group_manager_->requestFastShutdown().has_value());
+    const auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
+    run_thread.join();
+
+    EXPECT_TRUE(run_result);
+    ASSERT_FALSE(set_result.has_value());
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(ProcessGroupManagerReportingTest, FastShutdownDuringActivationLeavesTheStartingProcessRunning)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a fast shutdown while a process waits for its ready condition cancels the activation, ends "
+        "run() successfully and leaves that process running: it is neither terminated nor killed.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+    EXPECT_CALL(*process_interface_, requestTermination(_)).Times(0);
+    EXPECT_CALL(*process_interface_, forceTermination(_)).Times(0);
+
+    // The process never reports running. Like the real launcher, the wait ends when the cancellation of the
+    // activation posts to the semaphore, and then it fails.
+    std::promise<void> waiting_for_running;
+    ON_CALL(*process_interface_, waitForkRunning)
+        .WillByDefault([&waiting_for_running](osal::IpcCommsP sync, std::chrono::milliseconds) {
+            waiting_for_running.set_value();
+            static_cast<void>(sync->send_sync_.wait());
+            return osal::OsalReturnType::kFail;
+        });
+
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    bool run_result{false};
+    std::thread run_thread([this, &run_result]() {
+        run_result = process_group_manager_->run();
+    });
+
+    waiting_for_running.get_future().wait();
+    EXPECT_TRUE(process_group_manager_->requestFastShutdown().has_value());
+    run_thread.join();
+
+    EXPECT_TRUE(run_result);
 }
 
 }  // namespace

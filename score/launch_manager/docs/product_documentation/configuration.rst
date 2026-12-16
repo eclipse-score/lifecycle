@@ -435,6 +435,7 @@ The name "Off" is reserved for a special **Run Target** that represents the syst
 If a **Run Target** with this name is configured explicitly, the **Launch Manager** transitions to this **Run Target** when receiving a SIGTERM signal or a shutdown request from the **State Manager** (``ILmControl::lm_shutdown()``).
 If not configured explicitly, the **Launch Manager** automatically creates a default **Run Target** named "Off" with no dependencies.
 In both cases, the **Launch Manager** exits after the transition to "Off".
+A fast shutdown (``ILmControl::lm_fast_shutdown()``) skips this transition: the **Launch Manager** exits without stopping any component.
 
 .. _lm_conf_initial_run_target_string_required_:
 
