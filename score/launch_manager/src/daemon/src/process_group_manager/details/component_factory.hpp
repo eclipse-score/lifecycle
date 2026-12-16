@@ -64,8 +64,7 @@ class ComponentFactory final : public IComponentFactory
     ///               shares ownership of it. If the component is supervised, the alive supervision
     ///               connection is added to its environment variables.
     /// @return The created component instance.
-    ///         The concrete type is returned, because the graph needs Component::forceStop().
-    [[nodiscard]] Result<std::unique_ptr<Component>> create(
+    [[nodiscard]] Result<std::unique_ptr<IComponent>> create(
         std::shared_ptr<configuration::ComponentConfig> config) const override;
 
   private:

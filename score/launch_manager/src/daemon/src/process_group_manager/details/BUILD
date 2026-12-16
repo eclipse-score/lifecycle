@@ -73,8 +73,8 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
-        ":component",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "@score_baselibs//score/result",
     ],
 )
@@ -276,7 +276,6 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager:__pkg__",
     ],
     deps = [
-        ":component",
         ":component_event",
         ":component_of",
         ":component_task",
@@ -309,17 +308,11 @@ lm_cc_test(
     name = "graph_UT",
     srcs = ["graph_UT.cpp"],
     deps = [
-        ":component",
         ":graph",
         ":icomponent_factory",
         "//score/launch_manager:error",
-        "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
-        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:config",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:mock_start_action",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:mock_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
         "@score_baselibs//score/language/futurecpp",
@@ -347,7 +340,6 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
     deps = [
-        ":component",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
     ],

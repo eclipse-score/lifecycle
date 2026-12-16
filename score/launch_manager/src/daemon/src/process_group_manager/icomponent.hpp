@@ -78,6 +78,13 @@ class IComponent
     {
     }
 
+    /// @brief Forcefully stop the resource of the component, if it has one and it is running.
+    /// @details Does not wait for the termination. Components without a resource do nothing.
+    /// @note This method is invoked from the main thread and must not block.
+    virtual void forceStop()
+    {
+    }
+
     /// @returns The recovery action to execute after the component failed unexpectedly, or std::nullopt if none is
     ///          configured. Actions with scope configuration::RecoveryActionScope::kLocal are executed by
     ///          @c recover(), all others by the caller.

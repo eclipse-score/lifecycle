@@ -53,5 +53,14 @@ TEST(IComponentTest, DefaultRecoveryActionIsNotConfigured)
     EXPECT_FALSE(icomponent.IComponent::getRecoveryAction().has_value());
 }
 
+TEST(IComponentTest, DefaultForceStopDoesNothing)
+{
+    // StrictMock fails the test if the default implementation calls any other method of the component.
+    StrictMock<MockComponent> component;
+    IComponent& icomponent = component;
+
+    EXPECT_NO_THROW(icomponent.IComponent::forceStop());
+}
+
 }  // namespace
 }  // namespace score::mw::lifecycle::internal

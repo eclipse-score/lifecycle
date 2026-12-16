@@ -15,7 +15,7 @@
 #define SCORE_LCM_ICOMPONENT_FACTORY_HPP_INCLUDED
 
 #include "score/mw/launch_manager/configuration/component_config.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/result/result.h"
 #include <memory>
 
@@ -32,8 +32,7 @@ class IComponentFactory
     /// @param config Configuration of the component; must not be null. The returned component
     ///               shares ownership of it.
     /// @return The created component instance.
-    ///         The concrete type is returned, because the graph needs Component::forceStop().
-    [[nodiscard]] virtual Result<std::unique_ptr<Component>> create(
+    [[nodiscard]] virtual Result<std::unique_ptr<IComponent>> create(
         std::shared_ptr<configuration::ComponentConfig> config) const = 0;
 };
 

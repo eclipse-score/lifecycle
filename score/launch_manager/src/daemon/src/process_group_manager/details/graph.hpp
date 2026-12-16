@@ -28,7 +28,6 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/osal/semaphore.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
@@ -158,8 +157,9 @@ class Graph final
 {
   public:
     /// @brief A node of the graph, holding one of the currently supported component implementations.
-    /// @details A Component cannot be moved, so it is held by pointer.
-    using Node = std::variant<std::unique_ptr<Component>, RunTarget>;
+    /// @details A component created by the IComponentFactory is held by pointer, because its concrete type is
+    ///          unknown and it may not be movable.
+    using Node = std::variant<std::unique_ptr<IComponent>, RunTarget>;
 
     /// @brief Name of the Run Target used for shutdown.
     static constexpr std::string_view off_state_name{"Off"};

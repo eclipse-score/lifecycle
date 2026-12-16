@@ -33,7 +33,6 @@
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
@@ -88,11 +87,11 @@ void CreateDependencyGraph(
         const auto name = component_config.name;
         auto depends_on = std::move(component_config.component_properties.depends_on);
 
-        Result<std::unique_ptr<Component>> component =
+        Result<std::unique_ptr<IComponent>> component =
             factory.create(std::make_shared<configuration::ComponentConfig>(std::move(component_config)));
         SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(component.has_value(), "Failed to create component");
         const auto index = graph.try_emplace(
-            IdentifierHash{name}, std::in_place_type<std::unique_ptr<Component>>, std::move(component).value());
+            IdentifierHash{name}, std::in_place_type<std::unique_ptr<IComponent>>, std::move(component).value());
 
         LM_LOG_DEBUG() << "Creating component node:" << name;
         pending_dependencies.emplace_back(index, std::move(depends_on));
@@ -632,10 +631,7 @@ void Graph::forceKillProcesses()
 {
     for (const auto [id, node] : nodes_)
     {
-        if (const auto* const process_component = std::get_if<std::unique_ptr<Component>>(&node))
-        {
-            (*process_component)->forceStop();
-        }
+        componentOf(node).forceStop();
     }
 }
 

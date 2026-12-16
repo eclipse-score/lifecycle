@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
-#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,15 +24,10 @@
 #include <utility>
 #include <vector>
 
-#include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
-#include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/force_stop_action/mock_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/icomponent_factory.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/ready_condition/mock_ready_condition.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/start_action/mock_start_action.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/stop_action/mock_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/mock_component.hpp"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
@@ -49,58 +43,67 @@ using namespace std::chrono_literals;
 /// @brief Pid of every process started by the tests.
 constexpr pid_t kPid = 100;
 
-/// @brief The mocked actions and ready condition of one component created by FakeComponentFactory.
-/// @details The component owns them, so the pointers are valid as long as the graph exists.
-struct ComponentMocks
-{
-    StrictMock<MockStartAction>* start_action{nullptr};
-    StrictMock<MockStopAction>* stop_action{nullptr};
-    StrictMock<MockForceStopAction>* force_stop_action{nullptr};
-    NiceMock<MockReadyCondition>* ready_condition{nullptr};
-};
-
-/// @brief Creates real components whose actions and ready condition are mocks.
-/// @details The graph only decides which components to activate, deactivate, recover or kill. How a component
-///          starts and stops its resource is not under test here, so the actions are mocked and every
-///          unexpected call fails the test. The ready condition is fulfilled immediately by default.
-class FakeComponentFactory final : public IComponentFactory
+/// @brief Mocked component which tracks whether it is active, like a real component does.
+/// @details The graph only decides which components to activate, deactivate, recover or kill, and relies on
+///          active() to know their state. By default every request succeeds, a reported termination is
+///          unexpected and the recovery action is taken from the configuration. forceStop() must not be called
+///          unless a test expects it.
+class FakeComponent : public MockSupervisedComponent
 {
   public:
-    explicit FakeComponentFactory(ISupervisionFactory& supervision_factory) : supervision_factory_(supervision_factory)
+    explicit FakeComponent(std::shared_ptr<const ComponentConfig> config) : config_(std::move(config))
     {
-    }
-
-    Result<std::unique_ptr<Component>> create(std::shared_ptr<ComponentConfig> config) const override
-    {
-        auto start_action = std::make_unique<StrictMock<MockStartAction>>();
-        auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
-        auto force_stop_action = std::make_unique<StrictMock<MockForceStopAction>>();
-        auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
-        ON_CALL(*ready_condition, wait).WillByDefault(Return(Result<void>{}));
-
-        mocks_[IdentifierHash{config->name}] =
-            ComponentMocks{start_action.get(), stop_action.get(), force_stop_action.get(), ready_condition.get()};
-
-        return std::make_unique<Component>(
-            std::move(start_action),
-            std::move(stop_action),
-            std::move(force_stop_action),
-            std::move(ready_condition),
-            supervision_factory_,
-            std::move(config));
-    }
-
-    /// @return The mocks of the component with the given identifier.
-    const ComponentMocks& mocks(const IdentifierHash& id) const
-    {
-        const auto it = mocks_.find(id);
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(it != mocks_.end(), "No component with this identifier was created");
-        return it->second;
+        ON_CALL(*this, getIdentifier).WillByDefault(Return(IdentifierHash{config_->name}));
+        ON_CALL(*this, active).WillByDefault([this]() {
+            return active_;
+        });
+        ON_CALL(*this, activate).WillByDefault([this](score::cpp::stop_token) {
+            active_ = true;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, deactivate).WillByDefault([this](score::cpp::stop_token) {
+            active_ = false;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, recover).WillByDefault([this](score::cpp::stop_token) {
+            active_ = true;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, tryHandleTermination).WillByDefault([this](const Handle&, int32_t) {
+            active_ = false;
+            return TerminationResult::kFailure;
+        });
+        ON_CALL(*this, getRecoveryAction).WillByDefault(ReturnRef(config_->deployment_config.recovery_action));
+        EXPECT_CALL(*this, forceStop).Times(0);
     }
 
   private:
-    ISupervisionFactory& supervision_factory_;
-    mutable std::unordered_map<IdentifierHash, ComponentMocks> mocks_{};
+    std::shared_ptr<const ComponentConfig> config_;
+    bool active_{false};
+};
+
+/// @brief Creates a FakeComponent for every configured component and keeps track of them.
+class FakeComponentFactory final : public IComponentFactory
+{
+  public:
+    Result<std::unique_ptr<IComponent>> create(std::shared_ptr<ComponentConfig> config) const override
+    {
+        auto component = std::make_unique<NiceMock<FakeComponent>>(config);
+        components_[IdentifierHash{config->name}] = component.get();
+        return component;
+    }
+
+    /// @return The component with the given identifier. It is owned by the graph.
+    FakeComponent& component(const IdentifierHash& id) const
+    {
+        const auto it = components_.find(id);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+            it != components_.end(), "No component with this identifier was created");
+        return *it->second;
+    }
+
+  private:
+    mutable std::unordered_map<IdentifierHash, FakeComponent*> components_{};
 };
 
 class GraphTest : public ::testing::Test
@@ -111,9 +114,6 @@ class GraphTest : public ::testing::Test
         RecordProperty("TestType", "interface-test");
         RecordProperty("DerivationTechnique", "equivalence-classes");
 
-        ON_CALL(mock_alive_supervision_handle_, activateSupervision).WillByDefault(Return(true));
-        ON_CALL(mock_alive_supervision_handle_, deactivateSupervision).WillByDefault(Return(true));
-
         SetConfig();
 
         // The Graph builds its nodes from the configuration, so it can only be created once the
@@ -121,23 +121,10 @@ class GraphTest : public ::testing::Test
         graph_ = std::make_unique<Graph>(10U, graph_config_, job_queue_, component_factory_);
     }
 
-    /// @return The mocks of the component with the given name.
-    const ComponentMocks& mocksOf(const std::string& name) const
+    /// @return The component with the given name.
+    FakeComponent& componentOf(const std::string& name) const
     {
-        return component_factory_.mocks(IdentifierHash{name});
-    }
-
-    /// @return The mocks of the component the job acts upon.
-    const ComponentMocks& mocksOf(const ComponentTask& job) const
-    {
-        return component_factory_.mocks(job.component.get().getIdentifier());
-    }
-
-    /// @brief Expect the component of @p job to be started once, successfully, with the given pid.
-    void expectSuccessfulStart(const ComponentTask& job, pid_t pid)
-    {
-        EXPECT_CALL(*mocksOf(job).start_action, start)
-            .WillOnce(Return(Result<StartedResource>{StartedResource{ProcessHandle{pid, nullptr}, std::nullopt}}));
+        return component_factory_.component(IdentifierHash{name});
     }
 
     virtual void SetConfig()
@@ -162,11 +149,6 @@ class GraphTest : public ::testing::Test
         {
             ComponentConfig config{};
             config.name = process_name(i);
-            // A Component requires a ready condition to decide when an activation is complete.
-            config.component_properties.ready_condition = ReadyCondition{configuration::ProcessState::Running};
-            // The termination of a stopped process is reported asynchronously, see executeJobSuccessfully().
-            // Without a shutdown timeout the component would not wait for it and stop the process forcefully.
-            config.deployment_config.shutdown_timeout_ms = 1000U;
             components.push_back(std::move(config));
         }
         return components;
@@ -198,28 +180,14 @@ class GraphTest : public ::testing::Test
 
     void executeJobSuccessfully(const ComponentTask& job)
     {
-        IComponent::RequestResult res;
+        IComponent::RequestResult res{IComponent::RequestResult::kFailure};
         if (job.type == ComponentTaskType::kActivate)
         {
-            expectSuccessfulStart(job, kPid);
             res = job.component.get().activate(job.stop_token);
         }
         else if (job.type == ComponentTaskType::kDeactivate)
         {
-            // The termination is reported from another thread, like the OsHandler does. The component holds its
-            // state lock while it requests the termination, so reporting it synchronously would deadlock.
-            std::future<void> termination{};
-            EXPECT_CALL(*mocksOf(job).stop_action, stop)
-                .WillOnce(DoAll(
-                    InvokeWithoutArgs([job, &termination] {
-                        termination = std::async(std::launch::async, [job] {
-                            static_cast<void>(
-                                job.component.get().tryHandleTermination(ProcessHandle{kPid, nullptr}, 0));
-                        });
-                    }),
-                    Return(Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess})));
             res = job.component.get().deactivate(job.stop_token);
-            termination.wait();
         }
 
         ASSERT_EQ(res, IComponent::RequestResult::kSuccess);
@@ -227,8 +195,8 @@ class GraphTest : public ::testing::Test
 
     void failActivationJob(const ComponentTask& job)
     {
-        EXPECT_CALL(*mocksOf(job).start_action, start)
-            .WillOnce(Return(MakeUnexpected<StartedResource>(ExecErrc::kGeneralError)));
+        auto& component = component_factory_.component(job.component.get().getIdentifier());
+        EXPECT_CALL(component, activate).WillOnce(Return(IComponent::RequestResult::kFailure));
         const auto res = job.component.get().activate(job.stop_token);
 
         ASSERT_EQ(res, IComponent::RequestResult::kFailure);
@@ -274,9 +242,7 @@ class GraphTest : public ::testing::Test
     std::vector<IComponent*> activated_components_{};
     GraphConfig graph_config_{};
     std::shared_ptr<WorkerQueue> job_queue_ = std::make_shared<WorkerQueue>();
-    NiceMock<MockAliveSupervisionHandle> mock_alive_supervision_handle_{};
-    MockSupervisionFactory mock_factory_{};
-    FakeComponentFactory component_factory_{mock_factory_};
+    FakeComponentFactory component_factory_{};
     std::unique_ptr<Graph> graph_{};
 
     RunTargetConfig startup_ = {"Startup", {}, 500, {}};
@@ -1173,18 +1139,14 @@ class GraphComponentRecoveryTest : public GraphTest
         graph_config_ = config.takeGraph();
     }
 
-    /// @brief PID of a process restarted by a recovery job.
-    static constexpr pid_t kRestartedPid{101};
-
     /// @brief Simulates a crash of an active process as reported by the OS handler.
     /// @param process_index Index of the crashing process.
-    /// @param pid PID of the crashing process: kPid after the initial activation, kRestartedPid after a recovery.
-    void crash(int process_index, pid_t pid = kPid)
+    void crash(int process_index)
     {
         auto* const node = findActivatedComponent(IdentifierHash{process_name(process_index)});
         ASSERT_NE(node, nullptr);
         ASSERT_EQ(
-            node->tryHandleTermination(ProcessHandle{pid, nullptr}, 134), IComponent::TerminationResult::kFailure);
+            node->tryHandleTermination(ProcessHandle{kPid, nullptr}, 134), IComponent::TerminationResult::kFailure);
         graph_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
     }
 
@@ -1198,13 +1160,10 @@ class GraphComponentRecoveryTest : public GraphTest
         return job->value();
     }
 
-    /// @brief Executes a recovery job whose restart reaches the ready condition.
-    /// @details The restart itself is the responsibility of the component, so it is simulated by activating the
-    ///          component again. Only the reaction of the graph to the recovery result is under test here.
+    /// @brief Executes a recovery job whose restart succeeds.
     void executeRecoveryJobSuccessfully(const ComponentTask& job)
     {
-        expectSuccessfulStart(job, kRestartedPid);
-        ASSERT_EQ(job.component.get().activate(job.stop_token), IComponent::RequestResult::kSuccess);
+        ASSERT_EQ(job.component.get().recover(job.stop_token), IComponent::RequestResult::kSuccess);
         graph_->handleComponentEvent(ComponentRecoverySuccessful{job.component.get().getIdentifier()});
     }
 
@@ -1338,7 +1297,7 @@ TEST_F(GraphComponentRecoveryTest, crashAgainAfterSuccessfulRecoveryRecoversAgai
     executeRecoveryJobSuccessfully(popRecoveryJob(0));
     ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
 
-    crash(0, kRestartedPid);
+    crash(0);
 
     EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
     const auto job = popRecoveryJob(0);
@@ -1550,56 +1509,24 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTrigge
     EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
 }
 
-/// @brief Graph with a single supervised process
 class GraphSupervisionFailureTest : public GraphTest
 {
-  protected:
-    void SetUp() override
-    {
-        ON_CALL(mock_factory_, constructSupervision).WillByDefault(InvokeWithoutArgs([]() {
-            auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
-            ON_CALL(*handle, activateSupervision).WillByDefault(Return(true));
-            ON_CALL(*handle, deactivateSupervision).WillByDefault(Return(true));
-            return handle;
-        }));
-        GraphTest::SetUp();
-    }
-
-    void SetConfig() override
-    {
-        auto procs = generateProcessComponents(1);
-        auto& profile = procs[0].component_properties.application_profile;
-        profile.application_type = ApplicationType::ReportingAndSupervised;
-        profile.alive_supervision = ComponentAliveSupervision{10U, 1U, 0U, 0U};
-        auto rts = generateRunTargets(1);
-        rts[1].depends_on = {procs[0].name};
-        auto config = ConfigBuilder{}
-                          .setComponents(std::move(procs))
-                          .setRunTargets(std::move(rts))
-                          .setInitialRunTarget("Startup")
-                          .setFallbackRunTarget(std::move(fallback_))
-                          .build();
-
-        graph_config_ = config.takeGraph();
-    }
 };
 
-TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
+TEST_F(GraphSupervisionFailureTest, supervisionFailureIsForwardedToComponent)
 {
     RecordProperty(
         "Description",
-        "Test that a supervision failure event is forwarded to the component, which kills its process if the "
-        "failure belongs to the current process run");
+        "Test that a supervision failure event is forwarded to the component, with its failure timestamp");
 
     completeTransition(IdentifierHash{run_target_name(0)});
     const auto component_id = IdentifierHash{process_name(0)};
     ASSERT_NE(findActivatedComponent(component_id), nullptr);
 
-    EXPECT_CALL(*mocksOf(process_name(0)).force_stop_action, forceStop)
-        .WillOnce(Return(Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess}));
+    const auto failure_timestamp = std::chrono::nanoseconds::max() - 1ns;
+    EXPECT_CALL(componentOf(process_name(0)), handleSupervisionFailure(failure_timestamp));
 
-    // A failure timestamped after the supervision was started
-    graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
+    graph_->handleComponentEvent(SupervisionFailure{component_id, failure_timestamp});
 }
 
 class GraphTransitionFailuresTest : public GraphTest
@@ -1694,10 +1621,9 @@ TEST_F(GraphUtilitiesTest, startTransitionWithUnrecognizedTargetDoesNotCrashOrTr
 
 TEST_F(GraphUtilitiesTest, forceKillProcesses)
 {
-    RecordProperty("Description", "Verify that forceKillProcesses forcefully stops every running component");
+    RecordProperty("Description", "Verify that forceKillProcesses forcefully stops every component");
 
-    EXPECT_CALL(*mocksOf(process_name(0)).force_stop_action, forceStop)
-        .WillOnce(Return(Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess}));
+    EXPECT_CALL(componentOf(process_name(0)), forceStop());
 
     // Start up the processes
     completeTransition(IdentifierHash{run_target_name(0)});

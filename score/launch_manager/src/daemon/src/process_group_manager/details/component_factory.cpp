@@ -137,7 +137,7 @@ ComponentFactory::ComponentFactory(
 {
 }
 
-Result<std::unique_ptr<Component>> ComponentFactory::create(
+Result<std::unique_ptr<IComponent>> ComponentFactory::create(
     std::shared_ptr<configuration::ComponentConfig> config) const
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(config != nullptr, "ComponentFactory requires a configuration");
