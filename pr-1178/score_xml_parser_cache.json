@@ -1,8 +1,8 @@
 [
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
@@ -12,10 +12,70 @@
     "url": ""
   },
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__WorkerEvaluationDoesNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 374,
+    "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
     "result_text": "",
@@ -1478,7 +1538,7 @@
   {
     "name": "MakeErrorTest__KeepsCodeAndMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 103,
+    "line": 104,
     "need": "comp_req__health_monitor__cfg_no_monitor",
     "verify_type": "partially",
     "result": "passed",
@@ -1490,7 +1550,7 @@
   {
     "name": "MakeErrorTest__KeepsCodeAndMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 103,
+    "line": 104,
     "need": "comp_req__health_monitor__monitor_once",
     "verify_type": "partially",
     "result": "passed",
@@ -1502,7 +1562,7 @@
   {
     "name": "MakeErrorTest__KeepsCodeAndMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 103,
+    "line": 104,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -1514,7 +1574,7 @@
   {
     "name": "MakeErrorTest__KeepsCodeAndMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 103,
+    "line": 104,
     "need": "comp_req__health_monitor__lg_invalid_trans",
     "verify_type": "partially",
     "result": "passed",
@@ -1526,7 +1586,7 @@
   {
     "name": "MakeErrorTest__KeepsCodeAndMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 103,
+    "line": 104,
     "need": "comp_req__health_monitor__lg_unknown_state",
     "verify_type": "partially",
     "result": "passed",
@@ -1538,7 +1598,7 @@
   {
     "name": "MakeErrorTest__KeepsUserMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 121,
+    "line": 122,
     "need": "comp_req__health_monitor__cfg_no_monitor",
     "verify_type": "partially",
     "result": "passed",
@@ -1550,7 +1610,7 @@
   {
     "name": "MakeErrorTest__KeepsUserMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 121,
+    "line": 122,
     "need": "comp_req__health_monitor__monitor_once",
     "verify_type": "partially",
     "result": "passed",
@@ -1562,7 +1622,7 @@
   {
     "name": "MakeErrorTest__KeepsUserMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 121,
+    "line": 122,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -1574,7 +1634,7 @@
   {
     "name": "MakeErrorTest__KeepsUserMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 121,
+    "line": 122,
     "need": "comp_req__health_monitor__lg_invalid_trans",
     "verify_type": "partially",
     "result": "passed",
@@ -1586,7 +1646,7 @@
   {
     "name": "MakeErrorTest__KeepsUserMessage",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 121,
+    "line": 122,
     "need": "comp_req__health_monitor__lg_unknown_state",
     "verify_type": "partially",
     "result": "passed",
@@ -1598,7 +1658,7 @@
   {
     "name": "MakeErrorTest__MakeUnexpectedFindsMakeErrorThroughAdl",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 138,
+    "line": 139,
     "need": "comp_req__health_monitor__cfg_no_monitor",
     "verify_type": "partially",
     "result": "passed",
@@ -1610,7 +1670,7 @@
   {
     "name": "MakeErrorTest__MakeUnexpectedFindsMakeErrorThroughAdl",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 138,
+    "line": 139,
     "need": "comp_req__health_monitor__monitor_once",
     "verify_type": "partially",
     "result": "passed",
@@ -1622,7 +1682,7 @@
   {
     "name": "MakeErrorTest__MakeUnexpectedFindsMakeErrorThroughAdl",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 138,
+    "line": 139,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -1634,7 +1694,7 @@
   {
     "name": "MakeErrorTest__MakeUnexpectedFindsMakeErrorThroughAdl",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 138,
+    "line": 139,
     "need": "comp_req__health_monitor__lg_invalid_trans",
     "verify_type": "partially",
     "result": "passed",
@@ -1646,7 +1706,7 @@
   {
     "name": "MakeErrorTest__MakeUnexpectedFindsMakeErrorThroughAdl",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 138,
+    "line": 139,
     "need": "comp_req__health_monitor__lg_unknown_state",
     "verify_type": "partially",
     "result": "passed",
@@ -1658,7 +1718,7 @@
   {
     "name": "MakeErrorTest__ErrorsOfDifferentCodesAreUnequal",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 156,
+    "line": 157,
     "need": "comp_req__health_monitor__cfg_no_monitor",
     "verify_type": "partially",
     "result": "passed",
@@ -1670,7 +1730,7 @@
   {
     "name": "MakeErrorTest__ErrorsOfDifferentCodesAreUnequal",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 156,
+    "line": 157,
     "need": "comp_req__health_monitor__monitor_once",
     "verify_type": "partially",
     "result": "passed",
@@ -1682,7 +1742,7 @@
   {
     "name": "MakeErrorTest__ErrorsOfDifferentCodesAreUnequal",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 156,
+    "line": 157,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -1694,7 +1754,7 @@
   {
     "name": "MakeErrorTest__ErrorsOfDifferentCodesAreUnequal",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 156,
+    "line": 157,
     "need": "comp_req__health_monitor__lg_invalid_trans",
     "verify_type": "partially",
     "result": "passed",
@@ -1706,7 +1766,7 @@
   {
     "name": "MakeErrorTest__ErrorsOfDifferentCodesAreUnequal",
     "file": "score/health_monitor/src/cpp/error_test.cpp",
-    "line": 156,
+    "line": 157,
     "need": "comp_req__health_monitor__lg_unknown_state",
     "verify_type": "partially",
     "result": "passed",
@@ -5594,7 +5654,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithNoSuchFileReturnsFileNotFound",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 686,
+    "line": 689,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5606,7 +5666,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithPermissionDeniedReturnsInsufficientPermission",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 699,
+    "line": 702,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5618,7 +5678,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithGenericErrorReturnsGeneralError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 712,
+    "line": 715,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5630,7 +5690,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__CorruptedBufferReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 725,
+    "line": 728,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5642,7 +5702,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__WrongSchemaVersionReturnsUnsupportedVersion",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 736,
+    "line": 739,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5654,7 +5714,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__MissingSchemaVersionReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 751,
+    "line": 754,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -7044,6 +7104,30 @@
     "url": ""
   },
   {
+    "name": "test_ready_condition_delay",
+    "file": "tests/integration/ready_conditions/delay/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__conf_of_comp_ready_cond",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_ready_condition_delay",
+    "file": "tests/integration/ready_conditions/delay/test.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__conditional_startup",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_ready_condition_file",
     "file": "tests/integration/ready_conditions/file_state/exists/test.py",
     "line": 19,
@@ -7647,6 +7731,18 @@
     "name": "test_sandbox_options_non_root",
     "file": "tests/integration/sandbox_options/non_root/test.py",
     "line": 49,
+    "need": "comp_req__launch_man__umask_support",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_sandbox_options_non_root",
+    "file": "tests/integration/sandbox_options/non_root/test.py",
+    "line": 49,
     "need": "comp_req__launch_man__capability_support",
     "verify_type": "partially",
     "result": "passed",
@@ -7816,6 +7912,18 @@
     "file": "tests/integration/sandbox_options/root/test.py",
     "line": 26,
     "need": "comp_req__launch_man__runmask_support",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_sandbox_options",
+    "file": "tests/integration/sandbox_options/root/test.py",
+    "line": 26,
+    "need": "comp_req__launch_man__umask_support",
     "verify_type": "fully",
     "result": "passed",
     "result_text": "",
@@ -8570,7 +8678,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 824,
+    "line": 850,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
