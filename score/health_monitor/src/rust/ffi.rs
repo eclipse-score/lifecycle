@@ -27,25 +27,25 @@ pub type FFIHandle = *mut core::ffi::c_void;
 
 /// FFI return codes.
 ///
-/// Codes 1 to 11 are the values of [`ErrorCode`] and of the C++ `ErrorCode`.
+/// Codes 2 to 12 are the values of [`ErrorCode`] and of the C++ `ErrorCode`.
 /// `Success` and `NullParameter` exist only in the C interface.
 #[repr(u8)]
 #[allow(dead_code)]
 #[derive(PartialEq, Eq, Debug, ScoreDebug)]
 pub enum FFICode {
     Success = 0,
-    UnknownTag = 1,
-    AlreadyTaken = 2,
-    NotTaken = 3,
-    AlreadyStarted = 4,
-    NoMonitors = 5,
-    InvalidArgument = 6,
-    DeadlineRunning = 7,
-    DeadlineFailed = 8,
-    InvalidTransition = 9,
-    InvalidState = 10,
-    SupervisorUnavailable = 11,
-    NullParameter = 12,
+    NullParameter = 1,
+    UnknownTag = 2,
+    AlreadyTaken = 3,
+    NotTaken = 4,
+    AlreadyStarted = 5,
+    NoMonitors = 6,
+    InvalidArgument = 7,
+    DeadlineRunning = 8,
+    DeadlineFailed = 9,
+    InvalidTransition = 10,
+    InvalidState = 11,
+    SupervisorUnavailable = 12,
 }
 
 impl From<ErrorCode> for FFICode {
@@ -556,7 +556,7 @@ mod tests {
             assert_eq!(expected as u32, code as u32);
         }
         assert_eq!(FFICode::Success as u8, 0);
-        assert_eq!(FFICode::NullParameter as u8, 12);
+        assert_eq!(FFICode::NullParameter as u8, 1);
     }
 
     #[test]

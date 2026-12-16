@@ -32,21 +32,21 @@ TEST(ErrorCodeTest, IntegerValuesAreStable)
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "Check that every error code keeps its published integer value.");
 
-    EXPECT_EQ(static_cast<int>(ErrorCode::kUnknownTag), 1);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kAlreadyTaken), 2);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kNotTaken), 3);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kAlreadyStarted), 4);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kNoMonitors), 5);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidArgument), 6);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kDeadlineRunning), 7);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kDeadlineFailed), 8);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidTransition), 9);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidState), 10);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kSupervisorUnavailable), 11);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFileNotFound), 12);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFilePermissionDenied), 13);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidConfiguration), 14);
-    EXPECT_EQ(static_cast<int>(ErrorCode::kUnsupportedConfigurationVersion), 15);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kUnknownTag), 2);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kAlreadyTaken), 3);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kNotTaken), 4);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kAlreadyStarted), 5);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kNoMonitors), 6);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidArgument), 7);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kDeadlineRunning), 8);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kDeadlineFailed), 9);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidTransition), 10);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidState), 11);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kSupervisorUnavailable), 12);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFileNotFound), 13);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kConfigFilePermissionDenied), 14);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kInvalidConfiguration), 15);
+    EXPECT_EQ(static_cast<int>(ErrorCode::kUnsupportedConfigurationVersion), 16);
 }
 
 TEST(ErrorDomainTest, MessageForEveryCode)
@@ -96,7 +96,8 @@ TEST(ErrorDomainTest, UnmappedValuesGiveUnknownError)
     const ErrorDomain domain{};
 
     EXPECT_EQ(domain.MessageFor(0), "Unknown error");
-    EXPECT_EQ(domain.MessageFor(16), "Unknown error");
+    EXPECT_EQ(domain.MessageFor(1), "Unknown error");
+    EXPECT_EQ(domain.MessageFor(17), "Unknown error");
     EXPECT_EQ(domain.MessageFor(-1), "Unknown error");
 }
 

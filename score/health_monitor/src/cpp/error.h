@@ -24,52 +24,53 @@ namespace score::health_monitor
 {
 
 /// @brief Error codes of the health monitor API.
+/// The value 1 is reserved for `NullParameter` of the C interface.
 enum class ErrorCode : score::result::ErrorCode
 {
     /// @brief No monitor or deadline has this tag.
-    kUnknownTag = 1,
+    kUnknownTag = 2,
 
     /// @brief The monitor or deadline with this tag was already returned once.
-    kAlreadyTaken = 2,
+    kAlreadyTaken = 3,
 
     /// @brief `Start()` found a monitor that the application did not take.
-    kNotTaken = 3,
+    kNotTaken = 4,
 
     /// @brief The health monitor runs, so monitors can no longer be taken or started.
-    kAlreadyStarted = 4,
+    kAlreadyStarted = 5,
 
     /// @brief The builder has no monitor.
-    kNoMonitors = 5,
+    kNoMonitors = 6,
 
     /// @brief An argument or a configuration value is not valid.
-    kInvalidArgument = 6,
+    kInvalidArgument = 7,
 
     /// @brief The deadline already has a handle.
-    kDeadlineRunning = 7,
+    kDeadlineRunning = 8,
 
     /// @brief The deadline missed its range earlier, so it cannot start again.
-    kDeadlineFailed = 8,
+    kDeadlineFailed = 9,
 
     /// @brief The current state does not allow this transition.
-    kInvalidTransition = 9,
+    kInvalidTransition = 10,
 
     /// @brief An earlier invalid transition put the logic monitor in a failed state.
-    kInvalidState = 10,
+    kInvalidState = 11,
 
     /// @brief The health monitor cannot connect to its supervisor.
-    kSupervisorUnavailable = 11,
+    kSupervisorUnavailable = 12,
 
     /// @brief No configuration file exists at the given path.
-    kConfigFileNotFound = 12,
+    kConfigFileNotFound = 13,
 
     /// @brief The process may not read the configuration file.
-    kConfigFilePermissionDenied = 13,
+    kConfigFilePermissionDenied = 14,
 
     /// @brief The configuration file is not valid JSON, breaks the configuration schema, or cannot be read.
-    kInvalidConfiguration = 14,
+    kInvalidConfiguration = 15,
 
     /// @brief The configuration file has a `schema_version` that this health monitor does not support.
-    kUnsupportedConfigurationVersion = 15,
+    kUnsupportedConfigurationVersion = 16,
 };
 
 /// @brief Translates `ErrorCode` values to messages.
