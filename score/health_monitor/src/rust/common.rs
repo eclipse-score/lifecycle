@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
+use crate::log::fatal;
 use core::cell::Cell;
 use core::hash::Hash;
 use core::marker::PhantomData;
@@ -138,6 +139,17 @@ pub(crate) fn is_whole_millis(duration: Duration) -> bool {
     duration.subsec_nanos().is_multiple_of(1_000_000)
 }
 
+/// Logs `message` and terminates the process.
+/// A panic would unwind only the calling thread.
+/// The worker would keep sending alive notifications.
+#[cold]
+pub(crate) fn abort_on_internal_error(message: &str) -> ! {
+    // A logger can panic, for example when a write to stdout fails.
+    // The panic must not skip the abort.
+    let _ = std::panic::catch_unwind(|| fatal!("{}", message));
+    std::process::abort()
+}
+
 /// Marker for disabling [`Sync`].
 pub(crate) type PhantomUnsync = PhantomData<Cell<()>>;
 
@@ -159,9 +171,30 @@ pub(crate) fn timed_wait<R>(timeout: Duration, wait: impl FnOnce(Duration) -> R)
 
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{duration_to_int, time_offset, Instant, TimeRange};
+    use crate::common::{abort_on_internal_error, duration_to_int, time_offset, Instant, TimeRange};
+    use crate::death_test::assert_aborts;
     use crate::mock_time::MockClock;
     use core::time::Duration;
+    use score_log::{LevelFilter, Log, Metadata, Record};
+
+    /// Logger that panics on each record, as `println!` does when a write to stdout fails.
+    struct PanickingLogger;
+
+    impl Log for PanickingLogger {
+        fn enabled(&self, _metadata: &Metadata) -> bool {
+            true
+        }
+
+        fn context(&self) -> &str {
+            "TEST"
+        }
+
+        fn log(&self, _record: &Record) {
+            panic!("log write failed");
+        }
+
+        fn flush(&self) {}
+    }
 
     #[test]
     fn time_range_new_valid() {
@@ -236,5 +269,18 @@ mod tests {
     fn duration_to_int_too_large() {
         const HUNDRED_DAYS_AS_SECS: u64 = 100 * 24 * 60 * 60;
         let _result: u32 = duration_to_int(Duration::from_secs(HUNDRED_DAYS_AS_SECS));
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)] // Miri cannot start a process.
+    fn abort_on_internal_error_with_a_panicking_logger_aborts() {
+        assert_aborts(
+            "common::tests::abort_on_internal_error_with_a_panicking_logger_aborts",
+            || {
+                assert!(score_log::set_global_logger(Box::new(PanickingLogger)).is_ok());
+                score_log::set_max_level(LevelFilter::Trace);
+                abort_on_internal_error("internal error");
+            },
+        );
     }
 }

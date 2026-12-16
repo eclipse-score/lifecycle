@@ -11,7 +11,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 use crate::common::{
-    duration_to_int, is_whole_millis, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange,
+    abort_on_internal_error, duration_to_int, is_whole_millis, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator,
+    TimeRange,
 };
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
@@ -206,7 +207,9 @@ impl Deadline {
     pub(super) unsafe fn start_internal(&mut self) -> Result<(), ErrorCode> {
         // The expected end has 32 bits, so a later end is a time calculation overflow and the process fails silent.
         let end = self.monitor.monitor_starting_point.elapsed() + self.range.max();
-        let max_time = u32::try_from(end.as_millis()).expect("Deadline expected end does not fit 32 bits");
+        let Ok(max_time) = u32::try_from(end.as_millis()) else {
+            abort_on_internal_error("Deadline expected end does not fit 32 bits");
+        };
 
         let mut is_broken = false;
         let _ = self.monitor.active_deadlines[*self.state_index].1.update(|current| {
@@ -395,6 +398,7 @@ impl DeadlineMonitorInner {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use super::*;
+    use crate::death_test::assert_aborts;
     use crate::error::ErrorCode;
     use crate::mock_time::MockClock;
     use core::time::Duration;
@@ -486,13 +490,18 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "Deadline expected end does not fit 32 bits")]
+    #[cfg_attr(miri, ignore)] // Miri cannot start a process.
     fn deadline_start_end_above_32_bits() {
-        let monitor = build_with_deadlines(&[("a", range_ms(0, LARGEST_32_BIT_MS))]).unwrap();
-        let mut deadline = monitor.get_deadline("a").unwrap();
-        // The monitor clock must pass 0 ms, so start plus the range maximum passes 32 bits.
-        MockClock::advance(Duration::from_millis(2));
-        let _handle = deadline.start();
+        assert_aborts(
+            "deadline::deadline_monitor::tests::deadline_start_end_above_32_bits",
+            || {
+                let monitor = build_with_deadlines(&[("a", range_ms(0, LARGEST_32_BIT_MS))]).unwrap();
+                let mut deadline = monitor.get_deadline("a").unwrap();
+                // The monitor clock must pass 0 ms, so start plus the range maximum passes 32 bits.
+                MockClock::advance(Duration::from_millis(2));
+                let _handle = deadline.start();
+            },
+        );
     }
 
     #[test]
