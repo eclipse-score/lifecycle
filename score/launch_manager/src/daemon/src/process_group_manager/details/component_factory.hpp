@@ -27,18 +27,16 @@ namespace score::mw::lifecycle::internal
 {
 
 /// @brief Creates components, choosing the actions to use from each component's configuration.
-/// @details Every component is started, stopped and force stopped as a POSIX process, using
-///          ProcessStartAction, ProcessStopAction and ProcessForceStopAction. Started processes
-///          are registered in the process map, so that their termination is reported to their
-///          component.
-///          The ready condition is chosen from the configured ready condition:
-///          - \c FileState for a \c Native application: FileReadyCondition.
-///          - \c FileState for any other application type: SequenceReadyCondition, which first waits
-///            for kRunning (ReportRunningReadyCondition) and then for the file (FileReadyCondition).
-///            Both share the ready timeout.
-///          - \c Running for a \c Native application: EmptyReadyCondition.
-///          - \c Running for any other application type: ReportRunningReadyCondition.
-///          - \c Terminated: ProcessTerminatedReadyCondition, for every application type.
+/// @details The actions are chosen by what the component runs:
+///          - A process: ProcessStartAction, ProcessStopAction and ProcessForceStopAction. Started processes
+///            are registered in the process map, so that their termination is reported to their component.
+///          - Nothing: EmptyStartAction, EmptyStopAction and EmptyForceStopAction.
+///          Each ready condition maps to exactly one IReadyCondition, ready conditions are never combined:
+///          - no ready condition: EmptyReadyCondition, Ready once the component is activated.
+///          - \c ProcessStarted: EmptyReadyCondition, Ready once the process has been started.
+///          - \c RunningReported: ReportRunningReadyCondition.
+///          - \c ProcessExited: ProcessTerminatedReadyCondition.
+///          - \c FileState: FileReadyCondition.
 ///
 ///          Each returned component owns its actions and shares ownership of its configuration,
 ///          so it stays valid without the factory. It still refers to the dependencies given to
@@ -62,7 +60,8 @@ class ComponentFactory final
     /// @param config Configuration of the component; must not be null. The returned component
     ///               shares ownership of it. If the component is supervised, the alive supervision
     ///               connection is added to its environment variables.
-    /// @return The created component instance.
+    /// @return The created component instance, or kInvalidArguments if the component has no process but its
+    ///         ready condition requires one.
     ///         The concrete type is returned, because the graph needs Component::forceStop().
     [[nodiscard]] Result<std::unique_ptr<Component>> create(
         std::shared_ptr<configuration::ComponentConfig> config) const;

@@ -12,21 +12,24 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
+#include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/force_stop_action/empty_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/empty_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/file_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/process_terminated_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/report_running_ready_condition.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/start_action/empty_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/stop_action/empty_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
+#include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
 #include <type_traits>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace score::mw::lifecycle::internal
 {
@@ -34,90 +37,45 @@ namespace score::mw::lifecycle::internal
 namespace
 {
 
-/// @brief Whether the process of a component reports kRunning through the lifecycle API.
-bool isReporting(const configuration::ComponentConfig& config) noexcept
+/// @brief Whether the ready condition can only be met by a process.
+bool requiresProcess(const configuration::ReadyCondition& ready_condition) noexcept
 {
-    switch (config.component_properties.application_profile.application_type)
-    {
-        case configuration::ApplicationType::Reporting:
-        case configuration::ApplicationType::ReportingAndSupervised:
-        case configuration::ApplicationType::StateManager:
-            return true;
-        case configuration::ApplicationType::Native:
-            return false;
-    }
-
-    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("All possible cases are covered");
+    return std::holds_alternative<configuration::ProcessStarted>(ready_condition) ||
+           std::holds_alternative<configuration::RunningReported>(ready_condition) ||
+           std::holds_alternative<configuration::ProcessExited>(ready_condition);
 }
 
-/// @brief Create a ready condition which first waits for the kRunning report of the process, and only
-///        then for @p condition. Both share the ready timeout.
-std::unique_ptr<const IReadyCondition> afterReportedRunning(
-    osal::IProcess& launcher,
-    std::unique_ptr<const IReadyCondition> condition)
-{
-    std::vector<std::unique_ptr<const IReadyCondition>> stages;
-    stages.push_back(std::make_unique<const ReportRunningReadyCondition>(launcher));
-    stages.push_back(std::move(condition));
-    return std::make_unique<const SequenceReadyCondition>(std::move(stages));
-}
-
-/// @brief Choose the ready condition for a component from its configuration.
-/// @details A reporting process must report kRunning before any other ready condition is waited for.
-///          A native process never reports kRunning.
+/// @brief Create the ready condition for a component from its configuration.
+/// @details Each configured ready condition maps to exactly one IReadyCondition.
 /// @return The ready condition.
 std::unique_ptr<const IReadyCondition> createReadyCondition(
     const configuration::ComponentConfig& config,
     osal::IProcess& launcher,
     const osal::IFileWaiter& file_waiter)
 {
-    const bool reporting = isReporting(config);
-    const bool is_self_terminating = config.component_properties.application_profile.is_self_terminating;
-
     return std::visit(
-        [reporting, is_self_terminating, &launcher, &file_waiter](
-            const auto& ready_condition) -> std::unique_ptr<const IReadyCondition> {
+        [&launcher, &file_waiter](const auto& ready_condition) -> std::unique_ptr<const IReadyCondition> {
             using T = std::decay_t<decltype(ready_condition)>;
-            if constexpr (std::is_same_v<T, configuration::FileState>)
+            if constexpr (std::is_same_v<T, std::monostate> || std::is_same_v<T, configuration::ProcessStarted>)
             {
-                // req-id: comp_req__launch_man__rc_file_state
-                auto file_ready_condition = std::make_unique<const FileReadyCondition>(
-                    file_waiter,
-                    ready_condition.file_path,
-                    ready_condition.state,
-                    ready_condition.polling_interval,
-                    is_self_terminating);
-                if (reporting)
-                {
-                    return afterReportedRunning(launcher, std::move(file_ready_condition));
-                }
-                return file_ready_condition;
+                // Without a ready condition, the component is ready as soon as it is activated. A process is
+                // ready as soon as it has been started.
+                return std::make_unique<const EmptyReadyCondition>();
+            }
+            else if constexpr (std::is_same_v<T, configuration::RunningReported>)
+            {
+                return std::make_unique<const ReportRunningReadyCondition>(launcher);
+            }
+            else if constexpr (std::is_same_v<T, configuration::ProcessExited>)
+            {
+                return std::make_unique<const ProcessTerminatedReadyCondition>();
             }
             else
             {
-                static_assert(std::is_same_v<T, configuration::ProcessState>, "Unhandled ready condition type");
-                switch (ready_condition)
-                {
-                    case configuration::ProcessState::Running:
-                        if (reporting)
-                        {
-                            return std::make_unique<const ReportRunningReadyCondition>(launcher);
-                        }
-                        // A native process is ready as soon as it has started.
-                        return std::make_unique<const EmptyReadyCondition>();
-
-                    case configuration::ProcessState::Terminated:
-                    {
-                        auto terminated_ready_condition = std::make_unique<const ProcessTerminatedReadyCondition>();
-                        if (reporting)
-                        {
-                            return afterReportedRunning(launcher, std::move(terminated_ready_condition));
-                        }
-                        return terminated_ready_condition;
-                    }
-                }
-
-                SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("All possible cases are covered");
+                static_assert(std::is_same_v<T, configuration::FileState>, "Unhandled ready condition type");
+                // req-id: comp_req__launch_man__rc_file_state
+                return std::make_unique<const FileReadyCondition>(
+                    file_waiter, ready_condition.file_path, ready_condition.state, ready_condition.polling_interval);
             }
         },
         config.component_properties.ready_condition);
@@ -142,7 +100,26 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(config != nullptr, "ComponentFactory requires a configuration");
 
+    const bool has_process = std::holds_alternative<configuration::ProcessConfig>(config->process);
+    if (!has_process && requiresProcess(config->component_properties.ready_condition))
+    {
+        LM_LOG_ERROR() << "Component" << config->name << "has no process, but its ready condition requires one";
+        return MakeUnexpected(ExecErrc::kInvalidArguments);
+    }
+
     std::unique_ptr<const IReadyCondition> ready_condition = createReadyCondition(*config, launcher_, file_waiter_);
+
+    if (!has_process)
+    {
+        // A component without a process has nothing to start or stop.
+        return std::make_unique<Component>(
+            std::make_unique<const EmptyStartAction>(),
+            std::make_unique<const EmptyStopAction>(),
+            std::make_unique<const EmptyForceStopAction>(),
+            std::move(ready_condition),
+            supervision_factory_,
+            std::move(config));
+    }
 
     // The actions refer to the configuration, which is kept alive by the component they belong to.
     auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);

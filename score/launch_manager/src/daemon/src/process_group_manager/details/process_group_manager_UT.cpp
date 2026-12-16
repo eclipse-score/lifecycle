@@ -54,21 +54,21 @@ using namespace configuration;
 using namespace watchdog;
 using saf::daemon::MockAliveMonitor;
 
-Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Native)
+Config makeMinimalConfig(ReadyCondition ready_condition = ProcessStarted{})
 {
     ComponentConfig component;
     component.name = "comp_a";
-    component.component_properties.application_profile.application_type = application_type;
-    component.component_properties.application_profile.is_self_terminating = true;
-    component.component_properties.ready_condition = ReadyCondition{ProcessState::Running};
+    component.component_properties.ready_condition = ready_condition;
     component.deployment_config.ready_timeout_ms = 500U;
-    component.deployment_config.shutdown_timeout_ms = 500U;
-    component.deployment_config.process_command = configuration::ProcessCommand{"/bin/true", {}};
-    component.deployment_config.working_dir = "/workspaces/lifecycle";
-    component.deployment_config.sandbox.uid = getuid();
-    component.deployment_config.sandbox.gid = getgid();
-    component.deployment_config.sandbox.scheduling_policy = SCHED_OTHER;
-    component.deployment_config.sandbox.scheduling_priority = 0;
+    ProcessConfig process{};
+    process.shutdown_timeout_ms = 500U;
+    process.process_command = configuration::ProcessCommand{"/bin/true", {}};
+    process.working_dir = "/workspaces/lifecycle";
+    process.sandbox.uid = getuid();
+    process.sandbox.gid = getgid();
+    process.sandbox.scheduling_policy = SCHED_OTHER;
+    process.sandbox.scheduling_priority = 0;
+    component.process = std::move(process);
 
     RunTargetConfig startup;
     startup.name = "Startup";
@@ -108,11 +108,11 @@ class ProcessGroupManagerWatchdogTest : public Test
   protected:
     static constexpr osal::ProcessID kMockPid = 100;
 
-    /// @brief Application type of the single component
+    /// @brief Ready condition of the single component
     /// @details can be overriden by inherted test classes.
-    virtual ApplicationType applicationType() const
+    virtual ReadyCondition readyCondition() const
     {
-        return ApplicationType::Native;
+        return ProcessStarted{};
     }
 
     void expectNormalStartup()
@@ -165,7 +165,7 @@ class ProcessGroupManagerWatchdogTest : public Test
         ON_CALL(*process_interface_, requestTermination).WillByDefault(Return(osal::OsalReturnType::kSuccess));
         ON_CALL(*process_interface_, forceTermination).WillByDefault(Return(osal::OsalReturnType::kFail));
 
-        auto config = makeMinimalConfig(applicationType());
+        auto config = makeMinimalConfig(readyCondition());
 
         process_group_manager_ = std::make_unique<ProcessGroupManager>(
             config.takeGraph(),
@@ -379,9 +379,9 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogDeiniti
 class ProcessGroupManagerReportingTest : public ProcessGroupManagerWatchdogTest
 {
   protected:
-    ApplicationType applicationType() const override
+    ReadyCondition readyCondition() const override
     {
-        return ApplicationType::Reporting;
+        return RunningReported{};
     }
 };
 

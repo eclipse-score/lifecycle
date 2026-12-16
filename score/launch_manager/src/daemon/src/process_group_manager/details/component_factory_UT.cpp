@@ -11,7 +11,6 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/osal/mock_ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
@@ -23,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <thread>
+#include <variant>
 
 namespace score::mw::lifecycle::internal
 {
@@ -45,17 +45,28 @@ alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sy
 const osal::IpcCommsP mock_sync{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer.data()), [](osal::IpcCommsSync*) {
                                 }};
 
-std::shared_ptr<configuration::ComponentConfig> makeConfig(
-    const configuration::ApplicationType application_type,
+/// @brief Configuration of a component which runs a process.
+std::shared_ptr<configuration::ComponentConfig> makeConfig(const configuration::ReadyCondition ready_condition)
+{
+    auto config = std::make_shared<configuration::ComponentConfig>();
+    config->name = "test_component";
+    config->component_properties.ready_condition = ready_condition;
+    config->deployment_config.ready_timeout_ms = kReadyTimeoutMs;
+    configuration::ProcessConfig process{};
+    process.shutdown_timeout_ms = kNeverExpiresMs;
+    process.sandbox.uid = 1000U;
+    config->process = std::move(process);
+    return config;
+}
+
+/// @brief Configuration of a component which runs no process.
+std::shared_ptr<configuration::ComponentConfig> makeConfigWithoutProcess(
     const configuration::ReadyCondition ready_condition)
 {
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->name = "test_component";
-    config->component_properties.application_profile.application_type = application_type;
     config->component_properties.ready_condition = ready_condition;
     config->deployment_config.ready_timeout_ms = kReadyTimeoutMs;
-    config->deployment_config.shutdown_timeout_ms = kNeverExpiresMs;
-    config->deployment_config.sandbox.uid = 1000U;
     return config;
 }
 
@@ -120,11 +131,11 @@ TEST_F(ComponentFactoryTest, CreatedComponentIsInactive)
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(
         "Description",
-        "Given a native component configuration with ready condition Running. "
+        "Given a component configuration with ready condition ProcessStarted. "
         "When the factory creates a component. "
         "Then the created component is not active.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
 
     const auto component = createComponent(config);
 
@@ -142,7 +153,7 @@ TEST_F(ComponentFactoryTest, CreatedComponentIsIdentifiedByConfigName)
         "When the factory creates a component. "
         "Then the component identifier is the hash of the configured name.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
 
     const auto component = createComponent(config);
 
@@ -150,18 +161,18 @@ TEST_F(ComponentFactoryTest, CreatedComponentIsIdentifiedByConfigName)
     EXPECT_EQ(component->getIdentifier(), IdentifierHash{"test_component"});
 }
 
-TEST_F(ComponentFactoryTest, NativeRunningComponentStartsProcessWithoutWaiting)
+TEST_F(ComponentFactoryTest, ProcessStartedComponentStartsProcessWithoutWaiting)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a native configuration with ready condition Running. "
+        "Given a component created from a configuration with ready condition ProcessStarted. "
         "When the component is activated. "
         "Then the process is started with the component configuration, neither kRunning nor a file is waited for, and "
         "activation succeeds.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -174,17 +185,17 @@ TEST_F(ComponentFactoryTest, NativeRunningComponentStartsProcessWithoutWaiting)
     EXPECT_TRUE(component->active());
 }
 
-TEST_F(ComponentFactoryTest, ReportingRunningComponentWaitsForkRunningWithReadyTimeout)
+TEST_F(ComponentFactoryTest, RunningReportedComponentWaitsForkRunningWithReadyTimeout)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a reporting configuration with ready condition Running. "
+        "Given a component created from a configuration with ready condition RunningReported. "
         "When the component is activated. "
         "Then kRunning is waited for with the configured ready timeout and activation succeeds.");
 
-    auto config = makeConfig(configuration::ApplicationType::Reporting, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::RunningReported{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -195,17 +206,17 @@ TEST_F(ComponentFactoryTest, ReportingRunningComponentWaitsForkRunningWithReadyT
     EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-TEST_F(ComponentFactoryTest, ReportingRunningComponentFailsWhenkRunningIsNotReported)
+TEST_F(ComponentFactoryTest, RunningReportedComponentFailsWhenkRunningIsNotReported)
 {
     RecordProperty("TestType", "fault-injection");
     RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
         "Description",
-        "Given a component created from a reporting configuration with ready condition Running. "
+        "Given a component created from a configuration with ready condition RunningReported. "
         "When the component is activated and waiting for kRunning fails. "
         "Then the process is stopped and activation fails.");
 
-    auto config = makeConfig(configuration::ApplicationType::Reporting, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::RunningReported{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -217,17 +228,17 @@ TEST_F(ComponentFactoryTest, ReportingRunningComponentFailsWhenkRunningIsNotRepo
     EXPECT_FALSE(component->active());
 }
 
-TEST_F(ComponentFactoryTest, ReportingComponentRetriesWhenkRunningIsNotReported)
+TEST_F(ComponentFactoryTest, RunningReportedComponentRetriesWhenkRunningIsNotReported)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a reporting configuration with one activation retry. "
+        "Given a component created from a RunningReported configuration with one activation retry. "
         "When the first process does not report kRunning, but the second one does. "
         "Then the first process is stopped, a second process is started and activation succeeds.");
 
-    auto config = makeConfig(configuration::ApplicationType::Reporting, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::RunningReported{});
     config->deployment_config.activation_attempts = 2U;
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
@@ -251,13 +262,13 @@ TEST_F(ComponentFactoryTest, FileStateComponentWaitsForConfiguredFile)
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a native configuration with a FileState ready condition. "
+        "Given a component created from a configuration with a FileState ready condition. "
         "When the component is activated. "
         "Then the configured file, state, ready timeout and polling interval are used to wait and activation "
         "succeeds.");
 
     const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
-    auto config = makeConfig(configuration::ApplicationType::Native, file_state);
+    auto config = makeConfig(file_state);
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -275,206 +286,6 @@ TEST_F(ComponentFactoryTest, FileStateComponentWaitsForConfiguredFile)
     EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-/// @brief Every application type which reports kRunning through the lifecycle API.
-class ComponentFactoryReportingTest : public ComponentFactoryTest,
-                                      public WithParamInterface<configuration::ApplicationType>
-{
-  protected:
-    void SetUp() override
-    {
-        // A termination makes ReportRunningReadyCondition post the semaphore, so it must be initialised.
-        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
-    }
-
-    void TearDown() override
-    {
-        static_cast<void>(sync_->send_sync_.deinit());
-    }
-
-    std::shared_ptr<configuration::ComponentConfig> makeReportingFileStateConfig()
-    {
-        const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
-        return makeReportingConfig(file_state);
-    }
-
-    std::shared_ptr<configuration::ComponentConfig> makeReportingConfig(
-        const configuration::ReadyCondition ready_condition)
-    {
-        auto config = makeConfig(GetParam(), ready_condition);
-
-        // Supervised application types need alive supervision, which is not the subject of these tests.
-        config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
-        EXPECT_CALL(supervision_factory_, constructSupervision(_, _, _))
-            .WillRepeatedly(Invoke([](auto&&...) -> std::unique_ptr<IAliveSupervisionHandle> {
-                auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
-                ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
-                ON_CALL(*handle, deactivateSupervision(_)).WillByDefault(Return(true));
-                return handle;
-            }));
-        return config;
-    }
-
-    /// @brief Shared memory of the started process, with an initialised semaphore.
-    alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sync_buffer_{};
-    const osal::IpcCommsP sync_{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer_.data()), [](osal::IpcCommsSync*) {
-                                }};
-};
-
-TEST_P(ComponentFactoryReportingTest, FileStateComponentWaitsForkRunningAndThenForFile)
-{
-    RecordProperty("TestType", "interface-test");
-    RecordProperty("DerivationTechnique", "equivalence-classes");
-    RecordProperty(
-        "Description",
-        "Given a component created from a reporting configuration with a FileState ready condition. "
-        "When the component is activated. "
-        "Then kRunning is waited for with the complete ready timeout, afterwards the file is waited for with the "
-        "remaining ready timeout, and activation succeeds.");
-
-    const auto component = createComponent(makeReportingFileStateConfig());
-    ASSERT_NE(component, nullptr);
-
-    expectProcessStarted(mock_sync);
-    {
-        const InSequence in_sequence;
-        EXPECT_CALL(launcher_, waitForkRunning(mock_sync, std::chrono::milliseconds{kReadyTimeoutMs}))
-            .WillOnce(Return(osal::OsalReturnType::kSuccess));
-        EXPECT_CALL(
-            file_waiter_,
-            waitForFile(
-                Eq(score::safecpp::zstring_view{"/tmp/ready"}),
-                configuration::FileExistenceState::Exists,
-                AllOf(Le(std::chrono::milliseconds{kReadyTimeoutMs}), Ge(std::chrono::milliseconds::zero())),
-                5ms,
-                _))
-            .WillOnce(Return(osal::OsalReturnType::kSuccess));
-    }
-
-    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-}
-
-TEST_P(ComponentFactoryReportingTest, FileStateComponentIsActivatedDespiteStopRequestWhenAlreadyReady)
-{
-    RecordProperty("TestType", "interface-test");
-    RecordProperty("DerivationTechnique", "error-guessing");
-    RecordProperty(
-        "Description",
-        "Given a component created from a reporting configuration with a FileState ready condition, and an already "
-        "stopped activation token. "
-        "When the process has already reported kRunning and the file already exists. "
-        "Then every stage is still checked and activation succeeds, since a stop only interrupts waiting.");
-
-    const auto component = createComponent(makeReportingFileStateConfig());
-    ASSERT_NE(component, nullptr);
-
-    cpp::stop_source stop_source;
-    static_cast<void>(stop_source.request_stop());
-
-    expectProcessStarted(sync_);
-    {
-        const InSequence in_sequence;
-        EXPECT_CALL(launcher_, waitForkRunning(sync_, _)).WillOnce(Return(osal::OsalReturnType::kSuccess));
-        // The stopped token ends the file wait at once, then the file is checked once more without waiting.
-        EXPECT_CALL(file_waiter_, waitForFile(_, _, _, _, Property(&cpp::stop_token::stop_requested, true)))
-            .WillOnce(Return(osal::OsalReturnType::kFail));
-        EXPECT_CALL(file_waiter_, waitForFile(_, _, Eq(0ms), _, Property(&cpp::stop_token::stop_requested, false)))
-            .WillOnce(Return(osal::OsalReturnType::kSuccess));
-    }
-
-    EXPECT_EQ(component->activate(stop_source.get_token()), IComponent::RequestResult::kSuccess);
-    EXPECT_TRUE(component->active());
-}
-
-TEST_P(ComponentFactoryReportingTest, FileStateComponentFailsWithoutWaitingForFileWhenkRunningIsNotReported)
-{
-    RecordProperty("TestType", "fault-injection");
-    RecordProperty("DerivationTechnique", "error-guessing");
-    RecordProperty(
-        "Description",
-        "Given a component created from a reporting configuration with a FileState ready condition. "
-        "When the component is activated and waiting for kRunning fails. "
-        "Then the file is not waited for, the process is stopped and activation fails.");
-
-    const auto component = createComponent(makeReportingFileStateConfig());
-    ASSERT_NE(component, nullptr);
-
-    // The strict file waiter mock fails the test if the file is waited for.
-    expectProcessStarted(mock_sync);
-    EXPECT_CALL(launcher_, waitForkRunning(_, _)).WillOnce(Return(osal::OsalReturnType::kFail));
-    expectProcessStopped(*component);
-
-    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
-    EXPECT_FALSE(component->active());
-}
-
-TEST_P(ComponentFactoryReportingTest, TerminatedComponentWaitsForkRunningAndThenForTermination)
-{
-    RecordProperty("TestType", "interface-test");
-    RecordProperty("DerivationTechnique", "equivalence-classes");
-    RecordProperty(
-        "Description",
-        "Given a component created from a self-terminating reporting configuration with ready condition "
-        "Terminated. "
-        "When the component is activated, its process reports kRunning and then terminates with status 0. "
-        "Then kRunning is waited for first, then the termination, and activation succeeds.");
-
-    auto config = makeReportingConfig(configuration::ProcessState::Terminated);
-    config->component_properties.application_profile.is_self_terminating = true;
-    const auto component = createComponent(config);
-    ASSERT_NE(component, nullptr);
-
-    expectProcessStarted(sync_);
-    // The process terminates once it has reported kRunning, reported from another thread like the OsHandler.
-    EXPECT_CALL(launcher_, waitForkRunning(sync_, std::chrono::milliseconds{kReadyTimeoutMs}))
-        .WillOnce(Invoke([this, &component](osal::IpcCommsP, std::chrono::milliseconds) {
-            termination_thread_ = std::thread([&component] {
-                EXPECT_EQ(
-                    component->tryHandleTermination(ProcessHandle{kPid, nullptr}, 0),
-                    IComponent::TerminationResult::kIgnore);
-            });
-            return osal::OsalReturnType::kSuccess;
-        }));
-
-    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    EXPECT_TRUE(component->active());
-    termination_thread_.join();
-}
-
-TEST_P(ComponentFactoryReportingTest, TerminatedComponentFailsWhenProcessTerminatesWithoutkRunning)
-{
-    RecordProperty("TestType", "fault-injection");
-    RecordProperty("DerivationTechnique", "error-guessing");
-    RecordProperty(
-        "Description",
-        "Given a component created from a self-terminating reporting configuration with ready condition "
-        "Terminated. "
-        "When the component is activated and its process terminates with status 0 without reporting kRunning. "
-        "Then activation fails, since a successful termination alone does not fulfil the ready condition.");
-
-    auto config = makeReportingConfig(configuration::ProcessState::Terminated);
-    config->component_properties.application_profile.is_self_terminating = true;
-    const auto component = createComponent(config);
-    ASSERT_NE(component, nullptr);
-
-    // The process has already terminated when it is tracked, so the termination is handled during start.
-    expectProcessStarted(sync_);
-    EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, component.get()))
-        .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kMatched, 0}));
-    // Woken up by the termination, but the process never reported kRunning.
-    EXPECT_CALL(launcher_, waitForkRunning(sync_, _)).WillOnce(Return(osal::OsalReturnType::kFail));
-
-    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
-    EXPECT_FALSE(component->active());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ReportingApplicationTypes,
-    ComponentFactoryReportingTest,
-    Values(
-        configuration::ApplicationType::Reporting,
-        configuration::ApplicationType::ReportingAndSupervised,
-        configuration::ApplicationType::StateManager));
-
 TEST_F(ComponentFactoryTest, FileStateComponentFailsWhenFileWaitFails)
 {
     RecordProperty("TestType", "fault-injection");
@@ -486,7 +297,7 @@ TEST_F(ComponentFactoryTest, FileStateComponentFailsWhenFileWaitFails)
         "Then the process is stopped and activation fails.");
 
     const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
-    auto config = makeConfig(configuration::ApplicationType::Native, file_state);
+    auto config = makeConfig(file_state);
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -498,20 +309,19 @@ TEST_F(ComponentFactoryTest, FileStateComponentFailsWhenFileWaitFails)
     EXPECT_FALSE(component->active());
 }
 
-TEST_F(ComponentFactoryTest, SelfTerminatingFileStateComponentKeepsWaitingAfterExitWithZero)
+TEST_F(ComponentFactoryTest, FileStateComponentFailsWhenProcessExitsWithZero)
 {
-    RecordProperty("TestType", "interface-test");
+    RecordProperty("TestType", "fault-injection");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a native self-terminating configuration with a FileState ready condition. "
+        "Given a component created from a configuration with a FileState ready condition. "
         "When its process exits with status 0 before the file has reached its state. "
-        "Then the file is still waited for with the complete ready timeout, and activation succeeds once the file "
-        "has reached its state.");
+        "Then the file wait ends early and activation fails, since a termination is never expected with a FileState "
+        "ready condition.");
 
     const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
-    auto config = makeConfig(configuration::ApplicationType::Native, file_state);
-    config->component_properties.application_profile.is_self_terminating = true;
+    auto config = makeConfig(file_state);
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -519,13 +329,18 @@ TEST_F(ComponentFactoryTest, SelfTerminatingFileStateComponentKeepsWaitingAfterE
     expectProcessStarted(nullptr);
     EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, _))
         .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kMatched, 0}));
-    EXPECT_CALL(
-        file_waiter_,
-        waitForFile(
-            _, _, std::chrono::milliseconds{kReadyTimeoutMs}, _, Property(&cpp::stop_token::stop_requested, false)))
-        .WillOnce(Return(osal::OsalReturnType::kSuccess));
+    {
+        const InSequence in_sequence;
+        EXPECT_CALL(
+            file_waiter_,
+            waitForFile(
+                _, _, std::chrono::milliseconds{kReadyTimeoutMs}, _, Property(&cpp::stop_token::stop_requested, true)))
+            .WillOnce(Return(osal::OsalReturnType::kFail));
+        EXPECT_CALL(file_waiter_, waitForFile(_, _, Eq(0ms), _, _)).WillOnce(Return(osal::OsalReturnType::kTimeout));
+    }
 
-    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component->active());
 }
 
 TEST_F(ComponentFactoryTest, DeactivateRequestsProcessTermination)
@@ -538,7 +353,7 @@ TEST_F(ComponentFactoryTest, DeactivateRequestsProcessTermination)
         "When the component is deactivated. "
         "Then termination of its process is requested, and deactivation succeeds once it terminated.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
     expectProcessStarted(nullptr);
@@ -560,7 +375,7 @@ TEST_F(ComponentFactoryTest, StartFailureFailsActivation)
         "When the component is activated and starting the process fails. "
         "Then activation fails and the component is not active.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -580,9 +395,9 @@ TEST_F(ComponentFactoryTest, SupervisedComponentSetsUpAliveSupervision)
         "When the factory creates a component. "
         "Then alive supervision is constructed with the component name and uid.");
 
-    auto config =
-        makeConfig(configuration::ApplicationType::ReportingAndSupervised, configuration::ProcessState::Running);
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    auto config = makeConfig(configuration::RunningReported{});
+    std::get<configuration::ProcessConfig>(config->process).alive_supervision =
+        configuration::ComponentAliveSupervision{};
 
     EXPECT_CALL(supervision_factory_, constructSupervision(IdentifierHash{"test_component"}, 1000U, _))
         .WillOnce(Return(ByMove(nullptr)));
@@ -592,19 +407,17 @@ TEST_F(ComponentFactoryTest, SupervisedComponentSetsUpAliveSupervision)
     EXPECT_NE(component, nullptr);
 }
 
-TEST_F(ComponentFactoryTest, TerminatedComponentIsReadyOnceProcessTerminatedSuccessfully)
+TEST_F(ComponentFactoryTest, ProcessExitedComponentIsReadyOnceProcessTerminatedSuccessfully)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a self-terminating native configuration with ready condition "
-        "Terminated. "
+        "Given a component created from a configuration with ready condition ProcessExited. "
         "When the component is activated and its process terminates with status 0. "
         "Then kRunning is not waited for, and activation succeeds.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Terminated);
-    config->component_properties.application_profile.is_self_terminating = true;
+    auto config = makeConfig(configuration::ProcessExited{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -617,17 +430,17 @@ TEST_F(ComponentFactoryTest, TerminatedComponentIsReadyOnceProcessTerminatedSucc
     EXPECT_TRUE(component->active());
 }
 
-TEST_F(ComponentFactoryTest, TerminatedComponentWaitsForTermination)
+TEST_F(ComponentFactoryTest, ProcessExitedComponentWaitsForTermination)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given a component created from a configuration with ready condition Terminated. "
+        "Given a component created from a configuration with ready condition ProcessExited. "
         "When the component is activated and its process does not terminate. "
         "Then activation times out after the ready timeout and the process is stopped.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Terminated);
+    auto config = makeConfig(configuration::ProcessExited{});
     config->deployment_config.ready_timeout_ms = 1U;
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
@@ -649,8 +462,7 @@ TEST_F(ComponentFactoryTest, ComponentKeepsConfigAlive)
         "When the component is activated. "
         "Then the configuration is still alive and used to start the process.");
 
-    std::shared_ptr<configuration::ComponentConfig> config =
-        makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    std::shared_ptr<configuration::ComponentConfig> config = makeConfig(configuration::ProcessStarted{});
     const std::weak_ptr<configuration::ComponentConfig> weak_config = config;
 
     const auto component = createComponent(std::move(config));
@@ -687,7 +499,7 @@ TEST_F(ComponentFactoryTest, ComponentRemainsUsableAfterFactoryIsDestroyed)
         "When the component is activated. "
         "Then activation succeeds.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     std::unique_ptr<Component> component;
     {
         const ComponentFactory scoped_factory{launcher_, process_map_, file_waiter_, supervision_factory_};
@@ -712,7 +524,7 @@ TEST_F(ComponentFactoryTest, ActivatedComponentTracksItsProcess)
         "Then its started process is inserted into the process map together with the component, so that the "
         "termination of the process is reported to it.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -733,7 +545,7 @@ TEST_F(ComponentFactoryTest, ComponentActivationFailsWhenProcessCannotBeTracked)
         "When the component is activated and its process cannot be inserted into the process map. "
         "Then the process is force stopped and activation fails.");
 
-    auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
+    auto config = makeConfig(configuration::ProcessStarted{});
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
 
@@ -745,6 +557,99 @@ TEST_F(ComponentFactoryTest, ComponentActivationFailsWhenProcessCannotBeTracked)
     EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
     EXPECT_FALSE(component->active());
 }
+
+TEST_F(ComponentFactoryTest, ComponentWithoutProcessIsReadyWithoutStartingAnything)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a configuration without a process and without a ready condition. "
+        "When the component is activated and deactivated. "
+        "Then no process is started or stopped, and both requests succeed.");
+
+    const auto component = createComponent(makeConfigWithoutProcess(std::monostate{}));
+    ASSERT_NE(component, nullptr);
+
+    // The strict launcher mock fails the test if a process is started or stopped.
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_TRUE(component->active());
+    EXPECT_EQ(component->deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_FALSE(component->active());
+}
+
+TEST_F(ComponentFactoryTest, ComponentWithoutProcessWaitsForConfiguredFile)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a configuration without a process and with a FileState ready condition. "
+        "When the component is activated. "
+        "Then no process is started, the file is waited for with the ready timeout, and activation succeeds.");
+
+    const configuration::FileState file_state{"/dev/gpu0", configuration::FileExistenceState::Exists, 5ms};
+    const auto component = createComponent(makeConfigWithoutProcess(file_state));
+    ASSERT_NE(component, nullptr);
+
+    EXPECT_CALL(
+        file_waiter_,
+        waitForFile(
+            Eq(score::safecpp::zstring_view{"/dev/gpu0"}),
+            configuration::FileExistenceState::Exists,
+            std::chrono::milliseconds{kReadyTimeoutMs},
+            5ms,
+            _))
+        .WillOnce(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_TRUE(component->active());
+}
+
+TEST_F(ComponentFactoryTest, ComponentWithoutProcessIsNotSupervised)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a configuration without a process. "
+        "When the factory creates a component. "
+        "Then no alive supervision is constructed.");
+
+    // The strict supervision factory mock fails the test if supervision is constructed.
+    const auto component = createComponent(makeConfigWithoutProcess(std::monostate{}));
+
+    EXPECT_NE(component, nullptr);
+}
+
+class ComponentFactoryProcessReadyConditionTest : public ComponentFactoryTest,
+                                                  public WithParamInterface<configuration::ReadyCondition>
+{
+};
+
+TEST_P(ComponentFactoryProcessReadyConditionTest, ComponentWithoutProcessIsRejected)
+{
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a configuration without a process, but with a ready condition which requires a process. "
+        "When the factory creates a component. "
+        "Then creation fails with kInvalidArguments.");
+
+    const Result<std::unique_ptr<Component>> result = factory_.create(makeConfigWithoutProcess(GetParam()));
+
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kInvalidArguments);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditionsRequiringProcess,
+    ComponentFactoryProcessReadyConditionTest,
+    Values(
+        configuration::ReadyCondition{configuration::ProcessStarted{}},
+        configuration::ReadyCondition{configuration::RunningReported{}},
+        configuration::ReadyCondition{configuration::ProcessExited{}}));
 
 }  // namespace
 }  // namespace score::mw::lifecycle::internal
