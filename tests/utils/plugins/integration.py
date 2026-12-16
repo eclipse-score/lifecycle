@@ -160,7 +160,73 @@ def qnx_kernel_trace(request):
                     Path(os.environ["TEST_UNDECLARED_OUTPUTS_DIR"]) / "kernel_trace.kev"
                 )
                 target.download(_QNX_TRACE_FILE, str(local_path))
+                _log_trace_location(local_path)
             except Exception:
                 logger.warning(
                     "Could not copy the kernel trace from the target", exc_info=True
                 )
+
+
+@pytest.fixture(autouse=True, scope=determine_target_scope)
+def linux_kernel_trace(request):
+    """Record the Linux kernel trace of a Docker test, if `SCORE_KERNEL_TRACE=1` is set.
+
+    The tracefs of the host is mounted into the container by `docker_configuration`. Before the test the trace
+    is cleared and switched on, after it the trace is copied to the "undeclared" test outputs as `kernel_trace.txt`
+    (`bazel-testlogs/<test>/test.outputs/`). It contains the `trace_marker` events of `tracePoint()` and the
+    process exec/exit events. The trace of the host is shared, so only run one test at a time to get a clean trace.
+    Does nothing for the QEMU and host modes.
+    """
+    try:
+        is_docker = bool(request.config.getoption("docker_image"))
+    except ValueError:  # the Docker plugin is not loaded
+        is_docker = False
+    if (
+        os.environ.get(KERNEL_TRACE_ENV) != "1"
+        or not is_docker
+        or not os.path.isdir(_LINUX_TRACEFS)
+    ):
+        # Nothing to record. A fixture with `yield` must always yield exactly once.
+        yield
+        return
+
+    def tracefs(command):
+        return target.execute(f"cd {_LINUX_TRACEFS} && {command}")
+
+    target = request.getfixturevalue("target")
+    exit_code, old_state = tracefs("cat buffer_size_kb tracing_on")
+    if exit_code != 0:
+        # The container cannot use tracefs, e.g. because the daemon does not share it.
+        logger.warning(
+            f"Could not access {_LINUX_TRACEFS} in the container: {old_state.decode(errors='replace')}"
+        )
+        yield
+        return
+    # buffer_size_kb may read "7 (expanded: 1408)" if the buffer was never used, tracing_on is the last word
+    old_words = old_state.decode().split()
+    old_buffer_kb, old_tracing_on = old_words[0], old_words[-1]
+    tracefs(
+        f"echo 0 > tracing_on && echo {_LINUX_TRACE_BUFFER_KB} > buffer_size_kb && echo > trace"
+        " && echo 1 > events/sched/sched_process_exec/enable && echo 1 > events/sched/sched_process_exit/enable"
+        " && echo 1 > tracing_on"
+    )
+    try:
+        # `yield` hands control to pytest, which now runs the test.
+        yield
+    finally:
+        tracefs(f"echo 0 > tracing_on && cat trace > {_LINUX_TRACE_REMOTE_FILE}")
+        try:
+            local_path = (
+                Path(os.environ["TEST_UNDECLARED_OUTPUTS_DIR"]) / "kernel_trace.txt"
+            )
+            target.download(_LINUX_TRACE_REMOTE_FILE, str(local_path))
+            _log_trace_location(local_path)
+        except Exception:
+            logger.warning(
+                "Could not copy the kernel trace from the target", exc_info=True
+            )
+        # Leave the host as it was found.
+        tracefs(
+            "echo 0 > events/sched/sched_process_exec/enable && echo 0 > events/sched/sched_process_exit/enable"
+            f" && echo {old_buffer_kb} > buffer_size_kb && echo > trace && echo {old_tracing_on} > tracing_on"
+        )
