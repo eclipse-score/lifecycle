@@ -62,7 +62,7 @@ TEST_F(ComponentOrder, ControlClientTestDriver)
 
     TEST_STEP("Launch Run Target A")
     {
-        const auto result = client->activate_run_target("run_target_a", true);
+        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
@@ -73,7 +73,7 @@ TEST_F(ComponentOrder, ControlClientTestDriver)
 
     TEST_STEP("Launch Run Target B, which depends on Run Target A")
     {
-        const auto result = client->activate_run_target("run_target_b", true);
+        const auto result = client->activate_run_target("run_target_b", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
@@ -96,7 +96,7 @@ TEST_F(ComponentOrder, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target run_target_a, which stops component_c")
     {
-        const auto result = client->activate_run_target("run_target_a", true);
+        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
@@ -112,7 +112,7 @@ TEST_F(ComponentOrder, ControlClientTestDriver)
 
     TEST_STEP("Activate Startup Run Target")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 

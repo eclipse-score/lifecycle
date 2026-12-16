@@ -41,7 +41,7 @@ The following diagram gives an overview of the recovery escalation.
 A Component Failure is first handled by the Component Recovery Action. A Component Recovery Action may be to simply try
 restarting the failed component. If no Component Recovery Action is configured or it does
 not succeed, the Run Target Recovery Action activates the Fallback Run Target. If this also fails,
-the Watchdog triggers a Machine Reset.
+the Watchdog triggers a Machine Reset. Note the integrator is responsible to implement the Machine Reset behavior via an external monitor.
 Currently, the Run Target Recovery Action is synonymous with activation of the Fallback Run Target.
 
 The Fallback Run Target is a special Run Target defined in the Launch Manager configuration (see :need:`feat_arc_sta__lifecycle__cfg_params_static`); it shall be used as

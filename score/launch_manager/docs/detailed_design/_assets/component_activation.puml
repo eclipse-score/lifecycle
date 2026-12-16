@@ -93,6 +93,11 @@ loop one iteration per configured startup attempt
 
     else #F2FAF2 the ready condition is satisfied and the process did not exit unexpectedly
         opt component is supervised
+            Component -> Supervision ++: prepare the supervision of the new process
+            note right of Supervision
+              Heals a potentially overflown shared memory channel from a previous activation
+            end note
+            Supervision --> Component --: prepared
             Component -> Supervision ++: start supervising the process
             Supervision --> Component --: supervision started
         end
@@ -101,11 +106,19 @@ loop one iteration per configured startup attempt
         end note
 
     else #Pink the ready condition is satisfied, but supervision cannot be started
-        Component -> Supervision ++: start supervising the process
-        Supervision --> Component --: failed
+        Component -> Supervision ++: prepare the supervision of the new process
+        alt the channel cannot be cleared
+            Supervision --> Component: failed
+        else prepared
+            Supervision --> Component --: prepared
+            Component -> Supervision ++: start supervising the process
+            Supervision --> Component --: failed
+        end
         note right of Component
           The attempt fails and goes to the cleanup below, so a
           supervised process never runs without supervision.
+          The channel cannot be cleared if its shared memory
+          is corrupted.
         end note
 
     else #Pink the ready condition is not satisfied

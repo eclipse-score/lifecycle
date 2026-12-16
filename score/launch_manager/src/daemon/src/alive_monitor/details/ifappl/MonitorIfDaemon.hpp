@@ -14,6 +14,9 @@
 #ifndef MonitorIfDaemon_HPP_INCLUDED
 #define MonitorIfDaemon_HPP_INCLUDED
 
+#include <memory>
+#include <mutex>
+
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/Checkpoint.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifappl/DataStructures.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/ifexm/ObservableEvent.hpp"
@@ -59,9 +62,17 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
     void updateData(const ifexm::ObservableEvent& f_observable_r) noexcept(true) override;
 
     /// @brief Check for new data
-    /// @details Check Alive interface for new data from application side
+    /// @details Check Alive interface for new data from application side. On a potential data loss of a supervised
+    /// process, a data loss event is pushed to the observers, and no data is read until the next activation.
     /// @param [in]  f_syncTimestamp    Timestamp till data shall be read, newer data will not be considered
     void checkForNewData(const std::chrono::nanoseconds f_syncTimestamp) noexcept(true);
+
+    /// @brief Remove all checkpoints and the overflow indication from the IPC channel
+    /// @details Called by a worker thread before it reports the activation of a newly started process, so that
+    /// checkpoints and overflows from before the activation are not supervised. Serialised with checkForNewData()
+    /// by the channel mutex. Does not change the state of the monitor, which belongs to the alive monitor thread.
+    /// @return True if successful, false if an error reading from the IPC channel occurred.
+    bool clearChannel() noexcept(true);
 
   private:
     /// @brief Check if checkpoint ring buffer overflow has occurred
@@ -77,11 +88,13 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
     /// Alive interface has occurred
     void pushOverflowInfoToObservers();
 
-    /// @brief Move to kInactiveOverflow state and push overflow event to observers
+    /// @brief Push overflow event to observers and move to kInactive state until the next activation
     void handleOverflow(void);
 
     /// @brief Read checkpoints from the IPC buffer, pushing to observers, while there are entries within the timestamp
     /// to read.
+    /// @details At most one checkpoint more than the capacity of the IPC buffer is read per call, so that it ends even
+    /// if the process keeps reporting checkpoints within the timestamp. Further checkpoints are read by the next call.
     /// @param [in]  f_syncTimestamp        Timestamp till data shall be read, newer data will not be considered
     /// @returns True if successful, false if an error reading from the buffer occurred.
     bool readIpcUntil(const std::chrono::nanoseconds f_syncTimestamp);
@@ -93,10 +106,7 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
         kActive,
 
         /// @brief Interface inactive
-        kInactive,
-
-        /// @brief Interface inactive due to overflow
-        kInactiveOverflow
+        kInactive
     };
 
     /// @brief Current internal state
@@ -108,14 +118,15 @@ class MonitorIfDaemon : public common::Observer<ifexm::ObservableEvent>, public 
     /// @brief Current Deactivation request
     bool is_deactivate_request_{false};
 
-    /// @brief Process restart status
-    bool is_process_restarted_{false};
-
     /// @brief Interface name
     const IdentifierHash interface_name_;
 
     /// @brief IPC connection to application
     CheckpointIpcServer& ipcserver_;
+
+    /// @brief Serialises reading the IPC channel by checkForNewData() and clearChannel()
+    /// @details Held by pointer, so that the monitor stays movable.
+    std::unique_ptr<std::mutex> channel_mutex_{std::make_unique<std::mutex>()};
 };
 
 }  // namespace score::mw::lifecycle::internal::saf::ifappl

@@ -12,8 +12,8 @@
    # SPDX-License-Identifier: Apache-2.0
    # *******************************************************************************
 
-.. document:: lifecycle Release Note Upcoming
-   :id: doc__lifecycle_release_note_upcoming
+.. document:: lifecycle Release Note v0.10.1
+   :id: doc__lifecycle_release_note_v0_10_1
    :status: valid
    :version: 1
    :safety: ASIL_B
@@ -22,8 +22,8 @@
    :tags:
 
 
-v0.10.1
-=======
+Release Note v0.10.1
+====================
 
 Overview
 --------

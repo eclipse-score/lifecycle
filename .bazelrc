@@ -65,8 +65,11 @@ import %workspace%/quality/iwyu/iwyu.bazelrc
 build:stub --@score_baselibs//score/mw/log/flags:KRemote_Logging=False
 
 # Target configuration for running tests on localhost
+build:host --config=x86_64-linux
 build:host --//config:integration_mode=host
 build:host --//config:unit_mode=host
+test:host --//config:integration_mode=host
+test:host --//config:unit_mode=host
 
 # Target configuration for CPU:x86-64|OS:Linux build (leveraging central configuration)
 build:x86_64-linux --config=stub
@@ -80,8 +83,6 @@ test:x86_64-linux --//config:unit_mode=host
 build:arm64-linux --config=stub
 build:arm64-linux --config=score-linux-aarch64
 build:arm64-linux --extra_toolchains=@score_toolchains_rust//toolchains/ferrocene:ferrocene_aarch64_unknown_linux_gnu_miri
-build:arm64-linux --copt=-mno-outline-atomics
-build:arm64-linux --linkopt=-latomic
 
 test:arm64-linux --//config:integration_mode=docker
 test:arm64-linux --//config:unit_mode=host
@@ -106,6 +107,8 @@ test:arm64-qnx --run_under=@score_itf//scripts:run_under_qemu
 
 # Benchmark configuration — optimized build with no debug symbols
 build:bench -c opt
+# Define ENABLE_QNX_KERNEL_TRACE_EVENTS macro (This is no-op on non-qnx targets)
+build:bench --cxxopt=-DENABLE_KERNEL_TRACE_EVENTS
 
 ## default is a stdout logger which looks like dlt logs
 ## uncomment below to use score::mw::log instead of the stdout logger

@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -29,18 +30,18 @@
 #include "score/filesystem/path.h"
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/AliveMonitorImpl.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/flatbuffer_config_loader.hpp"
-#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/control/control_provider.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
-#include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
-#include "score/mw/launch_manager/watchdog/WatchdogFactory.hpp"
+#include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
+#include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
 #include "score/result/result.h"
@@ -71,21 +72,23 @@ bool runLCMDaemon(ProcessGroupManager& process_group_manager)
 
 /// @brief Reserves a file descriptor.
 /// @param fd file descriptor to reserve.
-/// @warning This function can abort if system calls fail.
+/// @warning This function aborts if fd is already open or system calls fail.
 void reserveFD(int fd)
 {
-    errno = 0;
-    const int open_fd_flags = ::fcntl(fd, F_GETFD);
-    const bool fd_already_opened = open_fd_flags == 0 && errno == EBADFD;
+    // F_GETFD only succeeds on an open fd, e.g. one inherited from the parent process.
+    const bool fd_already_opened = ::fcntl(fd, F_GETFD) != -1;
 
     if (fd_already_opened)
     {
-        std::cerr << "Failed to reserve required file descriptor (" << fd << "), file descriptor already in use. "
-                  << std::strerror(errno);
+        std::cerr << "Failed to reserve required file descriptor (" << fd << "), file descriptor already in use.";
         std::abort();
     }
 
-    int tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    int tmp_fd;
+    do
+    {
+        tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    } while ((tmp_fd == -1) && (errno == EINTR));
     if (tmp_fd < 0)
     {
         std::cerr << "Failed to reserve required file descriptor (" << fd << "), failed to open temporary file. "
@@ -95,7 +98,12 @@ void reserveFD(int fd)
 
     if (fd != tmp_fd)
     {
-        if (::dup2(tmp_fd, fd) == -1)
+        int dup_result;
+        do
+        {
+            dup_result = ::dup2(tmp_fd, fd);
+        } while ((dup_result == -1) && (errno == EINTR));
+        if (dup_result == -1)
         {
             ::close(tmp_fd);
 
@@ -104,6 +112,7 @@ void reserveFD(int fd)
             std::abort();
         }
 
+        // F_SETFD does not block, so it cannot be interrupted by a signal; no EINTR retry is needed.
         if (::fcntl(fd, F_SETFD, FD_CLOEXEC) == -1)
         {
             ::close(tmp_fd);
@@ -127,28 +136,52 @@ void reserveFD(int fd)
 /// @return The exit code. 0 for success, non-zero for failure.
 int run(int argc, const char* argv[])
 {
-    const char* config_path = "etc/launch_manager_config.bin";
-    int opt;
-    while ((opt = getopt(argc, const_cast<char**>(argv), "c:h")) != -1)
+    tracePoint("lm:run_begin");
+    constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
+    std::string_view config_path{"etc/launch_manager_config.bin"};
+    // Arguments after "--" are ignored and passed to the watchdog implementation instead.
+    std::vector<const char*> watchdog_args{argv[0]};
+    for (int i = 1; i < argc; ++i)
     {
-        switch (opt)
+        const std::string_view arg{argv[i]};
+        if (arg == "--")
         {
-            case 'c':
-                config_path = optarg;
-                break;
-            case 'h':
-                std::cout << "Usage: launch_manager [-c <config>] [-h]\n"
-                          << "\n"
-                          << "Options:\n"
-                          << "  -c <config>  Path to the flatbuffer config binary.\n"
-                          << "               Default: etc/launch_manager_config.bin\n"
-                          << "  -h           Print this help and exit.\n";
-                return EXIT_SUCCESS;
-            default:
-                std::cerr << "Usage: launch_manager [-c <config>] [-h]\n";
+            watchdog_args.insert(watchdog_args.end(), std::next(argv, i + 1), std::next(argv, argc));
+            break;
+        }
+        if (arg == "-h")
+        {
+            std::cout << kUsage << "\n"
+                      << "Options:\n"
+                      << "  -c <config>  Path to the flatbuffer config binary.\n"
+                      << "               Default: etc/launch_manager_config.bin\n"
+                      << "  -h           Print this help and exit.\n"
+                      << "  --           End of Launch Manager options. The following arguments are only\n"
+                      << "               interpreted by the watchdog implementation.\n";
+            return EXIT_SUCCESS;
+        }
+        if (arg == "-c")
+        {
+            if (i + 1 >= argc)
+            {
+                std::cerr << kUsage;
                 return EXIT_FAILURE;
+            }
+            config_path = argv[++i];
+        }
+        else if (arg.substr(0, 2) == "-c")
+        {
+            config_path = arg.substr(2);
+        }
+        else
+        {
+            std::cerr << "Unknown argument: " << arg << "\n" << kUsage;
+            return EXIT_FAILURE;
         }
     }
+    const int watchdog_argc = static_cast<int>(watchdog_args.size());
+    watchdog_args.push_back(nullptr);
+
     // reserve file descriptor osal::IpcCommsSync::sync_fd
     // in child processes it is replaced by dup2() in handleComms(); here it is closed before returning.
     reserveFD(osal::IpcCommsSync::sync_fd);
@@ -157,11 +190,20 @@ int run(int argc, const char* argv[])
 
     try
     {
+        auto watchdog = watchdog::createWatchdog(watchdog_argc, watchdog_args.data());
+        if (!watchdog)
+        {
+            LM_LOG_FATAL() << "Failed to create watchdog";
+            return EXIT_FAILURE;
+        }
+
         configuration::FlatbufferConfigLoader config_loader;
+        tracePoint("lm:config_loader_start");
         auto config_result = config_loader.load(config_path);
+        tracePoint("lm:config_loader_end");
         if (!config_result.has_value())
         {
-            LM_LOG_FATAL() << "Failed to load config from:" << std::string_view(config_path);
+            LM_LOG_FATAL() << "Failed to load config from:" << config_path;
             return EXIT_FAILURE;
         }
         LM_LOG_DEBUG() << "Launch Manager Started !!!!";
@@ -178,20 +220,17 @@ int run(int argc, const char* argv[])
         std::unique_ptr<saf::daemon::IAliveMonitor> healthMonitor{std::make_unique<saf::daemon::AliveMonitorImpl>(
             recoveryClient, config_result.value().takeAliveSupervision(), supervised_components)};
 
-        auto watchdog = watchdog::createWatchdog();
         auto process_group_manager = std::make_unique<ProcessGroupManager>(
-            config_result.value().takeGraph(),
-            std::move(healthMonitor),
-            recoveryClient,
-            std::move(watchdog),
-            config_result.value().takeWatchdog());
+            config_result.value().takeGraph(), std::move(healthMonitor), recoveryClient, std::move(watchdog));
 
         std::unique_ptr<ControlProvider> control_provider;
 
         if (process_group_manager->initialize())
         {
+            tracePoint("lm:pgm_initialized");
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
                 ControlProvider::Create(process_group_manager.get());
+            tracePoint("lm:control_provider_initialized");
 
             if (!control_provider_result.has_value())
             {
@@ -211,10 +250,10 @@ int run(int argc, const char* argv[])
 
         if (process_group_manager)
         {
-            process_group_manager->deinitialize();
             // Handlers registered by the control provider hold a pointer to the process group manager,
             // so stop serving requests before destroying it.
             control_provider.reset();
+            process_group_manager->deinitialize();
             process_group_manager.reset();
         }
     }
@@ -227,6 +266,7 @@ int run(int argc, const char* argv[])
 
     LM_LOG_INFO() << "Launch Manager completed with exit code value:" << exit_code;
 
+    tracePoint("lm:run_end");
     return exit_code;
 }
 

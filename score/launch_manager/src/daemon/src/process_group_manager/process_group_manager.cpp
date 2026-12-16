@@ -17,31 +17,30 @@
 #include "score/mw/launch_manager/common/concurrency/thread_pool.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
-#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/osal/wait_for_file.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/completion_slot.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/os_handler.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_handling.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_monitor.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
-#include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
-#include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 #include "score/mw/lifecycle/execution_error.h"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
 #include "score/result/error.h"
 #include "score/result/result.h"
 #include <score/assert.hpp>
 #include <stdint.h>
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -75,11 +74,9 @@ ProcessGroupManager::ProcessGroupManager(
     configuration::GraphConfig&& config,
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
     std::shared_ptr<IRecoveryClient> recovery_client,
-    std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdogIf> watchdog,
-    std::optional<configuration::WatchdogConfig>&& watchdog_config,
+    std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
     std::unique_ptr<osal::IProcess> process_interface)
     : configuration_(std::move(config)),
-      watchdog_config_(watchdog_config),
       process_interface_(std::move(process_interface)),
       file_waiter_(),
       process_map_(nullptr),
@@ -135,7 +132,9 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
+    tracePoint("lm:create_process_components_begin");
     createProcessComponentsObjects(total_processes);
+    tracePoint("lm:create_process_components_end");
 
     if (!initializeProcessGroups())
     {
@@ -144,19 +143,10 @@ bool ProcessGroupManager::initialize()
 
     alive_monitor_->startMonitoring();
 
-    // Watchdog config may not be available if no watchdog is configured
-    if (watchdog_config_.has_value())
+    if (!watchdog_->init())
     {
-        if (!watchdog_->init(std::move(watchdog_config_).value(), score::mw::lifecycle::internal::kMainLoopCycleTimeNs))
-        {
-            LM_LOG_ERROR() << "Watchdog initialization failed";
-            return false;
-        }
-        if (!watchdog_->enable())
-        {
-            LM_LOG_ERROR() << "Watchdog enable failed";
-            return false;
-        }
+        LM_LOG_ERROR() << "Watchdog initialization failed";
+        return false;
     }
 
     return true;
@@ -164,11 +154,7 @@ bool ProcessGroupManager::initialize()
 
 void ProcessGroupManager::deinitialize()
 {
-    // ucm_polling_thread_.stopPolling();
-    if (watchdog_)
-    {
-        watchdog_->disable();
-    }
+    watchdog_->deinit();
 
     pending_activation_queue_.stop();
 
@@ -176,7 +162,6 @@ void ProcessGroupManager::deinitialize()
     {
         event_queue_->stop();
     }
-    os_handler_.reset();
     if (alive_monitor_)
     {
         alive_monitor_->stopMonitoring();
@@ -187,6 +172,7 @@ void ProcessGroupManager::deinitialize()
     // graphs down first would be a use-after-free.
     thread_pool_.reset();
     worker_jobs_.reset();
+    os_handler_.reset();
 
     graph_.reset();
     process_map_.reset();
@@ -195,6 +181,7 @@ void ProcessGroupManager::deinitialize()
 
 bool ProcessGroupManager::initializeProcessGroups()
 {
+    tracePoint("lm:create_graph_begin");
     graph_ = std::make_shared<Graph>(
         // size is +2 for fallback + off
         configuration_.components_.size() + configuration_.run_targets_.size() + 2,
@@ -202,6 +189,7 @@ bool ProcessGroupManager::initializeProcessGroups()
         worker_jobs_,
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
+    tracePoint("lm:create_graph_end");
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;
@@ -239,7 +227,6 @@ bool ProcessGroupManager::run()
     LM_LOG_DEBUG() << "run() at" << TIMESTAMP_MS();
 
     bool result = startInitialTransition();
-    bool overflow_logged = false;
 
     if (result)
     {
@@ -257,11 +244,11 @@ bool ProcessGroupManager::run()
                 processComponentEvents();
             }
 
-            if (event_queue_->getOverflow() && !overflow_logged)
+            if (event_queue_->getOverflow())
             {
-                LM_LOG_FATAL() << "ComponentEventQueue overflow - one or more events were lost";
-                overflow_logged = true;
-                watchdog_->fireWatchdogReaction();
+                watchdog::onCriticalError(
+                    watchdog::CriticalErrorType::kQueueOverflow,
+                    "ComponentEventQueue overflow - one or more events were lost");
             }
 
             if (graph_)
@@ -271,7 +258,10 @@ bool ProcessGroupManager::run()
 
             watchdog_->serviceWatchdog();
         }
-        LM_LOG_INFO() << "ProcessGroupManager::run() - received SIGTERM, exiting";
+        if (result)
+        {
+            LM_LOG_INFO() << "ProcessGroupManager::run() - received SIGTERM, exiting";
+        }
     }
 
     allProcessGroupsOff();
@@ -311,57 +301,35 @@ void ProcessGroupManager::allProcessGroupsOff()
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
 
-    // Wait for process group state to change while actively draining shutdown events.
+    // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
     // fight the forced transition to Off.
-    // Returns the time waited, or std::nullopt if the state did not complete within max_wait_ms.
-    auto waitForStateCompletion = [this](
-                                      GraphState state_to_be_completed,
-                                      std::chrono::milliseconds max_wait) -> std::optional<std::chrono::milliseconds> {
-        constexpr int32_t kMaxSleepIntervalMs = 10;
+    auto drainShutdownEvents = [this]() {
+        constexpr std::chrono::milliseconds kMaxSleepInterval{10};
 
-        auto has_state = [this, state_to_be_completed]() {
-            return graph_->getState() == state_to_be_completed;
-        };
-
-        // We cannot rely on the kMaxSleepIntervalMs delay actually elapsing, so we check the clock each iteration
-        const auto start = std::chrono::steady_clock::now();
-        const auto deadline = start + max_wait;
-        while (has_state() && (std::chrono::steady_clock::now() < deadline))
+        static_cast<void>(event_queue_->waitForEvents(kMaxSleepInterval));
+        while (auto event = event_queue_->getNextEvent())
         {
-            static_cast<void>(event_queue_->waitForEvents(std::chrono::milliseconds(kMaxSleepIntervalMs)));
-            while (auto event = event_queue_->getNextEvent())
+            if (std::holds_alternative<SupervisionFailure>(*event))
             {
-                if (std::holds_alternative<SupervisionFailure>(*event))
-                {
-                    continue;
-                }
-                // We need to complete any slots here to prevent them causing a hang
-                else if (
-                    std::holds_alternative<GetActiveRunTarget>(*event) ||
-                    std::holds_alternative<SetRequestedRunTarget>(*event))
-                {
-                    graph_->unblockComponentEvent(*event, ExecErrc::kShuttingDown);
-                }
-                else
-                {
-                    graph_->handleComponentEvent(*event);
-                }
+                continue;
+            }
+            // We need to complete any slots here to prevent them causing a hang
+            else if (unblockRequests(*event, ExecErrc::kShuttingDown))
+            {
+            }
+            else
+            {
+                graph_->handleComponentEvent(*event);
             }
         }
 
-        if (has_state())
-        {
-            return std::nullopt;
-        }
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+        watchdog_->serviceWatchdog();
     };
 
     clearQueuedActivations("shutdown");
 
     bool off_fails{false};
-    auto remaining_off_transition_timeout = std::chrono::duration_cast<std::chrono::milliseconds>(
-        graph_->getOffStateTransitionTimeout() + kMaxSigKillDelay);
 
     // First, check if we're already transitioning to Off - if so, no need to cancel
     if (!graph_->isTransitioningToOff())
@@ -370,13 +338,10 @@ void ProcessGroupManager::allProcessGroupsOff()
         graph_->cancel();
 
         LM_LOG_DEBUG() << "Wait for transition cancellation";
-        const auto cancel_wait = waitForStateCompletion(GraphState::kAborting, remaining_off_transition_timeout);
-        if (!cancel_wait.has_value())
+        while (graph_->getState() == GraphState::kAborting)
         {
-            LM_LOG_ERROR() << "NOTE: Cancellation timed out";
+            drainShutdownEvents();
         }
-        remaining_off_transition_timeout = std::max(
-            std::chrono::milliseconds{0}, remaining_off_transition_timeout - cancel_wait.value_or(kMaxSigKillDelay));
 
         LM_LOG_DEBUG() << "Start transitioning to Off Run Target";
         off_fails = !graph_->startTransitionToOffState();
@@ -387,15 +352,29 @@ void ProcessGroupManager::allProcessGroupsOff()
     }
 
     LM_LOG_DEBUG() << "Wait for transition completion";
-
-    if (off_fails || !waitForStateCompletion(GraphState::kInTransition, remaining_off_transition_timeout).has_value())
+    // The transition to Off is bounded by its own transition timeout, like any other Run Target.
+    while (!off_fails && (graph_->getState() == GraphState::kInTransition))
     {
-        // Last resort: a process ignored even SIGKILL within its budget. Force-kill
-        // whatever is left and tear down the worker pool so shutdown can still proceed.
-        LM_LOG_ERROR() << "NOTE: Transition to Off Run Target timed out";
+        drainShutdownEvents();
+        static_cast<void>(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    }
+
+    if (off_fails || (graph_->getState() != GraphState::kSuccess))
+    {
+        // Last resort: force-kill whatever is left and tear down the worker pool
+        // so shutdown can still proceed.
+        LM_LOG_ERROR() << "NOTE: Transition to Off Run Target did not complete";
         thread_pool_->stop();
         graph_->forceKillProcesses();
-        thread_pool_.reset();
+    }
+
+    if (event_queue_)
+    {
+        event_queue_->stop();  // prevent more requests coming in
+        while (auto event = event_queue_->getNextEvent())
+        {
+            unblockRequests(*event, ExecErrc::kShuttingDown);
+        }
     }
 }
 
@@ -441,25 +420,29 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
         if (GraphState::kUndefinedState == pg.getState())
         {
-            // at the moment graph is not running...
+            // At the moment graph is not running...
             // i.e. it is not in kInTransition or kAborting state
             //
-            // in short, graph is in an error state (kUndefinedState)
+            // In short, graph is in an error state (kUndefinedState)
             // and there is no valid request from outside, to change this situation...
             //
-            // we will try to perform recovery action
+            // We will try to perform recovery action
 
             // req-id: comp_req__launch_man__ra_log
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
 
-            // no point checking errors here...
-            // nobody requested this transition, so there is nowhere to communicate an error
-            // if we failed and there is no external request, we will try again next time
+            // No point checking errors here: nobody requested this transition, so there is nowhere
+            // to communicate an error. If the transition fails, the unrecoverable failure callback
+            // registered with the graph fires immediately at the point of detection.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(
-                IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+            const bool started =
+                pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
+    }
+    else if (GraphState::kInTransition == graph_state)
+    {
+        static_cast<void>(pg.cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
     }
 }
 
@@ -470,6 +453,8 @@ void ProcessGroupManager::handleGetActiveRunTarget(GetActiveRunTarget* event) co
     switch (graph_->getState())
     {
         case GraphState::kSuccess:
+        case GraphState::kComponentRecovery:
+            // The Run Target stays active while one of its components is being recovered.
             result = graph_->getRequestedRunTarget();
             break;
         case GraphState::kAborting:
@@ -487,6 +472,11 @@ void ProcessGroupManager::handleGetActiveRunTarget(GetActiveRunTarget* event) co
 
 Result<IdentifierHash> ProcessGroupManager::getActiveRunTarget() const noexcept
 {
+    if (!event_queue_)
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+
     CompletionSlot<Result<IdentifierHash>> slot;
 
     const bool push_result = event_queue_->push(GetActiveRunTarget{&slot});
@@ -552,7 +542,7 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
             clearQueuedActivations("forced activation");
         }
 
-        if (GraphState::kInTransition == graph_state)
+        if (graph_state == GraphState::kInTransition)
         {
             if (old_state != event->run_target)
             {
@@ -566,7 +556,21 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
                 response = score::MakeUnexpected(ExecErrc::kInTransitionToSameState);
             }
         }
-        else if (GraphState::kSuccess == graph_state && old_state == event->run_target)
+        else if (graph_state == GraphState::kComponentRecovery)
+        {
+            if (old_state != event->run_target)
+            {
+                // Stop the ongoing component recoveries; the pending Run Target is started once they have finished.
+                (void)graph_->setPendingState(event->run_target);
+                graph_->setRequestStartTime();
+                graph_->cancel();
+            }
+            else
+            {
+                response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
+            }
+        }
+        else if (graph_state == GraphState::kSuccess && old_state == event->run_target)
         {
             response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
         }
@@ -584,8 +588,26 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
     }
 }
 
+bool ProcessGroupManager::unblockRequests(const ComponentEvent& event, ExecErrc reason) noexcept
+{
+    if (std::holds_alternative<GetActiveRunTarget>(event) || std::holds_alternative<SetRequestedRunTarget>(event))
+    {
+        if (graph_)
+        {
+            graph_->unblockComponentEvent(event, reason);
+        }
+        return true;
+    }
+    return false;
+}
+
 Result<void> ProcessGroupManager::setRequestedRunTarget(IdentifierHash run_target, bool force) noexcept
 {
+    if (!event_queue_)
+    {
+        return score::MakeUnexpected(ExecErrc::kShuttingDown);
+    }
+
     CompletionSlot<Result<void>> slot;
 
     const bool push_result = event_queue_->push(SetRequestedRunTarget{run_target, &slot, force});

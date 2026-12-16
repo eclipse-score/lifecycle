@@ -18,15 +18,12 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-@pytest.fixture(autouse=True, scope="function")
-def setup_test(request, target):
-    """Sets up the test by uploading and extracting the test binaries tar"""
-
+def deploy_test_binaries(config, target):
     # silence logs coming from docker which uses urllib3
     logging.getLogger("urllib3").setLevel(logging.WARNING)
 
-    bin_path = Path(request.config.getoption("--score-test-binary-path"))
-    remote_dir = Path(request.config.getoption("--score-test-remote-directory"))
+    bin_path = Path(config.getoption("--score-test-binary-path"))
+    remote_dir = Path(config.getoption("--score-test-remote-directory"))
 
     extract_dir = remote_dir.parent.parent  # e.g. /tmp
     remote_tar = extract_dir / bin_path.name
@@ -38,5 +35,12 @@ def setup_test(request, target):
 
     res, _ = target.execute(f"tar -xf {remote_tar} -C {extract_dir}")
     assert res == 0, f"Couldn't extract tar {remote_tar}"
+
+
+@pytest.fixture(autouse=True, scope="function")
+def setup_test(request, target):
+    """Sets up the test by uploading and extracting the test binaries tar"""
+
+    deploy_test_binaries(request.config, target)
 
     logger.info("Test case setup finished")

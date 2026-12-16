@@ -1,0 +1,12 @@
+{
+    "schema_version": 0,
+    "components": [],
+    "run_targets": [],
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "transition_timeout_ms": 1000
+    },
+    "alive_supervision": {
+        "evaluation_cycle_ms": 1000
+    }
+}

@@ -49,13 +49,17 @@ def run_test(
     timeout=15,
     run_as: Optional[RunAs] = None,
     expect_failure=False,
+    expected_exit_code: int = 0,
 ):
     """Run an integration test to completion.
 
     @param run_as If set, run the binary as this identity using `setpriv`.
     @param expect_failure If True, expect the fallback run target to have run
                           `fail_test` (the `test_failed` file exists), otherwise
-                          expect exit code 0 and no `test_failed` file.
+                          expect `expected_exit_code` and no `test_failed` file.
+    @param expected_exit_code Exit code the binary must end with, unless `expect_failure` is set.
+                              Use it to check that the binary rejects its input, e.g. an invalid
+                              configuration, by exiting with an error.
 
     @details `fail_test` ends the Launch Manager with SIGTERM, which shuts it down
              gracefully, so an expected failure is detected by the `test_failed`
@@ -85,7 +89,9 @@ def run_test(
         )
         return
 
-    assert exit_code == 0, f"Expected exit code 0, got {exit_code}"
+    assert exit_code == expected_exit_code, (
+        f"Expected exit code {expected_exit_code}, got {exit_code}"
+    )
     assert not failed_explicitly, (
         f"A component failed the test explicitly (fail_test created '{TEST_FAILED_FILE}')"
     )

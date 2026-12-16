@@ -60,7 +60,7 @@ TEST_F(LmShutdownDuringRtSwitch, ControlClient)
 
     TEST_STEP("Activate run_target_a")
     {
-        const auto result = client->activate_run_target("run_target_a", true);
+        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -80,7 +80,7 @@ TEST_F(LmShutdownDuringRtSwitch, ControlClient)
         // external SIGTERM to the launch manager, so we must not wait for a
         // result. The launch manager will shut this process down instead of ever
         // completing the switch.
-        const auto result = client->activate_run_target("run_target_c", true);
+        const auto result = client->activate_run_target("run_target_c", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

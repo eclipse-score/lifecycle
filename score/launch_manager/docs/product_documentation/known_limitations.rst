@@ -15,21 +15,41 @@
 Known Limitations
 *****************
 
-Configuration
-=============
+General
+-------
+
+* The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
+  In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.
 
 Component
 ---------
 
-* The ``activation_retry_delay_ms`` is currently not evaluated by the Launch Manager.
-* The ``recovery_action`` only supports ``switch_run_target`` with the
-  ``run_target`` set to ``fallback_run_target``.
-* The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See https://github.com/eclipse-score/lifecycle/issues/1079
+* The case where a process does not terminate in response to SIGKILL is not yet fully handled. See https://github.com/eclipse-score/lifecycle/issues/1079
+  The intended behavior is subject to discussion.
+* Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
+  These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
 
 Run Target
 ----------
 
-* The parameter ``run_targets/<RunTarget>/transition_timeout_ms`` is currently not
-  supported and is ignored.
 * The ``recovery_action`` only supports ``switch_run_target`` with the
   ``run_target`` set to ``fallback_run_target``.
+
+Recovery Actions
+----------------
+
+* The ``recovery_action`` ``switch_run_target`` only supports the ``run_target``
+  set to ``fallback_run_target``. The proper recovery action to switch to a different run target is not yet implemented.
+* There is no limit on the number of ``restart`` recovery actions over time. Each
+  unexpected termination outside of a Run Target activation triggers a new recovery with
+  the full ``activation_retry_attempts`` budget, so a component that reliably reaches
+  the Ready State and then terminates is restarted indefinitely.
+
+.. _lm_known_limitations_watchdog:
+
+Watchdog
+--------
+
+* The default watchdog implementation is a placeholder that does not service any watchdog. A proper default implementation will be provided later.
+* Not all required health checks are implemented. A serviced watchdog merely means that the main loop of the Launch Manager works.
+* The minimum watchdog servicing interval is not yet configurable, but hardcoded in `score/launch_manager/src/daemon/src/common/constants.hpp` with constant `kMainLoopCycleTimeMs`.

@@ -55,7 +55,8 @@ TEST_F(CrashOnStartup, ControlClientTestDriver)
     {
         TEST_STEP(std::string{"Launch "} + std::string{run_target})
         {
-            const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{run_target}, true);
+            const auto result =
+                client->activate_run_target(score::mw::lifecycle::RunTargetName{run_target}, ActivationType::Forced);
             EXPECT_TRUE(result.has_value()) << result.error().Message();
         }
 
@@ -74,7 +75,8 @@ TEST_F(CrashOnStartup, ControlClientTestDriver)
     // Given a process that crashes on startup but is not allowed to retry (number_of_attempts=0)
     TEST_STEP("Attempt to launch process crashing on startup without retries")
     {
-        const auto result = client->activate_run_target("run_target_crash_on_startup_once_but_no_retries", true);
+        const auto result =
+            client->activate_run_target("run_target_crash_on_startup_once_but_no_retries", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

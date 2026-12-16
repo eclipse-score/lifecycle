@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/osal/start_process.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/osal/details/qnx/start_process_internal.hpp"
 
 namespace score::mw::lifecycle::internal::osal
@@ -20,6 +21,7 @@ namespace score::mw::lifecycle::internal::osal
 OsalReturnType
 startProcess(ProcessID& pid, const configuration::ComponentConfig& config, int comms_fd, const IpcCommsP& comms)
 {
+    tracePoint("lm:spawn");
     return detail::startProcessImpl(detail::SpawnOs{}, pid, config, comms_fd, comms);
 }
 

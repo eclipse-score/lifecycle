@@ -27,7 +27,7 @@ score_defaults = json.loads("""
         "shutdown_timeout_ms": 500,
         "environmental_variables": {},
         "bin_dir": "/opt",
-        "activation_retry_attempts": 0,
+        "activation_attempts": 1,
         "activation_retry_delay_ms": 0,
         "recovery_action": {
             "switch_run_target": {
@@ -76,8 +76,7 @@ score_defaults = json.loads("""
     "initial_run_target": "Startup",
     "alive_supervision": {
         "evaluation_cycle_ms": 500
-    },
-    "watchdog": {}
+    }
 }
 """)
 
@@ -189,7 +188,7 @@ def preprocess_defaults(global_defaults, config):
         # Here we start with the merged defaults, then apply the component config on top, so that any fields specified in the component config will override the defaults.
         new_config["components"][component_name]["component_properties"] = dict_merge(
             merged_defaults["component_properties"],
-            component_config.get("component_properties"),
+            component_config.get("component_properties", {}),
         )
         new_config["components"][component_name]["deployment_config"] = dict_merge(
             merged_defaults["deployment_config"],
@@ -219,9 +218,6 @@ def preprocess_defaults(global_defaults, config):
 
     new_config["alive_supervision"] = dict_merge(
         merged_defaults["alive_supervision"], config.get("alive_supervision", {})
-    )
-    new_config["watchdog"] = dict_merge(
-        merged_defaults["watchdog"], config.get("watchdog", {})
     )
 
     # Only emit initial_run_target when it can be derived from the input config
@@ -422,7 +418,7 @@ def gen_config(output_dir, config, input_filename):
             # Default the working directory to bin_dir (the directory the
             # executable lives in) when not set explicitly.
             "working_dir": get_working_dir(depl_cfg),
-            "activation_retry_attempts": depl_cfg.get("activation_retry_attempts", 0),
+            "activation_attempts": depl_cfg.get("activation_attempts", 1),
             "activation_retry_delay_ms": depl_cfg.get("activation_retry_delay_ms", 0),
             "sandbox": sandbox_out,
         }
@@ -437,10 +433,18 @@ def gen_config(output_dir, config, input_filename):
             ra = depl_cfg["recovery_action"]
             if "switch_run_target" in ra:
                 deployment["recovery_action"] = {
-                    "run_target": ra["switch_run_target"]["run_target"]
+                    "switch_run_target": {
+                        "run_target": ra["switch_run_target"]["run_target"]
+                    }
                 }
+            elif "restart" in ra:
+                # The restart reuses activation_attempts / activation_retry_delay_ms,
+                # so it has no parameters of its own.
+                deployment["recovery_action"] = {"restart": {}}
             else:
-                deployment["recovery_action"] = ra
+                raise ValueError(
+                    f"Component '{component_name}': unsupported recovery_action {list(ra.keys())}."
+                )
 
         component["deployment_config"] = deployment
         out["components"].append(component)
@@ -475,21 +479,6 @@ def gen_config(output_dir, config, input_filename):
             "evaluation_cycle_ms", 500
         ),
     }
-
-    watchdog_config = config.get("watchdog", {})
-    required_watchdog_fields = {
-        "device_file_path",
-        "max_timeout_ms",
-        "deactivate_on_shutdown",
-        "require_magic_close",
-    }
-    if watchdog_config and required_watchdog_fields.issubset(watchdog_config.keys()):
-        out["watchdog"] = {
-            "device_file_path": watchdog_config["device_file_path"],
-            "max_timeout_ms": watchdog_config["max_timeout_ms"],
-            "deactivate_on_shutdown": watchdog_config["deactivate_on_shutdown"],
-            "require_magic_close": watchdog_config["require_magic_close"],
-        }
 
     out_filename = output_filename(input_filename)
     with open(os.path.join(output_dir, out_filename), "w") as f:
@@ -638,7 +627,7 @@ def custom_validations(config):
         success = False
 
     # Check that for any switch_run_target recovery action, the run_target is set to "fallback_run_target"
-    for _, run_target in config["run_targets"].items():
+    for run_target_name, run_target in config["run_targets"].items():
         recovery_target_name = (
             run_target.get("recovery_action", {})
             .get("switch_run_target", {})
@@ -646,7 +635,20 @@ def custom_validations(config):
         )
         if recovery_target_name != "fallback_run_target":
             report_error(
-                'For any switch_run_target recovery action, the recovery RunTarget must be set to "fallback_run_target".'
+                f"RunTarget '{run_target_name}': for any switch_run_target recovery action, the recovery RunTarget must be set to \"fallback_run_target\"."
+            )
+            success = False
+
+    for component_name, component_config in config["components"].items():
+        recovery_target_name = (
+            component_config.get("deployment_config", {})
+            .get("recovery_action", {})
+            .get("switch_run_target", {})
+            .get("run_target", "fallback_run_target")
+        )
+        if recovery_target_name != "fallback_run_target":
+            report_error(
+                f"Component '{component_name}': for any switch_run_target recovery action, the recovery RunTarget must be set to \"fallback_run_target\"."
             )
             success = False
 

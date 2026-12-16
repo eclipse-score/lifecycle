@@ -14,6 +14,11 @@
 #ifndef PROCESSGROUPMANAGER_HPP_INCLUDED
 #define PROCESSGROUPMANAGER_HPP_INCLUDED
 
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string_view>
+
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/common/concurrency/mpmc_concurrent_queue.hpp"
 #include "score/mw/launch_manager/common/concurrency/mpsc_bounded_queue.hpp"
@@ -21,25 +26,21 @@
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
-#include "score/mw/launch_manager/configuration/watchdog_config.hpp"
 #include "score/mw/launch_manager/osal/wait_for_file.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/os_handler.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_launcher.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process_monitor.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/safe_process_map.hpp"
-#include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
-#include "score/mw/launch_manager/watchdog/IWatchdogIf.hpp"
+#include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
+#include "score/mw/lifecycle/execution_error.h"
 #include "score/result/result.h"
-#include <ctime>
-#include <memory>
-#include <optional>
-#include <string_view>
 
 namespace score::mw::lifecycle::internal
 {
@@ -71,17 +72,15 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @param config Component definitions, dependencies and Run Target configuration.
     /// @param alive_monitor Service responsible for monitoring component health.
     /// @param recovery_client Client delivering recovery requests on supervision failures.
-    /// @param watchdog A unique pointer to an IWatchdogIf instance serviced during the main loop. May be nullptr in
-    /// legacy configuration where no watchdog is wired.
-    /// @param watchdog_config Optional configuration used to initialize the watchdog.
+    /// @param watchdog The watchdog initialized at the end of initialize() and serviced during the main loop. Must not
+    /// be nullptr.
     /// @param process_interface The interface used to launch and terminate processes. Defaults to the POSIX
     /// ProcessLauncher.
     ProcessGroupManager(
         configuration::GraphConfig&& config,
         std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
         std::shared_ptr<IRecoveryClient> recovery_client,
-        std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdogIf> watchdog,
-        std::optional<configuration::WatchdogConfig>&& watchdog_config,
+        std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
         std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
 
     /// @brief Initializes the process group manager.
@@ -174,6 +173,10 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Respond to a SetRequestedRunTarget event.
     void handleSetRequestedRunTarget(SetRequestedRunTarget* event) noexcept;
 
+    /// @brief Unblock a GetActiveRunTarget or SetRequestedRunTarget request with the given reason.
+    /// @return true if the event was a request and was unblocked, false otherwise.
+    bool unblockRequests(const ComponentEvent& event, ExecErrc reason) noexcept;
+
     /// @brief Discard all queued run target requests, logging each one that is dropped.
     /// @param reason Why the queue is being cleared, for the log.
     void clearQueuedActivations(std::string_view reason) noexcept;
@@ -183,9 +186,6 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Component and Run Target configuration used to construct the graph.
     configuration::GraphConfig configuration_;
-
-    /// @brief Optional settings used to initialize the watchdog.
-    std::optional<configuration::WatchdogConfig> watchdog_config_;
 
     /// @brief OS abstraction used by component actions to launch and control processes.
     std::unique_ptr<osal::IProcess> process_interface_;
@@ -225,8 +225,8 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief Receives recovery requests; supervision failures are forwarded to the event queue by a callback.
     std::shared_ptr<score::mw::lifecycle::IRecoveryClient> recovery_client_{};
 
-    /// @brief The watchdog serviced during the main loop. May be nullptr in legacy configuration.
-    std::unique_ptr<score::mw::lifecycle::internal::watchdog::IWatchdogIf> watchdog_;
+    /// @brief The watchdog serviced during the main loop.
+    std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
 };
 
 }  // namespace score::mw::lifecycle::internal

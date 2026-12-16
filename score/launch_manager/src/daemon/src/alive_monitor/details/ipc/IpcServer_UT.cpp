@@ -13,8 +13,10 @@
 
 #include "score/mw/launch_manager/alive_monitor/details/ipc/IpcServer.hpp"
 
+#include <unistd.h>
 #include <cerrno>
 #include <cstdint>
+#include <string>
 
 #include "score/os/utils/acl/access_control_list_mock.h"
 
@@ -90,6 +92,46 @@ TEST(IpcServerTest, SetAccessRightsFailsIfSharedMemoryDoesNotExist)
 
     Server server;
     EXPECT_FALSE(server.setAccessRights(2121U));
+}
+
+TEST(IpcServerTest, ClearOverflowResetsOverflowIndication)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "explorative-testing");
+    RecordProperty(
+        "Description",
+        "Verify that hasOverflow() does not consume the overflow indication, that clearOverflow() resets it, and "
+        "that a later overflow is indicated again.");
+
+    Server server;
+    ASSERT_EQ(server.init("test_ipc_server_clear_overflow_" + std::to_string(getpid())), Server::EIpcInitResult::kOk);
+
+    for (std::uint32_t i{0U}; i < 4U; ++i)
+    {
+        ASSERT_TRUE(server.sendEmplace(Payload{i}));
+    }
+    EXPECT_FALSE(server.hasOverflow());
+    EXPECT_FALSE(server.sendEmplace(Payload{4U}));
+
+    EXPECT_TRUE(server.hasOverflow());
+    EXPECT_TRUE(server.hasOverflow());
+
+    server.clearOverflow();
+    EXPECT_FALSE(server.hasOverflow());
+
+    EXPECT_FALSE(server.sendEmplace(Payload{5U}));
+    EXPECT_TRUE(server.hasOverflow());
+}
+
+TEST(IpcServerTest, ClearOverflowWithoutInitializationDoesNothing)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "explorative-testing");
+    RecordProperty("Description", "Verify that clearOverflow() on a server that is not initialised does nothing.");
+
+    Server server;
+    server.clearOverflow();
+    EXPECT_FALSE(server.hasOverflow());
 }
 
 }  // namespace

@@ -19,6 +19,7 @@ cc_library(
         "src/details/ilm_control.cpp",
     ],
     hdrs = [
+        "src/activation_type.hpp",
         "src/details/lm_control_impl.hpp",
         "src/details/lm_control_service.h",
         "src/fixed_string.hpp",
@@ -58,6 +59,8 @@ lm_cc_test(
 lm_cc_test(
     name = "ilm_control_UT",
     srcs = ["src/details/ilm_control_UT.cpp"],
+    # The test calls the deprecated activate_run_target(RunTargetName, bool) on purpose.
+    copts = ["-Wno-deprecated-declarations"],
     deps = [
         ":lm_control",
         "//score/launch_manager:error",

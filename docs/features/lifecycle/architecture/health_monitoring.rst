@@ -42,7 +42,7 @@ The liveliness mechanism includes:
 The corresponding configuration parameters are shown as `AliveSupervision` in
 :ref:`Configuration Structure <lifecycle_configuration_structure>`.
 
-The :term:`Launch Manager` starts the Alive Supervision at the exact time when the Application reports its Running state via the Lifecycle Interface.
+The :term:`Launch Manager` starts the Alive Supervision when the component's configured :term:`Ready Condition` is fulfilled.
 As a consequence the Liveliness Reporting is only available to SCORE applications that also use the Lifecycle Interface.
 
 Dynamic architecture

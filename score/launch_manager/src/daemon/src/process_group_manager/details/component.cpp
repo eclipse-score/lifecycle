@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
+#include "score/concurrency/interruptible_wait.h"
 #include "score/launch_manager/src/execution_error.h"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
@@ -22,6 +23,7 @@
 #include <score/assert.hpp>
 #include <errno.h>
 #include <time.h>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -53,7 +55,7 @@ template <class Stream>
 Stream& operator<<(Stream& stream, const ComponentId& component_id)
 {
     stream << "Component:" << component_id.name;
-    if (component_id.handle != nullptr)
+    if ((component_id.handle != nullptr) && isAlive(*component_id.handle))
     {
         stream << *component_id.handle;
     }
@@ -140,7 +142,8 @@ Component::Component(
 
 IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
 {
-    const std::uint32_t attempts = 1U + config_->deployment_config.activation_retry_attempts;
+    const std::uint32_t attempts = config_->deployment_config.activation_attempts;
+    const std::chrono::milliseconds retry_delay{config_->deployment_config.activation_retry_delay_ms};
     const std::chrono::steady_clock::time_point activation_start = std::chrono::steady_clock::now();
 
     RequestResult result{RequestResult::kFailure};
@@ -171,7 +174,12 @@ IComponent::RequestResult Component::activate(cpp::stop_token stop_token)
         if (attempt < attempts)
         {
             LM_LOG_WARN() << ComponentId{config_->name} << "activation attempt" << attempt << "of" << attempts
-                          << "failed, retrying";
+                          << "failed, retrying in" << retry_delay.count() << "ms";
+            if (score::concurrency::wait_for(stop_token, retry_delay))
+            {
+                LM_LOG_DEBUG() << ComponentId{config_->name} << "activation was cancelled, not retrying";
+                return result;
+            }
         }
     }
 
@@ -324,7 +332,6 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
     // before a termination can be reported.
 
     state_ = TerminatingState{handle};
-    const Result<RequestResult> stopped = stop_action_->stop(cpp::stop_token{}, handle);
 
     // Without a resource, or if its termination was already handled, no termination will be reported
     // anymore, so there is nothing to wait for.
@@ -333,6 +340,13 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
         state_ = TerminatedState{};
         return true;
     }
+
+    if (config_->deployment_config.shutdown_timeout_ms == 0U)
+    {
+        return stopForcefullyAndWait(lock, handle);
+    }
+
+    const Result<RequestResult> stopped = stop_action_->stop(cpp::stop_token{}, handle);
 
     // A stop request also fails if the resource has already terminated, but its termination is not
     // handled yet, e.g. because it waits for state_mutex_. So the termination is still waited for
@@ -356,9 +370,14 @@ bool Component::stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& ha
 
     LM_LOG_WARN() << ComponentId{config_->name, &handle}
                   << "did not terminate within the shutdown timeout, stopping it forcefully";
+    return stopForcefullyAndWait(lock, handle);
+}
+
+bool Component::stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle)
+{
     const Result<RequestResult> forced = force_stop_action_->forceStop(cpp::stop_token{}, handle);
 
-    // Like the stop request, a forced stop also fails if the resource has terminated in the meantime,
+    // A forced stop also fails if the resource has terminated in the meantime,
     // so the termination is waited for in either case.
     if (waitUntilTerminated(lock, kMaxSigKillDelay))
     {
@@ -507,9 +526,10 @@ void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timest
         return;
     }
 
-    if (ready->supervision_start_ >= failure_timestamp)
+    if (ready->supervision_start_ > failure_timestamp)
     {
-        // The supervision failure is from a previous activation.
+        // The supervision failure is from a previous activation. A failure at the time of the activation may
+        // concern this activation, e.g. a data loss in the same alive monitor cycle, so it is not ignored.
         return;
     }
 
@@ -573,11 +593,37 @@ bool Component::active() const
     return std::holds_alternative<ReadyState>(state_);
 }
 
+const std::optional<configuration::RecoveryAction>& Component::getRecoveryAction() const
+{
+    return config_->deployment_config.recovery_action;
+}
+
+IComponent::RequestResult Component::recover(cpp::stop_token stop_token)
+{
+    const std::optional<configuration::RecoveryAction>& recovery_action = config_->deployment_config.recovery_action;
+    if (!recovery_action.has_value() || !std::holds_alternative<configuration::RestartAction>(*recovery_action))
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name} << "cannot be recovered, no restart recovery action is configured";
+        return RequestResult::kFailure;
+    }
+
+    LM_LOG_INFO() << ComponentId{config_->name} << "restarting after unexpected termination";
+    return activate(stop_token);
+}
+
 std::optional<std::chrono::nanoseconds> Component::activateSupervision() const
 {
     if (!supervision_handle_)
     {
         return std::chrono::nanoseconds{0};
+    }
+
+    // Prepared before the activation timestamp is taken, so that everything the process reported before is older
+    // than its activation.
+    if (!supervision_handle_->prepare())
+    {
+        LM_LOG_ERROR() << ComponentId{config_->name} << "failed to prepare supervision";
+        return std::nullopt;
     }
 
     timespec timestamp{};

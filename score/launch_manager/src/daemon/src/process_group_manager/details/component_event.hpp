@@ -21,7 +21,7 @@
 
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/completion_slot.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/result/result.h"
 
 namespace score::mw::lifecycle::internal
@@ -51,6 +51,24 @@ struct [[nodiscard]] DeactivationComplete
 {
     /// @brief The identifier of the node that deactivated.
     IdentifierHash node_identifier;
+};
+
+/// @brief A node finished its component-local recovery action successfully.
+/// @details Handled by the Graph to update the state of an ongoing component recovery
+struct [[nodiscard]] ComponentRecoverySuccessful
+{
+    /// @brief The identifier of the node that recovered.
+    IdentifierHash node_identifier;
+};
+
+/// @brief The component-local recovery action of a node failed.
+/// @details Handled by the Graph to escalate the failure
+struct [[nodiscard]] ComponentRecoveryFailed
+{
+    /// @brief The identifier of the node that failed to recover.
+    IdentifierHash node_identifier;
+    /// @brief Why the recovery failed, either kFailure or kTimeout.
+    IComponent::RequestResult reason;
 };
 
 /// @brief A node terminated without having been requested to.
@@ -105,6 +123,8 @@ using ComponentEvent = std::variant<
     ActivationSuccessful,
     ActivationFailed,
     DeactivationComplete,
+    ComponentRecoverySuccessful,
+    ComponentRecoveryFailed,
     UnexpectedTermination,
     SupervisionFailure,
     JobSkipped,

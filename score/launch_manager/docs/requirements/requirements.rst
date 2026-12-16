@@ -593,8 +593,8 @@ Process Configuration
 Terminating Processes
 ^^^^^^^^^^^^^^^^^^^^^
 
-.. comp_req:: Stop timeout
-    :id: comp_req__launch_man__configurable_timeout
+.. comp_req:: Graceful Process Shutdown
+    :id: comp_req__launch_man__graceful_p_shutd
     :reqtype: Functional
     :security: NO
     :safety: ASIL_B
@@ -604,11 +604,18 @@ Terminating Processes
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall provide support for a configurable timeout
-    :term:`Interval` to wait for the process to be stopped.
+    If ``deployment_config.shutdown_timeout_ms`` is configured to a value greater than zero,
+    the :term:`Launch Manager` shall send SIGTERM to the child process and wait up to
+    the configured timeout for termination. If the process has not terminated within this interval,
+    the :term:`Launch Manager` shall send SIGKILL.
 
-.. comp_req:: Configurable delay between SIGTERM and SIGKILL
-    :id: comp_req__launch_man__time_to_wait_config
+    .. note::
+        **Rationale:** A child process should be given the opportunity to terminate gracefully,
+        allowing it to release allocated resources and perform necessary cleanup operations,
+        such as closing file descriptors or shutting down hardware peripherals.
+
+.. comp_req:: Immediate Process Shutdown
+    :id: comp_req__launch_man__instant_p_shutd
     :reqtype: Functional
     :security: NO
     :safety: ASIL_B
@@ -618,22 +625,11 @@ Terminating Processes
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall offer a configuration of the time to wait before
-    SIGKILL is sent. In case "0" is stated, the SIGKILL shall be sent immediately.
+    If ``deployment_config.shutdown_timeout_ms`` is configured to zero, the :term:`Launch Manager`
+    shall immediately send SIGKILL to the child process without first sending SIGTERM.
 
-.. comp_req:: Shutdown signal handling
-    :id: comp_req__launch_man__shutdown_signal
-    :reqtype: Functional
-    :security: NO
-    :safety: ASIL_B
-    :derived_from: feat_req__lifecycle__process_termination[version==1]
-    :status: valid
-    :version: 1
-    :valid_from: v1.0.0
-    :satisfied_by: comp__lifecycle_launch_manager
-
-    The :term:`Launch Manager` shall implement a shutdown by sending a SIGTERM to
-    the process. In case the process does not terminate itself, a SIGKILL shall be sent.
+    .. note::
+        **Rationale:** Allows immediate termination of child processes when graceful shutdown is not required.
 
 
 Containers
@@ -755,8 +751,8 @@ Run Targets
     :valid_from: v1.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
-    The :term:`Launch Manager` shall provide support for queueing a
-    :term:`run target selection <Run target>` via the :term:`Control Interface`.
+    The :term:`Launch Manager` shall provide support queuing a :term:`run target selection <Run target>`
+    via the :term:`Control Interface`, to be executed in a First-In-First-Out order.
 
     .. note::
         **Use case:** Queueing a run target selection allows an ongoing transition and all previously queued and 
@@ -771,6 +767,7 @@ Run Targets
     :derived_from: feat_req__lifecycle__control_commands[version==1]
     :status: valid
     :version: 1
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall send a notification of a successful
@@ -867,7 +864,7 @@ Recovery Actions
     :derived_from: feat_req__lifecycle__recovery_action_support[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall perform the :term:`Run Target` recovery
@@ -882,7 +879,7 @@ Recovery Actions
     :derived_from: feat_req__lifecycle__recovery_action_support[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall perform the :term:`Run Target` recovery
@@ -1018,7 +1015,7 @@ Recovery Actions
     :derived_from: feat_req__lifecycle__recovery_action_support[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall perform a transition to the
@@ -1130,7 +1127,7 @@ Run Target Recovery Actions
     :derived_from: feat_req__lifecycle__recovery_action_support[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall support reacting to a
@@ -1149,7 +1146,7 @@ Watchdog
     :derived_from: feat_req__lifecycle__lm_self_health_check[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall trigger a notification to an external
@@ -1163,7 +1160,7 @@ Watchdog
     :derived_from: feat_req__lifecycle__lm_self_health_check[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall not trigger an external :term:`Watchdog`
@@ -1177,7 +1174,7 @@ Watchdog
     :derived_from: feat_req__lifecycle__lm_self_health_check[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall support configuring the :term:`Interval` of
@@ -1224,7 +1221,7 @@ Logging
     :derived_from: feat_req__lifecycle__logging_support[version==1]
     :status: valid
     :version: 1
-    :valid_from: v1.0.0
+    :valid_from: v2.0.0
     :satisfied_by: comp__lifecycle_launch_manager
 
     The :term:`Launch Manager` shall provide the possibility to log the :term:`DAG`

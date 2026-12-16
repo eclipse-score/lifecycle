@@ -27,7 +27,7 @@ High level functionality provided by Lifecycle:
     * **Run Target Management**: Determining which components are active at any given time by activating and deactivating named Run Targets in response to requests from a StateManager.
     * **Dependency Resolution**: Ensuring components start and stop in the correct order based on declared startup and shutdown dependencies.
     * **Failure Recovery**: Detecting unexpected process termination and executing configured recovery actions such as restarting a component or switching to a recovery Run Target.
-    * **External Watchdog Integration**: Compatible with external watchdogs through a configurable watchdog device file.
+    * **External Watchdog Integration**: Integrate custom watchdog connection via bazel label flag.
 * **Health Monitor**
     * **Supervision Types**: Supports Heartbeat, Deadline, and Logical supervision to verify the timing and control flow of process execution.
     * **Alive Notifications**: Supervision results are translated into alive notifications sent to the Launch Manager to communicate supervision status and report failures.
@@ -50,7 +50,7 @@ The Health Monitoring library provides APIs for the following supervisions:
 
 These supervision results are translated to alive notifications that are sent to the Launch Manager via its *Alive API*.
 
-See the [C++ Supervised Example Application](examples/cpp_health_monitor_supervised_app) and [Rust Supervised Example Application](examples/rust_supervised_app).
+See the [C++ Supervised Example Application](examples/cpp_health_monitor_supervised_app) and [Rust Supervised Example Application](examples/rust_health_monitor_supervised_app).
 
 **Alive API**
 
@@ -130,19 +130,23 @@ Build all components for different platforms:
 
 **QNX**
 
-Building and testing for QNX requires a QNX license and a myQNX account.
+Building and testing for QNX requires a QNX license.
 If you don't have a QNX license, you can get a free non-commercial license by following [this guide](https://qnx.github.io/codelabs/get-non-commercial-qnx-license/index.html#0).
 
-Either use a `.netrc` file to provide the login credentials for your myQNX account or provide them as environment variables `SCORE_QNX_USER` and `SCORE_QNX_PASSWORD`.
-Example `~/.netrc`:
+The QNX toolchain (QNX SDP 8.0.5) is automatically downloaded when building for QNX.
+SDP 8.0.5 is hosted as a private GitHub release asset in [eclipse-score/qnx_sdp_pkg](https://github.com/eclipse-score/qnx_sdp_pkg), so the download needs a GitHub token with read access to that repository.
+Provide it via one of the environment variables `SCORE_GITHUB_TOKEN`, `GITHUB_TOKEN` or `GH_TOKEN`, or via a `~/.netrc` entry:
 
 ```
-machine qnx.com
-login <myQNX user>
-password <myQNX password>
+machine api.github.com
+login <GitHub user>
+password <GitHub token>
 ```
 
-The QNX toolchain is automatically downloaded when building for QNX.
+For details see [Authenticate QNX package downloads](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_authentication.md).
+If you can't get access to the private package, build and provide your own SDP as described in [Use your own SDP](https://github.com/eclipse-score/bazel_cpp_toolchains/blob/v1.1.0/docs/consumers/qnx_integration.md#use-your-own-sdp).
+Downloads from `qnx.com` (e.g. when using your own SDP hosted there) additionally need your myQNX credentials, either in `~/.netrc` (`machine qnx.com`) or as environment variables `SCORE_QNX_USER` and `SCORE_QNX_PASSWORD`.
+
 If the automatic download via Bazel fails for some reason you can also provide the manually downloaded file in a directory which you then pass via the `--distdir` command line option.
 
 Make sure your QNX license file is available as /opt/score_qnx/license/licenses (e.g. by copying it from your ~/.qnx/license/licenses)
@@ -170,6 +174,32 @@ The unit and integration tests do not have to run together. Each path can also b
 bazel build --config=x86_64-linux //score/...
 bazel build --config=arm64-linux //score/...
 ```
+
+Unit and integration tests, with the integration tests in a Docker container:
+
+```sh
+bazel test --config=x86_64-linux //score/... //tests/integration/...
+```
+
+With `--config=host`, the integration tests run directly on the host, see [Debugging](tests/integration/README.md#debugging).
+
+### Integration tests
+
+Every `integration_test` creates two test targets:
+`<name>` for the Linux configs and `host`, and `<name>_qemu` for the QNX configs.
+A `...` pattern runs only the targets of the selected config.
+The `_qemu` targets are tagged `exclusive`, because QEMU uses a fixed port.
+QEMU uses KVM if `/dev/kvm` is available.
+
+To run one test target, or only the tests that match a pytest `-k` expression:
+
+```sh
+bazel test --config=x86_64-linux //tests/integration/health_monitor:hm_feature --test_arg=-k --test_arg=deadline
+bazel test --config=x86_64-qnx //tests/integration/health_monitor:hm_feature_qemu --test_arg=-k --test_arg=deadline
+```
+
+The output and the results of a test target are in `bazel-testlogs/<package>/<target>/test.log` and `test.xml`.
+More options are listed in [Test Options](tests/README.md#test-options), and the integration tests are described in [tests/integration/README.md](tests/integration/README.md).
 
 ### Quality
 

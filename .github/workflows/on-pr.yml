@@ -30,7 +30,7 @@ jobs:
     name: Common checks
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/on-pr.yml@on-pr/v0.0.1
+    uses: eclipse-score/cicd-workflows/.github/workflows/on-pr.yml@200f97be787848974e55d1f4ef5615efbaa97ff8 # on-pr/v0.0.1
 
   build:
     name: Build and test ${{ matrix.name }}
@@ -56,7 +56,7 @@ jobs:
             test: true
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
     with:
       # Empty target inputs skip that phase; Bazel still builds selected tests.
       build-targets: ${{ matrix.build && '//examples/... //score/...' || '' }}
@@ -101,6 +101,12 @@ jobs:
           command: clippy
           args: --all-features --all-targets --workspace -- -D warnings
 
+      - name: check clippy errors (production supervisor client)
+        uses: actions-rs/cargo@v1
+        with:
+          command: clippy
+          args: -p health_monitoring_lib --lib -- -D warnings
+
   coverage:
     name: Coverage
     uses: ./.github/workflows/code_coverage.yml
@@ -121,7 +127,7 @@ jobs:
     name: Bazel dependency check (DWYU)
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-11)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
     with:
       build-targets: //score/...
       bazel-configs: x86_64-linux dwyu
@@ -132,6 +138,20 @@ jobs:
     uses: ./.github/workflows/_iwyu.yml
     permissions:
       contents: read
+
+  custom-watchdog-build:
+    name: Build with custom watchdog
+    permissions:
+      contents: read
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
+    with:
+      # Build Launch Manager with a custom watchdog implementation.
+      build-targets: //...
+      working-directory: tests/integration/watchdog/custom_watchdog_build
+      # The workspace overrides score_lifecycle with this checkout and commits no
+      # lockfile, so keep its .bazelrc setting instead of bazel.yml's default.
+      bazel-args: --lockfile_mode=off
+      cache-key: custom-watchdog-build
 
   docs-check:
     name: Check documentation
@@ -155,7 +175,8 @@ jobs:
     name: Build documentation
     needs:
       - build
-    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@8d80e8df150cae21d53cbc8031d0f970648f7a67 # v0.0.3
+      - coverage
+    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@419f87cb66c1a0eb444416ae47c4c97bdc5732fc # docs/v0.0.1
     permissions:
       contents: read
     with:
@@ -168,6 +189,8 @@ jobs:
         --github_repo=${{ github.event.repository.name }}
       retention-days: 3
       tests-report-artifact: bazel-testlogs-x86_64-linux
+      # Plain LCOV (coverage_report.dat) for the coverage in the verification report.
+      coverage-report-artifact: coverage-html
 
   gitlint:
     name: Check commit messages
@@ -199,6 +222,7 @@ jobs:
       - codeql
       - dwyu
       - iwyu
+      - custom-watchdog-build
       - gitlint
     runs-on: ubuntu-slim
     permissions: {}

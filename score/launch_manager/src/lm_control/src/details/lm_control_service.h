@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "score/mw/com/types.h"
+#include "score/mw/lifecycle/activation_type.hpp"  // IWYU pragma: export
 #include "score/mw/lifecycle/ilm_control.hpp"
 
 namespace score::mw::lifecycle::internal
@@ -26,18 +27,6 @@ namespace score::mw::lifecycle::internal
 // activate_run_target
 // ============================================================================
 
-/// @brief Controls how an activation request interacts with any in-progress activation.
-///
-/// @details Mirrors the `force` parameter of `ILmControl::activate_run_target`.
-enum class ActivationMode : uint8_t
-{
-    /// @brief Queue this request behind any in-progress activation.
-    kQueued = 0,
-
-    /// @brief Cancel any in-progress activation and the pending queue, then start this activation immediately.
-    kForced = 1,
-};
-
 /// @brief Request sent by the State Manager to activate a Run Target.
 struct ActivateRunTargetRequest
 {
@@ -45,7 +34,7 @@ struct ActivateRunTargetRequest
     RunTargetName run_target_name;
 
     /// @brief Whether to queue or force this activation.
-    ActivationMode mode{ActivationMode::kQueued};
+    ActivationType activation_type{ActivationType::Queued};
 };
 
 /// @brief Indicates whether the request was accepted or rejected by the Launch Manager.

@@ -1,5 +1,5 @@
 {
-    "schema_version": 2,
+    "schema_version": 3,
     "defaults": {
         "deployment_config": {
             "ready_timeout_ms": 500,
@@ -10,11 +10,11 @@
                 "EMPTY_GLOBAL_ENV_VAR": ""
             },
             "bin_dir": "/opt",
-            "activation_retry_attempts": 1,
+            "activation_attempts": 2,
             "activation_retry_delay_ms": 0,
             "recovery_action": {
                 "switch_run_target": {
-                    "run_target": "Off"
+                    "run_target": "fallback_run_target"
                 }
             },
             "sandbox": {
@@ -55,7 +55,7 @@
             "transition_timeout_ms": 5000,
             "recovery_action": {
                 "switch_run_target": {
-                    "run_target": "Off"
+                    "run_target": "fallback_run_target"
                 }
             }
         },
@@ -158,11 +158,5 @@
     },
     "alive_supervision" : {
         "evaluation_cycle_ms": 500
-    },
-    "watchdog": {
-        "device_file_path": "/dev/watchdog",
-        "max_timeout_ms": 2000,
-        "deactivate_on_shutdown": true,
-        "require_magic_close": false
     }
 }

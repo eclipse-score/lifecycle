@@ -57,7 +57,8 @@ TEST_F(RecoveryActionSimpleRepFailure, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target run_target_app_does_report_krunning_in_time")
     {
-        const auto result = client->activate_run_target("run_target_app_does_report_krunning_in_time", true);
+        const auto result =
+            client->activate_run_target("run_target_app_does_report_krunning_in_time", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -74,7 +75,8 @@ TEST_F(RecoveryActionSimpleRepFailure, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target run_target_app_does_not_report_krunning_in_time")
     {
-        const auto result = client->activate_run_target("run_target_app_does_not_report_krunning_in_time", true);
+        const auto result =
+            client->activate_run_target("run_target_app_does_not_report_krunning_in_time", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

@@ -47,7 +47,7 @@ TEST_F(MissingBinaryFailure, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target containing a component with a missing binary")
     {
-        const auto result = client->activate_run_target("run_target_with_missing_binary", true);
+        const auto result = client->activate_run_target("run_target_with_missing_binary", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

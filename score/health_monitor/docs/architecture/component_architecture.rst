@@ -76,7 +76,7 @@ Static Architecture
    :security: NO
    :uses: logic_arc_int__lifecycle__alive_if[version==1]
    :belongs_to: comp__health_monitor[version==1]
-   :fulfils: comp_req__health_monitor__dummy
+   :fulfils: comp_req__health_monitor__monitor_id[version==1]
 
    .. needarch::
       :scale: 50
@@ -223,7 +223,12 @@ Interfaces
    :safety: ASIL_B
    :status: valid
    :version: 1
-   :fulfils: comp_req__health_monitor__dummy
+   :fulfils: comp_req__health_monitor__lg_cfg_no_state[version==1],
+             comp_req__health_monitor__lg_cfg_no_initial[version==1],
+             comp_req__health_monitor__lg_cfg_undef_target[version==1],
+             comp_req__health_monitor__lg_initial[version==1],
+             comp_req__health_monitor__lg_invalid_trans[version==1],
+             comp_req__health_monitor__lg_unknown_state[version==1]
    :language: rust
 
    .. uml::  assets/lmb_interface.puml
@@ -234,7 +239,8 @@ Interfaces
    :safety: ASIL_B
    :status: valid
    :version: 1
-   :fulfils: comp_req__health_monitor__dummy
+   :fulfils: comp_req__health_monitor__hb_too_early[version==1],
+             comp_req__health_monitor__hb_too_late[version==1]
    :language: rust
 
    .. uml::  assets/hbm_interface.puml

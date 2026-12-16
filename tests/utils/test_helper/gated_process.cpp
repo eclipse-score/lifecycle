@@ -16,6 +16,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
+#include <iostream>
 #include <string>
 #include <thread>
 
@@ -37,7 +38,7 @@ void store_component_name()
 /// @brief Log a message to stdout, including the component name
 void log(std::string msg)
 {
-    std::cout << "[" << component_name << "]: " << msg << "\n";
+    std::cout << "[" << component_name << "]: " << msg << std::endl;
 }
 
 /// @brief Signal handler to guarantee file creation on exit

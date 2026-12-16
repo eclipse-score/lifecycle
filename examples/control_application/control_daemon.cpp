@@ -64,7 +64,8 @@ int main()
             std::cerr << "Requesting Run Target: " << runTargetName << std::endl;
 
             // The activation will be queued, and processed when any other activations are complete
-            const auto result = client->activate_run_target(score::mw::lifecycle::RunTargetName{runTargetName}, false);
+            const auto result = client->activate_run_target(
+                score::mw::lifecycle::RunTargetName{runTargetName}, score::mw::lifecycle::ActivationType::Queued);
             if (result.has_value())
             {
                 std::cerr << "Successfully requested Run Target " << runTargetName << std::endl;

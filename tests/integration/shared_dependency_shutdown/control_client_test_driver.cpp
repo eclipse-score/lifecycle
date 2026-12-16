@@ -47,7 +47,7 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
 
     TEST_STEP("Register callback")
     {
-        const auto result = client->register_run_target_activation_callback(push_event);
+        const auto result = client->register_run_target_activation_callback(activation_received_callback);
         ASSERT_TRUE(result.has_value());
     }
 
@@ -61,7 +61,7 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target Startup")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);
@@ -71,11 +71,11 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
 
     TEST_STEP("Launch Run Target run_target_diamond")
     {
-        const auto result = client->activate_run_target("run_target_diamond", true);
+        const auto result = client->activate_run_target("run_target_diamond", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target run_target_diamond")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);
@@ -109,11 +109,11 @@ TEST(SharedDependencyShutdown, ControlClientTestDriver)
     // them are gone.
     TEST_STEP("Activate Startup Run Target, which stops both dependents and then the shared component")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target Startup")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);

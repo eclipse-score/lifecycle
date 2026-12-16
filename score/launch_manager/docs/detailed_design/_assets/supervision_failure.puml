@@ -59,6 +59,11 @@ else #Pink the configured tolerance is exceeded
       reported. The supervision thread never touches the graph and
       never stops the process itself.
     end note
+
+else #Pink potential data loss (ring buffer overflow or read error)
+    Supervision -> Recovery ++: request recovery for the component
+    Recovery -> EventQueue: supervision failure of the component
+    deactivate Recovery
 end
 deactivate Supervision
 

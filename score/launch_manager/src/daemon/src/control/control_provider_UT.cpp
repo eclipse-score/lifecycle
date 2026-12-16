@@ -446,7 +446,7 @@ TEST_F(ControlProviderUT, GivenAKnownQueuedRunTarget_ExpectQueueHasCapacity_When
     // Given
     const IdentifierHash known{"cp_ut_known_target_queued"};
     ActivateRunTargetResponse response{};
-    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationMode::kQueued};
+    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationType::Queued};
 
     // Expect
     EXPECT_CALL(graph_, setRequestedRunTarget(known, false)).WillOnce(Return(score::Result<void>{}));
@@ -471,7 +471,7 @@ TEST_F(ControlProviderUT, ActivateRunTarget_UnknownRunTarget_Rejected)
     EXPECT_CALL(graph_, setRequestedRunTarget(_, _)).Times(0);
 
     ActivateRunTargetResponse response{};
-    const ActivateRunTargetRequest request{RunTargetName{"__cp_ut_does_not_exist__"}, ActivationMode::kForced};
+    const ActivateRunTargetRequest request{RunTargetName{"__cp_ut_does_not_exist__"}, ActivationType::Forced};
     on_activate_(response, request);
 
     EXPECT_EQ(response.status, RequestStatus::kRejected);
@@ -492,11 +492,31 @@ TEST_F(ControlProviderUT, ActivateRunTarget_SetRequestedRunTargetFails_Rejected)
     EXPECT_CALL(graph_, setRequestedRunTarget(_, true)).WillOnce(Return(MakeUnexpected(ExecErrc::kFailed)));
 
     ActivateRunTargetResponse response{};
-    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationMode::kForced};
+    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationType::Forced};
     on_activate_(response, request);
 
     EXPECT_EQ(response.status, RequestStatus::kRejected);
     EXPECT_EQ(response.rejection_reason, ExecErrc::kFailed);
+}
+
+TEST_F(ControlProviderUT, ActivateRunTarget_ShuttingDown_Rejected)
+{
+    RecordProperty(
+        "Description",
+        "When Launch Manager is shutting down, activate_run_target is properly rejected with kShuttingDown.");
+
+    auto provider = MakeProvider();
+    ASSERT_TRUE(on_activate_) << "activate_run_target handler was not registered";
+
+    const IdentifierHash known{"cp_ut_known_target_shutting_down"};
+    EXPECT_CALL(graph_, setRequestedRunTarget(_, true)).WillOnce(Return(MakeUnexpected(ExecErrc::kShuttingDown)));
+
+    ActivateRunTargetResponse response{};
+    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationType::Forced};
+    on_activate_(response, request);
+
+    EXPECT_EQ(response.status, RequestStatus::kRejected);
+    EXPECT_EQ(response.rejection_reason, ExecErrc::kShuttingDown);
 }
 
 TEST_F(ControlProviderUT, ActivateRunTarget_ForcedSuccess_Accepted)
@@ -513,7 +533,7 @@ TEST_F(ControlProviderUT, ActivateRunTarget_ForcedSuccess_Accepted)
     EXPECT_CALL(graph_, setRequestedRunTarget(_, true)).WillOnce(Return(score::Result<void>{}));
 
     ActivateRunTargetResponse response{};
-    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationMode::kForced};
+    const ActivateRunTargetRequest request{RunTargetName{known.get_name()}, ActivationType::Forced};
     on_activate_(response, request);
 
     EXPECT_EQ(response.status, RequestStatus::kAccepted);
@@ -534,6 +554,24 @@ TEST_F(ControlProviderUT, GetActiveRunTarget_ActivationInProgress_NotAvailable)
     ASSERT_TRUE(on_get_active_) << "get_active_run_target handler was not registered";
 
     EXPECT_CALL(graph_, getActiveRunTarget()).WillOnce(Return(MakeUnexpected(ExecErrc::kActivationInProgress)));
+
+    GetActiveRunTargetResponse response{};
+    on_get_active_(response);
+
+    EXPECT_EQ(response.status, QueryStatus::kNotAvailable);
+}
+
+TEST_F(ControlProviderUT, GetActiveRunTarget_ShuttingDown_NotAvailable)
+{
+    RecordProperty(
+        "Description",
+        "When the graph reports kShuttingDown during Launch Manager shutdown, "
+        "the response carries kNotAvailable without hitting assertions.");
+
+    auto provider = MakeProvider();
+    ASSERT_TRUE(on_get_active_) << "get_active_run_target handler was not registered";
+
+    EXPECT_CALL(graph_, getActiveRunTarget()).WillOnce(Return(MakeUnexpected(ExecErrc::kShuttingDown)));
 
     GetActiveRunTargetResponse response{};
     on_get_active_(response);

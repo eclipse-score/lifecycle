@@ -176,7 +176,7 @@ class Alive : public ISupervision,
     /// @return                      Timestamp of update event
     static std::chrono::nanoseconds getTimestampOfUpdateEvent(const TimeSortedUpdateEvent f_updateEvent) noexcept(true);
 
-    /// @brief Check and trigger transition out of state Deactivated
+    /// @brief Check and trigger transition out of state Deactivated or Expired on an activation
     /// @param [in] f_updateEventType       Type of update event (e.g, Activation, Deactivation, Checkpoint, ...)
     /// @param [in] f_updateEventTimestamp  Timestamp of update event
     void checkTransitionsOutOfDeactivated(
@@ -233,6 +233,8 @@ class Alive : public ISupervision,
     void storeSyncEvent(const std::chrono::nanoseconds f_syncTimestamp);
 
     /// @brief Handle data loss reaction
+    /// @details Switches to state Expired. If already expired, a recovery request is sent again, as the lost data may
+    /// contain the activation of a restarted process.
     void handleDataLossReaction(void) noexcept(true);
 
     /// @brief Switch to state Deactivate
@@ -276,6 +278,9 @@ class Alive : public ISupervision,
     /// @brief Switch to state Expired
     /// @param [in] reason    Reason for switch to Expired
     void switchToExpired(EReason reason) noexcept(true);
+
+    /// @brief Send a recovery request for the supervised process, with event_timestamp_ as failure timestamp
+    void requestRecovery(void) noexcept(true);
 
     /// @brief Set Next Alive Supervision Cycle
     void setNextCycle(void) noexcept(true);

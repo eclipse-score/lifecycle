@@ -17,9 +17,3 @@ exports_files(
     ],
     visibility = ["//visibility:public"],
 )
-
-filegroup(
-    name = "config_schema_files",
-    srcs = glob(["**/*.json"]),
-    visibility = ["//visibility:public"],
-)

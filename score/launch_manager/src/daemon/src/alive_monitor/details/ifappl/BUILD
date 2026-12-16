@@ -25,6 +25,7 @@ cc_library(
     deps = [
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ipc:ipc_if",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/timers:timers_os_clock",
+        "//score/launch_manager/src/daemon/src/common:constants",
     ],
 )
 
@@ -49,6 +50,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/alive_monitor/details/common:observer",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:observable_event",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:supervision_event",
+        "//score/launch_manager/src/daemon/src/common:constants",
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
         "//score/launch_manager/src/daemon/src/common:log",
     ],
@@ -68,6 +70,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ifappl/injection_mocks:mock_data_structures",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:observable_event",
         "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:supervision_event",
+        "//score/launch_manager/src/daemon/src/common:constants",
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
         "//score/launch_manager/src/daemon/src/common:log",
     ],
@@ -80,6 +83,20 @@ lm_cc_test(
     ],
     deps = [
         ":monitor_if_daemon",
+        "@googletest//:gtest_main",
+    ],
+)
+
+lm_cc_test(
+    name = "MonitorIfDaemonIpcError_UT",
+    srcs = [
+        "MonitorIfDaemonIpcError_UT.cpp",
+    ],
+    deps = [
+        ":checkpoint",
+        ":mockable_monitor_if_daemon",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ifappl/injection_mocks:mock_data_structures",
+        "//score/launch_manager/src/daemon/src/alive_monitor/details/ifexm:observable_event",
         "@googletest//:gtest_main",
     ],
 )

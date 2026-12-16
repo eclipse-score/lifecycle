@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace score::mw::lifecycle::internal::configuration
@@ -1033,6 +1034,137 @@ TEST_F(ConverterTest, ConvertSandboxSupplementaryGidOutOfRangeReturnsError)
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
+TEST_F(ConverterTest, ConvertRecoveryActionNullReturnsNullopt)
+{
+    RecordProperty("Description", "convertRecoveryAction with nullptr returns nullopt.");
+    auto result = convertRecoveryAction(nullptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionSwitchRunTarget)
+{
+    RecordProperty("Description", "convertRecoveryAction maps switch_run_target to SwitchRunTargetAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(**result), IsTrue());
+    EXPECT_THAT(std::get<SwitchRunTargetAction>(**result).run_target, Eq("SafeState"));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionRestart)
+{
+    RecordProperty("Description", "convertRecoveryAction maps restart to RestartAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->has_value(), IsTrue());
+    EXPECT_THAT(std::holds_alternative<RestartAction>(**result), IsTrue());
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionBothSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with both alternatives set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, restart);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertRecoveryActionNoneSetReturnsError)
+{
+    RecordProperty("Description", "convertRecoveryAction with no alternative set returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, 0 /*restart*/);
+    fbb.Finish(ra);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::RecoveryAction>(fbb.GetBufferPointer());
+
+    auto result = convertRecoveryAction(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
+{
+    RecordProperty("Description", "convertDeploymentConfig maps a restart recovery action to RestartAction.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto bin_dir = fbb.CreateString("/opt/bin");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto restart = fb::CreateRestartAction(fbb);
+    auto ra = fb::CreateRecoveryAction(fbb, 0 /*switch_run_target*/, restart);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1500 /*ready_timeout_ms*/,
+        2500 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        3 /*activation_attempts*/,
+        100 /*activation_retry_delay_ms*/,
+        ra,
+        sandbox);
+    fbb.Finish(deploy);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<RestartAction>(*result->recovery_action), IsTrue());
+    EXPECT_THAT(result->activation_attempts, Eq(3U));
+    EXPECT_THAT(result->activation_retry_delay_ms, Eq(100U));
+}
+
+TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
+{
+    RecordProperty("Description", "convertDeploymentConfig maps a switch_run_target recovery action.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto bin_dir = fbb.CreateString("/opt/bin");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto target = fbb.CreateString("SafeState");
+    auto switch_action = fb::CreateSwitchRunTargetAction(fbb, target);
+    auto ra = fb::CreateRecoveryAction(fbb, switch_action, 0 /*restart*/);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1500 /*ready_timeout_ms*/,
+        2500 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        1 /*activation_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        ra,
+        sandbox);
+    fbb.Finish(deploy);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
+    ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(*result->recovery_action), IsTrue());
+    EXPECT_THAT(std::get<SwitchRunTargetAction>(*result->recovery_action).run_target, Eq("SafeState"));
+}
+
 TEST_F(ConverterTest, ConvertDeploymentConfigValid)
 {
     RecordProperty("Description", "convertDeploymentConfig maps all fields correctly.");
@@ -1047,7 +1179,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1061,13 +1193,13 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
     EXPECT_THAT(result->process_command.executablePath(), Eq("/opt/bin/my_binary"));
     EXPECT_THAT(result->process_command.arguments(), Eq(std::vector<std::string>{"--flag"}));
     EXPECT_THAT(result->working_dir, Eq("/tmp"));
-    EXPECT_THAT(result->activation_retry_attempts, Eq(0U));
+    EXPECT_THAT(result->activation_attempts, Eq(1U));
     EXPECT_THAT(result->recovery_action.has_value(), IsFalse());
 }
 
-TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryAttemptsCarriedThrough)
+TEST_F(ConverterTest, ConvertDeploymentConfigActivationAttemptsCarriedThrough)
 {
-    RecordProperty("Description", "convertDeploymentConfig carries a non-zero activation_retry_attempts through.");
+    RecordProperty("Description", "convertDeploymentConfig carries a non-default activation_attempts through.");
     ::flatbuffers::FlatBufferBuilder fbb;
     auto bin_dir = fbb.CreateString("/opt");
     auto work_dir = fbb.CreateString("/tmp");
@@ -1079,7 +1211,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryAttemptsCarriedThrou
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        3 /*activation_retry_attempts*/,
+        3 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1088,12 +1220,13 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryAttemptsCarriedThrou
 
     auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->activation_retry_attempts, Eq(3U));
+    EXPECT_THAT(result->activation_attempts, Eq(3U));
 }
 
-TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryAttemptsReturnsError)
+TEST_F(ConverterTest, ConvertDeploymentConfigZeroActivationAttemptsReturnsError)
 {
-    RecordProperty("Description", "Missing activation_retry_attempts returns InvalidFormat.");
+    RecordProperty(
+        "Description", "activation_attempts of 0 returns InvalidFormat, since at least one attempt is required.");
     ::flatbuffers::FlatBufferBuilder fbb;
     auto bin_dir = fbb.CreateString("/opt");
     auto work_dir = fbb.CreateString("/tmp");
@@ -1105,7 +1238,33 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryAttemptsRetur
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        ::flatbuffers::nullopt /*activation_retry_attempts*/,
+        0 /*activation_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        0 /*recovery_action*/,
+        sandbox);
+    fbb.Finish(deploy);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+
+    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationAttemptsReturnsError)
+{
+    RecordProperty("Description", "Missing activation_attempts returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto bin_dir = fbb.CreateString("/opt");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1000 /*ready_timeout_ms*/,
+        1000 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        ::flatbuffers::nullopt /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1131,7 +1290,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryDelayCarriedThrough)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         250 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1157,7 +1316,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryDelayReturnsE
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         ::flatbuffers::nullopt /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1183,7 +1342,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingReadyTimeoutReturnsError)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1209,7 +1368,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingShutdownTimeoutReturnsError)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1243,7 +1402,7 @@ TEST_F(ConverterTest, ConvertComponentValid)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1289,7 +1448,7 @@ TEST_F(ConverterTest, ConvertComponentsValid)
             0 /*environmental_variables*/,
             bin_dir,
             work_dir,
-            0 /*activation_retry_attempts*/,
+            1 /*activation_attempts*/,
             0 /*activation_retry_delay_ms*/,
             0 /*recovery_action*/,
             sandbox);
@@ -1334,7 +1493,7 @@ TEST_F(ConverterTest, ConvertComponentsWithInvalidComponentReturnsError)
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
-        0 /*activation_retry_attempts*/,
+        1 /*activation_attempts*/,
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
@@ -1508,89 +1667,6 @@ TEST_F(ConverterTest, ConvertAliveSupervisionMissingCycleReturnsError)
     const auto* ptr = ::flatbuffers::GetRoot<fb::AliveSupervision>(fbb.GetBufferPointer());
 
     auto result = convertAliveSupervision(ptr);
-    ASSERT_THAT(result.has_value(), IsFalse());
-    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
-}
-
-TEST_F(ConverterTest, ConvertWatchdogNullReturnsNullopt)
-{
-    RecordProperty("Description", "convertWatchdog with nullptr returns nullopt.");
-    auto result = convertWatchdog(nullptr);
-    ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->has_value(), IsFalse());
-}
-
-TEST_F(ConverterTest, ConvertWatchdogValid)
-{
-    RecordProperty("Description", "convertWatchdog maps all fields correctly.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto dev_path = fbb.CreateString("/dev/watchdog0");
-    auto wd = fb::CreateWatchdog(fbb, dev_path, 30000 /*max_timeout_ms*/, true /*deactivate*/, false /*magic_close*/);
-    fbb.Finish(wd);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Watchdog>(fbb.GetBufferPointer());
-
-    auto result = convertWatchdog(ptr);
-    ASSERT_THAT(result.has_value(), IsTrue());
-    ASSERT_THAT(result->has_value(), IsTrue());
-    EXPECT_THAT(result->value().device_file_path, Eq("/dev/watchdog0"));
-    EXPECT_THAT(result->value().max_timeout_ms, Eq(30000U));
-    EXPECT_THAT(result->value().deactivate_on_shutdown, IsTrue());
-    EXPECT_THAT(result->value().require_magic_close, IsFalse());
-}
-
-TEST_F(ConverterTest, ConvertWatchdogMissingMaxTimeoutReturnsError)
-{
-    RecordProperty("Description", "Missing max_timeout_ms returns InvalidFormat.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto dev_path = fbb.CreateString("/dev/watchdog0");
-    auto wd = fb::CreateWatchdog(
-        fbb,
-        dev_path,
-        ::flatbuffers::nullopt /*max_timeout_ms*/,
-        true /*deactivate_on_shutdown*/,
-        false /*require_magic_close*/);
-    fbb.Finish(wd);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Watchdog>(fbb.GetBufferPointer());
-
-    auto result = convertWatchdog(ptr);
-    ASSERT_THAT(result.has_value(), IsFalse());
-    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
-}
-
-TEST_F(ConverterTest, ConvertWatchdogMissingDeactivateReturnsError)
-{
-    RecordProperty("Description", "Missing deactivate_on_shutdown returns InvalidFormat.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto dev_path = fbb.CreateString("/dev/watchdog0");
-    auto wd = fb::CreateWatchdog(
-        fbb,
-        dev_path,
-        30000 /*max_timeout_ms*/,
-        ::flatbuffers::nullopt /*deactivate_on_shutdown*/,
-        false /*require_magic_close*/);
-    fbb.Finish(wd);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Watchdog>(fbb.GetBufferPointer());
-
-    auto result = convertWatchdog(ptr);
-    ASSERT_THAT(result.has_value(), IsFalse());
-    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
-}
-
-TEST_F(ConverterTest, ConvertWatchdogMissingMagicCloseReturnsError)
-{
-    RecordProperty("Description", "Missing require_magic_close returns InvalidFormat.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto dev_path = fbb.CreateString("/dev/watchdog0");
-    auto wd = fb::CreateWatchdog(
-        fbb,
-        dev_path,
-        30000 /*max_timeout_ms*/,
-        true /*deactivate_on_shutdown*/,
-        ::flatbuffers::nullopt /*require_magic_close*/);
-    fbb.Finish(wd);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Watchdog>(fbb.GetBufferPointer());
-
-    auto result = convertWatchdog(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }

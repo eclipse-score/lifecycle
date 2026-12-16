@@ -55,7 +55,7 @@ TEST_F(ProcessCrashMonitoring, ControlClientTestDriver)
 
     TEST_STEP("Start crashing process")
     {
-        const auto result = client->activate_run_target("run_target_crashing_app_on_runtime", true);
+        const auto result = client->activate_run_target("run_target_crashing_app_on_runtime", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

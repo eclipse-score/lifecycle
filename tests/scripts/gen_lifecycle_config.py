@@ -34,7 +34,7 @@ def gen_lifecycle_config(
     total_process_count = cppprocesses + rustprocesses
 
     config = {
-        "schema_version": 2,
+        "schema_version": 3,
         "defaults": {
             "deployment_config": {
                 "bin_dir": "/opt",
@@ -93,7 +93,7 @@ def gen_lifecycle_config(
     # --- Supervised demo processes ---
     for i in range(total_process_count):
         if i >= cppprocesses:
-            binary = "supervision_demo/rust_supervised_app"
+            binary = "supervision_demo/rust_health_monitor_supervised_app"
         else:
             binary = "supervision_demo/cpp_health_monitor_supervised_app"
 

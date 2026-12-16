@@ -17,6 +17,11 @@
 HealthMonitor
 #####################
 
+.. toctree::
+   :titlesonly:
+
+   product_documentation/index
+
 .. note:: Document header
 
 .. document:: HealthMonitor

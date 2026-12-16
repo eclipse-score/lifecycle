@@ -81,8 +81,8 @@ mod tests {
         let range = TimeRange::new(Duration::from_secs(1), Duration::from_secs(2));
         let idx = StateIndex::new(7);
         let tmpl = DeadlineTemplate::new(range, idx);
-        assert_eq!(tmpl.range.min, Duration::from_secs(1));
-        assert_eq!(tmpl.range.max, Duration::from_secs(2));
+        assert_eq!(tmpl.range.min(), Duration::from_secs(1));
+        assert_eq!(tmpl.range.max(), Duration::from_secs(2));
         assert_eq!(*tmpl.assigned_state_index, 7);
         assert!(!tmpl.is_in_use.load(Ordering::Relaxed));
     }

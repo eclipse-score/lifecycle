@@ -24,6 +24,7 @@ py_library(
         "realtime_docker.py",
         "run_test.py",
         "setup_test.py",
+        "target_utils.py",
         "test_results.py",
     ],
     target_compatible_with = ["@platforms//os:linux"],

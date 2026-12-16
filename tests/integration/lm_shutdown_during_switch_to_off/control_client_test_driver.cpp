@@ -63,7 +63,7 @@ TEST_F(LmShutdownDuringSwitchToOff, ControlClient)
 
     TEST_STEP("Activate run_target_a")
     {
-        const auto result = client->activate_run_target("run_target_a", true);
+        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -83,7 +83,7 @@ TEST_F(LmShutdownDuringSwitchToOff, ControlClient)
         // control client too (it is not part of "Off"), so we must not wait for a
         // result. The launch manager will shut this process down as part of the
         // switch to Off.
-        const auto result = client->activate_run_target("Off", true);
+        const auto result = client->activate_run_target("Off", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

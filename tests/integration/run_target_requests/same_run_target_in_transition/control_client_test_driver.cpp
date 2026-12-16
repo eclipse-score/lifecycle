@@ -28,7 +28,7 @@ class SameRunTargetInTransitionFixture : public ActivationFixture
 
 TEST_F(SameRunTargetInTransitionFixture, SameRunTargetInTransition)
 {
-    ASSERT_TRUE(check_clean({gatedStartedPath("gated"), gatedReleasePath("gated"), gatedExitingPath("gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("gated"));
     std::unique_ptr<ILmControl> client;
 
     TEST_STEP("Initialize client")
@@ -55,7 +55,7 @@ TEST_F(SameRunTargetInTransitionFixture, SameRunTargetInTransition)
 
     TEST_STEP("Request run_target_gated again while it is being activated")
     {
-        const auto result = client->activate_run_target("run_target_gated", true);
+        const auto result = client->activate_run_target("run_target_gated", ActivationType::Forced);
         ASSERT_FALSE(result.has_value()) << "Repeated request during the same activation must be rejected";
         EXPECT_EQ(result.error(), ExecErrc::kInTransitionToSameState);
     }

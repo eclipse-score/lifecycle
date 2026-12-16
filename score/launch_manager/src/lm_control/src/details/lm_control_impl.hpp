@@ -170,10 +170,11 @@ class BasicLmControlImpl final : public ILmControl
             // Unsubscribe waits for any currently running receive handler to finish before unsubscribing.
             // Unsubscribe also unsets the receive handler, no need for explicit UnsetReceiveHandler() call.
             proxy_->activation_result.Unsubscribe();
+            proxy_.reset();
         }
     }
 
-    score::Result<void> activate_run_target(RunTargetName runTargetName, bool force) override
+    score::Result<void> activate_run_target(RunTargetName runTargetName, ActivationType activation_type) override
     {
         auto* const proxy = connectedProxy();
         if (proxy == nullptr)
@@ -181,10 +182,10 @@ class BasicLmControlImpl final : public ILmControl
             return score::MakeUnexpected(ExecErrc::kCommunicationError);
         }
 
-        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName << " force=" << force;
+        LM_LOG_DEBUG() << "LmControl: activate_run_target:" << runTargetName
+                       << " activation_type=" << to_string(activation_type);
 
-        const ActivateRunTargetRequest request{
-            runTargetName, force ? ActivationMode::kForced : ActivationMode::kQueued};
+        const ActivateRunTargetRequest request{runTargetName, activation_type};
 
         const score::Result<MethodResultPtr<ActivateRunTargetResponse>> result = proxy->activate_run_target(request);
         if (!result.has_value())
@@ -321,19 +322,58 @@ class BasicLmControlImpl final : public ILmControl
         return proxy_.has_value() ? &proxy_.value() : nullptr;
     }
 
-    /// @brief Invoked by mw::com whenever service availability changes. On the first matching
-    ///        instance it creates the proxy and subscribes to activation results.
+    /// @brief Invoked by mw::com whenever service availability changes.
+    ///        When matching handles are discovered and no proxy exists, creates the proxy
+    ///        and subscribes to activation results.
+    ///        When handles are empty and a proxy exists (service went away / Launch Manager terminated),
+    ///        unsubscribes and tears down the proxy.
     void onServiceFound(score::mw::com::ServiceHandleContainer<HandleType> handles) noexcept
+    {
+        if (handles.empty())
+        {
+            handleServiceTerminated();
+            return;
+        }
+
+        handleServiceDiscovered(handles.front());
+    }
+
+    /// @brief Handles Launch Manager service termination ("service went away").
+    void handleServiceTerminated() noexcept
+    {
+        std::optional<ProxyType> dying_proxy;
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            if (!proxy_.has_value())
+            {
+                return;
+            }
+
+            LM_LOG_WARN() << "LmControl: Launch Manager service went away";
+            dying_proxy = std::move(proxy_);
+            proxy_.reset();
+        }
+
+        // Unsubscribe and destroy dying_proxy without holding mutex_ to prevent
+        // lock-order inversion with mw::com internal service discovery mutexes.
+        if (dying_proxy.has_value())
+        {
+            dying_proxy->activation_result.Unsubscribe();
+            dying_proxy.reset();
+        }
+    }
+
+    /// @brief Handles Launch Manager service discovery.
+    void handleServiceDiscovered(const HandleType& handle) noexcept
     {
         std::lock_guard<std::mutex> lock{mutex_};
 
-        // Ignore "service went away" notifications and any callbacks after we are set up.
-        if (handles.empty() || proxy_.has_value())
+        if (proxy_.has_value())
         {
             return;
         }
 
-        if (createProxy(handles.front()) && subscribeToActivationResults())
+        if (createProxy(handle) && subscribeToActivationResults())
         {
             connection_cv_.notify_all();
         }

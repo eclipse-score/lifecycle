@@ -62,7 +62,7 @@ TEST_F(Smoke, Daemon)
 
     TEST_STEP("Activate Run Target Running")
     {
-        const auto result = client->activate_run_target("Running", true);
+        const auto result = client->activate_run_target("Running", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -80,7 +80,7 @@ TEST_F(Smoke, Daemon)
 
     TEST_STEP("Activate Run Target Startup")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

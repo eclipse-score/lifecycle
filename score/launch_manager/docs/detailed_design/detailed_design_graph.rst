@@ -94,6 +94,21 @@ A component manages one resource, currently only a POSIX process, and is always 
   first gracefully up to the shutdown timeout, then forcefully terminating it.
 
 .. uml:: _assets/component_states.puml
+   
+Component Recovery
+~~~~~~~~~~~~~~~~~~
+
+A component can be configured with a restart recovery action. If it terminates unexpectedly outside
+Run Target activation, the graph moves to kComponentRecovery and restarts only this component on the
+thread pool; its dependents keep running and the Run Target stays active. When the last recovery
+succeeds, the graph returns to kSuccess.
+
+If a restart fails, a component without a restart recovery action fails, a different Run Target is
+requested or the Launch Manager shuts down, the ongoing recoveries are stopped and the graph continues
+via kAborting to the pending or fallback Run Target. A switch Run Target recovery action currently
+always activates the fallback Run Target.
+
+.. uml:: _assets/component_recovery.puml
    :align: center
 
 Process Termination
@@ -110,7 +125,7 @@ The latter is the focus of the diagram below.
 Supervision Failure
 ~~~~~~~~~~~~~~~~~~~
 
-A component activates the alive supervision once the Running state is reached.
+A component activates the alive supervision once its ready condition is fulfilled (see Component Activation).
 The supervision failure may be detected at any time and is reported to the component event queue.
 The graph forwards the failure to the affected component, which kills its process unless the failure
 is outdated (the component is no longer ready, component was restarted since, or the process has

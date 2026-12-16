@@ -21,6 +21,8 @@
 #include "score/mw/launch_manager/common/log.hpp"
 
 #include <ctime>
+#include <functional>
+#include <utility>
 
 namespace score
 {
@@ -39,9 +41,28 @@ class SupervisionHandle : public IAliveSupervisionHandle
     /// @brief Construct a new supervision handle.
     /// @param process_id Identifier of the process being supervised.
     /// @param buffer Buffer to push supervision events to.
-    explicit SupervisionHandle(IdentifierHash process_id, std::shared_ptr<SupervisionBufferType> buffer)
-        : process_id_(process_id), buffer_(buffer), ipc_path_(internal::aliveInterfacePath(process_id_))
+    /// @param clear_channel Removes everything from the IPC channel the process reports alive indications to, returns
+    /// false on failure. Must not throw.
+    explicit SupervisionHandle(
+        IdentifierHash process_id,
+        std::shared_ptr<SupervisionBufferType> buffer,
+        std::function<bool()> clear_channel)
+        : process_id_(process_id),
+          buffer_(buffer),
+          ipc_path_(internal::aliveInterfacePath(process_id_)),
+          clear_channel_(std::move(clear_channel))
     {
+    }
+
+    /// @brief Prepare the supervision of a newly started process by clearing its IPC channel
+    bool prepare() noexcept override
+    {
+        if (clear_channel_())
+        {
+            return true;
+        }
+        LM_LOG_ERROR() << "Failed to clear alive interface" << ipc_path_;
+        return false;
     }
 
     /// @brief Request that the calling process begins supervision at @param time
@@ -85,6 +106,8 @@ class SupervisionHandle : public IAliveSupervisionHandle
     std::shared_ptr<SupervisionBufferType> buffer_;
     /// @brief IPC path for alive indications
     std::string ipc_path_;
+    /// @brief Clears the IPC channel for alive indications
+    std::function<bool()> clear_channel_;
 };
 
 }  // namespace mw::lifecycle

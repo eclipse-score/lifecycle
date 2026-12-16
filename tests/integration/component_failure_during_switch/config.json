@@ -1,0 +1,102 @@
+{
+    "schema_version": 3,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/component_failure_during_switch",
+            "ready_timeout_ms": 5000,
+            "shutdown_timeout_ms": 5000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Reporting",
+                "is_self_terminating": false
+            },
+            "ready_condition": {
+                "process_state": "Running"
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            }
+        },
+        "crashing_component": {
+            "component_properties": {
+                "binary_name": "crashing_process",
+                "depends_on": [
+                    "control_client_test_driver"
+                ]
+            },
+            "deployment_config": {
+                "recovery_action": {
+                    "restart": {}
+                }
+            }
+        },
+        "gated": {
+            "component_properties": {
+                "binary_name": "gated_process"
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 30000,
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "gated"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_component"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        },
+        "switch_target": {
+            "transition_timeout_ms": 30000,
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_component",
+                "gated"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "depends_on": [
+            "control_client_test_driver"
+        ]
+    }
+}

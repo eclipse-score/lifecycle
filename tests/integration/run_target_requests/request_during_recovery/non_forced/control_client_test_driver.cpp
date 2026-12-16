@@ -17,13 +17,8 @@ using namespace score::mw::lifecycle;
 
 TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecovery_ThenNonForcedRequestIsQueued)
 {
-    ASSERT_TRUE(check_clean(
-        {gatedStartedPath("failing_component"),
-         gatedReleasePath("failing_component"),
-         gatedExitingPath("failing_component"),
-         gatedStartedPath("fallback_gated"),
-         gatedReleasePath("fallback_gated"),
-         gatedExitingPath("fallback_gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("fallback_gated"));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("failing_component"));
 
     std::unique_ptr<ILmControl> client;
 
@@ -51,7 +46,7 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
 
     TEST_STEP("Send non-forced request for queued_run_target during recovery action")
     {
-        const auto result = client->activate_run_target("queued_run_target", false);
+        const auto result = client->activate_run_target("queued_run_target", ActivationType::Queued);
         ASSERT_TRUE(result.has_value()) << "Non-forced request during recovery action should be queued: "
                                         << result.error().Message();
     }

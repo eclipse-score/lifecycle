@@ -317,6 +317,27 @@ SwitchRunTargetAction convertRequiredSwitchRunTargetAction(const fb::SwitchRunTa
     return convertSwitchRunTargetAction(sa).value();
 }
 
+score::cpp::expected<std::optional<RecoveryAction>, IConfigLoader::Error> convertRecoveryAction(
+    const fb::RecoveryAction* ra)
+{
+    if (ra == nullptr)
+    {
+        return std::optional<RecoveryAction>{};
+    }
+    const bool has_switch = ra->switch_run_target() != nullptr;
+    const bool has_restart = ra->restart() != nullptr;
+    if (has_switch == has_restart)
+    {
+        LM_LOG_ERROR() << "RecoveryAction must have exactly one of switch_run_target or restart set";
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
+    if (has_switch)
+    {
+        return std::optional<RecoveryAction>{convertRequiredSwitchRunTargetAction(ra->switch_run_target())};
+    }
+    return std::optional<RecoveryAction>{RestartAction{}};
+}
+
 score::cpp::expected<ComponentAliveSupervision, IConfigLoader::Error> convertComponentAliveSupervision(
     const fb::ComponentAliveSupervision* fb_cas)
 {
@@ -549,11 +570,16 @@ score::cpp::expected<DeploymentConfig, IConfigLoader::Error> convertDeploymentCo
         {
             return score::cpp::make_unexpected(shutdown_timeout.error());
         }
-        auto activation_retry_attempts =
-            requireScalarValue(fb_dc->activation_retry_attempts(), "DeploymentConfig::activation_retry_attempts");
-        if (!activation_retry_attempts.has_value())
+        auto activation_attempts =
+            requireScalarValue(fb_dc->activation_attempts(), "DeploymentConfig::activation_attempts");
+        if (!activation_attempts.has_value())
         {
-            return score::cpp::make_unexpected(activation_retry_attempts.error());
+            return score::cpp::make_unexpected(activation_attempts.error());
+        }
+        if (*activation_attempts == 0U)
+        {
+            LM_LOG_ERROR() << "DeploymentConfig::activation_attempts must be at least 1";
+            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
         }
         auto activation_retry_delay_ms =
             requireScalarValue(fb_dc->activation_retry_delay_ms(), "DeploymentConfig::activation_retry_delay_ms");
@@ -567,9 +593,14 @@ score::cpp::expected<DeploymentConfig, IConfigLoader::Error> convertDeploymentCo
         result.process_command =
             ProcessCommand{fb_dc->bin_dir()->str() + "/" + std::string{binary_name}, process_arguments};
         result.working_dir = fb_dc->working_dir()->str();
-        result.activation_retry_attempts = *activation_retry_attempts;
+        result.activation_attempts = *activation_attempts;
         result.activation_retry_delay_ms = *activation_retry_delay_ms;
-        result.recovery_action = convertSwitchRunTargetAction(fb_dc->recovery_action());
+        auto recovery_action = convertRecoveryAction(fb_dc->recovery_action());
+        if (!recovery_action.has_value())
+        {
+            return score::cpp::make_unexpected(recovery_action.error());
+        }
+        result.recovery_action = std::move(*recovery_action);
         auto sandbox = convertSandbox(fb_dc->sandbox(), priority_ranges);
         if (!sandbox.has_value())
         {
@@ -676,38 +707,6 @@ score::cpp::expected<AliveSupervisionConfig, IConfigLoader::Error> convertAliveS
         return score::cpp::make_unexpected(evaluation_cycle.error());
     }
     return AliveSupervisionConfig{*evaluation_cycle};
-}
-
-score::cpp::expected<std::optional<WatchdogConfig>, IConfigLoader::Error> convertWatchdog(const fb::Watchdog* fb_wd)
-{
-    if (fb_wd == nullptr)
-    {
-        return std::optional<WatchdogConfig>{std::nullopt};
-    }
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_wd->device_file_path(), "Watchdog::device_file_path must never be nullptr as it is required in the schema");
-    auto max_timeout = requireScalarValue(fb_wd->max_timeout_ms(), "Watchdog::max_timeout_ms");
-    if (!max_timeout.has_value())
-    {
-        return score::cpp::make_unexpected(max_timeout.error());
-    }
-    auto deactivate_on_shutdown =
-        requireScalarValue(fb_wd->deactivate_on_shutdown(), "Watchdog::deactivate_on_shutdown");
-    if (!deactivate_on_shutdown.has_value())
-    {
-        return score::cpp::make_unexpected(deactivate_on_shutdown.error());
-    }
-    auto require_magic_close = requireScalarValue(fb_wd->require_magic_close(), "Watchdog::require_magic_close");
-    if (!require_magic_close.has_value())
-    {
-        return score::cpp::make_unexpected(require_magic_close.error());
-    }
-    WatchdogConfig result{};
-    result.device_file_path = fb_wd->device_file_path()->str();
-    result.max_timeout_ms = *max_timeout;
-    result.deactivate_on_shutdown = *deactivate_on_shutdown;
-    result.require_magic_close = *require_magic_close;
-    return std::optional<WatchdogConfig>{std::move(result)};
 }
 
 score::cpp::expected<std::vector<ComponentConfig>, IConfigLoader::Error> convertComponents(

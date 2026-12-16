@@ -45,7 +45,7 @@ TEST_F(ExplicitFallbackRequest, ControlClientTestDriver)
 
     TEST_STEP("Request the fallback Run Target explicitly")
     {
-        const auto result = client->activate_run_target("fallback_run_target", true);
+        const auto result = client->activate_run_target("fallback_run_target", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

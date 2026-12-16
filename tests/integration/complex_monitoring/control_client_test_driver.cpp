@@ -48,7 +48,7 @@ TEST_F(ComplexMonitoring, ControlClientTestDriver)
 
     TEST_STEP("Launch monitored process")
     {
-        const auto result = client->activate_run_target("run_target_complex_monitoring", true);
+        const auto result = client->activate_run_target("run_target_complex_monitoring", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

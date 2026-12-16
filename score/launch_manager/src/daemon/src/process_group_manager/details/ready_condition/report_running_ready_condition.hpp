@@ -15,8 +15,8 @@
 #define SCORE_LCM_REPORT_RUNNING_HPP_INCLUDED
 
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
-#include "score/mw/launch_manager/process_group_manager/iprocess.hpp"
 #include "score/result/result.h"
 #include <stdint.h>
 #include <chrono>

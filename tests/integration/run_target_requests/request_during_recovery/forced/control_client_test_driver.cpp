@@ -17,13 +17,8 @@ using namespace score::mw::lifecycle;
 
 TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecovery_ThenForcedRequestCancelsRecovery)
 {
-    ASSERT_TRUE(check_clean(
-        {gatedStartedPath("failing_component"),
-         gatedReleasePath("failing_component"),
-         gatedExitingPath("failing_component"),
-         gatedStartedPath("fallback_gated"),
-         gatedReleasePath("fallback_gated"),
-         gatedExitingPath("fallback_gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("fallback_gated"));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("failing_component"));
 
     std::unique_ptr<ILmControl> client;
 
@@ -52,7 +47,7 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
     TEST_STEP("Send forced request for forced_run_target during recovery action")
     {
         // This forced request should cancel the ongoing recovery action
-        const auto result = client->activate_run_target("forced_run_target", true);
+        const auto result = client->activate_run_target("forced_run_target", ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << "Forced request during recovery action should be accepted: "
                                         << result.error().Message();
     }

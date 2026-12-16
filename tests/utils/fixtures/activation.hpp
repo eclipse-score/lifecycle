@@ -18,6 +18,8 @@
 #include "tests/utils/test_helper/test_helper.hpp"
 #include <score/mw/launch_manager/common/constants.hpp>
 #include <score/mw/lifecycle/ilm_control.hpp>
+#include <functional>
+#include <string>
 
 /// @brief Fixture for tests that need run target activation queue manipulation
 class ActivationFixture : public ControlClientFixture
@@ -30,7 +32,7 @@ class ActivationFixture : public ControlClientFixture
         const score::mw::lifecycle::RunTargetActivationSource& expected_source,
         const score::mw::lifecycle::RunTargetName& expected_run_target) const
     {
-        pop_event(
+        wait_for_activation(
             [&expected_source, &expected_run_target](
                 score::mw::lifecycle::RunTargetActivationSource source, score::mw::lifecycle::RunTargetName target) {
                 EXPECT_EQ(source, expected_source);
@@ -38,14 +40,26 @@ class ActivationFixture : public ControlClientFixture
             });
     }
 
-    /// @brief Fill the activation queue with run_target_a
-    /// @param[in] client Control client reference, used to add run targets to the queue
-    void FillActivationQueue(score::mw::lifecycle::ILmControl& client) const
+    /// @brief Capacity of the pending activation queue
+    static constexpr int QueueCapacity()
     {
-        for (int i = 0; i < static_cast<int>(score::mw::lifecycle::internal::kPendingActivationQueueCapacity); ++i)
+        return static_cast<int>(score::mw::lifecycle::internal::kPendingActivationQueueCapacity);
+    }
+
+    /// @brief Fill the activation queue to capacity
+    /// @param[in] client Control client reference, used to add run targets to the queue
+    /// @param[in] name_generator Returns the run target name to request for the i-th queue entry
+    void FillActivationQueue(
+        score::mw::lifecycle::ILmControl& client,
+        const std::function<std::string(int)>& name_generator = [](int) {
+            return std::string{"run_target_a"};
+        }) const
+    {
+        for (int i = 0; i < QueueCapacity(); ++i)
         {
-            const score::mw::lifecycle::RunTargetName run_target{"run_target_a"};
-            const auto result = client.activate_run_target(run_target, false);
+            const std::string name = name_generator(i);
+            const score::mw::lifecycle::RunTargetName run_target{name};
+            const auto result = client.activate_run_target(run_target, score::mw::lifecycle::ActivationType::Queued);
             ASSERT_TRUE(result.has_value()) << "Request " << i << ": " << result.error().Message();
         }
     }
@@ -60,7 +74,8 @@ class ActivationFixture : public ControlClientFixture
         const score::mw::lifecycle::RunTargetName& blocking_run_target,
         std::string_view ready_file) const
     {
-        const auto result = client.activate_run_target(blocking_run_target, true);
+        const auto result =
+            client.activate_run_target(blocking_run_target, score::mw::lifecycle::ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << result.error().Message();
         ASSERT_TRUE(wait_for_activation_in_progress(client));
         ASSERT_TRUE(wait_for_file(gatedStartedPath(ready_file)));
@@ -76,6 +91,12 @@ class ActivationFixture : public ControlClientFixture
     void WaitForGatedProcessExit(std::string_view process_name)
     {
         ASSERT_TRUE(wait_for_file(gatedExitingPath(process_name)));
+    }
+
+    bool CleanAllGatedProcessFiles(std::string_view process_name)
+    {
+        return check_clean(
+            {gatedStartedPath(process_name), gatedReleasePath(process_name), gatedExitingPath(process_name)});
     }
 };
 

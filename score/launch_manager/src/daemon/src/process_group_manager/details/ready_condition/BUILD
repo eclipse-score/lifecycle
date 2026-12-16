@@ -84,8 +84,8 @@ cc_library(
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/osal:return_types",
         "//score/launch_manager/src/daemon/src/osal:semaphore",
-        "//score/launch_manager/src/daemon/src/process_group_manager:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
     ],
@@ -97,7 +97,7 @@ lm_cc_test(
     deps = [
         ":report_running_ready_condition",
         "//score/launch_manager:error",
-        "//score/launch_manager/src/daemon/src/process_group_manager:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "@googletest//:gtest_main",
     ],
 )

@@ -186,21 +186,8 @@
       "properties": {
         "restart": {
           "type": "object",
-          "description": "Defines a recovery action that restarts the POSIX process associated with this component.",
-          "properties": {
-            "number_of_attempts": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 255,
-              "description": "Specifies the maximum number of restart attempts before the Launch Manager concludes that recovery cannot succeed."
-            },
-            "delay_before_restart_ms": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 4294967295,
-              "description": "Specifies the delay duration, in milliseconds, that the Launch Manager waits before initiating a restart attempt."
-            }
-          },
+          "description": "Defines a recovery action that attempts to reactivate a failed component. The action takes no parameters of its own. However, component reactivation may involve multiple activation attempts, as configured in the component's 'deployment_config'.",
+          "properties": {},
           "required": [],
           "additionalProperties": false
         },
@@ -244,9 +231,9 @@
         },
         "shutdown_timeout_ms": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 0,
           "maximum": 4294967295,
-          "description": "Specifies the maximum time, in milliseconds, allowed for the component to terminate after it receives a SIGTERM signal from the Launch Manager. The timeout is measured from when the Launch Manager sends the SIGTERM signal until the Operating System notifies the Launch Manager that the child process has terminated."
+          "description": "Specifies the maximum time, in milliseconds, allowed for the component to terminate after it receives a SIGTERM signal. The timeout is measured from when the Launch Manager sends the SIGTERM signal until the Operating System notifies the Launch Manager that the child process has terminated. If set to 0, the Launch Manager sends SIGKILL instead of SIGTERM, terminating the component immediately."
         },
         "environmental_variables": {
           "type": "object",
@@ -265,11 +252,11 @@
           "type": "string",
           "description": "Specifies the directory used as the working directory for the component during execution."
         },
-        "activation_retry_attempts": {
+        "activation_attempts": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 255,
-          "description": "Specifies the number of additional attempts the Launch Manager makes to activate the component when it fails to reach its Ready State during a Run Target transition. A number of failures greater than this is treated as a Run Target transition failure."
+          "description": "Specifies the total number of attempts, including the first one, the Launch Manager makes to activate a component. A value of 1 means the component is started once and not retried if it fails to reach its Ready State. If the component fails to reach its Ready State after all attempts, the corresponding Run Target activation or recovery action fails."
         },
         "activation_retry_delay_ms": {
           "type": "integer",
@@ -278,25 +265,8 @@
           "description": "Specifies the delay duration, in milliseconds, that the Launch Manager waits before each activation retry. Currently not evaluated by the Launch Manager."
         },
         "recovery_action": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/recovery_action"
-            },
-            {
-              "properties": {
-                "switch_run_target": true
-              },
-              "required": [
-                "switch_run_target"
-              ],
-              "not": {
-                "required": [
-                  "restart"
-                ]
-              }
-            }
-          ],
-          "description": "Specifies the recovery action to execute when the component malfunctions after reaching its ready state."
+          "$ref": "#/$defs/recovery_action",
+          "description": "Specifies the recovery action to execute when the component malfunctions outside of a Run Target activation."
         },
         "sandbox": {
           "type": "object",
@@ -464,32 +434,6 @@
       },
       "required": [],
       "additionalProperties": false
-    },
-    "watchdog": {
-      "type": "object",
-      "description": "Defines a reusable type that contains configuration parameters for the external watchdog.",
-      "properties": {
-        "device_file_path": {
-          "type": "string",
-          "description": "Specifies the path to the external watchdog device file (e.g., /dev/watchdog)."
-        },
-        "max_timeout_ms": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295,
-          "description": "Specifies the maximum timeout value, in milliseconds, that the Launch Manager configures on the external watchdog during startup. The external watchdog uses this timeout as the deadline for receiving periodic alive reports from the Launch Manager."
-        },
-        "deactivate_on_shutdown": {
-          "type": "boolean",
-          "description": "Specifies whether the Launch Manager disables the external watchdog during shutdown. When set to true, the watchdog is deactivated; when false, it remains active."
-        },
-        "require_magic_close": {
-          "type": "boolean",
-          "description": "Specifies whether the Launch Manager performs a defined shutdown sequence to inform the external watchdog that the shutdown is intentional and to prevent a watchdog-initiated reset. When true, the magic close sequence is performed; when false, it is not."
-        }
-      },
-      "required": [],
-      "additionalProperties": false
     }
   },
   "properties": {
@@ -497,7 +441,7 @@
       "type": "integer",
       "description": "Specifies the schema version number that the Launch Manager uses to determine how to parse and validate this configuration file.",
       "enum": [
-        2
+        3
       ]
     },
     "defaults": {
@@ -519,10 +463,6 @@
         "alive_supervision": {
           "description": "Defines default alive supervision configuration values used unless a global 'alive_supervision' configuration is specified at the root level.",
           "$ref": "#/$defs/alive_supervision"
-        },
-        "watchdog": {
-          "description": "Defines default watchdog configuration values applied to all watchdogs unless overridden in individual watchdog definitions.",
-          "$ref": "#/$defs/watchdog"
         }
       },
       "required": [],
@@ -604,10 +544,6 @@
     "alive_supervision": {
       "description": "Defines the alive supervision configuration parameters used to monitor component health. This configuration overrides 'defaults.alive_supervision' if specified.",
       "$ref": "#/$defs/alive_supervision"
-    },
-    "watchdog": {
-      "description": "Defines the external watchdog device configuration used by the Launch Manager. This configuration overrides 'defaults.watchdog' if specified.",
-      "$ref": "#/$defs/watchdog"
     }
   },
   "required": [

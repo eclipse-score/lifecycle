@@ -63,6 +63,30 @@ Example: ``launch_manager -c /opt/launch_manager/etc/lm_config.bin``
 If ``-c`` is not specified, the **Launch Manager** will attempt to load the
 configuration from the default path ``etc/launch_manager_config.bin``.
 
+Watchdog
+--------
+
+The **Launch Manager** services the watchdog implementation once per main loop iteration.
+The main loop iteration time is currently hardcoded, see :ref:`known limitations <lm_known_limitations_watchdog>` for details.
+In case of a critical error detected by the **Launch Manager**, the **Launch Manager** process aborts.
+
+The default watchdog implementation is currently a placeholder that does not service any watchdog.
+A proper default implementation will be provided later.
+The integrator can already provide a custom watchdog implementation (see below) to supervise the **Launch Manager**.
+
+
+Custom implementation
+^^^^^^^^^^^^^^^^^^^^^
+
+To connect the **Launch Manager** to a watchdog (e.g. a hardware watchdog device), a custom implementation can be provided.
+
+A custom implementation is a ``cc_library`` that implements the interface
+``@score_lifecycle//score/launch_manager:watchdog_interface_cc``.
+Select it with the label flag:
+
+``--@score_lifecycle//config:watchdog_impl=//my/pkg:my_custom_watchdog``
+
+
 State manager mw::com config
 ----------------------------
 
@@ -74,7 +98,7 @@ This is a single config that includes both **Launch Manager** and the
 
 For more information about the ``mw::com`` configuration please refer
 to their documentation and tutorial at documentation
-https://eclipse-score.github.io/communication/v0.5.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer
+https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer
 
 LmControlService service type
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -179,12 +203,12 @@ Two instances of ``LmControlService`` are required, one used by the
   ``.serviceInstances[].instances[].events[]`` - 
   Per-method settings, for each method ``methodName``.
 
-  ``.serviceInstances[].instances[].numberOfSampleSlots`` - 
+  ``.serviceInstances[].instances[].events[].numberOfSampleSlots`` - 
   Number of sample slots allocated for the event.
   **This is only configured on the server instance** i.e.
   ``LaunchManager/StateManager/Instance``.
 
-  ``.serviceInstances[].instances[].maxSubscribers`` - 
+  ``.serviceInstances[].instances[].events[].maxSubscribers`` - 
   Maximum number of simultaneous subscribers.
   **This is only configured on the server instance** i.e.
   ``LaunchManager/StateManager/Instance``.
@@ -192,8 +216,10 @@ Two instances of ``LmControlService`` are required, one used by the
   ``.serviceInstances[].instances[].methods[]`` - 
   Per-method settings, for each method ``methodName``.
 
-  ``.serviceInstances[].instances[].queueSize`` - 
-  Number of calls that can be queued for the method.
+  ``.serviceInstances[].instances[].methods[].queueSize`` - 
+  Number of calls that can be queued by ``mw::com`` for the method.
+  The example configures 1 for both ``ActivateRunTarget`` and
+  ``GetActiveRunTarget``.
 
   .. code-block:: json
 
@@ -212,6 +238,10 @@ Two instances of ``LmControlService`` are required, one used by the
         {
           "methodName": "ActivateRunTarget",
           "queueSize": 1
+        },
+        {
+          "methodName": "GetActiveRunTarget",
+          "queueSize": 1
         }
       ]
     }
@@ -221,6 +251,21 @@ Two instances of ``LmControlService`` are required, one used by the
   ``.global.asil-level: "QM"``
 
   This is the default safety integrity level for the whole configuration.
+
+  ``.global.applicationID: <id>`` -
+  Numeric identifier of the application that uses this ``mw::com`` configuration.
+  The property is optional. If it is not set, ``mw::com`` falls back to the UID
+  of the process and logs a message.
+
+  **Each State Manager must use a unique** ``applicationID``.
+  See the `mw::com configuration tutorial <https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_2/README.html#separate-configuration-files-for-provider-and-consumer>`_ for an explanation of this.
+
+  .. code-block:: json
+
+    "global": {
+      "asil-level": "QM",
+      "applicationID": 1000
+    }
 
 Implementation
 ==============

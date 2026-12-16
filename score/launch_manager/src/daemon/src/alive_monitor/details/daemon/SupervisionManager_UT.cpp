@@ -236,7 +236,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAllSuccessfulC
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
 
     EXPECT_TRUE(result);
 }
@@ -258,7 +258,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithObservableEven
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
 
     EXPECT_FALSE(result);
 }
@@ -282,7 +282,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveIfIpcFail
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
 
     EXPECT_FALSE(result);
 }
@@ -307,7 +307,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveIfFailure
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
 
     EXPECT_FALSE(result);
 }
@@ -333,7 +333,7 @@ TEST_F(SupervisionManagerConstructWorkerTest, ConstructWorker_WithAliveSupervisi
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool result = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
 
     EXPECT_FALSE(result);
 }
@@ -415,9 +415,9 @@ TEST_F(SupervisionManagerPerformCyclicTriggersTest, ConstructWorker_MultipleWork
     auto buffer = std::make_shared<SupervisionBufferType>();
     ifexm::ObservableEventReader reader(buffer);
 
-    bool result1 = manager.constructWorker(componentId1, compConfig, 1000, recoveryClient, reader);
-    bool result2 = manager.constructWorker(componentId2, compConfig, 1001, recoveryClient, reader);
-    bool result3 = manager.constructWorker(componentId3, compConfig, 1002, recoveryClient, reader);
+    bool result1 = manager.constructWorker(componentId1, compConfig, 1000, recoveryClient, reader) != nullptr;
+    bool result2 = manager.constructWorker(componentId2, compConfig, 1001, recoveryClient, reader) != nullptr;
+    bool result3 = manager.constructWorker(componentId3, compConfig, 1002, recoveryClient, reader) != nullptr;
 
     EXPECT_TRUE(result1);
     EXPECT_TRUE(result2);
@@ -457,7 +457,7 @@ TEST_F(SupervisionManagerPerformCyclicTriggersTest, PerformCyclicTriggers_LoopsE
     ifexm::ObservableEventReader reader(buffer);
 
     // Construct one worker - this populates alive_interfaces_ and alive_supervisions_
-    bool constructResult = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader);
+    bool constructResult = manager.constructWorker(componentId, compConfig, 1000, recoveryClient, reader) != nullptr;
     ASSERT_TRUE(constructResult);
 
     // performCyclicTriggers will call checkInterfaceForNewData and evaluateSupervisions

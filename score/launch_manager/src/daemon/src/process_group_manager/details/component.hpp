@@ -17,12 +17,13 @@
 #include "score/mw/launch_manager/alive_monitor/ialive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
+#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/istart_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/istop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/result/result.h"
 #include <score/stop_token.hpp>
 #include <chrono>
@@ -72,20 +73,22 @@ class Component final : public IComponent
 
     /// @brief Start the resource and set the component to active.
     /// @details If an attempt fails, the resource is stopped and its termination is waited for, so that
-    ///          nothing is left running. A failed attempt is retried up to `activation_retry_attempts`
-    ///          times, each with the full ready timeout. Retrying ends early if the stop token was stopped
-    ///          meanwhile, or if the resource could not be cleaned up, since another attempt could then
-    ///          start a second instance of it. The component is inactive after a failed activation.
+    ///          nothing is left running. The resource is started up to `activation_attempts` times in
+    ///          total, each attempt with the full ready timeout. Before each retry, `activation_retry_delay_ms`
+    ///          is waited. Retrying ends early if the stop token was stopped meanwhile, or if the resource could
+    ///          not be cleaned up, since another attempt could then start a second instance of it. The component
+    ///          is inactive after a failed activation.
     /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
     /// @pre deactivate() is not running.
-    /// @param stop_token Token which can be used to interrupt the wait for the ready condition.
+    /// @param stop_token Token which can be used to interrupt the wait for the ready condition or the retry delay.
     ///                   It does not interrupt stopping the resource after a failed activation.
     /// @return Whether the component activation succeeded, or the result of the last failed attempt.
     RequestResult activate(cpp::stop_token stop_token) override;
 
     /// @brief Stop the resource and set the component to inactive.
     /// @details Waits for the termination of the resource. If it does not terminate within the shutdown
-    ///          timeout, it is stopped forcefully. The component is inactive afterwards in any case.
+    ///          timeout, it is stopped forcefully. With a shutdown timeout of zero the resource is stopped
+    ///          forcefully right away, without a stop request. The component is inactive afterwards in any case.
     /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
     /// @pre activate() is not running.
     /// @param stop_token Ignored: stopping the resource cannot be interrupted.
@@ -124,6 +127,20 @@ class Component final : public IComponent
     /// @brief Return whether the component is active.
     /// @return Whether the component is active.
     [[nodiscard]] bool active() const override;
+
+    /// @brief Return the configured recovery action.
+    /// @return The recovery action of the component configuration, or std::nullopt if none is configured.
+    [[nodiscard]] const std::optional<configuration::RecoveryAction>& getRecoveryAction() const override;
+
+    /// @brief Restart the resource after it terminated unexpectedly.
+    /// @details The component is activated the same way as by activate(), including the activation retries.
+    ///          Only a configuration::RestartAction can be executed by the component, any other or no
+    ///          recovery action fails without starting the resource.
+    /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
+    /// @pre The component is inactive after the unexpected termination of its resource.
+    /// @param stop_token Token which can be used to interrupt the wait for the ready condition.
+    /// @return The result of activate(), or kFailure if no restart recovery action is configured.
+    RequestResult recover(cpp::stop_token stop_token) override;
 
   private:
     /// @brief How to start the resource.
@@ -228,6 +245,11 @@ class Component final : public IComponent
     /// @param handle The resource to stop.
     /// @return True if the resource is gone, false if it could not be cleaned up.
     [[nodiscard]] bool stopAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle);
+
+    /// @brief Stops the resource forcefully and waits up to kMaxSigKillDelay for its termination.
+    /// @pre The state is TerminatingState and the resource is alive.
+    /// @return Whether the resource terminated. If not, the component gives up on it and is terminated.
+    [[nodiscard]] bool stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle);
 
     /// @brief Wait until the termination of the resource was handled, or the timeout expired.
     /// @pre @p lock holds the state lock.

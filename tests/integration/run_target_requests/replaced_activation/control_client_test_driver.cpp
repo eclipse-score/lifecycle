@@ -28,7 +28,7 @@ class ReplacedActivationFixture : public ActivationFixture
 
 TEST_F(ReplacedActivationFixture, ReplacedActivation)
 {
-    ASSERT_TRUE(check_clean({gatedStartedPath("gated"), gatedReleasePath("gated"), gatedExitingPath("gated")}));
+    ASSERT_TRUE(CleanAllGatedProcessFiles("gated"));
     std::unique_ptr<ILmControl> client;
 
     TEST_STEP("Initialize client")
@@ -55,7 +55,7 @@ TEST_F(ReplacedActivationFixture, ReplacedActivation)
 
     TEST_STEP("Request Startup while run_target_gated is being activated")
     {
-        const auto result = client->activate_run_target("Startup", true);
+        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 

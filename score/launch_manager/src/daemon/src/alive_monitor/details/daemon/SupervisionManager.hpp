@@ -84,8 +84,9 @@ class SupervisionManager
     /// @param [in] uid The configured uid of the component. Used for IPC access control
     /// @param [in] f_recoveryClient_r       Interface for sending recovery request
     /// @param [in] f_processStateReader_r   Process state reader object for Alive Monitor
-    /// @return                              Construction is successful (true), otherwise failure (false)
-    [[nodiscard]] bool constructWorker(
+    /// @return                              Alive interface of the component if construction is successful,
+    ///                                      otherwise nullptr
+    [[nodiscard]] ifappl::MonitorIfDaemon* constructWorker(
         const IdentifierHash& id,
         const ComponentAliveSupervision& component_config,
         const uid_t uid,

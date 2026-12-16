@@ -125,3 +125,11 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
     ],
 )
+
+cc_library(
+    name = "kernel_trace",
+    hdrs = ["kernel_trace.hpp"],
+    include_prefix = "score/mw/launch_manager/common",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/common",
+    visibility = ["//score:__subpackages__"],
+)

@@ -46,7 +46,7 @@ TEST_F(RunTargetRequests, UnknownRunTarget)
 
     TEST_STEP("Request a Run Target that does not exist")
     {
-        const auto result = client->activate_run_target("run_target_does_not_exist", true);
+        const auto result = client->activate_run_target("run_target_does_not_exist", ActivationType::Forced);
         ASSERT_FALSE(result.has_value()) << "Request for an unknown Run Target must be rejected";
         EXPECT_EQ(result.error(), ExecErrc::kRunTargetDoesntExist);
     }

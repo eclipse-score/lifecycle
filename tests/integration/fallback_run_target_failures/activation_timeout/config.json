@@ -1,0 +1,62 @@
+{
+    "schema_version": 3,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/fallback_run_target_activation_timeout",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        }
+    },
+    "components": {
+        "startup_missing_binary": {
+            "component_properties": {
+                "binary_name": "startup_binary_that_does_not_exist"
+            }
+        },
+        "hanging_component": {
+            "component_properties": {
+                "binary_name": "hanging_process",
+                "application_profile": {
+                    "application_type": "Reporting"
+                },
+                "ready_condition": {
+                    "process_state": "Running"
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 60000
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "startup_missing_binary"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "initial_run_target": "Startup",
+    "alive_supervision": {
+        "evaluation_cycle_ms": 50
+    },
+    "fallback_run_target": {
+        "transition_timeout_ms": 500,
+        "depends_on": [
+            "hanging_component"
+        ]
+    }
+}

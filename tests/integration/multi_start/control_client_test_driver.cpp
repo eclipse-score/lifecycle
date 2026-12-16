@@ -58,7 +58,7 @@ TEST_F(ActivationFixture, GivenThreeComponentsWithTheSameExecutable_WhenTheirRun
 
     TEST_STEP("Activate Run Target MultiStart")
     {
-        const auto result = client->activate_run_target("MultiStart", true);
+        const auto result = client->activate_run_target("MultiStart", ActivationType::Forced);
         ASSERT_TRUE(result.has_value()) << result.error().Message();
     }
 
