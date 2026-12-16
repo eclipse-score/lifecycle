@@ -69,6 +69,10 @@ Detailed comparison of fork()+execve() vs posix_spawn (QNX-only)
      - ``setrlimit()`` before ``execve()``. The new image's main thread stack follows the limit
      - Also ``posix_spawnattr_setstackmax(soft limit)`` + ``POSIX_SPAWN_SETSTACKMAX``, because the main thread stack already exists while the process is held
      - If the soft limit is ``RLIM_INFINITY`` or > 4 GiB, a warning is logged and the main thread gets the **default** stack size. The rlimit itself is still applied with ``prlimit()``
+   * - **Umask** (``sandbox.umask``, optional)
+     - Child: ``umask(mask)``
+     - Launch Manager: ``_umask(pid, mask)`` on the held process. There is no spawn attribute for the umask
+     - Same result. Applied by Launch Manager to another process instead of by the child to itself
    * - **Working directory** (``working_dir``)
      - Child: ``chdir(working_dir)`` **after** ``setuid()``, so access is checked as the **target uid**
      - Launch Manager opens the directory (``O_RDONLY | O_DIRECTORY | O_CLOEXEC``) and passes the fd via ``posix_spawnattr_setcwd_np()`` + ``POSIX_SPAWN_SETCWD``, so access is checked as **Launch Manager's uid**
@@ -91,7 +95,7 @@ Error handling and observable behavior
    * - Failure while preparing (attributes, ``open(working_dir)``, ``posix_spawn()`` itself)
      - Child exits with ``EXIT_FAILURE``. ``startProcess()`` already returned ``kSuccess``
      - ``startProcess()`` returns ``kFail``, ``pid = -1``, no process is created
-   * - Failure while configuring the held process (scheduling, groups, rlimits)
+   * - Failure while configuring the held process (scheduling, groups, rlimits, umask)
      - n/a (all done in the child)
      - ``SIGKILL`` sent to the held process, ``startProcess()`` returns ``kSuccess``. Termination is reported through the normal path
    * - Termination status seen by Launch Manager after a setup failure
@@ -110,5 +114,5 @@ Error handling and observable behavior
      - Needed so buffered output is not duplicated
      - Not needed
    * - Order of application
-     - signals → comms fd → rlimits → pgid → scheduling → affinity → gid → groups → uid → chdir → secpol → exec
-     - At spawn: pgid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd. While held: scheduling → groups → rlimits. Then ``SIGCONT``
+     - signals → comms fd → rlimits → pgid → scheduling → affinity → umask → gid → groups → uid → chdir → secpol → exec
+     - At spawn: pgid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd. While held: scheduling → groups → rlimits → umask. Then ``SIGCONT``

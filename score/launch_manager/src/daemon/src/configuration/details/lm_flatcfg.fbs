@@ -155,6 +155,8 @@ table Sandbox {
   rlimits:[Rlimit]; // optional
   // Affinity mask defining on which CPU cores the process may be scheduled.
   affinity_mask:uint64 = null; // optional
+  // File mode creation mask (umask) applied to the component's process.
+  umask:uint32 = null; // optional
 }
 
 // Deployment configuration for a component.

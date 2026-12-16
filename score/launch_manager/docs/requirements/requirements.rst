@@ -543,6 +543,20 @@ Process Configuration
     POSIX-Standard (IEEE Std 1003.1). I.e. RLIMIT_CORE, RLIMIT_CPU,
     RLIMIT_DATA, RLIMIT_FSIZE, RLIMIT_NOFILE, RLIMIT_STACK and RLIMIT_AS.
 
+.. comp_req:: Umask support
+    :id: comp_req__launch_man__umask_support
+    :reqtype: Functional
+    :security: NO
+    :safety: ASIL_B
+    :derived_from: feat_req__lifecycle__sandbox_options[version==1]
+    :status: valid
+    :version: 1
+    :valid_from: v1.0.0
+    :satisfied_by: comp__lifecycle_launch_manager
+
+    The :term:`Launch Manager` shall provide support for launching a process with a
+    given file mode creation mask (umask).
+
 .. comp_req:: Process detach from parent support
     :id: comp_req__launch_man__detach_parent_process
     :reqtype: Functional
