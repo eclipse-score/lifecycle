@@ -374,7 +374,7 @@ impl DeadlineMonitorInner {
         if let Some(template) = self.deadlines.get(deadline_tag.as_str()) {
             template.release_deadline();
         } else {
-            unreachable!("Releasing unknown deadline tag: {:?}", deadline_tag);
+            abort_on_internal_error("Released deadline is not in the deadline monitor");
         }
     }
 
