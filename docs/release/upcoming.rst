@@ -49,7 +49,10 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- On QNX, the Launch Manager can now monitor processes that detach from it with ``procmgr_daemon()``.
+  Such a daemon keeps its process ID, and the Launch Manager now handles it like any other process.
+  For a daemon that exits, the Launch Manager observes the ``status`` passed to ``procmgr_daemon()``;
+  for a daemon killed by a signal, it observes the signal (see "Daemonized Processes" in the integration guide).
 
 Bug Fixes
 ~~~~~~~~~
@@ -91,6 +94,13 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- None
+- QNX components whose process calls ``procmgr_daemon()`` and keeps running no longer have to be configured
+  as self-terminating. Configure them like any other long-running component:
+
+  - Set ``is_self_terminating`` to ``false``.
+  - Replace the ready condition ``"process_state": "Terminated"``, which is no longer reached at
+    daemonization. Use ``"process_state": "Running"`` if the daemon is ready immediately or
+    use a ``file_state`` ready condition on a file that the daemon creates once it is ready (e.g. ``/dev/random``).
+
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
