@@ -10,11 +10,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
+import logging
 import os
+import time
 from pathlib import Path
 
 import pytest
 from score.itf.plugins.core import determine_target_scope
+
+logger = logging.getLogger(__name__)
 
 # Before any test module imports them, so that pytest explains failed asserts in these helpers.
 pytest.register_assert_rewrite(
@@ -73,18 +77,63 @@ def pytest_configure(config):
         os.environ["SCORE_TEST_RUNNER"] = test_runner
 
 
-_TRACEFS = "/sys/kernel/tracing"
 KERNEL_TRACE_ENV = "SCORE_KERNEL_TRACE"
+_LINUX_TRACEFS = "/sys/kernel/tracing"
+_QNX_TRACELOGGER = "/proc/boot/tracelogger"
+_QNX_TRACE_FILE = "/dev/shmem/kernel_trace.kev"
+_QNX_TRACE_MAX_SECONDS = 3600
 
 
 @pytest.fixture(scope=determine_target_scope)
 def docker_configuration():
     """
-    If the environment variable `SCORE_KERNEL_TRACE=1` is set (`bazel test --test_env=SCORE_KERNEL_TRACE=1`),
+    If the environment variable `SCORE_KERNEL_TRACE=1` is set (`--config=bench` does this) and the host has tracefs,
     the host's tracefs is bind mounted into the container, so that the kernel trace points of the
     Launch Manager end up in the host's kernel trace.
     """
     volumes = {}
-    if os.environ.get(KERNEL_TRACE_ENV) == "1":
-        volumes[_TRACEFS] = {"bind": _TRACEFS, "mode": "rw"}
+    if os.environ.get(KERNEL_TRACE_ENV) == "1" and os.path.isdir(_LINUX_TRACEFS):
+        volumes[_LINUX_TRACEFS] = {"bind": _LINUX_TRACEFS, "mode": "rw"}
     return {"volumes": volumes}
+
+
+@pytest.fixture(autouse=True, scope=determine_target_scope)
+def qnx_kernel_trace(request):
+    """Record the QNX kernel trace of a QEMU test with `tracelogger`, if `SCORE_KERNEL_TRACE=1` is set.
+
+    The trace is copied to the undeclared test outputs as `kernel_trace.kev`
+    (`bazel-testlogs/<test>/test.outputs/outputs.zip`), and can be decoded with `traceprinter`.
+    Does nothing for the Docker and host modes, which use the mount of `docker_configuration`.
+    """
+    try:
+        is_qemu = bool(request.config.getoption("qemu_config"))
+    except ValueError:  # the QEMU plugin is not loaded
+        is_qemu = False
+    if os.environ.get(KERNEL_TRACE_ENV) != "1" or not is_qemu:
+        yield
+        return
+
+    target = request.getfixturevalue("target")
+    exit_code, output = target.execute(
+        # Redirects and `&`, otherwise the SSH command does not return as tracelogger keeps the session open
+        f"{_QNX_TRACELOGGER} -w -s {_QNX_TRACE_MAX_SECONDS} -f {_QNX_TRACE_FILE} </dev/null >/dev/null 2>&1 &"
+    )
+    if exit_code != 0:
+        logger.warning(
+            f"Could not start tracelogger: {output.decode(errors='replace')}"
+        )
+    try:
+        yield
+    finally:
+        if exit_code == 0:
+            target.execute("/proc/boot/slay tracelogger")
+            time.sleep(1)  # let tracelogger flush and close the file
+            try:
+                local_path = (
+                    Path(os.environ["TEST_UNDECLARED_OUTPUTS_DIR"]) / "kernel_trace.kev"
+                )
+                target.download(_QNX_TRACE_FILE, str(local_path))
+            except Exception:
+                logger.warning(
+                    "Could not copy the kernel trace from the target", exc_info=True
+                )
