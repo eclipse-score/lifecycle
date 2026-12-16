@@ -499,7 +499,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-a1584557">
+  <div class="need_container docutils container" id="SNCB-d3bcec81">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -567,7 +567,10 @@ being a non-profit and open source organization, can not take over any liability
 <section id="improvements">
 <h3>Improvements<a class="headerlink" href="#improvements" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>On QNX, the Launch Manager can now monitor processes that detach from it with <code class="docutils literal notranslate"><span class="pre">procmgr_daemon()</span></code>.
+Such a daemon keeps its process ID, and the Launch Manager now handles it like any other process.
+For a daemon that exits, the Launch Manager observes the <code class="docutils literal notranslate"><span class="pre">status</span></code> passed to <code class="docutils literal notranslate"><span class="pre">procmgr_daemon()</span></code>;
+for a daemon killed by a signal, it observes the signal (see “Daemonized Processes” in the integration guide).</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
@@ -618,7 +621,15 @@ being a non-profit and open source organization, can not take over any liability
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>QNX components whose process calls <code class="docutils literal notranslate"><span class="pre">procmgr_daemon()</span></code> and keeps running no longer have to be configured
+as self-terminating. Configure them like any other long-running component:</p>
+<ul>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">is_self_terminating</span></code> to <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p></li>
+<li><p>Replace the ready condition <code class="docutils literal notranslate"><span class="pre">&quot;process_state&quot;:</span> <span class="pre">&quot;Terminated&quot;</span></code>, which is no longer reached at
+daemonization. Use <code class="docutils literal notranslate"><span class="pre">&quot;process_state&quot;:</span> <span class="pre">&quot;Running&quot;</span></code> if the daemon is ready immediately or
+use a <code class="docutils literal notranslate"><span class="pre">file_state</span></code> ready condition on a file that the daemon creates once it is ready (e.g. <code class="docutils literal notranslate"><span class="pre">/dev/random</span></code>).</p></li>
+</ul>
+</li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
