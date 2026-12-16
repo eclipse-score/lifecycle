@@ -83,11 +83,10 @@ _LINUX_TRACE_BUFFER_KB = 65536  # per CPU, avoids dropped events in the stress t
 _LINUX_TRACE_REMOTE_FILE = "/tmp/kernel_trace.txt"
 _QNX_TRACELOGGER = "/proc/boot/tracelogger"
 _QNX_TRACE_FILE = "/dev/shmem/kernel_trace.kev"
-_QNX_TRACE_MAX_SECONDS = 3600
-# Disable the kernel call, interrupt, thread and communication event classes (tracelogger -F 1, 2, 4, 6). They make up
-# nearly all events: with 1024 processes they are over 7 million events and a trace of hundreds of MB, too much for a VM
-# with 2 GB of RAM and for CI artifacts. What remains are the process and system events and the user events of
-# tracePoint(). Remove entries to get thread scheduling or IPC information.
+_QNX_TRACE_MAX_SECONDS = 10 * 60  # 10 minutes
+# Disable the kernel call, interrupt, thread and communication event classes (tracelogger -F 1, 2, 4, 6).
+# This leaves the process, system, and user events (e.g from tracePoint()).
+# Remove these entries to get more events if needed.
 _QNX_TRACE_FILTER = "-F 1 -F 2 -F 4 -F 6"
 
 

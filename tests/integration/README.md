@@ -90,7 +90,11 @@ container, which has the host's tracefs mounted: before the test it clears the t
 tracing on, after the test it copies the trace to the test outputs and restores the settings.
 
 ```sh
-bazel test --config=x86_64-linux --config=bench --cache_test_results=no \
+bazel test \
+    --config=x86_64-linux \
+    --config=bench \
+    --cache_test_results=no \
+    --test_output=streamed \
     //tests/integration/stress_tests/launch_manager:launch_manager
 less bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager/test.outputs/kernel_trace.txt
 ```
@@ -98,34 +102,6 @@ less bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager
 This works for any `integration_test` target, replace the target to trace another test.
 The trace contains the `tracePoint()` markers and the process exec/exit events. The trace of the host is shared, so
 run one test at a time and keep the host otherwise quiet to get a clean trace.
-
-### Example trace
-
-The `tracePoint()` events are the `tracing_mark_write` lines:
-
-```
-launch_manager-23345   [003] ...1. 16091.603488: tracing_mark_write: lm:run_begin
-launch_manager-23345   [003] ...1. 16091.603506: tracing_mark_write: lm:config_loader_start
-launch_manager-23345   [003] ...1. 16091.603573: tracing_mark_write: lm:config_loader_end
-launch_manager-23345   [003] ...1. 16091.605320: tracing_mark_write: lm:create_process_components_begin
-launch_manager-23345   [003] ...1. 16091.605909: tracing_mark_write: lm:create_process_components_end
-launch_manager-23345   [003] ...1. 16091.605910: tracing_mark_write: lm:create_graph_begin
-launch_manager-23345   [003] ...1. 16091.606102: tracing_mark_write: lm:create_graph_end
-launch_manager-23345   [003] ...1. 16091.606153: tracing_mark_write: lm:pgm_initialized
-launch_manager-23345   [003] ...1. 16091.610217: tracing_mark_write: lm:control_provider_initialized
-launch_manager-23345   [003] ...1. 16091.610228: tracing_mark_write: lm:graph_transition_started
-launch_manager-23345   [003] ...1. 16091.623541: tracing_mark_write: lm:graph_transition_complete
-launch_manager-23345   [003] ...1. 16091.623984: tracing_mark_write: lm:graph_transition_started
-launch_manager-23345   [003] ...1. 16091.626282: tracing_mark_write: lm:graph_transition_complete
-launch_manager-23345   [003] ...1. 16091.627812: tracing_mark_write: lm:graph_transition_started
-launch_manager-23345   [003] ...1. 16091.706188: tracing_mark_write: lm:graph_transition_complete
-launch_manager-23345   [006] ...1. 16091.757255: tracing_mark_write: lm:graph_transition_cancelled
-launch_manager-23345   [006] ...1. 16091.757266: tracing_mark_write: lm:graph_transition_started
-launch_manager-23345   [006] ...1. 16091.782538: tracing_mark_write: lm:graph_transition_complete
-launch_manager-23345   [006] ...1. 16091.883128: tracing_mark_write: lm:run_end
-```
-
-The text after `tracing_mark_write:` is the label passed to `tracePoint()`.
 
 ## QNX
 
@@ -145,13 +121,16 @@ After the test, the trace is copied from the VM into the test outputs and can be
 For example the stress test:
 
 ```sh
-bazel test --config=x86_64-qnx --config=bench --cache_test_results=no \
+bazel test \
+    --config=x86_64-qnx \
+    --config=bench \
+    --cache_test_results=no \
+    --test_output=streamed \
     //tests/integration/stress_tests/launch_manager:launch_manager_qemu
 ```
 
 The trace is written to
-`bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager_qemu/test.outputs/kernel_trace.kev`
-(`outputs.zip` in the same directory, if the test is run on a remote executor).
+`bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager_qemu/test.outputs/kernel_trace.kev`.
 The same works for any other `<integration_test>_qemu` target, e.g. `//tests/integration/smoke:smoke_qemu`.
 Without `--config=bench` the `tracelogger` is not started and no file is written.
 
@@ -164,27 +143,11 @@ grep USREVENT trace.txt
 ```
 
 The file contains the kernel events of the run that pass the filter described in the notes, so `trace.txt` can still be large.
-The `tracePoint()` events are the `USREVENT` lines, with the label in `STR`:
-
-```
-t:0x5b7dbfe90 CPU:01 USREVENT        :EVENT:0            STR:"lm:run_begin", d0:0x723a6d6c ...
-t:0x5b7e12ced CPU:00 USREVENT        :EVENT:0            STR:"lm:config_loader_start", ...
-```
-
-`t` is the kernel timestamp. The labels are the same as on Linux.
-`traceprinter` does not print `STR` for labels of exactly 32 characters (for example
-`lm:create_process_components_end`); the label is then only in the `d0`, `d1`, ... words (ASCII, little endian).
-The Momentics IDE (System Profiler) can also open the `.kev` file.
 
 ### Notes
 
 - To keep the trace small, `tracelogger` does not record the kernel call, interrupt, thread and communication events
-  (`_QNX_TRACE_FILTER` in `integration.py`). Without this, the stress test
-  (`//tests/integration/stress_tests/launch_manager:launch_manager_qemu`, 1024 processes) produces 450 MB; with it 14 MB.
-- In CI, the job `stress-tests` of `.github/workflows/daily-performance-tests.yml` runs that stress test with
-  `--config=bench` every day (and on demand with "Run workflow").
-  Download `kernel_trace.kev` from its test-log artifact (`lm-stress-tests-trace-<attempt>`, below
-  `bazel-testlogs/.../launch_manager_qemu/test.outputs/`) and decode it as above.
-- `tracelogger` records until the test ends (at most one hour) into `/dev/shmem` of the VM, which uses the VM's RAM.
+  (`_QNX_TRACE_FILTER` in `integration.py`).
+- `tracelogger` records until the test ends (at most 10 minutes) into `/dev/shmem` of the VM, which uses the VM's RAM.
   The VM's RAM limits the size of the trace, see the filter above.
 - The tests use one VM per test, so each test has its own trace file.
