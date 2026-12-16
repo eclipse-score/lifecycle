@@ -576,6 +576,27 @@ Both share the <code class="docutils literal notranslate"><span class="pre">read
 <p>The Launch Manager polls for the existence or deletion of the file with the
 configured <code class="docutils literal notranslate"><span class="pre">polling_interval</span></code>.</p>
 </section>
+<section id="delay">
+<span id="lm-ready-condition-delay"></span><h2>Delay<a class="headerlink" href="#delay" title="Link to this heading">#</a></h2>
+<p><strong>Configuration:</strong></p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">   </span><span class="nt">"delay_ms"</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The component is considered ready once the configured <code class="docutils literal notranslate"><span class="pre">delay_ms</span></code> has expired
+after its process has been started.
+For a component whose process reports via the lifecycle API (application types
+<code class="docutils literal notranslate"><span class="pre">Reporting</span></code>, <code class="docutils literal notranslate"><span class="pre">Reporting_And_Supervised</span></code> and <code class="docutils literal notranslate"><span class="pre">State_Manager</span></code>), the process
+must first report <code class="docutils literal notranslate"><span class="pre">kRunning</span></code>; only then does the delay start.
+If the process terminates during the delay, the component fails to become
+ready, unless it is self-terminating and exits with status 0.</p>
+<p><code class="docutils literal notranslate"><span class="pre">delay_ms</span></code> must be less than <code class="docutils literal notranslate"><span class="pre">ready_timeout_ms</span></code>, since the ready timeout is
+measured from process creation and includes the delay.</p>
+<p>Use this condition only for components which have no observable ready state,
+i.e. which neither report <code class="docutils literal notranslate"><span class="pre">kRunning</span></code> nor create a file that could be waited
+for.</p>
+</section>
 </section>
 
 
@@ -628,6 +649,7 @@ configured <code class="docutils literal notranslate"><span class="pre">polling_
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#process-running">Process Running</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#process-terminated">Process Terminated</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#file-state">File State</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#delay">Delay</a></li>
 </ul>
   </nav></div>
 

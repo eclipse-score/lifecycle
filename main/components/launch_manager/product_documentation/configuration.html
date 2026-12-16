@@ -673,6 +673,12 @@ Allowed values:</p>
 Constraint: Must be greater than 0.
 Default: <code class="docutils literal notranslate"><span class="pre">10</span></code></p>
 </dd>
+<dt>ready_condition.delay_ms (integer, optional)</dt><dd><p>Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
+For a component whose process reports via the lifecycle API, the delay starts once the process has reported <code class="docutils literal notranslate"><span class="pre">kRunning</span></code>.
+If the component’s process terminates before the delay has expired, the component fails to become ready.
+Exception: if <code class="docutils literal notranslate"><span class="pre">application_profile.is_self_terminating</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code> and the process exits with status 0, the <strong>Launch Manager</strong> keeps waiting until the delay has expired.
+Constraint: Must be greater than 0 and less than <code class="docutils literal notranslate"><span class="pre">deployment_config.ready_timeout_ms</span></code>.</p>
+</dd>
 </dl>
 </section>
 <section id="deployment-config-object">
