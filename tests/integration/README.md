@@ -98,7 +98,6 @@ Pick any `integration_test` target, e.g. `smoke`:
 
 ```sh
 bazel test --config=x86_64-linux --config=bench \
-    --test_env=SCORE_KERNEL_TRACE=1 \
     --cache_test_results=no \
     --test_output=all \
     //tests/integration/smoke:smoke
@@ -106,7 +105,7 @@ bazel test --config=x86_64-linux --config=bench \
 
 Pay special attention to these arguments:
 - `--config=bench` defines `ENABLE_KERNEL_TRACE_EVENTS`.
-- `--test_env=SCORE_KERNEL_TRACE=1` mounts tracefs into the container.
+- `--config=bench` also sets `SCORE_KERNEL_TRACE=1`, which mounts tracefs into the container (if the host has it).
 - `--cache_test_results=no` makes sure the test actually runs.
 
 ## 3. View the trace
