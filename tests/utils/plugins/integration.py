@@ -79,9 +79,32 @@ def pytest_configure(config):
 
 KERNEL_TRACE_ENV = "SCORE_KERNEL_TRACE"
 _LINUX_TRACEFS = "/sys/kernel/tracing"
+_LINUX_TRACE_BUFFER_KB = 65536  # per CPU, avoids dropped events in the stress tests
+_LINUX_TRACE_REMOTE_FILE = "/tmp/kernel_trace.txt"
 _QNX_TRACELOGGER = "/proc/boot/tracelogger"
 _QNX_TRACE_FILE = "/dev/shmem/kernel_trace.kev"
 _QNX_TRACE_MAX_SECONDS = 3600
+# Disable the kernel call, interrupt, thread and communication event classes (tracelogger -F 1, 2, 4, 6). They make up
+# nearly all events: with 1024 processes they are over 7 million events and a trace of hundreds of MB, too much for a VM
+# with 2 GB of RAM and for CI artifacts. What remains are the process and system events and the user events of
+# tracePoint(). Remove entries to get thread scheduling or IPC information.
+_QNX_TRACE_FILTER = "-F 1 -F 2 -F 4 -F 6"
+
+
+def _log_trace_location(local_path: Path) -> None:
+    """Log where to find the downloaded trace after the test.
+
+    Inside the Bazel sandbox the file is in a temporary directory, Bazel moves it to
+    `bazel-testlogs/<package>/<target>/test.outputs/` after the test. `TEST_TARGET` is `//<package>:<target>`.
+    """
+    package, _, name = os.environ.get("TEST_TARGET", "").lstrip("/").partition(":")
+    if name:
+        local_path = (
+            Path("bazel-testlogs") / package / name / "test.outputs" / local_path.name
+        )
+    logger.info(
+        f"Kernel trace written to {local_path} (relative to the workspace root)"
+    )
 
 
 @pytest.fixture(scope=determine_target_scope)
@@ -101,7 +124,7 @@ def docker_configuration():
 def qnx_kernel_trace(request):
     """Record the QNX kernel trace of a QEMU test with `tracelogger`, if `SCORE_KERNEL_TRACE=1` is set.
 
-    The trace is copied to the undeclared test outputs as `kernel_trace.kev`
+    The trace is copied to the "undeclared" test outputs as `kernel_trace.kev`
     (`bazel-testlogs/<test>/test.outputs/outputs.zip`), and can be decoded with `traceprinter`.
     Does nothing for the Docker and host modes, which use the mount of `docker_configuration`.
     """
@@ -110,19 +133,23 @@ def qnx_kernel_trace(request):
     except ValueError:  # the QEMU plugin is not loaded
         is_qemu = False
     if os.environ.get(KERNEL_TRACE_ENV) != "1" or not is_qemu:
+        # Nothing to record.
+        # A fixture with `yield` must always yield exactly once, so yield
+        # (run the test) and return.
         yield
         return
 
     target = request.getfixturevalue("target")
     exit_code, output = target.execute(
         # Redirects and `&`, otherwise the SSH command does not return as tracelogger keeps the session open
-        f"{_QNX_TRACELOGGER} -w -s {_QNX_TRACE_MAX_SECONDS} -f {_QNX_TRACE_FILE} </dev/null >/dev/null 2>&1 &"
+        f"{_QNX_TRACELOGGER} -w {_QNX_TRACE_FILTER} -s {_QNX_TRACE_MAX_SECONDS} -f {_QNX_TRACE_FILE} </dev/null >/dev/null 2>&1 &"
     )
     if exit_code != 0:
         logger.warning(
             f"Could not start tracelogger: {output.decode(errors='replace')}"
         )
     try:
+        # `yield` hands control to pytest, which now runs the test.
         yield
     finally:
         if exit_code == 0:
