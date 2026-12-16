@@ -230,11 +230,11 @@ impl Deadline {
     }
 
     pub(super) fn stop_internal(&mut self) {
-        let now = duration_to_int::<u32>(self.monitor.monitor_starting_point.elapsed());
+        let now = duration_to_int::<u64>(self.monitor.monitor_starting_point.elapsed());
         let max = self.range.max().as_millis() as u32;
         let min = self.range.min().as_millis() as u32;
 
-        let mut possible_err = (None, 0);
+        let mut possible_err = (None, 0u64);
 
         let _ = self.monitor.active_deadlines[*self.state_index]
             .1
@@ -246,19 +246,19 @@ impl Deadline {
                 );
 
                 let expected = current.timestamp_ms();
-                if expected < now {
-                    possible_err = (Some(DeadlineEvaluationError::TooLate), now - expected);
+                if u64::from(expected) < now {
+                    possible_err = (Some(DeadlineEvaluationError::TooLate), now - u64::from(expected));
                     return None; // Deadline missed, let state as is for BG thread to report
                 }
 
                 let start_time = expected - max;
                 let earliest_time = start_time + min;
 
-                if now < earliest_time {
+                if now < u64::from(earliest_time) {
                     // Finished too early, leave it for reporting by BG thread
 
                     current.set_underrun();
-                    possible_err = (Some(DeadlineEvaluationError::TooEarly), earliest_time - now);
+                    possible_err = (Some(DeadlineEvaluationError::TooEarly), u64::from(earliest_time) - now);
                     return Some(current);
                 }
 
@@ -315,7 +315,7 @@ impl MonitorEvaluator for DeadlineMonitorInner {
     fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
         let mut healthy = true;
         // Reading the clock before any state keeps a stop in time between the two reads from being reported as missed.
-        let now = duration_to_int::<u32>(self.monitor_starting_point.elapsed());
+        let now = duration_to_int::<u64>(self.monitor_starting_point.elapsed());
         for (deadline_tag, deadline) in self.active_deadlines.iter() {
             let snapshot = deadline.snapshot();
             if snapshot.is_underrun() {
@@ -332,7 +332,7 @@ impl MonitorEvaluator for DeadlineMonitorInner {
                 );
 
                 let expected = snapshot.timestamp_ms();
-                if now > expected {
+                if now > u64::from(expected) {
                     // Deadline missed, report
                     warn!(
                         "Deadline monitor {:?} Deadline {:?} missed! Expected: {}, now: {}",
@@ -654,5 +654,41 @@ mod tests {
         MockClock::advance(core::time::Duration::from_millis(51)); // Simulate work past the maximum of all three deadlines
 
         assert!(!monitor.inner.evaluate(hmon_starting_point));
+    }
+
+    #[test]
+    fn evaluate_past_32_bits_passes_for_a_deadline_that_never_started() {
+        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS + 1));
+        let _deadline = monitor.get_deadline("a").unwrap();
+
+        assert!(monitor.inner.evaluate(Instant::now()));
+    }
+
+    #[test]
+    fn running_deadline_past_32_bits_fails() {
+        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS - 170));
+        let mut deadline = monitor.get_deadline("a").unwrap();
+        // The expected end is about 2^32 - 50 ms, so it fits 32 bits.
+        let _handle = deadline.start().unwrap();
+
+        MockClock::advance(Duration::from_millis(200));
+
+        assert!(!monitor.inner.evaluate(Instant::now()));
+    }
+
+    #[test]
+    fn stop_past_32_bits_fails() {
+        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS - 170));
+        let mut deadline = monitor.get_deadline("a").unwrap();
+        // The expected end is about 2^32 - 50 ms, so it fits 32 bits.
+        let handle = deadline.start().unwrap();
+
+        MockClock::advance(Duration::from_millis(200));
+        drop(handle); // stop the deadline too late
+
+        assert!(!monitor.inner.evaluate(Instant::now()));
     }
 }
