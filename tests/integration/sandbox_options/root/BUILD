@@ -11,24 +11,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("//tests/integration/sandbox_options:qnx_rlimits.bzl", "QNX_UNSUPPORTED_RLIMITS")
 load("//tests/utils/bazel:integration.bzl", "integration_test")
-
-# RLIMIT_FSIZE is not supported on QNX 8, so it is removed from the config.
-# See https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/k/ksh.html#ksh__ulimit
-# ulimit -f: "QNX OS currently doesn't support this limit."
-_QNX_UNSUPPORTED_RLIMITS = {
-    '                    "--rlimit-fsize=104857600,unlimited",\n': "",
-    '                        "RLIMIT_FSIZE": {\n' +
-    '                            "soft": 104857600,\n' +
-    '                            "hard": "unlimited"\n' +
-    "                        },\n": "",
-}
 
 expand_template(
     name = "sandbox_options_config",
     out = "config.json",
     substitutions = select({
-        "@platforms//os:qnx": _QNX_UNSUPPORTED_RLIMITS,
+        "@platforms//os:qnx": QNX_UNSUPPORTED_RLIMITS,
         "//conditions:default": {},
     }),
     template = "//tests/integration/sandbox_options:config.in.json",
@@ -46,6 +36,9 @@ integration_test(
         "//tests/utils/test_helper:verification_process",
     ],
     config = ":config.json",
+    # Always runs on the image that only enforces the compiled security policy, to test
+    # that the policy works (--secpolgenerate is ignored on this image).
+    qemu_image = "//tests/utils/environments/x86_64-qnx:qemu_image_enforce",
     # Sanitizers cannot reserve their shadow memory under the RLIMIT_AS configured for the processes.
     target_compatible_with = [
         "@score_cpp_policies//sanitizers/constraints:no_asan",

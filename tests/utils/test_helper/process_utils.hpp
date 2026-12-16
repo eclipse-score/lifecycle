@@ -13,9 +13,9 @@
 #ifndef TESTS_UTILS_TEST_HELPER_PROCESS_UTILS_HPP
 #define TESTS_UTILS_TEST_HELPER_PROCESS_UTILS_HPP
 
-#include <algorithm>
-#include <cctype>
+#include <charconv>
 #include <filesystem>
+#include <system_error>
 #include <string>
 #include <string_view>
 
@@ -35,14 +35,16 @@ namespace test_helper::detail
 /// @brief Returns true if @p proc_entry (e.g. /proc/1234) is a valid process directory.
 inline bool is_process_dir(const std::filesystem::directory_entry& proc_entry)
 {
-    if (!proc_entry.is_directory())
+    const std::string pid = proc_entry.path().filename().string();
+    unsigned int pid_value{};
+    const char* const pid_end = pid.data() + pid.size();
+    const auto [parsed_end, parse_error] = std::from_chars(pid.data(), pid_end, pid_value);
+    if (parse_error != std::errc{} || parsed_end != pid_end)
     {
         return false;
     }
-    const std::string pid = proc_entry.path().filename().string();
-    return !pid.empty() && std::all_of(pid.begin(), pid.end(), [](unsigned char c) {
-        return std::isdigit(c);
-    });
+    std::error_code error;
+    return proc_entry.is_directory(error) && !error;
 }
 }  // namespace test_helper::detail
 

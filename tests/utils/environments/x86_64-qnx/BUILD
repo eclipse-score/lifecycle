@@ -29,9 +29,45 @@ pkg_files(
     prefix = "/etc",
 )
 
+# Security policy (system + launch manager)
+pkg_files(
+    name = "secpol",
+    srcs = ["//tests/utils/environments:secpol"],
+    prefix = "/proc/boot",
+    renames = {"//tests/utils/environments:secpol": "secpol.bin"},
+)
+
+# marker to make init.build run secpolgenerate on top of /proc/boot/secpol.bin
+pkg_files(
+    name = "secpolgenerate_marker",
+    srcs = ["secpolgenerate_marker.txt"],
+    prefix = "/proc/boot",
+    renames = {"secpolgenerate_marker.txt": "secpolgenerate_marker"},
+)
+
+# image that only enforces the compiled security policy.
+qnx_ifs(
+    name = "qemu_image_enforce",
+    srcs = [
+        ":logging_config.json",
+        ":secpol",
+    ],
+    build_file = ":init.build",
+    target_compatible_with = ["@platforms//os:qnx"],
+    visibility = [
+        "//config:__pkg__",
+        "//examples:__subpackages__",
+        "//tests:__subpackages__",
+    ],
+)
+
 qnx_ifs(
     name = "qemu_image",
-    srcs = [":logging_config.json"],
+    srcs = [
+        ":logging_config.json",
+        ":secpol",
+        ":secpolgenerate_marker",
+    ],
     build_file = ":init.build",
     target_compatible_with = ["@platforms//os:qnx"],
     visibility = [
