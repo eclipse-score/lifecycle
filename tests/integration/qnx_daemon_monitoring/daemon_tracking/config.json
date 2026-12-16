@@ -42,10 +42,14 @@
             "component_properties": {
                 "binary_name": "daemon_component",
                 "application_profile": {
-                    "application_type": "Reporting"
+                    "application_type": "Native"
                 },
                 "ready_condition": {
-                    "process_state": "Running"
+                    "file_state": {
+                        "file_path": "/tmp/tests/qnx_daemon_tracking/daemon.pid",
+                        "state": "Exists",
+                        "polling_interval_ms": 10
+                    }
                 }
             },
             "deployment_config": {

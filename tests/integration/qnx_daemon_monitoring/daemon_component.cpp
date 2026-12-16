@@ -13,7 +13,7 @@
 
 /// @file daemon_component.cpp
 /// @brief Test component that detaches from the Launch Manager with procmgr_daemon() at the start of main(), like a
-///        QNX daemon, then stores its pid and reports running.
+///        QNX daemon, then signals that it is ready by creating its pid file.
 ///
 /// Usage: daemon_component [abort|exit]
 ///  - Without argument, it runs until it is stopped (SIGTERM) or killed.
@@ -29,7 +29,6 @@
 #include <thread>
 
 #include "tests/integration/qnx_daemon_monitoring/daemon_utils.hpp"
-#include <score/mw/lifecycle/report_running.h>
 
 int main(int argc, char** argv)
 {
@@ -40,7 +39,7 @@ int main(int argc, char** argv)
         return EXIT_FAILURE;
     }
 
-    // Detach before reporting running, like a daemon that daemonizes first thing in main(). The Launch Manager
+    // Detach before signalling readiness, like a daemon that daemonizes first thing in main(). The Launch Manager
     // must neither report us as terminated now nor fail our activation.
     if (!daemonize())
     {
@@ -53,8 +52,6 @@ int main(int argc, char** argv)
         std::cerr << "Failed to write the pid file" << std::endl;
         return EXIT_FAILURE;
     }
-
-    score::mw::lifecycle::report_running();
 
     if (crash_mode.empty())
     {

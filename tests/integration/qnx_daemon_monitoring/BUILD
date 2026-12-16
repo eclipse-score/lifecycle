@@ -23,7 +23,7 @@ cc_library(
     visibility = ["//tests/integration/qnx_daemon_monitoring:__subpackages__"],
 )
 
-# Component that calls procmgr_daemon() and reports running. Optionally terminates on request with std::abort()
+# Component that calls procmgr_daemon() and creates its pid file to signal readiness. Optionally terminates on request with std::abort()
 # ("abort") or exit(EXIT_FAILURE) ("exit").
 cc_binary(
     name = "daemon_component",
@@ -32,6 +32,5 @@ cc_binary(
     visibility = ["//tests/integration/qnx_daemon_monitoring:__subpackages__"],
     deps = [
         ":daemon_utils",
-        "//score/launch_manager:lifecycle_cc",
     ],
 )

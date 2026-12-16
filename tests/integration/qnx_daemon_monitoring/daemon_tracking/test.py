@@ -34,7 +34,8 @@ def test_qnx_daemon_tracking(target, setup_test, assert_test_results, remote_tes
     control client drives the scenario and checks the results.
 
     Expected Behaviour:
-      - The daemon reports running after procmgr_daemon() and its Run Target activation completes.
+      - The daemon creates its pid file after procmgr_daemon() and its Run Target
+        activation completes.
       - While it runs, no recovery is started.
       - Switching to a Run Target without the daemon stops it well within its shutdown timeout, i.e. without
         stopping it forcefully, and the Launch Manager reaps it.

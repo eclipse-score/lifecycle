@@ -45,11 +45,15 @@
                     "exit"
                 ],
                 "application_profile": {
-                    "application_type": "Reporting",
+                    "application_type": "Native",
                     "is_self_terminating": true
                 },
                 "ready_condition": {
-                    "process_state": "Running"
+                    "file_state": {
+                        "file_path": "/tmp/tests/qnx_daemon_exit_status/daemon.pid",
+                        "state": "Exists",
+                        "polling_interval_ms": 10
+                    }
                 }
             }
         },
@@ -60,11 +64,15 @@
                     "abort"
                 ],
                 "application_profile": {
-                    "application_type": "Reporting",
+                    "application_type": "Native",
                     "is_self_terminating": true
                 },
                 "ready_condition": {
-                    "process_state": "Running"
+                    "file_state": {
+                        "file_path": "/tmp/tests/qnx_daemon_exit_status/daemon.pid",
+                        "state": "Exists",
+                        "polling_interval_ms": 10
+                    }
                 }
             }
         },

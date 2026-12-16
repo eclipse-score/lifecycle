@@ -75,8 +75,9 @@ TEST_F(DaemonTracking, ControlClientTestDriver)
 
     TEST_STEP("Activate the Run Target with the daemon")
     {
-        // The daemon calls procmgr_daemon() before it reports running. The activation only completes if the
-        // Launch Manager does not take the "exited" wait record left by procmgr_daemon() for a termination.
+        // The daemon calls procmgr_daemon() before it creates its pid file, the file of its file_state ready
+        // condition. The activation only completes if the Launch Manager does not take the "exited" wait record left
+        // by procmgr_daemon() for a termination.
         const auto result = client->activate_run_target("rt_daemon", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
         WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "rt_daemon");

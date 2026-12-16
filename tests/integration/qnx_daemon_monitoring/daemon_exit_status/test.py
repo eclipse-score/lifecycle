@@ -34,8 +34,8 @@ def test_qnx_daemon_exit_status(
     from it with procmgr_daemon() (QNX), by whether its termination starts a recovery.
 
     A self-terminating component terminating with status 0 is expected, any other status starts its recovery.
-    Both daemons call procmgr_daemon(EXIT_SUCCESS, ...) and report running. The control client checks that each daemon
-    is tracked before it makes it terminate.
+    Both daemons call procmgr_daemon(EXIT_SUCCESS, ...) and then create their pid file, which is the file of their
+    file_state ready condition. The control client checks that each daemon is tracked before it makes it terminate.
 
     Expected Behaviour:
       - A daemon exiting with EXIT_FAILURE is an expected termination and starts no recovery: for a daemon that
