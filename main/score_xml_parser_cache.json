@@ -1,8 +1,8 @@
 [
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
@@ -12,10 +12,70 @@
     "url": ""
   },
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__WorkerEvaluationDoesNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 374,
+    "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
     "result_text": "",

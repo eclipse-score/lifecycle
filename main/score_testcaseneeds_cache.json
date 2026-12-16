@@ -14,7 +14,35 @@
     "FullyVerifies": null
   },
   {
+    "name": "score/health_monitor/src/rust/static_memory_tests",
+    "file": null,
+    "line": null,
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
     "name": "score/health_monitor/src/rust/test-827801879/loom_tests",
+    "file": null,
+    "line": null,
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "score/health_monitor/src/rust/test-952650492/supervisor_client_tests",
     "file": null,
     "line": null,
     "result": "passed",
@@ -42,9 +70,9 @@
     "FullyVerifies": null
   },
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": "238",
+    "line": "292",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -53,6 +81,48 @@
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
     "PartiallyVerifies": "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api",
+    "FullyVerifies": null
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": "320",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api",
+    "FullyVerifies": null
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": "348",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api",
+    "FullyVerifies": null
+  },
+  {
+    "name": "StaticMemoryTest__WorkerEvaluationDoesNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": "374",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "requirements-based",
+    "DerivationTechnique": "requirements-analysis",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__health_monitor__static_memory",
     "FullyVerifies": null
   },
   {
