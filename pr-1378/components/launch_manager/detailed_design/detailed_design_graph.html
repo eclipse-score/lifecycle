@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/launch_manager/detailed_design/detailed_design_graph';</script>
     <script>
@@ -626,11 +623,14 @@ described in Process Termination.</p>
 not needed by the target is stopped, then every component of the target that is
 not active yet is started. The graph dispatches only the components whose
 predecessors have finished and never waits for them; each result that arrives in
-the main loop advances the transition. A component that fails ends the
+the main loop advances the transition. A component that fails to start ends the
 transition and moves the graph to kAborting.</p>
+<p>An unexpected termination of an active component during Run Target transition only ends
+the transition if the component is needed by the requested Run Target.
+The termination of any other component is logged and ignored, as the transition stops it anyway.</p>
 <figure class="align-center">
 <p class="plantuml">
-<object data="../../../_images/plantuml-0af4ad67b81e8f57d1bd70560b2d986571896f84.svg" type="image/svg+xml" style="width:1973px;height:2323px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-87cacfb05ca22faf94316c63af3953e63a9d76e8.svg" type="image/svg+xml" style="width:1973px;height:2338px;background:#FFFFFF;"></object></p>
 </figure>
 </section>
 <section id="transition-cancellation-preemption">
