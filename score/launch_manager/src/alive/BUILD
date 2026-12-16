@@ -11,6 +11,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
     name = "alive",
@@ -26,5 +27,14 @@ cc_library(
     deps = [
         "//score/launch_manager/src/alive/src/details:alive_impl",
         "@score_baselibs//score/language/futurecpp",
+    ],
+)
+
+lm_cc_test(
+    name = "alive_UT",
+    srcs = ["src/alive_UT.cpp"],
+    deps = [
+        ":alive",
+        "@googletest//:gtest_main",
     ],
 )
