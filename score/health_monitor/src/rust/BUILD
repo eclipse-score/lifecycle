@@ -139,6 +139,31 @@ rust_library(
     deps = COMMON_RUST_DEPS,
 )
 
+lm_rust_test(
+    name = "failure_log_tests",
+    srcs = ["tests/failure_log.rs"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ],
+    deps = [
+        ":health_monitoring_lib_stub",
+        "@score_baselibs//score/log_rust/score_log",
+    ],
+)
+
 # Counts allocations with its own global allocator, so it is a binary of its own.
 # The harness allocates while it runs another test, so the tests run one at a time.
 lm_rust_test(
