@@ -93,7 +93,9 @@ pub(crate) trait MonitorEvaluator {
     fn evaluate(&self, hmon_starting_point: Instant) -> bool;
 }
 
-/// Handle to a monitor evaluator, allowing for dynamic dispatch.
+/// Handle to a monitor evaluator behind a trait object.
+/// Clones share the evaluator.
+#[derive(Clone)]
 pub(crate) struct MonitorEvalHandle {
     inner: Arc<dyn MonitorEvaluator + Send + Sync>,
 }

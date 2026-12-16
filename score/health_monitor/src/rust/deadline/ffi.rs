@@ -180,7 +180,7 @@ pub extern "C" fn deadline_start(deadline_handle: FFIHandle) -> FFICode {
     // SAFETY: `Deadline` has move-only semantic, as multiple owners are not allowed.
     match unsafe { deadline.start_internal() } {
         Ok(()) => FFICode::Success,
-        Err(_err) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -451,7 +451,7 @@ mod tests {
             &mut deadline_handle as *mut FFIHandle,
         );
         assert!(deadline_handle.is_null());
-        assert_eq!(deadline_monitor_get_deadline_result, FFICode::NotFound);
+        assert_eq!(deadline_monitor_get_deadline_result, FFICode::UnknownTag);
 
         // Clean-up.
         deadline_monitor_destroy(deadline_monitor_handle);
@@ -668,7 +668,7 @@ mod tests {
 
         let _ = deadline_start(deadline_handle);
         let deadline_start_result = deadline_start(deadline_handle);
-        assert_eq!(deadline_start_result, FFICode::Failed);
+        assert_eq!(deadline_start_result, FFICode::DeadlineFailed);
 
         // Clean-up.
         deadline_destroy(deadline_handle);
