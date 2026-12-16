@@ -70,12 +70,14 @@ table FileState {
 }
 
 // Defines the conditions that determine when the component enters the ready state.
-// Either process_state or file_state should be set, but not both.
+// Exactly one of process_state, file_state or delay_ms should be set.
 table ReadyCondition {
   // Required state of the component's POSIX process.
   process_state:ProcessState = null; // optional
   // File existence state condition.
   file_state:FileState; // optional
+  // Time in milliseconds after process start until the component is considered ready.
+  delay_ms:uint32 = null; // optional
 }
 
 // Defines essential characteristics of a software component.

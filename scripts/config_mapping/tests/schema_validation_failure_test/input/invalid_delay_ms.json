@@ -1,0 +1,25 @@
+{
+    "schema_version": 3,
+    "defaults": {},
+    "components": {
+        "delay_component": {
+            "component_properties": {
+                "binary_name": "/bin/true",
+                "ready_condition": {
+                    "delay_ms": 0
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "delay_component"
+            ]
+        }
+    },
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "depends_on": []
+    }
+}

@@ -65,13 +65,18 @@ struct FileState
     std::chrono::milliseconds polling_interval;
 };
 
+struct Delay
+{
+    std::chrono::milliseconds delay;
+};
+
 enum class ProcessState : std::uint8_t
 {
     Running = 0,
     Terminated = 1
 };
 
-using ReadyCondition = std::variant<ProcessState, FileState>;
+using ReadyCondition = std::variant<ProcessState, FileState, Delay>;
 
 struct ResourceLimit
 {
