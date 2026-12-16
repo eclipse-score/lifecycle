@@ -30,10 +30,21 @@ impl TimeRange {
     /// Create [`TimeRange`] with specified range.
     /// Created range: `<min; max>`.
     ///
+    /// # Panics
+    ///
+    /// `max` cannot be smaller than `min`.
+    #[deprecated(note = "use `TimeRange::from_range` instead")]
+    pub fn new(min: Duration, max: Duration) -> Self {
+        Self::from_range(min, max).expect("TimeRange min must be less than or equal to max")
+    }
+
+    /// Create [`TimeRange`] with specified range.
+    /// Created range: `<min; max>`.
+    ///
     /// # Errors
     ///
     /// [`ErrorCode::InvalidArgument`] if `max` is smaller than `min`.
-    pub fn new(min: Duration, max: Duration) -> Result<Self, ErrorCode> {
+    pub fn from_range(min: Duration, max: Duration) -> Result<Self, ErrorCode> {
         if min > max {
             return Err(ErrorCode::InvalidArgument);
         }
@@ -45,8 +56,8 @@ impl TimeRange {
     ///
     /// # Errors
     ///
-    /// [`ErrorCode::InvalidArgument`] if `interval` is smaller than `tolerance.min`.
-    /// [`ErrorCode::InvalidArgument`] if `interval + tolerance.max` overflows.
+    /// - [`ErrorCode::InvalidArgument`] - `interval` is smaller than `tolerance.min`.
+    /// - [`ErrorCode::InvalidArgument`] - `interval + tolerance.max` overflows.
     pub fn from_interval(interval: Duration, tolerance: TimeRange) -> Result<Self, ErrorCode> {
         let min = interval.checked_sub(tolerance.min).ok_or(ErrorCode::InvalidArgument)?;
         let max = interval.checked_add(tolerance.max).ok_or(ErrorCode::InvalidArgument)?;
@@ -189,25 +200,44 @@ mod tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn time_range_new_valid() {
         let min = Duration::from_millis(100);
         let max = Duration::from_millis(200);
-        let range = TimeRange::new(min, max).unwrap();
+        let range = TimeRange::new(min, max);
         assert_eq!(range.min(), min);
         assert_eq!(range.max(), max);
     }
 
     #[test]
+    #[allow(deprecated)]
+    #[should_panic(expected = "TimeRange min must be less than or equal to max")]
     fn time_range_new_wrong_order() {
         let min = Duration::from_millis(200);
         let max = Duration::from_millis(100);
-        assert_eq!(TimeRange::new(min, max), Err(ErrorCode::InvalidArgument));
+        let _ = TimeRange::new(min, max);
+    }
+
+    #[test]
+    fn time_range_from_range_valid() {
+        let min = Duration::from_millis(100);
+        let max = Duration::from_millis(200);
+        let range = TimeRange::from_range(min, max).unwrap();
+        assert_eq!(range.min(), min);
+        assert_eq!(range.max(), max);
+    }
+
+    #[test]
+    fn time_range_from_range_wrong_order() {
+        let min = Duration::from_millis(200);
+        let max = Duration::from_millis(100);
+        assert_eq!(TimeRange::from_range(min, max), Err(ErrorCode::InvalidArgument));
     }
 
     #[test]
     fn time_range_from_interval_valid() {
         let interval = Duration::from_millis(100);
-        let tolerance = TimeRange::new(Duration::from_millis(20), Duration::from_millis(50)).unwrap();
+        let tolerance = TimeRange::from_range(Duration::from_millis(20), Duration::from_millis(50)).unwrap();
         let range = TimeRange::from_interval(interval, tolerance).unwrap();
         assert_eq!(range.min(), interval - tolerance.min());
         assert_eq!(range.max(), interval + tolerance.max());
@@ -216,7 +246,7 @@ mod tests {
     #[test]
     fn time_range_from_interval_lower_too_large() {
         let interval = Duration::from_millis(100);
-        let tolerance = TimeRange::new(Duration::from_millis(200), Duration::from_millis(300)).unwrap();
+        let tolerance = TimeRange::from_range(Duration::from_millis(200), Duration::from_millis(300)).unwrap();
         assert_eq!(
             TimeRange::from_interval(interval, tolerance),
             Err(ErrorCode::InvalidArgument)
@@ -225,7 +255,7 @@ mod tests {
 
     #[test]
     fn time_range_from_interval_upper_overflows() {
-        let tolerance = TimeRange::new(Duration::ZERO, Duration::MAX).unwrap();
+        let tolerance = TimeRange::from_range(Duration::ZERO, Duration::MAX).unwrap();
         assert_eq!(
             TimeRange::from_interval(Duration::from_millis(1), tolerance),
             Err(ErrorCode::InvalidArgument)

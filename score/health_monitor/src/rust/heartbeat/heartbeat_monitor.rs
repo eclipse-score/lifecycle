@@ -279,7 +279,7 @@ mod test_common {
     }
 
     pub(super) fn range_from_ms(min: u64, max: u64) -> TimeRange {
-        TimeRange::new(Duration::from_millis(min), Duration::from_millis(max)).unwrap()
+        TimeRange::from_range(Duration::from_millis(min), Duration::from_millis(max)).unwrap()
     }
 }
 
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn heartbeat_monitor_builder_build_ok() {
-        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
+        let range = TimeRange::from_range(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
         let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(100);
         let allocator = ProtectedMemoryAllocator {};
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn heartbeat_monitor_builder_build_invalid_internal_processing_cycle() {
-        let range = TimeRange::new(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
+        let range = TimeRange::from_range(Duration::from_millis(500), Duration::from_millis(1000)).unwrap();
         let monitor_tag = MonitorTag::new("heartbeat_monitor");
         let internal_processing_cycle = Duration::from_millis(1000);
         let allocator = ProtectedMemoryAllocator {};
@@ -346,8 +346,8 @@ mod tests {
         let largest = Duration::from_millis(u64::MAX);
         let cycle = Duration::from_millis(1);
         for range in [
-            TimeRange::new(largest, largest + Duration::from_millis(1)).unwrap(),
-            TimeRange::new(Duration::from_secs(u64::MAX), Duration::from_secs(u64::MAX)).unwrap(),
+            TimeRange::from_range(largest, largest + Duration::from_millis(1)).unwrap(),
+            TimeRange::from_range(Duration::from_secs(u64::MAX), Duration::from_secs(u64::MAX)).unwrap(),
         ] {
             assert!(build_with_cycle(range, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
         }
@@ -356,9 +356,11 @@ mod tests {
     #[test]
     fn heartbeat_builder_rejects_sub_millisecond_range() {
         let cycle = Duration::from_millis(100);
-        let min_with_fraction = TimeRange::new(Duration::from_micros(500_500), Duration::from_millis(1000)).unwrap();
+        let min_with_fraction =
+            TimeRange::from_range(Duration::from_micros(500_500), Duration::from_millis(1000)).unwrap();
         assert!(build_with_cycle(min_with_fraction, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
-        let max_with_fraction = TimeRange::new(Duration::from_millis(500), Duration::from_micros(1_000_500)).unwrap();
+        let max_with_fraction =
+            TimeRange::from_range(Duration::from_millis(500), Duration::from_micros(1_000_500)).unwrap();
         assert!(build_with_cycle(max_with_fraction, cycle).is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 

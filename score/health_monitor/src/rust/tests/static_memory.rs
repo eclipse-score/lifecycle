@@ -240,7 +240,7 @@ fn heartbeat_does_not_allocate() {
     let mut health_monitor = builder()
         .add_heartbeat_monitor(
             &monitor_tag,
-            HeartbeatMonitorBuilder::new(TimeRange::new(ms(10), ms(5000)).unwrap()),
+            HeartbeatMonitorBuilder::new(TimeRange::from_range(ms(10), ms(5000)).unwrap()),
         )
         .build()
         .unwrap();
@@ -264,7 +264,7 @@ fn deadline_start_and_stop_do_not_allocate() {
     let mut health_monitor = builder()
         .add_deadline_monitor(
             &monitor_tag,
-            DeadlineMonitorBuilder::new().add_deadline(&deadline_tag, TimeRange::new(ms(0), ms(5000)).unwrap()),
+            DeadlineMonitorBuilder::new().add_deadline(&deadline_tag, TimeRange::from_range(ms(0), ms(5000)).unwrap()),
         )
         .build()
         .unwrap();
@@ -316,11 +316,11 @@ fn worker_evaluation_does_not_allocate() {
     let mut health_monitor = builder()
         .add_deadline_monitor(
             &deadline_monitor_tag,
-            DeadlineMonitorBuilder::new().add_deadline(&deadline_tag, TimeRange::new(ms(0), ms(5000)).unwrap()),
+            DeadlineMonitorBuilder::new().add_deadline(&deadline_tag, TimeRange::from_range(ms(0), ms(5000)).unwrap()),
         )
         .add_heartbeat_monitor(
             &heartbeat_monitor_tag,
-            HeartbeatMonitorBuilder::new(TimeRange::new(ms(10), ms(5000)).unwrap()),
+            HeartbeatMonitorBuilder::new(TimeRange::from_range(ms(10), ms(5000)).unwrap()),
         )
         .add_logic_monitor(
             &logic_monitor_tag,
@@ -347,7 +347,7 @@ fn failed_evaluation_does_not_allocate() {
     let state_a = StateTag::new("first state with a long tag");
     let state_b = StateTag::new("second state with a long tag");
     // The ranges start after the test, so a stop and a heartbeat are too early.
-    let range = TimeRange::new(ms(60_000), ms(120_000)).unwrap();
+    let range = TimeRange::from_range(ms(60_000), ms(120_000)).unwrap();
 
     let mut health_monitor = HealthMonitorBuilder::new()
         .with_internal_processing_cycle(ms(200))

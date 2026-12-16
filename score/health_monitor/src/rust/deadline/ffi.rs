@@ -100,7 +100,7 @@ pub extern "C" fn deadline_monitor_builder_add_deadline(
 
     let range_min = Duration::from_millis(min_ms);
     let range_max = Duration::from_millis(max_ms);
-    let range = match TimeRange::new(range_min, range_max) {
+    let range = match TimeRange::from_range(range_min, range_max) {
         Ok(range) => range,
         Err(_) => return FFICode::InvalidArgument,
     };

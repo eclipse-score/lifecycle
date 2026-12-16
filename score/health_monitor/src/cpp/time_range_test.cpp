@@ -122,19 +122,6 @@ TEST(TimeRangeTest, SubMillisecondValuesDoNotCompile)
         "Fractional milliseconds must not convert to milliseconds.");
 }
 
-TEST(TimeRangeTest, ConstructorIsNotPublic)
-{
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
-    RecordProperty("TestType", "requirements-based");
-    RecordProperty("DerivationTechnique", "design-analysis");
-    RecordProperty(
-        "Description",
-        "Check that a range cannot be constructed directly, so every range goes through the checks of Create.");
-
-    static_assert(
-        !std::is_constructible<TimeRange, milliseconds, milliseconds>::value, "Only Create may make a range.");
-}
-
 TEST(TimeRangeTest, CreateIsNoexcept)
 {
     RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_time_range");
@@ -187,3 +174,49 @@ TEST(TimeRangeTest, NegativeMinEqualToMaxIsRejected)
 
     ExpectError(TimeRange::Create(milliseconds{-1}, milliseconds{-1}), ErrorCode::kInvalidArgument);
 }
+
+// The tests below use the deprecated constructor on purpose.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+
+TEST(TimeRangeTest, DeprecatedConstructorKeepsBounds)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty("Description", "Check that the deprecated constructor keeps the minimum and maximum.");
+
+    const TimeRange range{milliseconds{10}, milliseconds{250}};
+
+    EXPECT_EQ(range.Min(), milliseconds{10});
+    EXPECT_EQ(range.Max(), milliseconds{250});
+}
+
+TEST(TimeRangeDeathTest, DeprecatedConstructorMinAboveMaxAborts)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that the deprecated constructor aborts on a minimum one millisecond above the maximum.");
+
+    EXPECT_DEATH((TimeRange{milliseconds{11}, milliseconds{10}}), "");
+}
+
+TEST(TimeRangeDeathTest, DeprecatedConstructorNegativeMinAborts)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "Check that the deprecated constructor aborts on a negative minimum.");
+
+    EXPECT_DEATH((TimeRange{milliseconds{-1}, milliseconds{10}}), "");
+}
+
+TEST(TimeRangeDeathTest, DeprecatedConstructorNegativeMaxAborts)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "Check that the deprecated constructor aborts on a negative maximum.");
+
+    EXPECT_DEATH((TimeRange{milliseconds{-2}, milliseconds{-1}}), "");
+}
+
+#pragma GCC diagnostic pop
