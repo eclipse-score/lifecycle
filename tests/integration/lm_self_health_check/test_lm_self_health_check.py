@@ -284,4 +284,8 @@ def _largest_gap_ms(times: List[int]) -> int:
 
 
 def _median_gap_ms(times: List[int]) -> float:
-    return statistics.median(later - earlier for earlier, later in zip(times, times[1:])) if len(times) > 1 else 0
+    return (
+        statistics.median(later - earlier for earlier, later in zip(times, times[1:]))
+        if len(times) > 1
+        else 0
+    )
