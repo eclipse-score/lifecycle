@@ -145,8 +145,12 @@ A transition runs in two phases: first every component that is running and is
 not needed by the target is stopped, then every component of the target that is
 not active yet is started. The graph dispatches only the components whose
 predecessors have finished and never waits for them; each result that arrives in
-the main loop advances the transition. A component that fails ends the
+the main loop advances the transition. A component that fails to start ends the
 transition and moves the graph to kAborting.
+
+An unexpected termination of an active component during Run Target transition only ends
+the transition if the component is needed by the requested Run Target.
+The termination of any other component is logged and ignored, as the transition stops it anyway.
 
 .. uml:: _assets/run_target_transition.puml
    :align: center

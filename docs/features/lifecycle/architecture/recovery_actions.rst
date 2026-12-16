@@ -115,7 +115,11 @@ A Run Target transition might fail for the following reasons:
 
 - A component failed to activate within its timeout (exceeding its configured activation retries)
 - A Run Target transition exceeds its configured transition timeout
-- A component that is already active fails while the transition is still ongoing
+- A component that is already active and is required by the requested Run Target fails while the transition is
+  still ongoing
+
+A crash of a component during Run Target transition that is not required by the requested Run Target does not fail the transition.
+The Launch Manager logs and ignores it, as the transition stops that component anyway.
 
 If a Run Target transition fails, the Launch Manager executes the Run Target Recovery Action as configured for the affected Run Target.
 The currently only supported Run Target Recovery Action is the activation of the `fallback Run Target`.
