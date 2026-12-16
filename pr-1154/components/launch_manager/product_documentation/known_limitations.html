@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/launch_manager/product_documentation/known_limitations';</script>
     <script>
@@ -515,30 +512,47 @@
                   
   <section id="known-limitations">
 <h1>Known Limitations<a class="headerlink" href="#known-limitations" title="Link to this heading">#</a></h1>
-<section id="configuration">
-<h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">#</a></h2>
-<section id="component">
-<h3>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h3>
+<section id="general">
+<h2>General<a class="headerlink" href="#general" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>The <code class="docutils literal notranslate"><span class="pre">activation_retry_delay_ms</span></code> is currently not evaluated by the Launch Manager.</p></li>
-<li><p>The case where a process does not terminate in response to SIGKILL is not yet correctly handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a></p></li>
+<li><p>The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
+In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.</p></li>
+</ul>
+</section>
+<section id="component">
+<h2>Component<a class="headerlink" href="#component" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The case where a process does not terminate in response to SIGKILL is not yet fully handled. See <a class="github reference external" href="https://github.com/eclipse-score/lifecycle/issues/1079">eclipse-score/lifecycle#1079</a>
+The intended behavior is subject to discussion.</p></li>
+<li><p>Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
+These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.</p></li>
+</ul>
+</section>
+<section id="run-target">
+<h2>Run Target<a class="headerlink" href="#run-target" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> only supports <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> with the
+<code class="docutils literal notranslate"><span class="pre">run_target</span></code> set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
+</ul>
+</section>
+<section id="recovery-actions">
+<h2>Recovery Actions<a class="headerlink" href="#recovery-actions" title="Link to this heading">#</a></h2>
+<ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> only supports the <code class="docutils literal notranslate"><span class="pre">run_target</span></code>
-set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
+set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>. The proper recovery action to switch to a different run target is not yet implemented.</p></li>
 <li><p>There is no limit on the number of <code class="docutils literal notranslate"><span class="pre">restart</span></code> recovery actions over time. Each
 unexpected termination outside of a Run Target activation triggers a new recovery with
 the full <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code> budget, so a component that reliably reaches
 the Ready State and then terminates is restarted indefinitely.</p></li>
 </ul>
 </section>
-<section id="run-target">
-<h3>Run Target<a class="headerlink" href="#run-target" title="Link to this heading">#</a></h3>
+<section id="watchdog">
+<span id="lm-known-limitations-watchdog"></span><h2>Watchdog<a class="headerlink" href="#watchdog" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>The parameter <code class="docutils literal notranslate"><span class="pre">run_targets/&lt;RunTarget&gt;/transition_timeout_ms</span></code> is currently not
-supported and is ignored.</p></li>
-<li><p>The <code class="docutils literal notranslate"><span class="pre">recovery_action</span></code> only supports <code class="docutils literal notranslate"><span class="pre">switch_run_target</span></code> with the
-<code class="docutils literal notranslate"><span class="pre">run_target</span></code> set to <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code>.</p></li>
+<li><p>The default watchdog implementation is a placeholder that does not service any watchdog. A proper default implementation will be provided later.</p></li>
+<li><p>Not all required health checks are implemented. A serviced watchdog merely means that the main loop of the Launch Manager works.</p></li>
+<li><p>The minimum watchdog servicing interval is not yet configurable, but hardcoded in <cite>score/launch_manager/src/daemon/src/common/constants.hpp</cite> with constant <cite>kMainLoopCycleTimeMs</cite>.</p></li>
 </ul>
-</section>
 </section>
 </section>
 
@@ -589,11 +603,11 @@ supported and is ignored.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration">Configuration</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#component">Component</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
-</ul>
-</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#general">General</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#component">Component</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-target">Run Target</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#recovery-actions">Recovery Actions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watchdog">Watchdog</a></li>
 </ul>
   </nav></div>
 

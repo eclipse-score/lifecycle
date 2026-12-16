@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/health_monitor/detailed_design/detailed_design';</script>
     <script>
@@ -428,6 +425,7 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="../../launch_manager/index.html">Launch Manager</a></li>
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../index.html">HealthMonitor</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../product_documentation/index.html">Health Monitor Product Documentation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../requirements/index.html">Requirements</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../architecture/index.html">Component Architecture</a></li>
 <li class="toctree-l2 current active has-children"><a class="reference internal" href="index.html">Detailed Design</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
@@ -511,7 +509,7 @@
                   
   <section id="detailed-design">
 <span id="component-detailed-design-hm"></span><h1>Detailed Design<a class="headerlink" href="#detailed-design" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-e80ec6f6">
+<div class="need_container docutils container" id="SNCB-ad7a3833">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__health_monitor_detailed_design">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -573,6 +571,7 @@
 <p>HealthMonitor component consists of these units:</p>
 <ul class="simple">
 <li><p><cite>deadline_monitor</cite></p></li>
+<li><p><cite>heartbeat_monitor</cite></p></li>
 <li><p><cite>logic_monitor</cite></p></li>
 <li><p><cite>health_monitor</cite></p></li>
 </ul>
@@ -584,20 +583,30 @@
 <section id="implementation-structure">
 <h3>Implementation structure<a class="headerlink" href="#implementation-structure" title="Link to this heading">#</a></h3>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>src
-└──<span class="w"> </span>health_monitoring_lib
-<span class="w">    </span>├──<span class="w"> </span>cpp<span class="w">             </span><span class="c1"># C++ API using Rust FFI</span>
-<span class="w">    </span>│<span class="w">   </span>├──<span class="w"> </span>include<span class="w">     </span><span class="c1"># C++ public header files.</span>
-<span class="w">    </span>│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>...
-<span class="w">    </span>│<span class="w">   </span>└──<span class="w"> </span>tests
-<span class="w">    </span>└──<span class="w"> </span>rust<span class="w">            </span><span class="c1"># Rust implementation + FFI for C++</span>
-<span class="w">        </span>└──<span class="w"> </span>deadline
+├──<span class="w"> </span>cpp<span class="w">                     </span><span class="c1"># C++ implementation, public headers included as score/health_monitor/&lt;file&gt;.h</span>
+│<span class="w">   </span>├──<span class="w"> </span>deadline_monitor
+│<span class="w">   </span>├──<span class="w"> </span>heartbeat_monitor
+│<span class="w">   </span>├──<span class="w"> </span>logic_monitor
+│<span class="w">   </span>├──<span class="w"> </span>internal<span class="w">            </span><span class="c1"># Worker thread, monitoring logic and thread setup</span>
+│<span class="w">   </span>└──<span class="w"> </span>supervisor_client<span class="w">   </span><span class="c1"># Launch manager alive client and stub backend</span>
+└──<span class="w"> </span>rust<span class="w">                    </span><span class="c1"># Rust implementation and its C-compatible FFI</span>
+<span class="w">    </span>├──<span class="w"> </span>deadline
+<span class="w">    </span>├──<span class="w"> </span>heartbeat
+<span class="w">    </span>├──<span class="w"> </span>logic
+<span class="w">    </span>└──<span class="w"> </span>supervisor_api_client
 </pre></div>
 </div>
 <section id="implementation-approach-for-multi-language">
 <h4>Implementation approach for multi language<a class="headerlink" href="#implementation-approach-for-multi-language" title="Link to this heading">#</a></h4>
-<p>The implementation is done primarily in <cite>Rust</cite> language to leverage its memory safety features and concurrency model.
-Due to a need to interface with existing C++ codebases, a C-compatible Foreign Function Interface (FFI) is provided by this <cite>Rust</cite> implementation.
-<cite>C++</cite> API is designed to be an idiomatic wrapper around the <cite>Rust</cite> FFI, ensuring ease of use for C++ developers while maintaining the safe usage.</p>
+<p>The Health Monitor has two independent implementations with the same monitoring behaviour: <cite>Rust</cite> in <code class="docutils literal notranslate"><span class="pre">src/rust</span></code> and <cite>C++</cite> in <code class="docutils literal notranslate"><span class="pre">src/cpp</span></code>.
+An application uses the implementation of its own language and links no code of the other.
+The <cite>Rust</cite> implementation also provides a C-compatible Foreign Function Interface (FFI); no <cite>C++</cite> code uses it.
+Both implementations check a configuration in the same order and return the same errors, except in the cases below.
+The <cite>C++</cite> implementation rejects cycles longer than <code class="docutils literal notranslate"><span class="pre">std::chrono::steady_clock::duration::max()</span></code>.
+The <cite>Rust</cite> implementation accepts them.
+The <cite>Rust</cite> API never returns <code class="docutils literal notranslate"><span class="pre">DeadlineRunning</span></code>, because a running deadline cannot be started again in safe <cite>Rust</cite>.
+The <cite>Rust</cite> implementation passes the thread parameters to the <code class="docutils literal notranslate"><span class="pre">thread</span></code> library without a check.
+The <code class="docutils literal notranslate"><span class="pre">thread</span></code> library panics on an invalid setting or a failed thread creation instead of returning an error.</p>
 </section>
 <section id="rationale-behind-decomposition-into-units">
 <h4>Rationale Behind Decomposition into Units<a class="headerlink" href="#rationale-behind-decomposition-into-units" title="Link to this heading">#</a></h4>
@@ -615,7 +624,7 @@ Due to a need to interface with existing C++ codebases, a C-compatible Foreign F
 <section id="static-diagrams-for-unit-interactions">
 <h3>Static Diagrams for Unit Interactions<a class="headerlink" href="#static-diagrams-for-unit-interactions" title="Link to this heading">#</a></h3>
 <p class="plantuml">
-<object data="../../../_images/plantuml-994efe6fbed3dd3d21b4d4dd4b3ee944abb713d3.svg" type="image/svg+xml" style="width:2575px;height:1042px;background:#FFFFFF;"></object></p>
+<object data="../../../_images/plantuml-994efe6fbed3dd3d21b4d4dd4b3ee944abb713d3.svg" type="image/svg+xml" style="width:2577px;height:1042px;background:#FFFFFF;"></object></p>
 </section>
 <section id="dynamic-diagrams-for-unit-interactions">
 <h3>Dynamic Diagrams for Unit Interactions<a class="headerlink" href="#dynamic-diagrams-for-unit-interactions" title="Link to this heading">#</a></h3>
