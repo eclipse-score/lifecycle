@@ -263,6 +263,7 @@ mod tests {
                 TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)),
             )
             .build(monitor_tag, &allocator)
+            .unwrap()
     }
 
     /// Evaluator that counts its calls and takes `duration` per call.

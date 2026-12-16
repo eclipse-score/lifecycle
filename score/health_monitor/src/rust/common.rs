@@ -131,6 +131,11 @@ where
     T::try_from(millis).expect("Duration is too big for the integer of this type")
 }
 
+/// Returns whether `duration` has no part below one millisecond.
+pub(crate) fn is_whole_millis(duration: Duration) -> bool {
+    duration.subsec_nanos().is_multiple_of(1_000_000)
+}
+
 /// Marker for disabling [`Sync`].
 pub(crate) type PhantomUnsync = PhantomData<Cell<()>>;
 

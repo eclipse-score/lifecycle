@@ -19,7 +19,6 @@ use crate::protected_memory::ProtectedMemoryAllocator;
 use crate::tag::{MonitorTag, MonitorTagView, StateTag, StateTagView};
 use core::hash::Hash;
 use core::marker::PhantomData;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Internal OK state representation.
@@ -69,6 +68,7 @@ impl TryFrom<u8> for LogicEvaluationError {
 }
 
 /// Node containing state data.
+#[derive(Debug)]
 struct StateNode {
     tag: StateTag,
     allowed_targets: Vec<StateTag>,
@@ -80,9 +80,8 @@ pub struct LogicMonitorBuilder {
     /// Starting state.
     initial_state: StateTag,
 
-    /// State graph.
-    /// Contains state as a key and allowed transition targets as value.
-    state_graph: HashMap<StateTag, Vec<StateTag>>,
+    /// State graph: each state with its allowed transition targets, in insertion order.
+    state_graph: Vec<StateNode>,
 }
 
 impl LogicMonitorBuilder {
@@ -92,12 +91,12 @@ impl LogicMonitorBuilder {
     pub fn new<'a>(initial_state: impl Into<StateTagView<'a>>) -> Self {
         Self {
             initial_state: StateTag::new(initial_state),
-            state_graph: HashMap::new(),
+            state_graph: Vec::new(),
         }
     }
 
     /// Add state along with allowed transitions.
-    /// If state already exists - it is overwritten.
+    /// A state added twice makes the health monitor build fail.
     pub fn add_state<'a>(mut self, state: impl Into<StateTagView<'a>>, allowed_targets: &[StateTagView<'_>]) -> Self {
         self.add_state_internal(state.into(), allowed_targets);
         self
@@ -114,52 +113,50 @@ impl LogicMonitorBuilder {
     ) -> Result<LogicMonitor, ErrorCode> {
         // Check number of states.
         if self.state_graph.is_empty() {
-            error!("No states have been added. LogicMonitor cannot be created.");
+            error!(
+                "Logic monitor {:?} No states have been added. LogicMonitor cannot be created.",
+                monitor_tag
+            );
             return Err(ErrorCode::InvalidArgument);
         }
 
+        // Check each state is defined once, so a state index names one node.
+        for (index, node) in self.state_graph.iter().enumerate() {
+            if self.state_graph[..index].iter().any(|other| other.tag == node.tag) {
+                error!(
+                    "Logic monitor {:?} State {:?} is defined more than once.",
+                    monitor_tag, node.tag
+                );
+                return Err(ErrorCode::InvalidArgument);
+            }
+        }
+
         // Check transitions are between defined states.
-        for (state, allowed_targets) in self.state_graph.iter() {
-            for allowed_target in allowed_targets.iter() {
-                if !self.state_graph.contains_key(allowed_target.as_str()) {
+        for node in self.state_graph.iter() {
+            for allowed_target in node.allowed_targets.iter() {
+                if !self.state_graph.iter().any(|other| other.tag == *allowed_target) {
                     error!(
-                        "Undefined target state. Origin: {:?}, target: {:?}",
-                        state, allowed_target
+                        "Logic monitor {:?} Undefined target state. Origin: {:?}, target: {:?}",
+                        monitor_tag, node.tag, allowed_target
                     );
                     return Err(ErrorCode::InvalidArgument);
                 }
             }
         }
 
-        // Convert builder-internal representation into monitor-internal representation.
-        let mut state_graph_vec = Vec::new();
-        for (state, allowed_targets) in self.state_graph.into_iter() {
-            state_graph_vec.push(StateNode {
-                tag: state,
-                allowed_targets,
-            });
-        }
-
         // Check initial state is defined, determine initial state index.
-        let mut initial_state_index_option = None;
-        for (index, node) in state_graph_vec.iter().enumerate() {
-            if node.tag == self.initial_state {
-                initial_state_index_option = Some(index);
-            }
-        }
-
-        let initial_state_index = match initial_state_index_option {
-            Some(index) => index,
-            None => {
-                error!("Undefined requested initial state: {:?}", self.initial_state);
-                return Err(ErrorCode::InvalidArgument);
-            },
+        let Some(initial_state_index) = self.state_graph.iter().position(|node| node.tag == self.initial_state) else {
+            error!(
+                "Logic monitor {:?} Undefined requested initial state: {:?}",
+                monitor_tag, self.initial_state
+            );
+            return Err(ErrorCode::InvalidArgument);
         };
 
         let inner = Arc::new(LogicMonitorInner::new(
             monitor_tag,
             initial_state_index,
-            state_graph_vec,
+            self.state_graph,
         ));
         Ok(LogicMonitor::new(inner))
     }
@@ -168,7 +165,10 @@ impl LogicMonitorBuilder {
 
     pub(crate) fn add_state_internal(&mut self, state: StateTagView<'_>, allowed_targets: &[StateTagView<'_>]) {
         let allowed_targets = allowed_targets.iter().map(|target| StateTag::new(*target)).collect();
-        self.state_graph.insert(StateTag::new(state), allowed_targets);
+        self.state_graph.push(StateNode {
+            tag: StateTag::new(state),
+            allowed_targets,
+        });
     }
 }
 
@@ -388,6 +388,47 @@ mod tests {
             .add_state(to_state, &[])
             .build(monitor_tag, &allocator);
         assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
+    }
+
+    #[test]
+    fn logic_monitor_builder_build_repeated_state_with_equal_targets() {
+        let allocator = ProtectedMemoryAllocator {};
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
+        let result = LogicMonitorBuilder::new(state1)
+            .add_state(state1, &[state2])
+            .add_state(state1, &[state2])
+            .add_state(state2, &[state1])
+            .build(MonitorTag::new("logic_monitor"), &allocator);
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
+    }
+
+    #[test]
+    fn logic_monitor_builder_build_repeated_state_with_different_targets() {
+        let allocator = ProtectedMemoryAllocator {};
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
+        let result = LogicMonitorBuilder::new(state1)
+            .add_state(state1, &[state2])
+            .add_state(state2, &[state1])
+            .add_state(state1, &[state1])
+            .build(MonitorTag::new("logic_monitor"), &allocator);
+        assert!(result.is_err_and(|e| e == ErrorCode::InvalidArgument));
+    }
+
+    #[test]
+    fn logic_monitor_builder_build_initial_state_is_not_the_first_node() {
+        let allocator = ProtectedMemoryAllocator {};
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
+        let state3 = StateTagView::new("state3");
+        let monitor = LogicMonitorBuilder::new(state3)
+            .add_state(state1, &[state2])
+            .add_state(state2, &[state3])
+            .add_state(state3, &[state1])
+            .build(MonitorTag::new("logic_monitor"), &allocator)
+            .unwrap();
+        assert!(monitor.state().is_ok_and(|state| state == state3));
     }
 
     #[test]
