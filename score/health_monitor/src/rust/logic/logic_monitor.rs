@@ -11,7 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, PhantomUnsync};
+use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, PhantomUnsync};
 use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
@@ -223,12 +223,16 @@ struct LogicMonitorInner {
 }
 
 impl MonitorEvaluator for LogicMonitorInner {
-    fn evaluate(&self, _hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError)) {
+    fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
         let snapshot = self.logic_state.snapshot();
         if let Err(error) = snapshot.monitor_status() {
-            warn!("Logic monitor error observed: {:?}", error);
-            on_error(&self.monitor_tag, error.into());
+            warn!(
+                "Logic monitor {:?} Logic monitor error observed: {:?}",
+                self.monitor_tag, error
+            );
+            return false;
         }
+        true
     }
 }
 
@@ -265,7 +269,10 @@ impl LogicMonitorInner {
 
         // Disallow operation in erroneous state.
         if snapshot.monitor_status().is_err() {
-            warn!("Current logic monitor state cannot be determined");
+            warn!(
+                "Logic monitor {:?} Current logic monitor state cannot be determined",
+                self.monitor_tag
+            );
             return Err(LogicEvaluationError::InvalidState);
         }
 
@@ -280,14 +287,14 @@ impl LogicMonitorInner {
             .any(|allowed_target| *allowed_target == target_state)
         {
             // Move to `InvalidTransition` if requested target state is not known.
-            warn!(
-                "Requested state transition is invalid: {:?} -> {:?}",
-                current_state_node.tag, target_state
-            );
-
             let error = LogicEvaluationError::InvalidTransition;
             snapshot.set_monitor_status(error);
             let _ = self.logic_state.swap(snapshot);
+            // Publish the failure before logging it, so the worker does not wait for the log backend to see it.
+            warn!(
+                "Logic monitor {:?} Requested state transition is invalid: {:?} -> {:?}",
+                self.monitor_tag, current_state_node.tag, target_state
+            );
             return Err(error);
         }
 
@@ -305,7 +312,10 @@ impl LogicMonitorInner {
 
         // Disallow operation in erroneous state.
         if snapshot.monitor_status().is_err() {
-            warn!("Current logic monitor state cannot be determined");
+            warn!(
+                "Logic monitor {:?} Current logic monitor state cannot be determined",
+                self.monitor_tag
+            );
             return Err(LogicEvaluationError::InvalidState);
         }
 
@@ -320,7 +330,7 @@ impl LogicMonitorInner {
 mod tests {
     use crate::common::{Instant, MonitorEvaluator};
     use crate::error::ErrorCode;
-    use crate::logic::{LogicEvaluationError, LogicMonitorBuilder};
+    use crate::logic::LogicMonitorBuilder;
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::{MonitorTag, StateTagView};
 
@@ -510,15 +520,11 @@ mod tests {
             .unwrap();
         let hmon_starting_point = Instant::now();
 
-        monitor.inner.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-            panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-        });
+        assert!(monitor.inner.evaluate(hmon_starting_point));
 
         let _ = monitor.transition(to_state);
 
-        monitor.inner.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-            panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-        });
+        assert!(monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -534,21 +540,11 @@ mod tests {
             .unwrap();
         let hmon_starting_point = Instant::now();
 
-        monitor.inner.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-            panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-        });
+        assert!(monitor.inner.evaluate(hmon_starting_point));
 
         let _ = monitor.transition(StateTagView::new("unknown"));
 
-        let mut error_happened = false;
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag_internal, error| {
-                error_happened = true;
-                assert_eq!(*monitor_tag_internal, monitor_tag);
-                assert_eq!(error, LogicEvaluationError::InvalidTransition.into())
-            });
-        assert!(error_happened);
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -566,20 +562,10 @@ mod tests {
             .unwrap();
         let hmon_starting_point = Instant::now();
 
-        monitor.inner.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-            panic!("error happened, tag: {monitor_tag:?}, error: {error:?}")
-        });
+        assert!(monitor.inner.evaluate(hmon_starting_point));
 
         let _ = monitor.transition(state3);
 
-        let mut error_happened = false;
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag_internal, error| {
-                error_happened = true;
-                assert_eq!(*monitor_tag_internal, monitor_tag);
-                assert_eq!(error, LogicEvaluationError::InvalidTransition.into())
-            });
-        assert!(error_happened);
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 }

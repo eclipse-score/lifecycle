@@ -10,9 +10,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{
-    duration_to_int, Instant, Monitor, MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator, TimeRange,
-};
+use crate::common::{duration_to_int, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
 use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
 use crate::error::ErrorCode;
@@ -25,7 +23,7 @@ use std::sync::Arc;
 
 /// Deadline evaluation errors.
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, ScoreDebug)]
-pub(crate) enum DeadlineEvaluationError {
+enum DeadlineEvaluationError {
     /// Finished too early.
     TooEarly,
     /// Finished too late.
@@ -256,35 +254,37 @@ struct DeadlineMonitorInner {
 }
 
 impl MonitorEvaluator for DeadlineMonitorInner {
-    fn evaluate(&self, _hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError)) {
+    fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+        let mut healthy = true;
+        // Reading the clock before any state keeps a stop in time between the two reads from being reported as missed.
+        let now = duration_to_int::<u32>(self.monitor_starting_point.elapsed());
         for (deadline_tag, deadline) in self.active_deadlines.iter() {
             let snapshot = deadline.snapshot();
             if snapshot.is_underrun() {
                 // Deadline finished too early, report
-                warn!("Deadline ({:?}) finished too early!", deadline_tag);
-
-                // Here we would normally report the underrun to the monitoring system
-                on_error(&self.monitor_tag, DeadlineEvaluationError::TooEarly.into());
+                warn!(
+                    "Deadline monitor {:?} Deadline {:?} finished too early!",
+                    self.monitor_tag, deadline_tag
+                );
+                healthy = false;
             } else if snapshot.is_running() {
                 debug_assert!(
                     snapshot.is_stopped(),
                     "Deadline snapshot cannot be both running and stopped"
                 );
 
-                let now = duration_to_int::<u32>(self.monitor_starting_point.elapsed());
                 let expected = snapshot.timestamp_ms();
                 if now > expected {
                     // Deadline missed, report
                     warn!(
-                        "Deadline ({:?}) missed! Expected: {}, now: {}",
-                        deadline_tag, expected, now
+                        "Deadline monitor {:?} Deadline {:?} missed! Expected: {}, now: {}",
+                        self.monitor_tag, deadline_tag, expected, now
                     );
-
-                    // Here we would normally report the missed deadline to the monitoring system
-                    on_error(&self.monitor_tag, DeadlineEvaluationError::TooLate.into());
+                    healthy = false;
                 }
             }
         }
+        healthy
     }
 }
 
@@ -416,14 +416,7 @@ mod tests {
 
         drop(handle); // stop the deadline
 
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                panic!(
-                    "Deadline {:?} should not have failed or underrun({:?})",
-                    monitor_tag, deadline_failure
-                );
-            });
+        assert!(monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -435,41 +428,23 @@ mod tests {
 
         drop(handle); // stop the deadline
 
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                assert_eq!(
-                    deadline_failure,
-                    DeadlineEvaluationError::TooEarly.into(),
-                    "Deadline {:?} should not have failed({:?})",
-                    monitor_tag,
-                    deadline_failure
-                );
-            });
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
-    fn deadline_outside_time_range_is_error_when_dropped_after_evaluate() {
+    fn early_stop_after_an_evaluation_inside_the_range_fails() {
         let monitor = create_monitor_with_deadlines();
         let hmon_starting_point = Instant::now();
         let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_long")).unwrap();
         let handle = deadline.start().unwrap();
 
-        // So deadline stop happens after evaluate, still it should be reported as failed
+        // The running deadline is inside its range, so this evaluation passes.
+        assert!(monitor.inner.evaluate(hmon_starting_point));
 
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                assert_eq!(
-                    deadline_failure,
-                    DeadlineEvaluationError::TooEarly.into(),
-                    "Deadline {:?} should not have failed({:?})",
-                    monitor_tag,
-                    deadline_failure
-                );
-            });
+        drop(handle); // stop the deadline too early
 
-        drop(handle); // stop the deadline
+        // The next evaluation reports the early stop.
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -486,17 +461,19 @@ mod tests {
         let handle = deadline.start();
         assert_eq!(handle.err(), Some(ErrorCode::DeadlineFailed));
 
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                assert_eq!(
-                    deadline_failure,
-                    DeadlineEvaluationError::TooEarly.into(),
-                    "Deadline {:?} should not have failed ({:?})",
-                    monitor_tag,
-                    deadline_failure
-                );
-            });
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
+    }
+
+    #[test]
+    fn stop_at_the_start_passes_for_a_zero_minimum() {
+        let monitor = create_monitor_with_deadlines();
+        let hmon_starting_point = Instant::now();
+        let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast")).unwrap();
+        let handle = deadline.start().unwrap();
+
+        drop(handle); // stop the deadline, inside its range of 0 to 50 ms
+
+        assert!(monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -510,17 +487,7 @@ mod tests {
 
         drop(handle); // stop the deadline
 
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                assert_eq!(
-                    deadline_failure,
-                    DeadlineEvaluationError::TooLate.into(),
-                    "Deadline {:?} should not have failed({:?})",
-                    monitor_tag,
-                    deadline_failure
-                );
-            });
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
     #[test]
@@ -537,23 +504,8 @@ mod tests {
         let mut deadline = monitor.get_deadline(DeadlineTagView::new("deadline_fast3")).unwrap();
         let _handle3 = deadline.start().unwrap();
 
-        MockClock::advance(core::time::Duration::from_millis(51)); // Simulate work after the deadline range
+        MockClock::advance(core::time::Duration::from_millis(51)); // Simulate work past the maximum of all three deadlines
 
-        let mut cnt = 0;
-
-        monitor
-            .inner
-            .evaluate(hmon_starting_point, &mut |monitor_tag, deadline_failure| {
-                cnt += 1;
-                assert_eq!(
-                    deadline_failure,
-                    DeadlineEvaluationError::TooLate.into(),
-                    "Deadline {:?} should not have failed({:?})",
-                    monitor_tag,
-                    deadline_failure
-                );
-            });
-
-        assert_eq!(cnt, 3, "All three deadlines should have been evaluated");
+        assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 }
