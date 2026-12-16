@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
         "feat_req__lifecycle__sandbox_options",
         "feat_req__lifecycle__conditional_startup",
         "comp_req__launch_man__process_launch_args",
+        "comp_req__launch_man__capability_support",
     ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",

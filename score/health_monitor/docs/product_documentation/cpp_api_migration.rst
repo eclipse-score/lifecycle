@@ -24,7 +24,6 @@ This page maps the old C++ health monitor API to the new one.
 The old API wraps the Rust core over FFI, in namespace ``score::mw::health`` with headers under ``score/mw/health/``.
 The new API is a native C++ implementation, in namespace ``score::health_monitor`` with headers under ``score/health_monitor/``.
 The old API is the API of release v0.11.0 and earlier.
-The Rust API and its FFI do not change.
 
 Build targets
 =============

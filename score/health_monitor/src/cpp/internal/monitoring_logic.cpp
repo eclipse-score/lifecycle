@@ -30,7 +30,7 @@ MonitoringLogic::MonitoringLogic(
       supervisor_api_cycle_{supervisor_api_cycle},
       client_{client},
       time_{time},
-      last_notification_{ReadMonotonicTime(time_)}
+      supervisor_cycle_start_{ReadMonotonicTime(time_)}
 {
 }
 
@@ -53,9 +53,14 @@ bool MonitoringLogic::Run(const std::chrono::steady_clock::time_point hmon_start
     }
 
     const std::chrono::steady_clock::time_point now{ReadMonotonicTime(time_)};
-    if ((now - last_notification_) > supervisor_api_cycle_)
+    if ((now - supervisor_cycle_start_) > supervisor_api_cycle_)
     {
-        last_notification_ = now;
+        supervisor_cycle_start_ += supervisor_api_cycle_;
+        // A run at least one cycle late starts a new grid at `now`, so no catch-up notifications follow.
+        if ((now - supervisor_cycle_start_) >= supervisor_api_cycle_)
+        {
+            supervisor_cycle_start_ = now;
+        }
         client_.NotifyAlive();
     }
 

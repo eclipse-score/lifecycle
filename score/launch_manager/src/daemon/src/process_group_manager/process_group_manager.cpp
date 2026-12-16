@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/common/concurrency/thread_pool.hpp"
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -131,7 +132,9 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
+    tracePoint("lm:create_process_components_begin");
     createProcessComponentsObjects(total_processes);
+    tracePoint("lm:create_process_components_end");
 
     if (!initializeProcessGroups())
     {
@@ -178,6 +181,7 @@ void ProcessGroupManager::deinitialize()
 
 bool ProcessGroupManager::initializeProcessGroups()
 {
+    tracePoint("lm:create_graph_begin");
     graph_ = std::make_shared<Graph>(
         // size is +2 for fallback + off
         configuration_.components_.size() + configuration_.run_targets_.size() + 2,
@@ -185,6 +189,7 @@ bool ProcessGroupManager::initializeProcessGroups()
         worker_jobs_,
         ProcessHandling{
             process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
+    tracePoint("lm:create_graph_end");
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
     return true;
@@ -415,23 +420,23 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
         if (GraphState::kUndefinedState == pg.getState())
         {
-            // at the moment graph is not running...
+            // At the moment graph is not running...
             // i.e. it is not in kInTransition or kAborting state
             //
-            // in short, graph is in an error state (kUndefinedState)
+            // In short, graph is in an error state (kUndefinedState)
             // and there is no valid request from outside, to change this situation...
             //
-            // we will try to perform recovery action
+            // We will try to perform recovery action
 
             // req-id: comp_req__launch_man__ra_log
             LM_LOG_WARN() << "Problem discovered, activating recovery state:" << Graph::recovery_state_name;
 
-            // no point checking errors here...
-            // nobody requested this transition, so there is nowhere to communicate an error
-            // if we failed and there is no external request, we will try again next time
+            // No point checking errors here: nobody requested this transition, so there is nowhere
+            // to communicate an error. If the transition fails, the unrecoverable failure callback
+            // registered with the graph fires immediately at the point of detection.
             pg.setRequestStartTime();
-            const bool started = pg.startTransition(
-                IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+            const bool started =
+                pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
             SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
         }
     }

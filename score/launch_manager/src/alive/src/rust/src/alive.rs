@@ -24,28 +24,25 @@ unsafe extern "C" {
 
 pub struct Alive {
     instance_ptr: *mut c_void,
-    name: CString,
 }
+
+// SAFETY: the C++ Alive instance does not bind its handle to the creating thread.
+unsafe impl Send for Alive {}
 
 impl Alive {
     pub fn new(instance: &str) -> Result<Self, Box<dyn std::error::Error>> {
-        let tmp_str = CString::new(instance)?;
-        let mut tmp_inst = Self {
-            instance_ptr: std::ptr::null_mut(),
-            name: tmp_str,
-        };
+        let name = CString::new(instance)?;
 
-        let ptr: *mut c_void;
-        unsafe {
-            ptr = score_lcm_alive_initialize(tmp_inst.name.as_ptr());
-        }
+        // SAFETY: `name` is a valid NUL-terminated string that outlives the call.
+        // The C++ side copies it.
+        let ptr = unsafe { score_lcm_alive_initialize(name.as_ptr()) };
 
+        // `Alive::drop` calls `score_lcm_alive_deinitialize`, which aborts on a null pointer.
         if ptr.is_null() {
             return Err(Box::new(errors::ConstructorError {}));
         }
-        tmp_inst.instance_ptr = ptr;
 
-        Ok(tmp_inst)
+        Ok(Self { instance_ptr: ptr })
     }
 
     pub fn report_alive(&self) {

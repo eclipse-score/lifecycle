@@ -50,9 +50,26 @@ def _send_signal(target, binary, signal):
     assert pid_output.strip(), f"Failed to find {binary} to send signal {signal}"
 
 
+_LMCONTROL_TIMEOUT_S = 10.0
+_LMCONTROL_POLL_S = 0.2
+
+
 def _lmcontrol(target, lmcontrol_path, run_target):
-    exit_code, _ = target.execute(f"{lmcontrol_path} {run_target}")
-    assert exit_code == 0, f"lmcontrol {run_target} failed"
+    """Send a Run Target request.
+
+    Retry until control_daemon accepts it or the timeout ends.
+    control_daemon creates the control socket only after the launch manager starts it.
+    On slow targets, such as arm64 QEMU, this can take more than the startup sleep.
+    """
+    deadline = time.monotonic() + _LMCONTROL_TIMEOUT_S
+    while True:
+        exit_code, _ = target.execute(f"{lmcontrol_path} {run_target}")
+        if exit_code == 0:
+            return
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(_LMCONTROL_POLL_S)
+    assert exit_code == 0, f"lmcontrol {run_target} failed for {_LMCONTROL_TIMEOUT_S} s"
 
 
 def _step(description):

@@ -45,7 +45,7 @@ TEST(RunTargetTransitionTimeout, ControlClientTestDriver)
 
     TEST_STEP("Register callback")
     {
-        const auto result = client->register_run_target_activation_callback(push_event);
+        const auto result = client->register_run_target_activation_callback(activation_received_callback);
         ASSERT_TRUE(result.has_value());
     }
 
@@ -59,7 +59,7 @@ TEST(RunTargetTransitionTimeout, ControlClientTestDriver)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target Startup")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);
@@ -75,7 +75,7 @@ TEST(RunTargetTransitionTimeout, ControlClientTestDriver)
 
     TEST_STEP("Activate Run Target run_target_slow_activation")
     {
-        const auto result = client->activate_run_target("run_target_slow_activation", true);
+        const auto result = client->activate_run_target("run_target_slow_activation", ActivationType::Forced);
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
@@ -83,7 +83,7 @@ TEST(RunTargetTransitionTimeout, ControlClientTestDriver)
     // Target: the activation of "run_target_slow_activation" never completes, because
     // it outlasts the transition timeout configured for it. The recovery must not wait
     // for the running report that slow_starting_process sends after 3000 ms.
-    pop_event(
+    wait_for_activation(
         [](RunTargetActivationSource source, RunTargetName target) {
             TEST_STEP("Callback for the fallback Run Target")
             {

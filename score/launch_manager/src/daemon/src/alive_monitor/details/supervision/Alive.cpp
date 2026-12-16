@@ -104,6 +104,9 @@ void Alive::evaluate(const std::chrono::nanoseconds f_syncTimestamp)
 
     if (data_loss_reason_ != EDataLossReason::kNoDataLoss)
     {
+        // The lost data may contain any event up to the current sync, e.g. the activation of a restarted process.
+        // So the failure must not be dated before it.
+        event_timestamp_ = f_syncTimestamp;
         handleDataLossReaction();
         last_sync_timestamp_ = f_syncTimestamp;
         return;
@@ -151,9 +154,11 @@ void Alive::evaluate(const std::chrono::nanoseconds f_syncTimestamp)
 
             case EStatus::kExpired:
             {
-                // EStatus::kExpired can only be exited with a switch to deactivated.
-                // A common switch to deactivation is handled in the end, therefore nothing additionally has to be
-                // done for this state.
+                // A common switch to deactivation is handled in the end.
+                // Supervision is only activated for a newly started process. So an activation while expired means
+                // that the deactivation of the previous process was lost (e.g. on a data loss), and the new process
+                // is supervised like after a deactivation.
+                checkTransitionsOutOfDeactivated(currentUpdateType, timestampOfUpdateEvent);
                 break;
             }
 
@@ -196,6 +201,13 @@ void Alive::handleDataLossReaction(void) noexcept(true)
     if (EStatus::kExpired != alive_status_)
     {
         switchToExpired(EReason::kDataLoss);
+    }
+    else
+    {
+        // The events cleared below may contain the activation of a restarted process, which then is not supervised.
+        // So recovery is requested again, even though the supervision is already expired.
+        LM_LOG_ERROR() << "Alive Supervision (" << getConfigName() << ") data loss while EXPIRED";
+        requestRecovery();
     }
     time_sorting_update_event_buffer_.clear();
     data_loss_reason_ = EDataLossReason::kNoDataLoss;
@@ -514,6 +526,13 @@ void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
     reference_cycle_end_ = std::chrono::nanoseconds::max();
     data_loss_reason_ = EDataLossReason::kNoDataLoss;
 
+    requestRecovery();
+
+    pushResultToObservers(*this);
+}
+
+void Alive::requestRecovery(void) noexcept(true)
+{
     const bool enqueued = recovery_client_->sendRecoveryRequest(process_identifier_, event_timestamp_);
     if (enqueued)
     {
@@ -526,8 +545,6 @@ void Alive::switchToExpired(Alive::EReason reason) noexcept(true)
                        << "failure (ring buffer full)";
         recovery_enqueue_failed_ = true;
     }
-
-    pushResultToObservers(*this);
 }
 
 bool Alive::hasRecoveryEnqueueFailed(void) const noexcept

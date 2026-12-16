@@ -59,6 +59,6 @@ score_coverage_reporter(
     testonly = True,
     backend = "gcov",
     coverage_scope = ":coverage_scope",
-    gcov = "@qnx_sdp_8_0_4_pkg//:gcov_x86_64",
+    gcov = "@qnx_sdp_8_0_5_pkg//:gcov_x86_64",
     tags = ["manual"],  # keeps `bazel build //...` on a Linux host from fetching the QNX SDP
 )

@@ -18,15 +18,10 @@
 
 #include "score/mw/launch_manager/alive_monitor/details/ipc/IpcServer.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/timers/Timers_OsClock.hpp"
+#include "score/mw/launch_manager/common/constants.hpp"
 
 namespace score::mw::lifecycle::internal::saf::ifappl
 {
-
-/// @brief Maximum number of Checkpoints to be stored in IPC channel
-/// @todo Implement logic to determine the number of checkpoint entries
-/// that an Alive instance can report between two cycles
-/// of AliveMonitor.
-constexpr uint16_t k_maxCheckpointBufferElements{512U};
 
 /// @brief Variable data exchange buffer: For every report of checkpoint,
 /// one new instance of the below structure is created and stored
@@ -47,7 +42,7 @@ struct CheckpointBufferElement final
 };
 
 /// @brief IPC server type instantiation with maximum checkpoint buffer size
-using CheckpointIpcServer = ipc::IpcServer<CheckpointBufferElement, k_maxCheckpointBufferElements>;
+using CheckpointIpcServer = ipc::IpcServer<CheckpointBufferElement, kMaxCheckpointsInSharedMemory>;
 
 }  // namespace score::mw::lifecycle::internal::saf::ifappl
 

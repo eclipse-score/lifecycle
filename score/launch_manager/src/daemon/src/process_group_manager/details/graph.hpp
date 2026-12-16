@@ -166,6 +166,8 @@ class Graph final
     static constexpr std::string_view off_state_name{"Off"};
     /// @brief Name of the fallback Run Target used for recovery.
     static constexpr std::string_view recovery_state_name{"fallback_run_target"};
+    /// @brief Pre-computed IdentifierHash of fallback_run_target, cached for direct comparison.
+    static const IdentifierHash fallback_run_target_id;
 
     /// @brief Constructor to initialize a Graph object.
     /// @param max_num_nodes Maximum number of nodes this graph can hold.

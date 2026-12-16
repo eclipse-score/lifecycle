@@ -10,29 +10,27 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use crate::common::{MonitorEvalHandle, MonitorEvaluationError, MonitorEvaluator};
+use crate::common::{timed_wait, Instant, MonitorEvalHandle, MonitorEvaluator};
 use crate::log::{info, warn};
-use crate::supervisor_api_client::SupervisorAPIClient;
+use crate::supervisor_api_client::SupervisorClient;
 use containers::fixed_capacity::FixedCapacityVec;
-use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use thread::{spawn, JoinHandle, ThreadParameters};
 
-pub(super) struct MonitoringLogic<T: SupervisorAPIClient> {
+pub(super) struct MonitoringLogic<T: SupervisorClient> {
     monitors: FixedCapacityVec<MonitorEvalHandle>,
     client: T,
-    last_notification: Instant,
+    supervisor_cycle_start: Instant,
     supervisor_api_cycle: Duration,
 }
 
-impl<T: SupervisorAPIClient> MonitoringLogic<T> {
+impl<T: SupervisorClient> MonitoringLogic<T> {
     /// Creates a new MonitoringLogic instance.
     /// # Arguments
     /// * `monitors` - A vector of monitor evaluation handles.
     /// * `supervisor_api_cycle` - Duration between alive notifications to the supervisor.
-    /// * `client` - An implementation of the SupervisorAPIClient trait.
+    /// * `client` - The supervisor client, whose `connect` succeeded.
     pub(super) fn new(
         monitors: FixedCapacityVec<MonitorEvalHandle>,
         supervisor_api_cycle: Duration,
@@ -42,58 +40,102 @@ impl<T: SupervisorAPIClient> MonitoringLogic<T> {
             monitors,
             client,
             supervisor_api_cycle,
-            last_notification: Instant::now(),
+            supervisor_cycle_start: Instant::now(),
         }
     }
 
     fn run(&mut self, hmon_starting_point: Instant) -> bool {
-        let mut has_any_error = false;
-
+        let mut failed = false;
+        // Every monitor is evaluated even after a failure, so each failure of the cycle gets a log line.
         for monitor in self.monitors.iter() {
-            monitor.evaluate(hmon_starting_point, &mut |monitor_tag, error| {
-                has_any_error = true;
-
-                match error {
-                    MonitorEvaluationError::Deadline(deadline_evaluation_error) => {
-                        warn!(
-                            "Deadline monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, deadline_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Heartbeat(heartbeat_evaluation_error) => {
-                        warn!(
-                            "Heartbeat monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, heartbeat_evaluation_error
-                        )
-                    },
-                    MonitorEvaluationError::Logic(logic_evaluation_error) => {
-                        warn!(
-                            "Logic monitor with tag {:?} reported error: {:?}.",
-                            monitor_tag, logic_evaluation_error
-                        )
-                    },
-                }
-            });
+            if !monitor.evaluate(hmon_starting_point) {
+                failed = true;
+            }
         }
 
-        if !has_any_error {
-            if self.last_notification.elapsed() > self.supervisor_api_cycle {
-                self.last_notification = Instant::now();
-                self.client.notify_alive();
-            }
-        } else {
+        if failed {
             warn!("One or more monitors reported errors, skipping AliveAPI notification.");
             return false;
         }
 
+        self.notify_alive_if_due(Instant::now());
+
         true
+    }
+
+    /// Notifies alive once per supervisor cycle.
+    fn notify_alive_if_due(&mut self, now: Instant) {
+        if now.saturating_duration_since(self.supervisor_cycle_start) > self.supervisor_api_cycle {
+            self.supervisor_cycle_start += self.supervisor_api_cycle;
+            // A run at least one cycle late starts a new grid at `now`, so no catch-up notifications follow.
+            if now.saturating_duration_since(self.supervisor_cycle_start) >= self.supervisor_api_cycle {
+                self.supervisor_cycle_start = now;
+            }
+            self.client.notify_alive();
+        }
+    }
+}
+
+/// Returns the cycle end that follows `previous_end`.
+/// A `wake` at `previous_end + cycle` or later gives `wake + cycle`, so no catch-up cycles follow.
+/// A sum past the clock range gives `None`.
+fn next_cycle_end(previous_end: Instant, wake: Instant, cycle: Duration) -> Option<Instant> {
+    match previous_end.checked_add(cycle) {
+        Some(next_end) if next_end > wake => Some(next_end),
+        Some(_) => wake.checked_add(cycle),
+        None => None,
+    }
+}
+
+/// Stop request of the worker thread.
+#[derive(Default)]
+struct StopSignal {
+    stop_requested: Mutex<bool>,
+    condvar: Condvar,
+}
+
+impl StopSignal {
+    /// Creates the signal and uses its mutex and condition variable once.
+    /// Where std has no futex backend, such as on QNX, this first use allocates.
+    fn new() -> Self {
+        let signal = Self::default();
+        let guard = signal.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(signal.condvar.wait_timeout(guard, Duration::ZERO));
+        signal
+    }
+
+    fn request_stop(&self) {
+        *self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.condvar.notify_all();
+    }
+
+    /// Waits until `cycle_end` or a stop request, and returns `true` on a stop request.
+    /// `None` waits only for the stop request.
+    fn wait_until(&self, cycle_end: Option<Instant>) -> bool {
+        let guard = self.stop_requested.lock().unwrap_or_else(PoisonError::into_inner);
+        let stop_requested = match cycle_end {
+            None => self
+                .condvar
+                .wait_while(guard, |stop_requested| !*stop_requested)
+                .unwrap_or_else(PoisonError::into_inner),
+            Some(cycle_end) => {
+                let timeout = cycle_end.saturating_duration_since(Instant::now());
+                timed_wait(timeout, |timeout| {
+                    self.condvar
+                        .wait_timeout_while(guard, timeout, |stop_requested| !*stop_requested)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                })
+            },
+        };
+        *stop_requested
     }
 }
 
 /// A struct that manages a unique thread for running monitoring logic periodically.
 pub struct UniqueThreadRunner {
     handle: Option<JoinHandle<()>>,
-    should_stop: Arc<AtomicBool>,
+    stop: Arc<StopSignal>,
     internal_duration_cycle: Duration,
     thread_parameters: ThreadParameters,
 }
@@ -102,7 +144,8 @@ impl UniqueThreadRunner {
     pub(super) fn new(internal_duration_cycle: Duration, thread_parameters: ThreadParameters) -> Self {
         Self {
             handle: None,
-            should_stop: Arc::new(AtomicBool::new(false)),
+            // The signal is created here, so its first use does not happen on the worker thread.
+            stop: Arc::new(StopSignal::new()),
             internal_duration_cycle,
             thread_parameters,
         }
@@ -110,41 +153,38 @@ impl UniqueThreadRunner {
 
     pub(super) fn start<T>(&mut self, mut monitoring_logic: MonitoringLogic<T>)
     where
-        T: SupervisorAPIClient + Send + 'static,
+        T: SupervisorClient + Send + 'static,
     {
-        self.handle = Some({
-            let should_stop = self.should_stop.clone();
-            let interval = self.internal_duration_cycle;
+        let stop = Arc::clone(&self.stop);
+        let interval = self.internal_duration_cycle;
 
-            spawn(
-                move || {
-                    info!("Monitoring thread started.");
-                    let hmon_starting_point = Instant::now();
-                    let mut next_sleep_time = interval;
+        self.handle = Some(spawn(
+            move || {
+                info!("Monitoring thread started.");
+                let hmon_starting_point = Instant::now();
+                let mut cycle_end = hmon_starting_point.checked_add(interval);
 
-                    // TODO Add some checks and log if cyclicly here is not met.
-                    while !should_stop.load(Ordering::Relaxed) {
-                        std::thread::sleep(next_sleep_time);
-
-                        let now = Instant::now();
-
-                        if !monitoring_logic.run(hmon_starting_point) {
-                            info!("Monitoring logic failed, stopping thread.");
-                            break;
-                        }
-
-                        next_sleep_time = interval - now.elapsed();
+                // TODO Add some checks and log if cyclicly here is not met.
+                // The wait returns `true` on a stop request, also in the middle of a cycle.
+                // A cycle that overruns its end starts the next one at once.
+                while !stop.wait_until(cycle_end) {
+                    // The read comes before the logic, so an overrun does not delay the next cycle by one more cycle.
+                    let wake = Instant::now();
+                    if !monitoring_logic.run(hmon_starting_point) {
+                        info!("Monitoring logic failed, stopping thread.");
+                        break;
                     }
+                    cycle_end = cycle_end.and_then(|end| next_cycle_end(end, wake, interval));
+                }
 
-                    info!("Monitoring thread exiting.");
-                },
-                self.thread_parameters.clone(),
-            )
-        });
+                info!("Monitoring thread exiting.");
+            },
+            self.thread_parameters.clone(),
+        ));
     }
 
     pub fn join(&mut self) {
-        self.should_stop.store(true, Ordering::Relaxed);
+        self.stop.request_stop();
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
@@ -174,25 +214,26 @@ impl From<Checks> for u32 {
 #[score_testing_macros::test_mod_with_log]
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{Monitor, TimeRange};
+    use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, TimeRange};
     use crate::deadline::{DeadlineMonitor, DeadlineMonitorBuilder};
+    use crate::error::ErrorCode;
+    use crate::mock_time::{sleep, MockClock};
     use crate::protected_memory::ProtectedMemoryAllocator;
-    use crate::supervisor_api_client::SupervisorAPIClient;
-    use crate::tag::{DeadlineTag, MonitorTag};
-    use crate::worker::{MonitoringLogic, UniqueThreadRunner};
+    use crate::supervisor_api_client::SupervisorClient;
+    use crate::tag::{DeadlineTagView, MonitorTag};
+    use crate::worker::{next_cycle_end, MonitoringLogic, UniqueThreadRunner};
     use containers::fixed_capacity::FixedCapacityVec;
     use core::sync::atomic::{AtomicUsize, Ordering};
     use core::time::Duration;
     use std::sync::Arc;
-    use std::time::Instant;
     use thread::ThreadParameters;
 
     #[derive(Clone)]
-    struct MockSupervisorAPIClient {
+    struct MockSupervisorClient {
         pub notify_called: Arc<AtomicUsize>,
     }
 
-    impl MockSupervisorAPIClient {
+    impl MockSupervisorClient {
         pub fn new() -> Self {
             Self {
                 notify_called: Arc::new(AtomicUsize::new(0)),
@@ -204,7 +245,11 @@ mod tests {
         }
     }
 
-    impl SupervisorAPIClient for MockSupervisorAPIClient {
+    impl SupervisorClient for MockSupervisorClient {
+        fn connect(&mut self) -> Result<(), ErrorCode> {
+            Ok(())
+        }
+
         fn notify_alive(&self) {
             self.notify_called.fetch_add(1, Ordering::AcqRel);
         }
@@ -212,23 +257,97 @@ mod tests {
 
     fn create_monitor_with_deadlines() -> DeadlineMonitor {
         let allocator = ProtectedMemoryAllocator {};
-        let monitor_tag = MonitorTag::from("deadline_monitor");
+        let monitor_tag = MonitorTag::new("deadline_monitor");
         DeadlineMonitorBuilder::new()
             .add_deadline(
-                DeadlineTag::from("deadline_long"),
+                DeadlineTagView::new("deadline_long"),
                 TimeRange::new(Duration::from_secs(1), Duration::from_secs(50)),
             )
             .add_deadline(
-                DeadlineTag::from("deadline_fast"),
+                DeadlineTagView::new("deadline_fast"),
                 TimeRange::new(Duration::from_millis(0), Duration::from_millis(50)),
             )
             .build(monitor_tag, &allocator)
+            .unwrap()
+    }
+
+    /// Evaluator that counts its calls and takes `duration` per call.
+    struct SlowEvaluator {
+        calls: AtomicUsize,
+        duration: Duration,
+    }
+
+    impl MonitorEvaluator for SlowEvaluator {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+            self.calls.fetch_add(1, Ordering::AcqRel);
+            sleep(self.duration);
+            true
+        }
+    }
+
+    /// Evaluator that counts its calls and returns `healthy`.
+    struct CountingEvaluator {
+        calls: AtomicUsize,
+        healthy: bool,
+    }
+
+    impl CountingEvaluator {
+        fn new(healthy: bool) -> Arc<Self> {
+            Arc::new(Self {
+                calls: AtomicUsize::new(0),
+                healthy,
+            })
+        }
+    }
+
+    impl MonitorEvaluator for CountingEvaluator {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+            self.calls.fetch_add(1, Ordering::AcqRel);
+            self.healthy
+        }
+    }
+
+    /// Creates a logic that evaluates `evaluators` in order, with a supervisor cycle of 500 ms.
+    fn create_logic_with_evaluators(
+        evaluators: &[Arc<CountingEvaluator>],
+        alive_mock: &MockSupervisorClient,
+    ) -> MonitoringLogic<MockSupervisorClient> {
+        let mut vec = FixedCapacityVec::new(evaluators.len());
+        for evaluator in evaluators {
+            vec.push(MonitorEvalHandle::new(Arc::clone(evaluator))).unwrap();
+        }
+        MonitoringLogic::new(vec, Duration::from_millis(500), alive_mock.clone())
+    }
+
+    fn start_runner(evaluator: &Arc<SlowEvaluator>, cycle: Duration) -> UniqueThreadRunner {
+        let logic = MonitoringLogic::new(
+            {
+                let mut vec = FixedCapacityVec::new(1);
+                vec.push(MonitorEvalHandle::new(Arc::clone(evaluator))).unwrap();
+                vec
+            },
+            Duration::from_millis(1),
+            MockSupervisorClient::new(),
+        );
+        let mut worker = UniqueThreadRunner::new(cycle, ThreadParameters::default());
+        worker.start(logic);
+        worker
+    }
+
+    /// Logic without monitors whose supervisor cycle of 30 ms starts at `base`.
+    fn create_logic_with_cycle_start(
+        alive_mock: &MockSupervisorClient,
+        base: Instant,
+    ) -> MonitoringLogic<MockSupervisorClient> {
+        let mut logic = MonitoringLogic::new(FixedCapacityVec::new(1), Duration::from_millis(30), alive_mock.clone());
+        logic.supervisor_cycle_start = base;
+        logic
     }
 
     #[test]
     fn monitoring_logic_report_error_when_deadline_failed() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -242,7 +361,7 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let handle = deadline.start().unwrap();
 
@@ -253,9 +372,43 @@ mod tests {
     }
 
     #[test]
+    fn monitoring_logic_evaluates_every_monitor_after_an_error() {
+        let evaluators = [
+            CountingEvaluator::new(false),
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(true),
+        ];
+        let alive_mock = MockSupervisorClient::new();
+        let mut logic = create_logic_with_evaluators(&evaluators, &alive_mock);
+
+        assert!(!logic.run(Instant::now()));
+        for evaluator in &evaluators {
+            assert_eq!(evaluator.calls.load(Ordering::Acquire), 1);
+        }
+        assert_eq!(alive_mock.get_notify_count(), 0);
+    }
+
+    #[test]
+    fn monitoring_logic_evaluates_every_monitor_after_an_error_of_the_last_monitor() {
+        let evaluators = [
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(true),
+            CountingEvaluator::new(false),
+        ];
+        let alive_mock = MockSupervisorClient::new();
+        let mut logic = create_logic_with_evaluators(&evaluators, &alive_mock);
+
+        assert!(!logic.run(Instant::now()));
+        for evaluator in &evaluators {
+            assert_eq!(evaluator.calls.load(Ordering::Acquire), 1);
+        }
+        assert_eq!(alive_mock.get_notify_count(), 0);
+    }
+
+    #[test]
     fn monitoring_logic_report_alive_on_each_call_when_no_error() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -269,15 +422,15 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let _handle = deadline.start().unwrap();
 
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
-        assert!(logic.run(hmon_starting_point));
+        for _ in 0..5 {
+            // Notification needs time to pass, even with zero cycle.
+            MockClock::advance(Duration::from_millis(1));
+            assert!(logic.run(hmon_starting_point));
+        }
 
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
@@ -285,7 +438,7 @@ mod tests {
     #[test]
     fn monitoring_logic_report_alive_respect_cycle() {
         let deadline_monitor = create_monitor_with_deadlines();
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
         let hmon_starting_point = Instant::now();
 
         let mut logic = MonitoringLogic::new(
@@ -299,24 +452,15 @@ mod tests {
         );
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_long"))
+            .get_deadline(DeadlineTagView::new("deadline_long"))
             .unwrap();
         let _handle = deadline.start().unwrap();
 
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
-
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(logic.run(hmon_starting_point));
+        for _ in 0..5 {
+            // Notification happens when more than a cycle passed.
+            MockClock::advance(Duration::from_millis(31));
+            assert!(logic.run(hmon_starting_point));
+        }
 
         assert_eq!(alive_mock.get_notify_count(), 5);
     }
@@ -327,7 +471,7 @@ mod tests {
     fn unique_thread_runner_monitoring_works() {
         let deadline_monitor = create_monitor_with_deadlines();
 
-        let alive_mock = MockSupervisorAPIClient::new();
+        let alive_mock = MockSupervisorClient::new();
 
         let logic = MonitoringLogic::new(
             {
@@ -344,7 +488,7 @@ mod tests {
         worker.start(logic);
 
         let mut deadline = deadline_monitor
-            .get_deadline(DeadlineTag::from("deadline_fast"))
+            .get_deadline(DeadlineTagView::new("deadline_fast"))
             .unwrap();
 
         let handle = deadline.start().unwrap();
@@ -362,5 +506,134 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(alive_mock.get_notify_count(), current_count);
         handle.stop();
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_stops_in_the_middle_of_a_cycle() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::ZERO,
+        });
+        let mut worker = start_runner(&evaluator, Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(50)); // Let the thread enter its first cycle.
+
+        let stop_start = std::time::Instant::now();
+        worker.join();
+
+        assert!(stop_start.elapsed() < Duration::from_secs(5));
+        assert_eq!(evaluator.calls.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_continues_after_overrun() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::from_millis(20),
+        });
+        let mut worker = start_runner(&evaluator, Duration::from_millis(5));
+
+        std::thread::sleep(Duration::from_millis(200));
+        worker.join();
+
+        // A thread that exits at the first overrun evaluates once.
+        assert!(evaluator.calls.load(Ordering::Acquire) >= 3);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_with_cycle_beyond_clock_range_stops() {
+        let evaluator = Arc::new(SlowEvaluator {
+            calls: AtomicUsize::new(0),
+            duration: Duration::ZERO,
+        });
+        let mut worker = start_runner(&evaluator, Duration::MAX);
+        std::thread::sleep(Duration::from_millis(50));
+
+        worker.join();
+
+        assert_eq!(evaluator.calls.load(Ordering::Acquire), 0);
+    }
+
+    const GRID_CYCLE: Duration = Duration::from_secs(3600);
+
+    #[test]
+    fn next_cycle_end_wake_less_than_one_cycle_late_keeps_the_grid() {
+        let previous_end = Instant::now() + 3 * GRID_CYCLE;
+        let wake = previous_end + GRID_CYCLE - Duration::from_nanos(1);
+
+        assert_eq!(
+            next_cycle_end(previous_end, wake, GRID_CYCLE),
+            Some(previous_end + GRID_CYCLE)
+        );
+    }
+
+    #[test]
+    fn next_cycle_end_wake_one_cycle_late_starts_a_new_grid() {
+        let previous_end = Instant::now() + 3 * GRID_CYCLE;
+        let wake = previous_end + GRID_CYCLE;
+
+        assert_eq!(next_cycle_end(previous_end, wake, GRID_CYCLE), Some(wake + GRID_CYCLE));
+    }
+
+    #[test]
+    fn next_cycle_end_wake_several_cycles_late_runs_no_catch_up_cycles() {
+        let previous_end = Instant::now() + 3 * GRID_CYCLE;
+        let wake = previous_end + 3 * GRID_CYCLE + Duration::from_secs(120);
+
+        assert_eq!(next_cycle_end(previous_end, wake, GRID_CYCLE), Some(wake + GRID_CYCLE));
+    }
+
+    #[test]
+    fn next_cycle_end_after_an_overrun_is_not_after_the_wake_by_more_than_a_cycle() {
+        let previous_end = Instant::now() + 3 * GRID_CYCLE;
+        let wake = previous_end + GRID_CYCLE / 2;
+
+        assert_eq!(
+            next_cycle_end(previous_end, wake, GRID_CYCLE),
+            Some(previous_end + GRID_CYCLE)
+        );
+    }
+
+    #[test]
+    fn next_cycle_end_beyond_the_clock_range_is_none() {
+        let previous_end = Instant::now() + GRID_CYCLE;
+
+        assert_eq!(next_cycle_end(previous_end, previous_end, Duration::MAX), None);
+    }
+
+    #[test]
+    fn notification_less_than_one_cycle_late_keeps_the_grid() {
+        let alive_mock = MockSupervisorClient::new();
+        let base = Instant::now();
+        let mut logic = create_logic_with_cycle_start(&alive_mock, base);
+
+        logic.notify_alive_if_due(base + Duration::from_millis(31));
+        assert_eq!(alive_mock.get_notify_count(), 1);
+        // Exactly two cycles after the start.
+        logic.notify_alive_if_due(base + Duration::from_millis(60));
+        assert_eq!(alive_mock.get_notify_count(), 1);
+        // 30 ms after the notification.
+        logic.notify_alive_if_due(base + Duration::from_millis(61));
+        assert_eq!(alive_mock.get_notify_count(), 2);
+    }
+
+    #[test]
+    fn notification_several_cycles_late_starts_a_new_grid() {
+        let alive_mock = MockSupervisorClient::new();
+        let base = Instant::now();
+        let mut logic = create_logic_with_cycle_start(&alive_mock, base);
+
+        logic.notify_alive_if_due(base + Duration::from_millis(31));
+        assert_eq!(alive_mock.get_notify_count(), 1);
+        // More than one cycle late.
+        logic.notify_alive_if_due(base + Duration::from_millis(131));
+        assert_eq!(alive_mock.get_notify_count(), 2);
+        // One cycle after the start of the new grid.
+        logic.notify_alive_if_due(base + Duration::from_millis(161));
+        assert_eq!(alive_mock.get_notify_count(), 2);
+        logic.notify_alive_if_due(base + Duration::from_millis(162));
+        assert_eq!(alive_mock.get_notify_count(), 3);
     }
 }

@@ -32,7 +32,7 @@ class ActivationFixture : public ControlClientFixture
         const score::mw::lifecycle::RunTargetActivationSource& expected_source,
         const score::mw::lifecycle::RunTargetName& expected_run_target) const
     {
-        pop_event(
+        wait_for_activation(
             [&expected_source, &expected_run_target](
                 score::mw::lifecycle::RunTargetActivationSource source, score::mw::lifecycle::RunTargetName target) {
                 EXPECT_EQ(source, expected_source);

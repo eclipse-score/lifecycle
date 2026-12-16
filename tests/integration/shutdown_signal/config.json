@@ -32,9 +32,31 @@
                 }
             }
         },
-        "shutdown_signal_process": {
+        "graceful_process": {
             "component_properties": {
                 "binary_name": "shutdown_signal_process",
+                "process_arguments": [
+                    "--mode",
+                    "graceful"
+                ],
+                "application_profile": {
+                    "application_type": "Reporting"
+                }
+            },
+            "deployment_config": {
+                "shutdown_timeout_ms": 2000,
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "graceful_process"
+                }
+            }
+        },
+        "stubborn_process": {
+            "component_properties": {
+                "binary_name": "shutdown_signal_process",
+                "process_arguments": [
+                    "--mode",
+                    "stubborn"
+                ],
                 "application_profile": {
                     "application_type": "Reporting"
                 }
@@ -42,7 +64,25 @@
             "deployment_config": {
                 "shutdown_timeout_ms": 500,
                 "environmental_variables": {
-                    "PROCESSIDENTIFIER": "DefaultPG_app0"
+                    "PROCESSIDENTIFIER": "stubborn_process"
+                }
+            }
+        },
+        "immediate_process": {
+            "component_properties": {
+                "binary_name": "shutdown_signal_process",
+                "process_arguments": [
+                    "--mode",
+                    "immediate"
+                ],
+                "application_profile": {
+                    "application_type": "Reporting"
+                }
+            },
+            "deployment_config": {
+                "shutdown_timeout_ms": 0,
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "immediate_process"
                 }
             }
         }
@@ -61,7 +101,9 @@
         "Running": {
             "depends_on": [
                 "control_daemon",
-                "shutdown_signal_process"
+                "graceful_process",
+                "stubborn_process",
+                "immediate_process"
             ],
             "recovery_action": {
                 "switch_run_target": {

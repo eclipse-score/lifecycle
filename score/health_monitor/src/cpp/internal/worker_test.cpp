@@ -13,11 +13,13 @@
 
 #include "score/health_monitor/src/cpp/internal/worker.h"
 
+#include "score/health_monitor/src/cpp/internal/fake_monotonic_time.h"
 #include "score/health_monitor/src/cpp/internal/monitor_evaluator.h"
 #include "score/health_monitor/src/cpp/internal/test_helpers.h"
 #include "score/health_monitor/supervisor_client.h"
 #include "score/health_monitor/thread_parameters.h"
 #include "score/mw/log/recorder_mock.h"
+#include "score/os/mocklib/time_mock.h"
 #include "score/os/time.h"
 
 #include <gmock/gmock.h>
@@ -30,6 +32,7 @@
 #include <memory>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if defined(__QNX__)
@@ -272,6 +275,170 @@ TEST_F(WorkerTest, CycleAtTheClockLimitWaitsForTheStopRequest)
     const auto begin = std::chrono::steady_clock::now();
     worker.reset();
     EXPECT_LT(std::chrono::steady_clock::now() - begin, 1s);
+}
+
+namespace
+{
+
+using TimePoint = std::chrono::steady_clock::time_point;
+
+constexpr std::chrono::milliseconds kGridCycle{std::chrono::hours{1}};
+constexpr std::chrono::milliseconds kQuietSupervisorCycle{std::chrono::hours{1000}};
+
+/// @brief Sets the fake clock at the end of each evaluation.
+class ClockEvaluator final : public MonitorEvaluator
+{
+  public:
+    ClockEvaluator(TimePoint& clock, std::vector<TimePoint> clock_after)
+        : clock_{clock}, clock_after_{std::move(clock_after)}
+    {
+    }
+
+    bool Evaluate(const TimePoint) noexcept override
+    {
+        const std::size_t call{calls.fetch_add(1U)};
+        if (call < clock_after_.size())
+        {
+            clock_ = clock_after_[call];
+        }
+
+        return true;
+    }
+
+    std::atomic<std::size_t> calls{0U};
+
+  private:
+    TimePoint& clock_;
+    std::vector<TimePoint> clock_after_;
+};
+
+/// @brief Runs a worker on a fake clock and counts its cycles until its wait blocks.
+/// @note The worker reads the fake clock but waits on the real clock.
+/// A wait for a cycle end earlier than the real time returns at once, so those cycles run back to back.
+/// The first cycle end later than the real time blocks the worker until its destruction.
+class WorkerCycleGridTest : public ::testing::Test
+{
+  protected:
+    /// @brief Returns the start that puts the real time 30 minutes after the end of cycle `cycle`.
+    static TimePoint StartWithTheRealTimeAfterCycle(const int cycle)
+    {
+        return std::chrono::steady_clock::now() - (cycle * kGridCycle) - std::chrono::minutes{30};
+    }
+
+    static TimePoint GridEnd(const TimePoint start, const int cycle)
+    {
+        return start + (cycle * kGridCycle);
+    }
+
+    /// @param start Fake time at the start of the worker. The worker also reads it as the wake of cycle 1.
+    /// @param clock_after Fake time that evaluation k sets. The worker reads it as the wake of cycle k + 1.
+    std::size_t EvaluationsUntilTheWaitBlocks(
+        const TimePoint start,
+        const std::chrono::milliseconds cycle,
+        std::vector<TimePoint> clock_after)
+    {
+        clock_ = start;
+        ReportMonotonicTime(time_, clock_);
+        ClockEvaluator evaluator{clock_, std::move(clock_after)};
+        const std::vector<MonitorEvaluator*> pointers{&evaluator};
+        const Worker worker{
+            score::cpp::span<MonitorEvaluator* const>{pointers},
+            kQuietSupervisorCycle,
+            client_,
+            cycle,
+            parameters_,
+            time_};
+
+        EXPECT_TRUE(WaitFor([&evaluator] {
+            return evaluator.calls.load() > 0U;
+        }));
+        // The deadline ends a run whose cycles never block.
+        const auto deadline = std::chrono::steady_clock::now() + kWaitTimeout;
+        std::size_t previous{0U};
+        std::size_t count{evaluator.calls.load()};
+        while ((count != previous) && (std::chrono::steady_clock::now() < deadline))
+        {
+            previous = count;
+            std::this_thread::sleep_for(100ms);
+            count = evaluator.calls.load();
+        }
+
+        return count;
+    }
+
+    ::testing::StrictMock<score::os::TimeMock> time_;
+    TimePoint clock_{};
+    FakeClient client_;
+    ThreadParameters parameters_{};
+};
+
+}  // namespace
+
+TEST_F(WorkerCycleGridTest, WakeLessThanOneCycleLateKeepsTheGrid)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that a wake 1 ns less than one cycle late keeps the next cycle end on the grid.");
+
+    const TimePoint start{StartWithTheRealTimeAfterCycle(3)};
+
+    EXPECT_EQ(EvaluationsUntilTheWaitBlocks(start, kGridCycle, {GridEnd(start, 3) - 1ns, GridEnd(start, 3)}), 3U);
+}
+
+TEST_F(WorkerCycleGridTest, WakeOneCycleLateStartsANewGrid)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that a wake exactly one cycle late starts a new grid one cycle after the wake.");
+
+    const TimePoint start{StartWithTheRealTimeAfterCycle(3)};
+
+    EXPECT_EQ(EvaluationsUntilTheWaitBlocks(start, kGridCycle, {GridEnd(start, 3)}), 2U);
+}
+
+TEST_F(WorkerCycleGridTest, WakeSeveralCyclesLateRunsNoCatchUpCycles)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Check that the worker runs no cycle for the grid ends that a wake more than three cycles late passed.");
+
+    const TimePoint start{StartWithTheRealTimeAfterCycle(5)};
+
+    EXPECT_EQ(EvaluationsUntilTheWaitBlocks(start, kGridCycle, {GridEnd(start, 5) + 2min}), 2U);
+}
+
+TEST_F(WorkerCycleGridTest, CycleAfterAnOverrunStartsAtOnce)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "design-analysis");
+    RecordProperty("Description", "Check that the cycle after an evaluation of one and a half cycles starts at once.");
+
+    const TimePoint start{StartWithTheRealTimeAfterCycle(2)};
+
+    EXPECT_EQ(EvaluationsUntilTheWaitBlocks(start, kGridCycle, {GridEnd(start, 2) + 30min}), 2U);
+}
+
+TEST_F(WorkerCycleGridTest, LateWakeNearTheClockLimitWaitsForTheStopRequest)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cyclic_eval");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description",
+        "Check that the worker waits for the stop request when a late wake puts the next cycle end past the "
+        "steady clock range.");
+
+    const TimePoint start{std::chrono::steady_clock::now() - 10ms};
+
+    EXPECT_EQ(EvaluationsUntilTheWaitBlocks(start, 1ms, {TimePoint::max() - 500us}), 2U);
 }
 
 namespace

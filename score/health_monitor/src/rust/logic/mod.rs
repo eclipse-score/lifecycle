@@ -16,7 +16,8 @@
 mod logic_monitor;
 mod logic_state;
 
-pub use logic_monitor::{LogicEvaluationError, LogicMonitor, LogicMonitorBuilder};
+pub(crate) use logic_monitor::LogicEvaluationError;
+pub use logic_monitor::{LogicMonitor, LogicMonitorBuilder};
 
 // FFI bindings
 pub(super) mod ffi;

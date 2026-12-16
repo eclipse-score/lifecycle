@@ -125,7 +125,7 @@ The latter is the focus of the diagram below.
 Supervision Failure
 ~~~~~~~~~~~~~~~~~~~
 
-A component activates the alive supervision once the Running state is reached.
+A component activates the alive supervision once its ready condition is fulfilled (see Component Activation).
 The supervision failure may be detected at any time and is reported to the component event queue.
 The graph forwards the failure to the affected component, which kills its process unless the failure
 is outdated (the component is no longer ready, component was restarted since, or the process has

@@ -46,7 +46,7 @@ void SupervisionManager::reserve(std::size_t size)
     alive_supervisions_.reserve(size);
 }
 
-bool SupervisionManager::constructWorker(
+ifappl::MonitorIfDaemon* SupervisionManager::constructWorker(
     const IdentifierHash& id,
     const ComponentAliveSupervision& component_config,
     const uid_t uid,
@@ -55,15 +55,15 @@ bool SupervisionManager::constructWorker(
 {
     if (!flat_cfg_factory_->createObservableEvent(process_states_, id, f_processStateReader_r))
     {
-        return false;
+        return nullptr;
     }
     if (!flat_cfg_factory_->createAliveIfIpc(alive_if_ipcs_, id, uid))
     {
-        return false;
+        return nullptr;
     }
     if (!flat_cfg_factory_->createAliveIf(alive_interfaces_, alive_if_ipcs_.back(), process_states_.back()))
     {
-        return false;
+        return nullptr;
     }
     if (!flat_cfg_factory_->createAliveSupervision(
             alive_supervisions_,
@@ -73,10 +73,10 @@ bool SupervisionManager::constructWorker(
             id,
             component_config))
     {
-        return false;
+        return nullptr;
     }
 
-    return true;
+    return &alive_interfaces_.back();
 }
 
 void SupervisionManager::checkInterfaceForNewData(const std::chrono::nanoseconds f_syncTimestamp)

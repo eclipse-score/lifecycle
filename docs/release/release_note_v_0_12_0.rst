@@ -67,7 +67,6 @@ Improvements
 - Configuration option ``deployment_config.activation_retry_attempts`` is replaced by
   ``deployment_config.activation_attempts``, which specifies the total number of activation
   attempts including the first one (range 1 to 255, default 1).
-- Fixes a bug where an overflow in the Launch Manager Alive supervision would permanently fail the supervision even after component restarts.
 
 Bug Fixes
 ~~~~~~~~~

@@ -26,6 +26,14 @@ activate App
 
 App -> LM: Report Running state via Lifecycle interface
 
+LM -> LM: Wait until the Ready Condition is fulfilled
+
+note over LM
+The Ready Condition depends on the configuration.
+It may be fulfilled with the Running report itself
+or only later, e.g. when additionally a certain file path has to exist.
+end note
+
 LM -> LM: Launch Manager starts Alive Supervision
 
 

@@ -166,9 +166,13 @@ class CyclicExecutor final : public ISupervisionFactory
     {
         SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
             !supervision_manager_.full(), "More alive supervisions than expected were constructed");
-        if (supervision_manager_.constructWorker(id, config, uid, recovery_client_, supervision_state_reader_))
+        ifappl::MonitorIfDaemon* const monitor =
+            supervision_manager_.constructWorker(id, config, uid, recovery_client_, supervision_state_reader_);
+        if (monitor != nullptr)
         {
-            return std::make_unique<SupervisionHandle>(id, buffer_);
+            return std::make_unique<SupervisionHandle>(id, buffer_, [monitor]() noexcept {
+                return monitor->clearChannel();
+            });
         }
         return {};
     }
