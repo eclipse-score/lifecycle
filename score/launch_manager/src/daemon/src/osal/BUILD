@@ -390,6 +390,7 @@ cc_library(
         ":ios_handler",
         ":process_termination_listener",
         "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/os:sys_wait",
         "@score_baselibs//score/os/qnx:channel",
@@ -405,6 +406,7 @@ lm_cc_test(
     deps = [
         ":mock_process_termination_listener",
         ":qnx_os_handler",
+        "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
         "@score_baselibs//score/os/mocklib:sys_wait_mock",
         "@score_baselibs//score/os/mocklib/qnx:channel_mock",

@@ -19,6 +19,7 @@
 #include <cerrno>
 
 #include "score/mw/launch_manager/common/log.hpp"
+#include "score/mw/launch_manager/watchdog/critical_error.hpp"
 
 namespace score::mw::lifecycle::internal::osal
 {
@@ -55,13 +56,19 @@ QnxOsHandler::~QnxOsHandler()
 {
     if (os_handler_.joinable())
     {
-        if (!sendStopPulse())
+        const bool stop_pulse_sent = sendStopPulse();
+        if (!stop_pulse_sent)
         {
-            // Destroying the channel makes the thread's receive fail, which ends the thread as well.
+            // Destroying the channel makes the thread's receive fail, which ends the thread as well. The flag tells the
+            // thread that the failure is intended and must not be reported as a critical error.
+            stopping_.store(true, std::memory_order_release);
             static_cast<void>(os_.neutrino.ChannelDestroy(channel_id_));
-            channel_id_ = -1;
         }
         os_handler_.join();
+        if (!stop_pulse_sent)
+        {
+            channel_id_ = -1;
+        }
     }
     if (notification_id_ != -1)
     {
@@ -134,9 +141,15 @@ void QnxOsHandler::run()
             {
                 continue;
             }
-            LM_LOG_FATAL() << "OS handler: MsgReceivePulse failed, process terminations are no longer detected:"
-                           << received.error().ToString();
-            return;
+            if (stopping_.load(std::memory_order_acquire))
+            {
+                // The destructor destroyed the channel to end the thread.
+                return;
+            }
+            // Without the death notifications, the Launch Manager can no longer supervise its processes.
+            watchdog::onCriticalError(
+                watchdog::CriticalErrorType::kOsError,
+                "OS handler: MsgReceivePulse failed, process terminations can no longer be detected");
         }
 
         const ProcessID pid = static_cast<ProcessID>(pulse.value.sival_int);
@@ -156,7 +169,12 @@ void QnxOsHandler::run()
 void QnxOsHandler::handleProcessDeath(ProcessID pid)
 {
     std::int32_t wait_status = 0;
-    const auto result = os_.sys_wait.waitpid(pid, &wait_status, WNOHANG);
+    auto result = os_.sys_wait.waitpid(pid, &wait_status, WNOHANG);
+    while (!result.has_value() && result.error().GetOsDependentErrorCode() == EINTR)
+    {
+        result = os_.sys_wait.waitpid(pid, &wait_status, WNOHANG);
+    }
+
     if (!result.has_value())
     {
         // ECHILD: not a child, so not started by the Launch Manager.

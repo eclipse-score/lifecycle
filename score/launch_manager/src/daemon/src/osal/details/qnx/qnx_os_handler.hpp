@@ -15,6 +15,7 @@
 #define QNX_OS_HANDLER_HPP_INCLUDED
 
 #include <sys/siginfo.h>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 
@@ -76,6 +77,8 @@ class QnxOsHandler final : public IOsHandler
     bool init();
 
     /// @brief Main run function of the thread: receives and dispatches pulses until the stop pulse arrives.
+    /// If receiving fails outside of destruction, process terminations can no longer be detected, so it reports a
+    /// critical error via watchdog::onCriticalError(), which does not return.
     void run();
 
     /// @brief Handles the death notification of @p pid, which may be any process of the system.
@@ -106,6 +109,10 @@ class QnxOsHandler final : public IOsHandler
 
     /// @brief Handle of the process death notification, -1 if not subscribed.
     std::int32_t notification_id_{-1};
+
+    /// @brief Set by the destructor before it destroys the channel to end the thread, so that the thread does not
+    /// report the resulting receive failure as a critical error.
+    std::atomic<bool> stopping_{false};
 
     /// @brief Thread object to manage execution of the run method.
     score::cpp::jthread os_handler_{};

@@ -18,14 +18,17 @@
 #include <sys/procmgr.h>
 #include <sys/wait.h>
 #include <cerrno>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <thread>
 
 #include "score/mw/launch_manager/osal/details/qnx/qnx_os_handler.hpp"
 
 #include "score/mw/launch_manager/osal/mock_process_termination_listener.hpp"
+#include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/os/mocklib/qnx/mock_channel.h"
 #include "score/os/mocklib/qnx/mock_procmgr.h"
 #include "score/os/mocklib/qnx/neutrino_qnx_mock.h"
@@ -339,6 +342,31 @@ TEST_F(QnxOsHandlerTest, WaitpidFailsWithOtherError_ListenerIsNotNotified)
     // then — StrictMock ensures onProcessTerminated() was never called
 }
 
+TEST_F(QnxOsHandlerTest, WaitpidInterrupted_IsRetriedAndListenerIsNotified)
+{
+    RecordProperty(
+        "Description",
+        "If waitpid is interrupted by a signal (EINTR), it is retried and the child is reported to the "
+        "listener.");
+
+    // given
+    constexpr std::int32_t kStatus{42 << 8};
+    EXPECT_CALL(sys_wait_, waitpid(kPid, _, WNOHANG))
+        .WillOnce(Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EINTR))))
+        .WillOnce(Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EINTR))))
+        .WillOnce([](pid_t reaped, std::int32_t* stat_loc, std::int32_t) {
+            *stat_loc = kStatus;
+            return score::cpp::expected<pid_t, score::os::Error>{reaped};
+        });
+    EXPECT_CALL(listener_, onProcessTerminated(kPid, kStatus));
+    auto sut = create();
+    ASSERT_NE(sut, nullptr);
+
+    // when
+    pulses_.pushPulse(kDeathPulseCode, kPid);
+    sut.reset();
+}
+
 TEST_F(QnxOsHandlerTest, ChildNotTerminatedDespiteDeathNotification_ListenerIsNotNotified)
 {
     RecordProperty(
@@ -410,28 +438,33 @@ TEST_F(QnxOsHandlerTest, ReceiveInterrupted_ThreadKeepsReceiving)
     sut.reset();
 }
 
-TEST_F(QnxOsHandlerTest, ReceiveFails_ThreadEndsAndDestructionSucceeds)
+TEST_F(QnxOsHandlerTest, ReceiveFails_CriticalErrorIsReported)
 {
     RecordProperty(
         "Description",
-        "If MsgReceivePulse fails with an error other than EINTR, the thread ends. Later pulses are not "
-        "handled and the destructor still releases all resources.");
+        "If MsgReceivePulse fails with an error other than EINTR, process terminations can no longer be detected, "
+        "so the thread reports a critical error to the watchdog.");
 
-    // given
-    EXPECT_CALL(sys_wait_, waitpid(_, _, _)).Times(0);
-    auto sut = create();
-    ASSERT_NE(sut, nullptr);
+    // onCriticalError() does not return (the mock aborts as well), so the failure is checked in a death test.
+    EXPECT_DEATH(
+        {
+            // given
+            score::mw::lifecycle::watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(
+                critical_error, onCriticalError(score::mw::lifecycle::watchdog::CriticalErrorType::kOsError, _));
+            auto sut = create();
+            ASSERT_NE(sut, nullptr);
 
-    // when
-    pulses_.pushError(EFAULT);
-    pulses_.pushPulse(kDeathPulseCode, kPid);
+            // when
+            pulses_.pushError(EFAULT);
 
-    // then
-    EXPECT_CALL(procmgr_, procmgr_event_notify_delete(kNotificationId));
-    EXPECT_CALL(channel_, MsgUnregisterEvent(_));
-    EXPECT_CALL(channel_, ConnectDetach(kConnectionId));
-    EXPECT_CALL(neutrino_, ChannelDestroy(kChannelId));
-    sut.reset();
+            // then: the thread aborts the process. Wait for it; never reached.
+            while (true)
+            {
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+            }
+        },
+        "onCriticalError\\(OsError\\)");
 }
 
 TEST_F(QnxOsHandlerTest, StopPulseCannotBeSent_ChannelIsDestroyedToEndThread)
@@ -439,7 +472,7 @@ TEST_F(QnxOsHandlerTest, StopPulseCannotBeSent_ChannelIsDestroyedToEndThread)
     RecordProperty(
         "Description",
         "If the stop pulse cannot be sent, the destructor destroys the channel, which ends the thread, "
-        "and does not destroy it a second time.");
+        "and does not destroy it a second time. The resulting receive failure is not a critical error.");
 
     // given
     auto sut = create();
