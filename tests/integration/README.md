@@ -153,3 +153,55 @@ sudo sh -c "echo 0 > $TRACEFS/events/sched/sched_process_exec/enable"
 sudo sh -c "echo 0 > $TRACEFS/events/sched/sched_process_exit/enable"
 sudo sh -c "echo > $TRACEFS/trace"
 ```
+
+## QNX
+
+On QNX, each `tracePoint()` call inserts a user event (`_NTO_TRACE_USERFIRST`, with the label as text) into the QNX
+kernel trace. The `tracelogger` of the QNX SDP is included in the `x86_64-qnx` QEMU image, and is only started by the
+integration tests when `--config=bench` is used (it sets `SCORE_KERNEL_TRACE=1`, see `qnx_kernel_trace` in
+[`tests/utils/plugins/integration.py`](../utils/plugins/integration.py)).
+After the test, the trace is copied from the VM into the test outputs and can be decoded on the host.
+
+### Requirements
+
+- QNX SDP 8.0 with a license (for `traceprinter`), and QEMU, as for any QNX integration test, see the
+  [README](../../README.md#integration-tests).
+
+### 1. Run the integration test
+
+```sh
+bazel test --config=x86_64-qnx --config=bench \
+    --cache_test_results=no \
+    //tests/integration/smoke:smoke_qemu
+```
+
+The trace is written to `bazel-testlogs/tests/integration/smoke/smoke_qemu/test.outputs/kernel_trace.kev`
+(`outputs.zip` in the same directory, if the test is run on a remote executor).
+Without `--config=bench` the `tracelogger` is not started and no file is written.
+
+### 2. View the trace
+
+```sh
+source <path-to-sdp>/qnxsdp-env.sh      # sets QNX_HOST and QNX_TARGET
+traceprinter -f bazel-testlogs/tests/integration/smoke/smoke_qemu/test.outputs/kernel_trace.kev > trace.txt
+grep USREVENT trace.txt
+```
+
+The file contains all kernel events of the run, so `trace.txt` is large (about 2 million lines for the smoke test).
+The `tracePoint()` events are the `USREVENT` lines, with the label in `STR`:
+
+```
+t:0x5b7dbfe90 CPU:01 USREVENT        :EVENT:0            STR:"lm:run_begin", d0:0x723a6d6c ...
+t:0x5b7e12ced CPU:00 USREVENT        :EVENT:0            STR:"lm:config_loader_start", ...
+```
+
+`t` is the kernel timestamp. The labels are the same as on Linux.
+`traceprinter` does not print `STR` for labels of exactly 32 characters (for example
+`lm:create_process_components_end`); the label is then only in the `d0`, `d1`, ... words (ASCII, little endian).
+The Momentics IDE (System Profiler) can also open the `.kev` file.
+
+### Notes
+
+- `tracelogger` records until the test ends (at most one hour) into `/dev/shmem` of the VM, which uses the VM's RAM.
+  The image of `x86_64-qnx` has 1 GB of RAM, and the smoke test produces about 27 MB.
+- The tests use one VM per test, so each test has its own trace file.
