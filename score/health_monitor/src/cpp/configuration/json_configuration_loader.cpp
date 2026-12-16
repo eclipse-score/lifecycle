@@ -660,6 +660,7 @@ score::Result<std::string> ReadFile(const std::string_view file_name) noexcept
 
     // A file that grows after `tellg` is read only up to `size`, so the limit holds.
     std::string text(static_cast<std::size_t>(size), '\0');
+    // codeql[c/cert/strings-has-sufficient-space-for-the-null-terminator] codeql[cpp/cert/operation-may-not-null-terminate-c-style-string-cert] False positive: `text` is a `std::string` of `size` characters, which keeps its own null terminator.
     score::cpp::ignore = file.read(text.data(), static_cast<std::streamsize>(size));
     if (file.bad())
     {
