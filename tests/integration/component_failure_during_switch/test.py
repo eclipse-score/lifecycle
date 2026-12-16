@@ -27,38 +27,29 @@ def test_component_failure_during_switch(
     target, setup_test, assert_test_results, remote_test_dir
 ):
     """
-    Objective: Verifies that the launch manager activates the fallback Run Target
-    when a component needed by the new Run Target fails during an ongoing Run
-    Target transition, and that the failure of a component not needed by the new
-    Run Target does not abort the transition.
+    Objective: Verifies that a failure of a component needed by the new Run
+    Target during a transition activates the fallback Run Target, while a
+    failure of a component not needed by the new Run Target is ignored.
 
-    Currently, the Run Target Recovery Action is synonymous with the activation
-    of the fallback Run Target (see the recovery actions architecture).
+    Run Targets (all contain control_client_test_driver):
+      - Startup: crashing_component, crashing_unneeded, slow_stopping
+      - switch_target: crashing_component, gated
+      - fallback_run_target: no further components
 
-    The Run Target Startup contains:
-      - crashing_component, configured with the restart recovery action, which
-        is used when it fails outside of a transition.
-      - crashing_unneeded and slow_stopping, which are not part of
-        switch_target. slow_stopping depends on crashing_unneeded and does not
-        terminate on SIGTERM, so it keeps the transition to switch_target in its
-        stopping phase, with crashing_unneeded still running.
+    Components:
+      - slow_stopping depends on crashing_unneeded and ignores SIGTERM, so the
+        transition stays in its stopping phase with crashing_unneeded running.
+      - gated never reports running, so the transition stays in its starting
+        phase.
 
-    The Run Target switch_target contains crashing_component and a gated
-    component, which keeps the transition in progress because it does not
-    report running.
-
-    While the transition to switch_target is stopping slow_stopping, the control
-    client kills crashing_unneeded with SIGKILL, then slow_stopping. Once the
-    gated component is started, the control client kills crashing_component
-    with SIGKILL.
+    Transition from Startup to switch_target:
+      1. While slow_stopping is stopping, crashing_unneeded is killed.
+      2. slow_stopping is killed, the transition continues and starts gated.
+      3. crashing_component is killed.
 
     Expected Behaviour:
-      - The failure of crashing_unneeded is ignored, the transition continues
-        and starts the gated component.
-      - After the failure of crashing_component, the launch manager activates
-        the fallback Run Target within 5 s, well before the ready and transition
-        timeouts of 30 s expire.
-      - The gated component is stopped.
+      - The failure in step 1 is ignored and gated is started.
+      - The failure in step 3 activates fallback_run_target and gated is stopped.
     """
 
     run_test(
