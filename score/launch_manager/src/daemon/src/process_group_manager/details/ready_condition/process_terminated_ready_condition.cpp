@@ -15,7 +15,7 @@
 #include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
 #include <score/stop_token.hpp>
-#include <variant>
+#include <variant>  // IWYU pragma: keep (used by debug asserts)
 
 namespace score::mw::lifecycle::internal
 {
