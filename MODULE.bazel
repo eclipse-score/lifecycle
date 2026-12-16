@@ -259,11 +259,10 @@ use_repo(llvm, "llvm_toolchain", "llvm_toolchain_llvm")
 # UTs on QNX
 bazel_dep(name = "score_qnx_unit_tests", version = "0.2.0")
 
-# TODO: drop this override once a version > 0.2.0 is published.
-# Latest release (0.2.0) does not support CLI args when running tests on QNX
+# TODO: drop the override once a version above 0.2.0 with the fix that forwards test args from run_qemu.sh is published.
 git_override(
     module_name = "score_qnx_unit_tests",
-    commit = "79cc6598268d1f21cbfa75da4993facccf01edbd",
+    commit = "cd249b93b08b60d014412ea13584fdd91139c4e9",
     remote = "https://github.com/eclipse-score/qnx_unit_tests.git",
 )
 
