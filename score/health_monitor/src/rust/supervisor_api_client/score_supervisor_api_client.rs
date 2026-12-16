@@ -143,7 +143,7 @@ mod tests {
         let _env = EnvGuard::new();
         std::env::remove_var(IDENTIFIER);
 
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
+        let range = TimeRange::from_range(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_heartbeat_monitor("heartbeat_monitor", HeartbeatMonitorBuilder::new(range))
             .build()

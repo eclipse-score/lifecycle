@@ -341,7 +341,7 @@ TimeRange
      -
    * - ``TimeRange(std::chrono::milliseconds, std::chrono::milliseconds)``
      - ``static score::Result<TimeRange> Create(std::chrono::milliseconds, std::chrono::milliseconds) noexcept``
-     - The old constructor aborts if ``min < 0`` or ``min > max``. ``Create()`` returns ``ErrorCode::kInvalidArgument``. The constructor is private.
+     - The constructor aborts if ``min < 0`` or ``min > max``. It is still available, but deprecated. ``Create()`` returns ``ErrorCode::kInvalidArgument`` instead.
    * - ``std::uint64_t MinMs() const``
      - ``std::chrono::milliseconds Min() const noexcept``
      -

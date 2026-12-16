@@ -54,6 +54,10 @@ Improvements
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
   ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
   See upgrade instructions below.
+- The health monitor can return an error for a time range that is not valid, instead of aborting.
+  C++ has the new ``TimeRange::Create()``, and Rust has the new ``TimeRange::from_range()``.
+  The C++ constructor ``TimeRange(min, max)`` and Rust ``TimeRange::new()`` still abort or panic, and are deprecated
+  (see `PR #1376 <https://github.com/eclipse-score/lifecycle/pull/1376>`_).
 
 Bug Fixes
 ~~~~~~~~~
@@ -105,5 +109,9 @@ Upgrade Instructions
 - The integer values of the health monitor ``ErrorCode`` in C++ and Rust are one higher than in v0.12.1.
   Code that uses the enumerators needs only a rebuild.
   Code that uses the integer values needs a change.
+- Breaking change: Rust ``TimeRange::from_interval()`` returns ``Result<TimeRange, ErrorCode>`` instead of ``TimeRange``.
+  Code that uses the old return type does not compile until it handles the error.
+- Replace the deprecated C++ constructor ``TimeRange(min, max)`` with ``TimeRange::Create()``, and the deprecated Rust
+  ``TimeRange::new()`` with ``TimeRange::from_range()``.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
