@@ -30,6 +30,7 @@ using namespace score::health_monitor;
 using namespace score::health_monitor::details;
 using namespace std::chrono_literals;
 using ::testing::_;
+using ::testing::ElementsAre;
 using ::testing::Return;
 using ::testing::StrictMock;
 
@@ -71,6 +72,34 @@ class MonitoringLogicTest : public ::testing::Test
     void Advance(const std::chrono::steady_clock::duration step)
     {
         now_ += step;
+    }
+
+    /// @brief Returns the times at which a logic with `supervisor_api_cycle` notifies alive in seven runs, one per ms.
+    std::vector<std::chrono::milliseconds> NotificationTimes(const std::chrono::milliseconds supervisor_api_cycle)
+    {
+        std::vector<std::chrono::milliseconds> times;
+        const auto start = now_;
+        for (auto& evaluator : evaluators_)
+        {
+            EXPECT_CALL(evaluator, Evaluate(_)).Times(7);
+        }
+        EXPECT_CALL(client_, NotifyAlive()).WillRepeatedly([this, &times, start] {
+            times.push_back(std::chrono::duration_cast<std::chrono::milliseconds>(now_ - start));
+        });
+        auto logic = MakeLogic(supervisor_api_cycle);
+
+        for (int run{0}; run < 7; ++run)
+        {
+            Advance(1ms);
+            EXPECT_TRUE(logic.Run(hmon_start_));
+        }
+        // The action refers to `times`, and a second call sets its own expectations.
+        ::testing::Mock::VerifyAndClearExpectations(&client_);
+        for (auto& evaluator : evaluators_)
+        {
+            ::testing::Mock::VerifyAndClearExpectations(&evaluator);
+        }
+        return times;
     }
 
     std::chrono::steady_clock::time_point now_{std::chrono::steady_clock::time_point{} + 1000s};
@@ -362,6 +391,18 @@ TEST_F(MonitoringLogicTest, NotificationSeveralCyclesLateStartsANewGrid)
     EXPECT_TRUE(logic.Run(hmon_start_));  // 161 ms, one cycle after the new grid start: none
     Advance(1ms);
     EXPECT_TRUE(logic.Run(hmon_start_));  // 162 ms: notifies
+}
+
+TEST_F(MonitoringLogicTest, SupervisorCycleHasAGranularityOfOneMillisecond)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__time_granularity, comp_req__health_monitor__alive_notify");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty("Description", "Check that supervisor cycles of 2 ms and 3 ms notify alive at different times.");
+
+    EXPECT_THAT(NotificationTimes(2ms), ElementsAre(3ms, 5ms, 7ms));
+    EXPECT_THAT(NotificationTimes(3ms), ElementsAre(4ms, 7ms));
 }
 
 TEST_F(MonitoringLogicTest, NotifiesAliveAgainAfterAnErrorFreeRunFollowingAFailedOne)
