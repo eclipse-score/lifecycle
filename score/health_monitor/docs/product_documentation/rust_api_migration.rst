@@ -345,7 +345,7 @@ C interface
 
 The C interface of ``health_monitoring_lib_ffi`` keeps its functions.
 Its ``FFICode`` values are now the values of the C++ ``ErrorCode``.
-``Success`` is 0 and ``NullParameter`` is 12.
+``Success`` is 0 and ``NullParameter`` is 1.
 
 .. list-table::
    :header-rows: 1
@@ -370,70 +370,66 @@ The return codes change as follows.
      - Condition
      - Old
      - New
-   * - Every function
-     - A pointer parameter is null
-     - ``NullParameter`` (1)
-     - ``NullParameter`` (12)
    * - ``health_monitor_get_*_monitor()``
      - No monitor of this kind has the tag
      - ``NotFound`` (2)
-     - ``UnknownTag`` (1)
+     - ``UnknownTag`` (2)
    * - ``health_monitor_get_*_monitor()``
      - The monitor was already taken
      - ``NotFound`` (2)
-     - ``AlreadyTaken`` (2)
+     - ``AlreadyTaken`` (3)
    * - ``health_monitor_get_*_monitor()``
      - The health monitor was started
      - ``NotFound`` (2)
-     - ``AlreadyStarted`` (4)
+     - ``AlreadyStarted`` (5)
    * - ``deadline_monitor_get_deadline()``
      - No deadline has the tag
      - ``NotFound`` (2)
-     - ``UnknownTag`` (1)
+     - ``UnknownTag`` (2)
    * - ``deadline_monitor_get_deadline()``
      - A deadline for the tag exists
      - ``AlreadyExists`` (3)
-     - ``AlreadyTaken`` (2)
+     - ``AlreadyTaken`` (3)
    * - ``heartbeat_monitor_builder_create()``, ``deadline_monitor_builder_add_deadline()``, ``thread_parameters_scheduler_parameters()``
      - An argument is invalid
      - ``InvalidArgument`` (4)
-     - ``InvalidArgument`` (6)
+     - ``InvalidArgument`` (7)
    * - ``health_monitor_builder_build()``
      - The configuration is invalid
      - ``InvalidArgument`` (4)
-     - ``InvalidArgument`` (6)
+     - ``InvalidArgument`` (7)
    * - ``health_monitor_builder_build()``
      - No monitor was added
      - ``WrongState`` (5)
-     - ``NoMonitors`` (5)
+     - ``NoMonitors`` (6)
    * - ``health_monitor_builder_build()``
      - A logic monitor has no states
      - ``WrongState`` (5)
-     - ``InvalidArgument`` (6)
+     - ``InvalidArgument`` (7)
    * - ``health_monitor_start()``
      - A monitor was not taken
      - ``WrongState`` (5)
-     - ``NotTaken`` (3)
+     - ``NotTaken`` (4)
    * - ``health_monitor_start()``
      - The health monitor was already started
      - ``WrongState`` (5)
-     - ``AlreadyStarted`` (4)
+     - ``AlreadyStarted`` (5)
    * - ``health_monitor_start()``
      - The supervisor cannot be reached
      - Panic
-     - ``SupervisorUnavailable`` (11)
+     - ``SupervisorUnavailable`` (12)
    * - ``deadline_start()``
      - The deadline runs or missed its range earlier
      - ``Failed`` (6)
-     - ``DeadlineFailed`` (8)
+     - ``DeadlineFailed`` (9)
    * - ``logic_monitor_transition()``
      - The current state does not allow the target
      - ``Failed`` (6)
-     - ``InvalidTransition`` (9)
+     - ``InvalidTransition`` (10)
    * - ``logic_monitor_transition()``, ``logic_monitor_state()``
      - An earlier transition failed
      - ``Failed`` (6)
-     - ``InvalidState`` (10)
+     - ``InvalidState`` (11)
 
 Differences from the C++ API
 ============================
