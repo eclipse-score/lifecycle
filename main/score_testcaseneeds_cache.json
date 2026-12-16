@@ -6722,7 +6722,7 @@
   {
     "name": "ConverterTest__ConvertSandboxNoRlimitsYieldsEmptyVector",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "662",
+    "line": "665",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6736,7 +6736,35 @@
   {
     "name": "ConverterTest__ConvertSandboxWithoutAffinityMaskHasNoValue",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "675",
+    "line": "678",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "ConverterTest__ConvertSandboxWithoutUmaskHasNoValue",
+    "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
+    "line": "691",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "explorative-testing",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "ConverterTest__ConvertSandboxUmaskOutOfRangeReturnsInvalidFormat",
+    "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
+    "line": "704",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6750,7 +6778,7 @@
   {
     "name": "ConverterTest__ToPlatformResourceConvertsRlimitConstants",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "692",
+    "line": "731",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6764,7 +6792,7 @@
   {
     "name": "ConverterTest__ToPlatformResourceUnknownEnumeratorDies",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "712",
+    "line": "751",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6778,7 +6806,7 @@
   {
     "name": "ConverterTest__ConvertRlimitsUnlimitedSentinelResolvedToRlimInfinity",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "721",
+    "line": "760",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6792,7 +6820,7 @@
   {
     "name": "ConverterTest__ConvertRlimitsNullVectorYieldsEmptyVector",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "743",
+    "line": "782",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6806,7 +6834,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingUidReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "751",
+    "line": "790",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6820,7 +6848,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingGidReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "771",
+    "line": "810",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6834,7 +6862,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingSchedulingPolicyReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "791",
+    "line": "830",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6848,7 +6876,7 @@
   {
     "name": "ConverterTest__ConvertSandboxMissingSchedulingPriorityReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "811",
+    "line": "850",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6862,7 +6890,7 @@
   {
     "name": "ConverterTest__ConvertSandboxSchedulingPriorityInRangeIsKept",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "883",
+    "line": "922",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6876,7 +6904,7 @@
   {
     "name": "ConverterTest__ConvertSandboxStoresPriorityRangeOfPolicy",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "904",
+    "line": "943",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6890,7 +6918,7 @@
   {
     "name": "ConverterTest__ConvertSandboxUsesStoredPriorityRange",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "928",
+    "line": "967",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6904,7 +6932,7 @@
   {
     "name": "ConverterTest__ConvertSandboxUidOutOfRangeReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "955",
+    "line": "994",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6918,7 +6946,7 @@
   {
     "name": "ConverterTest__ConvertSandboxSupplementaryGidOutOfRangeReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "976",
+    "line": "1015",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6932,7 +6960,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionNullReturnsNullopt",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "998",
+    "line": "1037",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6946,7 +6974,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionSwitchRunTarget",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1006",
+    "line": "1045",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6960,7 +6988,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionRestart",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1023",
+    "line": "1062",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6974,7 +7002,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionBothSetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1038",
+    "line": "1077",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -6988,7 +7016,7 @@
   {
     "name": "ConverterTest__ConvertRecoveryActionNoneSetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1054",
+    "line": "1093",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7002,7 +7030,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigRestartRecoveryAction",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1067",
+    "line": "1106",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7016,7 +7044,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigSwitchRunTargetRecoveryAction",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1098",
+    "line": "1137",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7030,7 +7058,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1129",
+    "line": "1168",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7044,7 +7072,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigActivationAttemptsCarriedThrough",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1161",
+    "line": "1200",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7058,7 +7086,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigZeroActivationAttemptsReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1187",
+    "line": "1226",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7072,7 +7100,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingActivationAttemptsReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1214",
+    "line": "1253",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7086,7 +7114,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigActivationRetryDelayCarriedThrough",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1240",
+    "line": "1279",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7100,7 +7128,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingActivationRetryDelayReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1266",
+    "line": "1305",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7114,7 +7142,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingReadyTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1292",
+    "line": "1331",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7128,7 +7156,7 @@
   {
     "name": "ConverterTest__ConvertDeploymentConfigMissingShutdownTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1318",
+    "line": "1357",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7142,7 +7170,7 @@
   {
     "name": "ConverterTest__ConvertComponentValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1344",
+    "line": "1383",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7156,7 +7184,7 @@
   {
     "name": "ConverterTest__ConvertComponentsValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1390",
+    "line": "1429",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7170,7 +7198,7 @@
   {
     "name": "ConverterTest__ConvertComponentsWithInvalidComponentReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1436",
+    "line": "1475",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7184,7 +7212,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetsValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1473",
+    "line": "1512",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7198,7 +7226,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetsWithInvalidRunTargetReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1501",
+    "line": "1540",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7212,7 +7240,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1526",
+    "line": "1565",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7226,7 +7254,7 @@
   {
     "name": "ConverterTest__ConvertRunTargetMissingTransitionTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1549",
+    "line": "1588",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7240,7 +7268,7 @@
   {
     "name": "ConverterTest__ConvertFallbackRunTargetValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1571",
+    "line": "1610",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7254,7 +7282,7 @@
   {
     "name": "ConverterTest__ConvertFallbackRunTargetMissingTimeoutReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1588",
+    "line": "1627",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7268,7 +7296,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionNullReturnsDefault",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1601",
+    "line": "1640",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7282,7 +7310,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionValid",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1609",
+    "line": "1648",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7296,7 +7324,7 @@
   {
     "name": "ConverterTest__ConvertAliveSupervisionMissingCycleReturnsError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1622",
+    "line": "1661",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7310,7 +7338,7 @@
   {
     "name": "ConverterTest__ConvertEnvironmentalVariables",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1635",
+    "line": "1674",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7324,7 +7352,7 @@
   {
     "name": "ConverterTest__ConvertEnvironmentalVariablesNullReturnsEmpty",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "1660",
+    "line": "1699",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7464,7 +7492,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/FifoAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "846",
+    "line": "885",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7478,7 +7506,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/FifoBelowMin",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "846",
+    "line": "885",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7492,7 +7520,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/RrAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "846",
+    "line": "885",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7506,7 +7534,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/OtherAboveMax",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "846",
+    "line": "885",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7520,7 +7548,7 @@
   {
     "name": "ConverterTest/ConvertSandboxSchedulingPriorityClampTest__PriorityOutOfRangeIsClamped/OtherBelowMin",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters_UT.cpp",
-    "line": "846",
+    "line": "885",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7674,7 +7702,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadSandboxWithoutAffinityMaskHasNoValue",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "522",
+    "line": "525",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7688,7 +7716,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadComponentAliveSupervision",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "556",
+    "line": "559",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7702,7 +7730,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadEnvironmentalVariables",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "587",
+    "line": "590",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7716,7 +7744,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadMultipleComponents",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "636",
+    "line": "639",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7730,7 +7758,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__OptionalReadyConditionAbsent",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "660",
+    "line": "663",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7744,7 +7772,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithNoSuchFileReturnsFileNotFound",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "686",
+    "line": "689",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7758,7 +7786,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithPermissionDeniedReturnsInsufficientPermission",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "699",
+    "line": "702",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7772,7 +7800,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithGenericErrorReturnsGeneralError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "712",
+    "line": "715",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7786,7 +7814,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__CorruptedBufferReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "725",
+    "line": "728",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7800,7 +7828,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__WrongSchemaVersionReturnsUnsupportedVersion",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "736",
+    "line": "739",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7814,7 +7842,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__MissingSchemaVersionReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "751",
+    "line": "754",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7828,7 +7856,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/0",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7842,7 +7870,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/1",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7856,7 +7884,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/2",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7870,7 +7898,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/3",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7884,7 +7912,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/4",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -7898,7 +7926,7 @@
   {
     "name": "NumberOfAttemptsBoundaryValues/NumberOfAttemptsParameterizedTest__GivenNumberOfAttemptsBoundaryValues_WhenFlatbufferLoaded_ThenNumberOfAttemptsIsValid/5",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": "788",
+    "line": "791",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17292,7 +17320,7 @@
   {
     "name": "StartProcessTest__startProcessForkFailed",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "162",
+    "line": "163",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17306,7 +17334,7 @@
   {
     "name": "StartProcessTest__startProcessParentSuccess",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "172",
+    "line": "173",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17320,7 +17348,7 @@
   {
     "name": "StartProcessTest__handleCommsFailsFnctl",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "185",
+    "line": "186",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17334,7 +17362,7 @@
   {
     "name": "StartProcessTest__handleCommsFailsDup2",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "200",
+    "line": "201",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17348,7 +17376,7 @@
   {
     "name": "StartProcessTest__handleCommsRetriesDup2OnEintr",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "214",
+    "line": "215",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17362,7 +17390,7 @@
   {
     "name": "StartProcessTest__chdirFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "369",
+    "line": "397",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17376,7 +17404,7 @@
   {
     "name": "StartProcessTest__changeSecurityPolicyFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "382",
+    "line": "410",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17390,7 +17418,7 @@
   {
     "name": "StartProcessTest__setRLimitFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "398",
+    "line": "426",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17404,7 +17432,7 @@
   {
     "name": "StartProcessTest__noRlimitsConfiguredSkipsSetrlimit",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "416",
+    "line": "444",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17418,7 +17446,7 @@
   {
     "name": "StartProcessTest__setRLimitZeroIsApplied",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "429",
+    "line": "457",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17432,7 +17460,7 @@
   {
     "name": "StartProcessTest__setRLimitPassesPreResolvedValuesUnchanged",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "448",
+    "line": "476",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17446,7 +17474,7 @@
   {
     "name": "StartProcessTest__rlimitsAppliedBeforePrivilegeDrop",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "472",
+    "line": "500",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17460,7 +17488,7 @@
   {
     "name": "StartProcessTest__execveFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "500",
+    "line": "528",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17474,7 +17502,7 @@
   {
     "name": "StartProcessTest__startProcessChildSuccess",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "514",
+    "line": "542",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17488,7 +17516,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setpgidFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "245",
+    "line": "246",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17502,7 +17530,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setgidFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "260",
+    "line": "261",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17516,7 +17544,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setuidFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "275",
+    "line": "276",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17530,7 +17558,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setschedFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "290",
+    "line": "291",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17544,7 +17572,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setgroupsFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "305",
+    "line": "306",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17558,7 +17586,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__setaffinityFails",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "322",
+    "line": "323",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17572,7 +17600,35 @@
   {
     "name": "SetSchedulingAndSecurityTest__setaffinityIgnore",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "340",
+    "line": "341",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "SetSchedulingAndSecurityTest__umaskIsApplied",
+    "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
+    "line": "357",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "equivalence-classes",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "SetSchedulingAndSecurityTest__umaskIsNotChangedWhenNotConfigured",
+    "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
+    "line": "371",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -17586,7 +17642,7 @@
   {
     "name": "SetSchedulingAndSecurityTest__supplementaryGroupsAreCleared",
     "file": "score/launch_manager/src/daemon/src/osal/details/linux/start_process_UT.cpp",
-    "line": "356",
+    "line": "384",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19484,13 +19540,13 @@
     "TestType": "requirements-based",
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
-    "PartiallyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__secpol_non_root, comp_req__launch_man__capability_support",
+    "PartiallyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__secpol_non_root, comp_req__launch_man__umask_support, comp_req__launch_man__capability_support",
     "FullyVerifies": null
   },
   {
     "name": "test_bad_sandbox_options_non_root",
     "file": "tests/integration/sandbox_options/non_root/test.py",
-    "line": "98",
+    "line": "99",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19513,7 +19569,7 @@
     "DerivationTechnique": "requirements-analysis",
     "result_text": "",
     "PartiallyVerifies": "feat_req__lifecycle__launch_support, feat_req__lifecycle__sandbox_options, feat_req__lifecycle__conditional_startup, comp_req__launch_man__process_launch_args, comp_req__launch_man__capability_support",
-    "FullyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__launch_priority_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__cwd_support, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__rc_os_state, comp_req__launch_man__rt_comp_dep, comp_req__launch_man__runmask_support"
+    "FullyVerifies": "comp_req__launch_man__uid_gid_support, comp_req__launch_man__launch_priority_support, comp_req__launch_man__scheduling_policy, comp_req__launch_man__cwd_support, comp_req__launch_man__supplementary_groups, comp_req__launch_man__process_rlimit_support, comp_req__launch_man__rc_os_state, comp_req__launch_man__rt_comp_dep, comp_req__launch_man__runmask_support, comp_req__launch_man__umask_support"
   },
   {
     "name": "test_component_activation_timeout",
@@ -19952,7 +20008,7 @@
   {
     "name": "test_schema_validation_failures[missing_recovery_action]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19966,7 +20022,7 @@
   {
     "name": "test_schema_validation_failures[invalid_activation_attempts]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19980,7 +20036,7 @@
   {
     "name": "test_schema_validation_failures[zero_activation_attempts]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -19994,7 +20050,7 @@
   {
     "name": "test_schema_validation_failures[invalid_activation_retry_delay_ms]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20008,7 +20064,7 @@
   {
     "name": "test_schema_validation_failures[negative_activation_retry_delay_ms]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20022,7 +20078,7 @@
   {
     "name": "test_schema_validation_failures[negative_scheduling_priority]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20036,7 +20092,7 @@
   {
     "name": "test_schema_validation_failures[invalid_scheduling_priority]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20050,7 +20106,7 @@
   {
     "name": "test_schema_validation_failures[invalid_uid]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20064,7 +20120,21 @@
   {
     "name": "test_schema_validation_failures[invalid_gid]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_failures[invalid_umask]",
+    "file": "scripts/config_mapping/integration_tests.py",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20078,7 +20148,7 @@
   {
     "name": "test_schema_validation_failures[invalid_supplementary_group_ids]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20092,7 +20162,7 @@
   {
     "name": "test_schema_validation_failures[invalid_failed_cycles_tolerance]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20106,7 +20176,7 @@
   {
     "name": "test_schema_validation_failures[invalid_min_indications]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20120,7 +20190,7 @@
   {
     "name": "test_schema_validation_failures[invalid_max_indications]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20134,7 +20204,7 @@
   {
     "name": "test_schema_validation_failures[invalid_bin_dir]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20148,7 +20218,7 @@
   {
     "name": "test_schema_validation_failures[invalid_component_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20162,7 +20232,7 @@
   {
     "name": "test_schema_validation_failures[invalid_run_target_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20176,7 +20246,7 @@
   {
     "name": "test_schema_validation_failures[invalid_fallback_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20190,7 +20260,7 @@
   {
     "name": "test_schema_validation_failures[invalid_initial_run_target]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20204,7 +20274,7 @@
   {
     "name": "test_schema_validation_failures[invalid_switch_run_target]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20218,7 +20288,7 @@
   {
     "name": "test_schema_validation_failures[invalid_restart_parameters]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "346",
+    "line": "350",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21084,9 +21154,37 @@
     "FullyVerifies": null
   },
   {
-    "name": "test_parse_affinity_mask_accepts_valid_values[0x3-3]",
+    "name": "test_gen_config_umask",
     "file": "scripts/config_mapping/unit_tests.py",
     "line": "1193",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_gen_config_umask_default",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1199",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_parse_affinity_mask_accepts_valid_values[0x3-3]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21100,7 +21198,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0X3-3]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1193",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21114,7 +21212,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xff-255]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1193",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21128,7 +21226,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xFF-255]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1193",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21142,7 +21240,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0x00000001-1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1193",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21156,7 +21254,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xFFFFFFFFFFFFFFFF-18446744073709551615]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1193",
+    "line": "1205",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21170,7 +21268,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[0x0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1208",
+    "line": "1220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21184,7 +21282,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[3_0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1208",
+    "line": "1220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21198,7 +21296,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[0xZZ]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1208",
+    "line": "1220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21212,7 +21310,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[3_1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1208",
+    "line": "1220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21226,7 +21324,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[None]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1208",
+    "line": "1220",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21240,7 +21338,7 @@
   {
     "name": "test_gen_config_output_filename_matches_spec",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1223",
+    "line": "1235",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21254,7 +21352,7 @@
   {
     "name": "test_gen_config_env_variables_list_format",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1240",
+    "line": "1252",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21268,7 +21366,7 @@
   {
     "name": "test_gen_config_run_target_with_dependencies",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1278",
+    "line": "1290",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21282,7 +21380,7 @@
   {
     "name": "test_gen_config_recovery_action_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1328",
+    "line": "1340",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21296,7 +21394,7 @@
   {
     "name": "test_gen_config_component_recovery_action_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1380",
+    "line": "1392",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21310,7 +21408,7 @@
   {
     "name": "test_gen_config_component_recovery_action_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1386",
+    "line": "1398",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21324,7 +21422,7 @@
   {
     "name": "test_gen_config_component_recovery_action_unknown_rejected",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1396",
+    "line": "1408",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21338,7 +21436,7 @@
   {
     "name": "test_schema_accepts_component_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1410",
+    "line": "1422",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21352,7 +21450,7 @@
   {
     "name": "test_schema_rejects_component_restart_parameters[number_of_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1416",
+    "line": "1428",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21366,7 +21464,7 @@
   {
     "name": "test_schema_rejects_component_restart_parameters[delay_before_restart_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1416",
+    "line": "1428",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21380,7 +21478,7 @@
   {
     "name": "test_schema_rejects_component_restart_and_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1428",
+    "line": "1440",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21394,7 +21492,7 @@
   {
     "name": "test_schema_rejects_run_target_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1436",
+    "line": "1448",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21408,7 +21506,7 @@
   {
     "name": "test_gen_config_scheduling_policy_mapping",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1443",
+    "line": "1455",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21422,7 +21520,7 @@
   {
     "name": "test_gen_config_activation_retry_passed_through[activation_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1520",
+    "line": "1532",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21436,7 +21534,7 @@
   {
     "name": "test_gen_config_activation_retry_passed_through[activation_retry_delay_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1520",
+    "line": "1532",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21450,7 +21548,7 @@
   {
     "name": "test_gen_config_activation_retry_default[activation_attempts-1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1527",
+    "line": "1539",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21464,7 +21562,7 @@
   {
     "name": "test_gen_config_activation_retry_default[activation_retry_delay_ms-0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1527",
+    "line": "1539",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21478,7 +21576,7 @@
   {
     "name": "test_gen_config_activation_retry_inherited_and_overridden[activation_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1539",
+    "line": "1551",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21492,7 +21590,7 @@
   {
     "name": "test_gen_config_activation_retry_inherited_and_overridden[activation_retry_delay_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1539",
+    "line": "1551",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21506,7 +21604,7 @@
   {
     "name": "test_gen_config_unmapped_scheduling_policy",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1548",
+    "line": "1560",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21520,7 +21618,7 @@
   {
     "name": "test_gen_config_with_empty_components_list_generates_empty_array",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1588",
+    "line": "1600",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21534,7 +21632,7 @@
   {
     "name": "test_output_filename_basic",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1612",
+    "line": "1624",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21548,7 +21646,7 @@
   {
     "name": "test_output_filename_multiple_dots",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1616",
+    "line": "1628",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21562,7 +21660,7 @@
   {
     "name": "test_output_filename_no_extension",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1620",
+    "line": "1632",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21576,7 +21674,7 @@
   {
     "name": "test_output_filename_dot_in_name",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1624",
+    "line": "1636",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21590,7 +21688,7 @@
   {
     "name": "test_get_working_dir_explicit",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1633",
+    "line": "1645",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21604,7 +21702,7 @@
   {
     "name": "test_get_working_dir_defaults_to_bin_dir",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1639",
+    "line": "1651",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21618,7 +21716,7 @@
   {
     "name": "test_get_working_dir_empty_string_falls_back",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1643",
+    "line": "1655",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21632,7 +21730,7 @@
   {
     "name": "test_is_supervised[State_Manager-True]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21646,7 +21744,7 @@
   {
     "name": "test_is_supervised[Reporting_And_Supervised-True]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21660,7 +21758,7 @@
   {
     "name": "test_is_supervised[REPORTING-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21674,7 +21772,7 @@
   {
     "name": "test_is_supervised[NOT_REPORTING-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21688,7 +21786,7 @@
   {
     "name": "test_is_supervised[Supervised_Only-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21702,7 +21800,7 @@
   {
     "name": "test_is_supervised[-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1658",
+    "line": "1670",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21716,7 +21814,7 @@
   {
     "name": "test_load_json_file",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1678",
+    "line": "1690",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21730,7 +21828,7 @@
   {
     "name": "test_load_json_file_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1688",
+    "line": "1700",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21744,7 +21842,7 @@
   {
     "name": "test_schema_validation_smoke",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1700",
+    "line": "1712",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21758,7 +21856,7 @@
   {
     "name": "test_schema_validation_rejects_out_of_range_ms_field",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1733",
+    "line": "1745",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21772,7 +21870,7 @@
   {
     "name": "test_schema_validation_requires_fallback_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1752",
+    "line": "1764",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
