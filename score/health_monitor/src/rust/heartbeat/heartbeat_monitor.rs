@@ -120,10 +120,10 @@ impl MonitorEvaluator for HeartbeatMonitorInner {
         // Get cycle start timestamp.
         let start_timestamp = self.start_timestamp.load(Ordering::Acquire);
 
-        // Get current timestamp, with offset to HMON time.
+        // Get the HMON start and the current time, both in ms since monitor creation.
         let offset = time_offset(hmon_starting_point, self.monitor_starting_point)
             .expect("HMON starting point is earlier than monitor starting point");
-        let monitor_now = offset + duration_to_int::<u64>(hmon_starting_point.elapsed());
+        let monitor_now = duration_to_int::<u64>(self.monitor_starting_point.elapsed());
 
         // Load and reset current monitor state.
         let snapshot = self.heartbeat_state.reset();
@@ -608,6 +608,25 @@ mod tests {
         // Wait and evaluate.
         advance_to(Duration::from_millis(100), hmon_starting_point);
         assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
+    }
+
+    /// Check that a worker start at 0.5 ms does not delay a missing heartbeat past the range maximum.
+    #[test]
+    fn heartbeat_monitor_no_beat_after_fractional_worker_start_is_too_late() {
+        let monitor = create_monitor_single_cycle(range_from_ms(80, 120));
+        let eval_handle = monitor.get_eval_handle();
+        let monitor_starting_point = Instant::now();
+        MockClock::advance(Duration::from_micros(500));
+        let hmon_starting_point = Instant::now();
+
+        advance_to(Duration::from_millis(100), monitor_starting_point);
+        monitor.heartbeat();
+        assert!(eval_handle.evaluate(hmon_starting_point));
+
+        advance_to(Duration::from_millis(220), monitor_starting_point);
+        assert!(eval_handle.evaluate(hmon_starting_point));
+        advance_to(Duration::from_millis(221), monitor_starting_point);
+        assert!(!eval_handle.evaluate(hmon_starting_point));
     }
 }
 
