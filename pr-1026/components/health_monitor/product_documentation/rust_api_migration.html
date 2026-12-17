@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/health_monitor/product_documentation/rust_api_migration';</script>
     <script>
@@ -518,7 +515,11 @@
 Both are in crate <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib</span></code>.
 The old API is the API of release v0.12.0 and earlier.
 The new API follows the shape of the C++ API in <code class="docutils literal notranslate"><span class="pre">score::health_monitor</span></code>: one error code type, tag views and owned tags, and the C++ names.
-The behaviour does not change.
+The behaviour does not change, except that <code class="docutils literal notranslate"><span class="pre">HealthMonitorBuilder::build()</span></code> rejects some configurations that the old API accepted.
+It rejects zero cycles, repeated monitor, deadline or state tags, and deadline monitors without deadlines.
+It also rejects cycles and ranges that are not whole milliseconds or do not fit the Rust types.
+<code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code> returns an error where the old API panicked.
+A failed call can be repeated.
 For some conditions the Rust API returns a different error code than the C++ API.
 The build targets, the Cargo package and the crate name stay the same.</p>
 </section>
@@ -891,27 +892,32 @@ One old value can map to more than one new code, so the table lists each call.</
 <td><p>Panic</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code></p></td>
+<td><p>The supervisor cannot be reached (<code class="docutils literal notranslate"><span class="pre">IDENTIFIER</span></code> is not set or the alive interface does not initialize)</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
 <td><p>No deadline has the tag</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorError::DeadlineNotFound</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitor::get_deadline()</span></code></p></td>
 <td><p>A <code class="docutils literal notranslate"><span class="pre">Deadline</span></code> for the tag exists</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DeadlineMonitorError::DeadlineInUse</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Deadline::start()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Deadline::start()</span></code></p></td>
 <td><p>The deadline missed its range earlier</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DeadlineError::DeadlineAlreadyFailed</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code></p></td>
 <td><p>The current state does not allow the target</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">LogicEvaluationError::InvalidTransition</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">LogicMonitor::state()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LogicMonitor::transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">LogicMonitor::state()</span></code></p></td>
 <td><p>An earlier transition failed</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">LogicEvaluationError::InvalidState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code></p></td>
@@ -921,11 +927,13 @@ One old value can map to more than one new code, so the table lists each call.</
 </div>
 <p>To check an error, compare it with an <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code> value, for example <code class="docutils literal notranslate"><span class="pre">matches!(result,</span> <span class="pre">Err(ErrorCode::AlreadyTaken))</span></code>.
 <code class="docutils literal notranslate"><span class="pre">ErrorCode::message()</span></code>, <code class="docutils literal notranslate"><span class="pre">Display</span></code> and <code class="docutils literal notranslate"><span class="pre">core::error::Error</span></code> give the C++ message.
-The Rust API never returns <code class="docutils literal notranslate"><span class="pre">DeadlineRunning</span></code> or <code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code>.</p>
+The Rust API never returns <code class="docutils literal notranslate"><span class="pre">DeadlineRunning</span></code>.</p>
 </section>
 <section id="c-interface">
 <h2>C interface<a class="headerlink" href="#c-interface" title="Link to this heading">#</a></h2>
-<p>The C interface of <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib_ffi</span></code> keeps its functions and its <code class="docutils literal notranslate"><span class="pre">FFICode</span></code> values.</p>
+<p>The C interface of <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib_ffi</span></code> keeps its functions.
+Its <code class="docutils literal notranslate"><span class="pre">FFICode</span></code> values are now the values of the C++ <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code>.
+<code class="docutils literal notranslate"><span class="pre">Success</span></code> is 0 and <code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> is 12.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Old</p></th>
@@ -942,17 +950,99 @@ The Rust API never returns <code class="docutils literal notranslate"><span clas
 <td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_state(handle,</span> <span class="pre">StateTagView*)</span></code></p></td>
 <td><p>The view refers to the state tag in the monitor and is valid until <code class="docutils literal notranslate"><span class="pre">logic_monitor_destroy()</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code> for a taken monitor returns <code class="docutils literal notranslate"><span class="pre">NotFound</span></code></p></td>
-<td><p>Returns <code class="docutils literal notranslate"><span class="pre">AlreadyExists</span></code></p></td>
-<td><p>As <code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code> for a taken deadline.</p></td>
+</tbody>
+</table>
+</div>
+<p>The old codes are those of release v0.12.0.
+The return codes change as follows.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Condition</p></th>
+<th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code> after a start returns <code class="docutils literal notranslate"><span class="pre">WrongState</span></code></p></td>
-<td><p>Returns <code class="docutils literal notranslate"><span class="pre">NotFound</span></code></p></td>
-<td></td>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Every function</p></td>
+<td><p>A pointer parameter is null</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (1)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (12)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code> with a logic monitor without states returns <code class="docutils literal notranslate"><span class="pre">WrongState</span></code></p></td>
-<td><p>Returns <code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code></p></td>
-<td></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>No monitor of this kind has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>The monitor was already taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>The health monitor was started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
+<td><p>No deadline has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
+<td><p>A deadline for the tag exists</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyExists</span></code> (3)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">heartbeat_monitor_builder_create()</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_monitor_builder_add_deadline()</span></code>, <code class="docutils literal notranslate"><span class="pre">thread_parameters_scheduler_parameters()</span></code></p></td>
+<td><p>An argument is invalid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>The configuration is invalid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>No monitor was added</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NoMonitors</span></code> (5)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>A logic monitor has no states</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>A monitor was not taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotTaken</span></code> (3)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>The health monitor was already started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>The supervisor cannot be reached</p></td>
+<td><p>Panic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code> (11)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_start()</span></code></p></td>
+<td><p>The deadline runs or missed its range earlier</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code> (8)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code></p></td>
+<td><p>The current state does not allow the target</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code> (9)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">logic_monitor_state()</span></code></p></td>
+<td><p>An earlier transition failed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code> (10)</p></td>
 </tr>
 </tbody>
 </table>
@@ -962,11 +1052,10 @@ The Rust API never returns <code class="docutils literal notranslate"><span clas
 <h2>Differences from the C++ API<a class="headerlink" href="#differences-from-the-c-api" title="Link to this heading">#</a></h2>
 <p>The Rust API returns owned values where the C++ API returns <code class="docutils literal notranslate"><span class="pre">Taken&lt;T&gt;</span></code>.
 The Rust API has no mocks.
-<code class="docutils literal notranslate"><span class="pre">HealthMonitor::start()</span></code> panics if it cannot create the supervisor client, for example when the <code class="docutils literal notranslate"><span class="pre">IDENTIFIER</span></code> environment variable is not set.
-The C++ <code class="docutils literal notranslate"><span class="pre">Start()</span></code> returns <code class="docutils literal notranslate"><span class="pre">kSupervisorUnavailable</span></code> instead.
 If the system rejects the thread parameters, baselibs <code class="docutils literal notranslate"><span class="pre">thread</span></code> panics.
 The C++ <code class="docutils literal notranslate"><span class="pre">Build()</span></code> returns <code class="docutils literal notranslate"><span class="pre">kInvalidArgument</span></code> instead.
-<code class="docutils literal notranslate"><span class="pre">build()</span></code> checks the Rust rules in the error mapping, which differ from the C++ checks.</p>
+<code class="docutils literal notranslate"><span class="pre">build()</span></code> checks what the C++ <code class="docutils literal notranslate"><span class="pre">Build()</span></code> checks, in the same order, except the thread parameters and the C++ cycle limit.
+A Rust <code class="docutils literal notranslate"><span class="pre">Duration</span></code> can hold parts of a millisecond, so <code class="docutils literal notranslate"><span class="pre">build()</span></code> also rejects cycles and ranges that are not whole milliseconds.</p>
 </section>
 <section id="example">
 <h2>Example<a class="headerlink" href="#example" title="Link to this heading">#</a></h2>

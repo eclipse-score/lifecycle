@@ -2,31 +2,31 @@
   "coverage_summaries": [
     {
       "branches": {
-        "percent": 94,
-        "total": 536
+        "percent": 86,
+        "total": 588
       },
       "files": {
         "measured": 61,
         "total": 75
       },
       "lines": {
-        "percent": 96,
-        "total": 3838
+        "percent": 92,
+        "total": 4015
       },
       "primary_need_id": "comp__health_monitor"
     },
     {
       "branches": {
         "percent": 83,
-        "total": 2092
+        "total": 2140
       },
       "files": {
-        "measured": 145,
-        "total": 193
+        "measured": 147,
+        "total": 196
       },
       "lines": {
         "percent": 90,
-        "total": 7264
+        "total": 7356
       },
       "primary_need_id": "comp__lifecycle_launch_manager"
     }
