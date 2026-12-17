@@ -632,7 +632,7 @@ TEST_F(ControlProviderUT, ActivationResult_AllocateFails_CriticalError)
     RecordProperty(
         "Description",
         "When Allocate() fails, the activation result is not dropped silently: the critical error "
-        "kActivationResult is reported, as the mw::com assumption of use CheckForAllocationError requires.");
+        "kCommunicationError is reported, as the mw::com assumption of use CheckForAllocationError requires.");
 
     auto provider = MakeProvider();
 
@@ -641,12 +641,12 @@ TEST_F(ControlProviderUT, ActivationResult_AllocateFails_CriticalError)
     EXPECT_DEATH(
         {
             watchdog::MockCriticalError critical_error;
-            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kActivationResult, _));
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kCommunicationError, _));
             EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
 
             TriggerActivation(known, RunTargetActivationSource::kRecoveryAction);
         },
-        "onCriticalError\\(ActivationResult\\)");
+        "onCriticalError\\(CommunicationError\\)");
 }
 
 TEST_F(ControlProviderUT, ActivationResult_SendFails_CriticalError)
@@ -655,7 +655,7 @@ TEST_F(ControlProviderUT, ActivationResult_SendFails_CriticalError)
     RecordProperty(
         "Description",
         "When Send() returns an error after a successful Allocate(), the activation result is not dropped "
-        "silently: the critical error kActivationResult is reported.");
+        "silently: the critical error kCommunicationError is reported.");
 
     auto provider = MakeProvider();
 
@@ -664,12 +664,12 @@ TEST_F(ControlProviderUT, ActivationResult_SendFails_CriticalError)
     EXPECT_DEATH(
         {
             watchdog::MockCriticalError critical_error;
-            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kActivationResult, _));
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kCommunicationError, _));
             EXPECT_CALL(skeleton_mock_, Send(_)).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
 
             TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
         },
-        "onCriticalError\\(ActivationResult\\)");
+        "onCriticalError\\(CommunicationError\\)");
 }
 
 TEST_F(ControlProviderUT, ActivationResult_Success_EventPopulatedAndSent)

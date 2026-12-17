@@ -212,7 +212,7 @@ class BasicControlProvider
             LM_LOG_FATAL() << "Failed to allocate a sample to send the activation of Run Target" << state
                            << "to the state manager:" << allocate_result.error().Message();
             watchdog::onCriticalError(
-                watchdog::CriticalErrorType::kActivationResult,
+                watchdog::CriticalErrorType::kCommunicationError,
                 "Failed to allocate a sample for an activation result: check that the mw::com configuration is "
                 "correct");
         }
@@ -227,7 +227,7 @@ class BasicControlProvider
             LM_LOG_FATAL() << "Failed to send the activation of Run Target" << state
                            << "to the state manager:" << send_result.error().Message();
             watchdog::onCriticalError(
-                watchdog::CriticalErrorType::kActivationResult, "Failed to send an activation result");
+                watchdog::CriticalErrorType::kCommunicationError, "Failed to send an activation result");
         }
 
         LM_LOG_DEBUG() << "Sent the activation result to the state manager";

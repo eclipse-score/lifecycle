@@ -59,7 +59,7 @@ Bug Fixes
 
 - The config mapping script (`lifecycle_config.py`) no longer crashes when given a `component` without `component_properies`
   (see `PR #1397 <https://github.com/eclipse-score/lifecycle/pull/1397>`_).
-- The Launch Manager reports the new critical error ``CriticalErrorType::kActivationResult`` if it cannot send an
+- The Launch Manager reports the new critical error ``CriticalErrorType::kCommunicationError`` if it cannot send an
   activation result to the State Manager because ``Allocate()`` or ``Send()`` of mw::com fails.
   The mw::com assumption of use ``aou_req__communication__14`` requires the safe state if ``Allocate()`` fails.
   Previously, the activation result was only logged and dropped, so the State Manager was not notified.
@@ -108,7 +108,7 @@ Upgrade Instructions
 - Configure ``numberOfSampleSlots`` of the ``ActivationResult`` event of ``LaunchManager/StateManager/Instance``
   with at least 4 slots per ``ILmControl`` instance plus one
   (see :ref:`numberOfSampleSlots <lm_integration_service_instances>`). With fewer slots, the Launch Manager
-  can now report the critical error ``CriticalErrorType::kActivationResult``, where it dropped the activation result
+  can now report the critical error ``CriticalErrorType::kCommunicationError``, where it dropped the activation result
   before. A custom ``onCriticalError()`` implementation receives this new type.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
