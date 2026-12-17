@@ -384,19 +384,14 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // skipping any that would not change the active Run Target.
             while (const std::optional<IdentifierHash> next = pending_activation_queue_.tryPop())
             {
-                if (next.value() != pg.getRequestedRunTarget())
-                {
-                    last_state = next.value();
-                    last_source = RunTargetActivationSource::kStateManagerRequest;
-                    pg.setRequestStartTime();
-                    break;
-                }
+                last_state = next.value();
+                last_source = RunTargetActivationSource::kStateManagerRequest;
+                pg.setRequestStartTime();
+                break;
             }
         }
 
-        const bool in_the_state_already =
-            last_state == pg.getRequestedRunTarget() && graph_state != GraphState::kUndefinedState;
-        if (last_state != IdentifierHash("") && !in_the_state_already)
+        if (last_state != IdentifierHash(""))
         {
             LM_LOG_DEBUG() << "Start transition to" << last_state;
 
@@ -559,10 +554,6 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
             {
                 response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
             }
-        }
-        else if (graph_state == GraphState::kSuccess && old_state == event->run_target)
-        {
-            response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
         }
         else
         {
