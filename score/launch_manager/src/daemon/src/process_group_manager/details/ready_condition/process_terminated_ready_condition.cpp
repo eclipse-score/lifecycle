@@ -15,7 +15,7 @@
 #include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
 #include <score/stop_token.hpp>
-#include <variant>
+#include <variant>  // IWYU pragma: keep (used by debug asserts)
 
 namespace score::mw::lifecycle::internal
 {
@@ -33,9 +33,10 @@ Result<void> ProcessTerminatedReadyCondition::wait(
     const Handle& handle,
     std::chrono::milliseconds timeout) const
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         std::holds_alternative<ProcessHandle>(handle),
         "ProcessTerminatedReadyCondition should only be called with a ProcessHandle");
+    static_cast<void>(handle);
 
     if (!waiter_.wait_with_timeout(stop_token, timeout))
     {
@@ -54,9 +55,10 @@ Result<void> ProcessTerminatedReadyCondition::wait(
 
 void ProcessTerminatedReadyCondition::handleTermination(const Handle& handle, int32_t status) const
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         std::holds_alternative<ProcessHandle>(handle),
         "ProcessTerminatedReadyCondition should only be called with a ProcessHandle");
+    static_cast<void>(handle);
 
     // Store the status before waking up the waiter, so that wait() sees it once it is woken up.
     // Every termination wakes up the waiter: a failed termination must end the wait as well.

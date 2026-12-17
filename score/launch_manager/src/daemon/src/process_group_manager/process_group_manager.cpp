@@ -271,7 +271,7 @@ bool ProcessGroupManager::run()
 
 void ProcessGroupManager::processComponentEvents()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
 
     while (auto event = event_queue_->getNextEvent())
     {
@@ -292,14 +292,14 @@ void ProcessGroupManager::processComponentEvents()
 
 bool ProcessGroupManager::startInitialTransition()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
     graph_->startInitialTransition(IdentifierHash{configuration_.initial_run_target_});
     return true;
 }
 
 void ProcessGroupManager::allProcessGroupsOff()
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(bool(graph_), "Graph not initialized");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(bool(graph_), "Graph not initialized");
 
     // Handles the events that arrived while waiting for the transitions during shutdown.
     // SupervisionFailure is intentionally ignored here so recovery transitions do not
@@ -413,8 +413,8 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             LM_LOG_DEBUG() << "Start transition to" << last_state;
 
             // Already rejected via isValidRunTarget() in processStateTransition() (#541) if invalid.
-            const bool started = pg.startTransition(last_state, last_source);
-            SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+            [[maybe_unused]] const bool started = pg.startTransition(last_state, last_source);
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
                 started, "pending Run Target was not rejected by isValidRunTarget()");
         }
 
@@ -435,9 +435,9 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
             // to communicate an error. If the transition fails, the unrecoverable failure callback
             // registered with the graph fires immediately at the point of detection.
             pg.setRequestStartTime();
-            const bool started =
+            [[maybe_unused]] const bool started =
                 pg.startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
-            SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "fallback Run Target node missing");
+            SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(started, "fallback Run Target node missing");
         }
     }
     else if (GraphState::kInTransition == graph_state)

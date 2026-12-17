@@ -151,7 +151,7 @@ ComponentFactory::ComponentFactory(
 Result<std::unique_ptr<Component>> ComponentFactory::create(
     std::shared_ptr<configuration::ComponentConfig> config) const
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(config != nullptr, "ComponentFactory requires a configuration");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(config != nullptr, "ComponentFactory requires a configuration");
 
     std::unique_ptr<const IReadyCondition> ready_condition = createReadyCondition(*config, launcher_, file_waiter_);
 

@@ -45,6 +45,8 @@ build --experimental_retain_test_configuration_across_testonly #https://github.c
 
 # Common test flags for all platforms
 test --test_output=errors
+# Compile debug asserts into the code under test (lm_cc_test defines do not reach deps).
+test --per_file_copt=^score/.*@-DSCORE_LANGUAGE_FUTURECPP_ASSERT_LEVEL_DEBUG
 
 # Code coverage configuration (LLVM source-based). See //quality/coverage.
 import %workspace%/quality/coverage/coverage.bazelrc

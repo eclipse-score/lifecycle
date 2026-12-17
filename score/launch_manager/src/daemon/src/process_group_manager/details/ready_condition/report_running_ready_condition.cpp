@@ -18,7 +18,7 @@
 #include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
 #include <score/stop_token.hpp>
-#include <memory>
+#include <memory>  // IWYU pragma: keep (used by debug asserts)
 #include <variant>
 
 namespace score::mw::lifecycle::internal
@@ -34,9 +34,9 @@ Result<void> ReportRunningReadyCondition::wait(
     std::chrono::milliseconds timeout) const
 {
     const ProcessHandle* const process = std::get_if<ProcessHandle>(&handle);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         process != nullptr, "ReportRunningReadyCondition should only be called with a ProcessHandle");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         process->sync != nullptr,
         "ReportRunningReadyCondition should only be called with a ProcessHandle containing IPCCommsSync");
 
@@ -67,9 +67,9 @@ Result<void> ReportRunningReadyCondition::wait(
 void ReportRunningReadyCondition::handleTermination(const Handle& handle, int32_t /*status*/) const
 {
     const ProcessHandle* const process = std::get_if<ProcessHandle>(&handle);
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         process != nullptr, "ReportRunningReadyCondition should only be called with a ProcessHandle");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         process->sync != nullptr,
         "ReportRunningReadyCondition should only be called with a ProcessHandle containing IPCCommsSync");
 

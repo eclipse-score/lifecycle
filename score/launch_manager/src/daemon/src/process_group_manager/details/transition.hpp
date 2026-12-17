@@ -183,7 +183,7 @@ class Transition
     ///   deactivation: every dependent that is stopped in this transition
     void onNodeFinished(Key node)
     {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT(isValidNode(node));
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(isValidNode(node));
 
         --state_.pending;  // completion counter; only detects done-ness, never gates order
 
@@ -370,8 +370,8 @@ class Transition
     /// @brief Add @p i to the nodes that are ready in the current phase.
     void pushReady(Key i)
     {
-        const bool pushSuccessful = state_.next_nodes.push(i);
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(pushSuccessful, "Transition queue should never exceed capacity");
+        [[maybe_unused]] const bool pushSuccessful = state_.next_nodes.push(i);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(pushSuccessful, "Transition queue should never exceed capacity");
     }
 
     /// @brief Progress and scheduling information for the current transition.
@@ -491,7 +491,7 @@ class TransitionBuilder final
     template <typename IsRunning>
     Transition<Key, T>& createTransition(Key target, const IsRunning& is_running)
     {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT(transition_.isValidNode(target));
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(transition_.isValidNode(target));
         transition_.setupTransition(target, is_running);
         return transition_;
     }

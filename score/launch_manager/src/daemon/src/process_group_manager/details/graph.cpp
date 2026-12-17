@@ -235,12 +235,14 @@ void Graph::updateRunTargetInPlace(RunTarget& run_target, ComponentTaskType task
     if (task_type == ComponentTaskType::kActivate)
     {
         const IComponent::RequestResult result = run_target.activate(stop_source_.get_token());
-        SCORE_LANGUAGE_FUTURECPP_ASSERT(result == IComponent::RequestResult::kSuccess);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(result == IComponent::RequestResult::kSuccess);
+        static_cast<void>(result);
     }
     else
     {
         const IComponent::RequestResult result = run_target.deactivate(stop_source_.get_token());
-        SCORE_LANGUAGE_FUTURECPP_ASSERT(result == IComponent::RequestResult::kSuccess);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(result == IComponent::RequestResult::kSuccess);
+        static_cast<void>(result);
     }
     current_transition_->onNodeFinished(run_target.getIdentifier());
 }
@@ -399,8 +401,8 @@ bool Graph::startTransitionToOffState()
     if (setState(GraphState::kInTransition))
     {
         // The Off state always has a RunTarget node, so this cannot fail.
-        const bool started = startTransition(off_state_);
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(started, "Off Run Target missing");
+        [[maybe_unused]] const bool started = startTransition(off_state_);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(started, "Off Run Target missing");
         return true;
     }
     return false;
