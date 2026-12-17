@@ -98,9 +98,9 @@ class ComponentFactoryTest : public Test
         }));
     }
 
-    std::unique_ptr<Component> createComponent(std::shared_ptr<configuration::ComponentConfig> config)
+    std::unique_ptr<IComponent> createComponent(std::shared_ptr<configuration::ComponentConfig> config)
     {
-        Result<std::unique_ptr<Component>> result = factory_.create(std::move(config));
+        Result<std::unique_ptr<IComponent>> result = factory_.create(std::move(config));
         EXPECT_TRUE(result.has_value());
         return result.has_value() ? std::move(result).value() : nullptr;
     }
@@ -783,10 +783,10 @@ TEST_F(ComponentFactoryTest, ComponentRemainsUsableAfterFactoryIsDestroyed)
         "Then activation succeeds.");
 
     auto config = makeConfig(configuration::ApplicationType::Native, configuration::ProcessState::Running);
-    std::unique_ptr<Component> component;
+    std::unique_ptr<IComponent> component;
     {
         const ComponentFactory scoped_factory{launcher_, process_map_, file_waiter_, supervision_factory_};
-        Result<std::unique_ptr<Component>> result = scoped_factory.create(config);
+        Result<std::unique_ptr<IComponent>> result = scoped_factory.create(config);
         ASSERT_TRUE(result.has_value());
         component = std::move(result).value();
     }

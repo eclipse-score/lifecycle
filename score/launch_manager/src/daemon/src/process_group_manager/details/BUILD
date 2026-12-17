@@ -67,6 +67,19 @@ lm_cc_test(
 )
 
 cc_library(
+    name = "icomponent_factory",
+    hdrs = ["icomponent_factory.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager/details",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
+    deps = [
+        "//score/launch_manager/src/daemon/src/configuration:component_config",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
     name = "component_factory",
     srcs = ["component_factory.cpp"],
     hdrs = ["component_factory.hpp"],
@@ -75,9 +88,11 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":component",
+        ":icomponent_factory",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:process_force_stop_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
@@ -263,12 +278,11 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager:__pkg__",
     ],
     deps = [
-        ":component",
         ":component_event",
-        ":component_factory",
         ":component_of",
         ":component_task",
         ":dependency_graph",
+        ":icomponent_factory",
         ":transition",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/common:constants",
@@ -284,8 +298,6 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
         "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_handling",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
         "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/language/futurecpp",
@@ -299,14 +311,13 @@ lm_cc_test(
     srcs = ["graph_UT.cpp"],
     deps = [
         ":graph",
-        "//score/launch_manager/src/daemon/src/alive_monitor:mock_alive_supervision_handle",
-        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
+        ":icomponent_factory",
+        "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/configuration:config",
-        "//score/launch_manager/src/daemon/src/osal:ipc_comms",
-        "//score/launch_manager/src/daemon/src/osal:mock_ifile_waiter",
-        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/language/futurecpp",
     ],
 )
 
@@ -331,7 +342,6 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__pkg__"],
     deps = [
-        ":component",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
     ],

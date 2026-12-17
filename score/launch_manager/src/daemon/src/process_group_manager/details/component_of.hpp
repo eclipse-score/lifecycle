@@ -13,7 +13,6 @@
 #ifndef SCORE_LCM_COMPONENT_OF_HPP_INCLUDED
 #define SCORE_LCM_COMPONENT_OF_HPP_INCLUDED
 
-#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/run_target.hpp"
 
@@ -25,14 +24,14 @@ namespace score::mw::lifecycle::internal
 {
 
 /// @brief Returns the IComponent reference from a variant type
-/// @details All types in the variant must implement the IComponent interface. A Component is held by
-///          pointer, because it cannot be moved.
-inline IComponent& componentOf(std::variant<std::unique_ptr<Component>, RunTarget>& node)
+/// @details All types in the variant must implement the IComponent interface. A component created by the
+///          IComponentFactory is held by pointer, because its concrete type is unknown and it may not be movable.
+inline IComponent& componentOf(std::variant<std::unique_ptr<IComponent>, RunTarget>& node)
 {
     return std::visit(
         [](auto& component) -> IComponent& {
             using ComponentT = std::decay_t<decltype(component)>;
-            if constexpr (std::is_same_v<ComponentT, std::unique_ptr<Component>>)
+            if constexpr (std::is_same_v<ComponentT, std::unique_ptr<IComponent>>)
             {
                 return *component;
             }

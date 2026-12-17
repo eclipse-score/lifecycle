@@ -33,14 +33,12 @@
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/icomponent_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
@@ -70,12 +68,12 @@ bool dispatchesJobs(const GraphState state)
 /// @brief Adds the nodes and dependencies for all components and Run Targets of the configuration.
 /// @param graph The dependency graph to populate.
 /// @param config The configuration containing components and Run Targets.
-/// @param process_handling The interfaces used to start, stop and report on the OS processes.
+/// @param factory Creates the component nodes.
 /// @param off_state_transition_timeout Set to the transition timeout of the Off Run Target.
 void CreateDependencyGraph(
     DependencyGraph<IdentifierHash, Graph::Node>& graph,
     configuration::GraphConfig& config,
-    ProcessHandling process_handling,
+    const IComponentFactory& factory,
     std::chrono::milliseconds& off_state_transition_timeout)
 {
     // dependencies can only be wired up once every node exists, so collect
@@ -83,23 +81,17 @@ void CreateDependencyGraph(
     std::vector<std::pair<IdentifierHash, std::vector<std::string>>> pending_dependencies;
     pending_dependencies.reserve(graph.capacity());
 
-    const ComponentFactory factory{
-        *process_handling.process_interface_,
-        *process_handling.process_map_,
-        *process_handling.file_waiter_,
-        process_handling.supervision_factory};
-
     // add all comps
     for (auto& component_config : config.components_)
     {
         const auto name = component_config.name;
         auto depends_on = std::move(component_config.component_properties.depends_on);
 
-        Result<std::unique_ptr<Component>> component =
+        Result<std::unique_ptr<IComponent>> component =
             factory.create(std::make_shared<configuration::ComponentConfig>(std::move(component_config)));
         SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(component.has_value(), "Failed to create component");
         const auto index = graph.try_emplace(
-            IdentifierHash{name}, std::in_place_type<std::unique_ptr<Component>>, std::move(component).value());
+            IdentifierHash{name}, std::in_place_type<std::unique_ptr<IComponent>>, std::move(component).value());
 
         LM_LOG_DEBUG() << "Creating component node:" << name;
         pending_dependencies.emplace_back(index, std::move(depends_on));
@@ -165,16 +157,15 @@ Graph::Graph(
     uint32_t max_num_nodes,
     configuration::GraphConfig& configuration,
     std::shared_ptr<WorkerQueue> job_queue,
-    ProcessHandling process_handling)
+    const IComponentFactory& component_factory)
     : nodes_(max_num_nodes),
       transition_builder_(nodes_),
       state_(GraphState::kSuccess),
       configuration_(configuration),
       job_queue_(job_queue),
-      process_handling_(std::move(process_handling)),
       active_run_target_callback_(std::nullopt)
 {
-    CreateDependencyGraph(nodes_, configuration_, process_handling_, off_state_transition_timeout_);
+    CreateDependencyGraph(nodes_, configuration_, component_factory, off_state_transition_timeout_);
 }
 
 Graph::~Graph()
@@ -640,10 +631,7 @@ void Graph::forceKillProcesses()
 {
     for (const auto [id, node] : nodes_)
     {
-        if (const auto* const process_component = std::get_if<std::unique_ptr<Component>>(&node))
-        {
-            (*process_component)->forceStop();
-        }
+        componentOf(node).forceStop();
     }
 }
 

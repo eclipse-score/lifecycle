@@ -190,7 +190,7 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @brief OS abstraction used by component actions to launch and control processes.
     std::unique_ptr<osal::IProcess> process_interface_;
 
-    /// @brief Waits for FileState ready conditions; injected into Component via ProcessHandling.
+    /// @brief Waits for FileState ready conditions; injected into Component via ComponentFactory.
     osal::FileWaiter file_waiter_;
 
     /// @brief Matches process IDs with components and handles early process termination.

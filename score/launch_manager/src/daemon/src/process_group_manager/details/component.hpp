@@ -118,7 +118,7 @@ class Component final : public IComponent
     /// @brief Forcefully stop the resource, if it is running.
     /// @details Does not wait for the termination.
     /// @note This method is invoked from the main thread and must not block.
-    void forceStop();
+    void forceStop() override;
 
     /// @brief Return the name of the component.
     /// @return The name of the component.

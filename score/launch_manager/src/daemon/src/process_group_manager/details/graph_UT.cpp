@@ -14,10 +14,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <cstddef>
-#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,14 +24,14 @@
 #include <utility>
 #include <vector>
 
-#include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
-#include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
-#include "score/mw/launch_manager/osal/ipc_comms.hpp"
-#include "score/mw/launch_manager/osal/mock_ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/icomponent_factory.hpp"
+#include "score/mw/launch_manager/process_group_manager/mock_component.hpp"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
+#include "score/mw/lifecycle/execution_error.h"
+#include <score/assert.hpp>
+#include <unordered_map>
 
 namespace score::mw::lifecycle::internal
 {
@@ -43,16 +41,69 @@ using namespace configuration;
 using namespace std::chrono_literals;
 
 /// @brief Pid of every process started by the tests.
-constexpr osal::ProcessID kPid = 100;
+constexpr pid_t kPid = 100;
 
-class MockProcessMap : public SafeProcessMapInserter
+/// @brief Mocked component which tracks whether it is active, like a real component does.
+/// @details The graph only decides which components to activate, deactivate, recover or kill, and relies on
+///          active() to know their state. By default every request succeeds, a reported termination is
+///          unexpected and the recovery action is taken from the configuration. forceStop() must not be called
+///          unless a test expects it.
+class FakeComponent : public MockSupervisedComponent
 {
   public:
-    MOCK_METHOD(
-        SafeProcessMapInsertResult,
-        insertIfNotTerminated,
-        (osal::ProcessID key, IComponent* object),
-        (override));
+    explicit FakeComponent(std::shared_ptr<const ComponentConfig> config) : config_(std::move(config))
+    {
+        ON_CALL(*this, getIdentifier).WillByDefault(Return(IdentifierHash{config_->name}));
+        ON_CALL(*this, active).WillByDefault([this]() {
+            return active_;
+        });
+        ON_CALL(*this, activate).WillByDefault([this](score::cpp::stop_token) {
+            active_ = true;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, deactivate).WillByDefault([this](score::cpp::stop_token) {
+            active_ = false;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, recover).WillByDefault([this](score::cpp::stop_token) {
+            active_ = true;
+            return RequestResult::kSuccess;
+        });
+        ON_CALL(*this, tryHandleTermination).WillByDefault([this](const Handle&, int32_t) {
+            active_ = false;
+            return TerminationResult::kFailure;
+        });
+        ON_CALL(*this, getRecoveryAction).WillByDefault(ReturnRef(config_->deployment_config.recovery_action));
+        EXPECT_CALL(*this, forceStop).Times(0);
+    }
+
+  private:
+    std::shared_ptr<const ComponentConfig> config_;
+    bool active_{false};
+};
+
+/// @brief Creates a FakeComponent for every configured component and keeps track of them.
+class FakeComponentFactory final : public IComponentFactory
+{
+  public:
+    Result<std::unique_ptr<IComponent>> create(std::shared_ptr<ComponentConfig> config) const override
+    {
+        auto component = std::make_unique<NiceMock<FakeComponent>>(config);
+        components_[IdentifierHash{config->name}] = component.get();
+        return component;
+    }
+
+    /// @return The component with the given identifier. It is owned by the graph.
+    FakeComponent& component(const IdentifierHash& id) const
+    {
+        const auto it = components_.find(id);
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(
+            it != components_.end(), "No component with this identifier was created");
+        return *it->second;
+    }
+
+  private:
+    mutable std::unordered_map<IdentifierHash, FakeComponent*> components_{};
 };
 
 class GraphTest : public ::testing::Test
@@ -63,28 +114,17 @@ class GraphTest : public ::testing::Test
         RecordProperty("TestType", "interface-test");
         RecordProperty("DerivationTechnique", "equivalence-classes");
 
-        ON_CALL(mock_alive_supervision_handle_, activateSupervision).WillByDefault(Return(true));
-        ON_CALL(mock_alive_supervision_handle_, deactivateSupervision).WillByDefault(Return(true));
-
-        // A reporting component waits on and posts to the semaphore, so it must be initialised.
-        ASSERT_EQ(sync_->send_sync_.init(0U, false), osal::OsalReturnType::kSuccess);
-
         SetConfig();
 
         // The Graph builds its nodes from the configuration, so it can only be created once the
         // (fixture-specific) config is in place.
-        graph_ = std::make_unique<Graph>(
-            10U,
-            graph_config_,
-            job_queue_,
-            ProcessHandling{&process_interface_, mock_process_map_, &file_waiter_, mock_factory_});
+        graph_ = std::make_unique<Graph>(10U, graph_config_, job_queue_, component_factory_);
     }
 
-    void TearDown() override
+    /// @return The component with the given name.
+    FakeComponent& componentOf(const std::string& name) const
     {
-        // The components share the semaphore, so they are destroyed before it is deinitialised.
-        graph_.reset();
-        static_cast<void>(sync_->send_sync_.deinit());
+        return component_factory_.component(IdentifierHash{name});
     }
 
     virtual void SetConfig()
@@ -109,11 +149,6 @@ class GraphTest : public ::testing::Test
         {
             ComponentConfig config{};
             config.name = process_name(i);
-            // A Component requires a ready condition to decide when an activation is complete.
-            config.component_properties.ready_condition = ReadyCondition{configuration::ProcessState::Running};
-            // The termination of a stopped process is reported asynchronously, see executeJobSuccessfully().
-            // Without a shutdown timeout the component would not wait for it and stop the process forcefully.
-            config.deployment_config.shutdown_timeout_ms = 1000U;
             components.push_back(std::move(config));
         }
         return components;
@@ -145,32 +180,14 @@ class GraphTest : public ::testing::Test
 
     void executeJobSuccessfully(const ComponentTask& job)
     {
-        IComponent::RequestResult res;
+        IComponent::RequestResult res{IComponent::RequestResult::kFailure};
         if (job.type == ComponentTaskType::kActivate)
         {
-            EXPECT_CALL(process_interface_, startProcess)
-                .WillOnce(
-                    DoAll(SetArgReferee<0>(kPid), SetArgReferee<1>(sync_), Return(osal::OsalReturnType::kSuccess)));
-            EXPECT_CALL(*mock_process_map_, insertIfNotTerminated)
-                .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kInserted}));
             res = job.component.get().activate(job.stop_token);
         }
         else if (job.type == ComponentTaskType::kDeactivate)
         {
-            // The termination is reported from another thread, like the OsHandler does. The component holds its
-            // state lock while it requests the termination, so reporting it synchronously would deadlock.
-            std::future<void> termination{};
-            EXPECT_CALL(process_interface_, requestTermination)
-                .WillOnce(DoAll(
-                    InvokeWithoutArgs([job, &termination] {
-                        termination = std::async(std::launch::async, [job] {
-                            static_cast<void>(
-                                job.component.get().tryHandleTermination(ProcessHandle{kPid, nullptr}, 0));
-                        });
-                    }),
-                    Return(osal::OsalReturnType::kSuccess)));
             res = job.component.get().deactivate(job.stop_token);
-            termination.wait();
         }
 
         ASSERT_EQ(res, IComponent::RequestResult::kSuccess);
@@ -178,7 +195,8 @@ class GraphTest : public ::testing::Test
 
     void failActivationJob(const ComponentTask& job)
     {
-        EXPECT_CALL(process_interface_, startProcess).WillOnce(Return(osal::OsalReturnType::kFail));
+        auto& component = component_factory_.component(job.component.get().getIdentifier());
+        EXPECT_CALL(component, activate).WillOnce(Return(IComponent::RequestResult::kFailure));
         const auto res = job.component.get().activate(job.stop_token);
 
         ASSERT_EQ(res, IComponent::RequestResult::kFailure);
@@ -221,18 +239,10 @@ class GraphTest : public ::testing::Test
         return it == activated_components_.end() ? nullptr : *it;
     }
 
-    /// @brief Shared memory of a started process. The launcher is mocked, so only the semaphore is used.
-    alignas(osal::IpcCommsSync) std::array<std::byte, sizeof(osal::IpcCommsSync)> sync_buffer_{};
-    const osal::IpcCommsP sync_{reinterpret_cast<osal::IpcCommsSync*>(sync_buffer_.data()), [](osal::IpcCommsSync*) {
-                                }};
     std::vector<IComponent*> activated_components_{};
     GraphConfig graph_config_{};
     std::shared_ptr<WorkerQueue> job_queue_ = std::make_shared<WorkerQueue>();
-    StrictMock<osal::MockIProcess> process_interface_{};
-    StrictMock<osal::MockIFileWaiter> file_waiter_{};
-    std::shared_ptr<MockProcessMap> mock_process_map_ = std::make_shared<MockProcessMap>();
-    NiceMock<MockAliveSupervisionHandle> mock_alive_supervision_handle_{};
-    MockSupervisionFactory mock_factory_{};
+    FakeComponentFactory component_factory_{};
     std::unique_ptr<Graph> graph_{};
 
     RunTargetConfig startup_ = {"Startup", {}, 500, {}};
@@ -1129,18 +1139,14 @@ class GraphComponentRecoveryTest : public GraphTest
         graph_config_ = config.takeGraph();
     }
 
-    /// @brief PID of a process restarted by a recovery job.
-    static constexpr osal::ProcessID kRestartedPid{101};
-
     /// @brief Simulates a crash of an active process as reported by the OS handler.
     /// @param process_index Index of the crashing process.
-    /// @param pid PID of the crashing process: kPid after the initial activation, kRestartedPid after a recovery.
-    void crash(int process_index, osal::ProcessID pid = kPid)
+    void crash(int process_index)
     {
         auto* const node = findActivatedComponent(IdentifierHash{process_name(process_index)});
         ASSERT_NE(node, nullptr);
         ASSERT_EQ(
-            node->tryHandleTermination(ProcessHandle{pid, nullptr}, 134), IComponent::TerminationResult::kFailure);
+            node->tryHandleTermination(ProcessHandle{kPid, nullptr}, 134), IComponent::TerminationResult::kFailure);
         graph_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
     }
 
@@ -1154,17 +1160,10 @@ class GraphComponentRecoveryTest : public GraphTest
         return job->value();
     }
 
-    /// @brief Executes a recovery job whose restart reaches the ready condition.
-    /// @details The restart itself is the responsibility of the component, so it is simulated by activating the
-    ///          component again. Only the reaction of the graph to the recovery result is under test here.
+    /// @brief Executes a recovery job whose restart succeeds.
     void executeRecoveryJobSuccessfully(const ComponentTask& job)
     {
-        EXPECT_CALL(process_interface_, startProcess)
-            .WillOnce(DoAll(
-                SetArgReferee<0>(kRestartedPid), SetArgReferee<1>(sync_), Return(osal::OsalReturnType::kSuccess)));
-        EXPECT_CALL(*mock_process_map_, insertIfNotTerminated)
-            .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kInserted}));
-        ASSERT_EQ(job.component.get().activate(job.stop_token), IComponent::RequestResult::kSuccess);
+        ASSERT_EQ(job.component.get().recover(job.stop_token), IComponent::RequestResult::kSuccess);
         graph_->handleComponentEvent(ComponentRecoverySuccessful{job.component.get().getIdentifier()});
     }
 
@@ -1298,7 +1297,7 @@ TEST_F(GraphComponentRecoveryTest, crashAgainAfterSuccessfulRecoveryRecoversAgai
     executeRecoveryJobSuccessfully(popRecoveryJob(0));
     ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
 
-    crash(0, kRestartedPid);
+    crash(0);
 
     EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
     const auto job = popRecoveryJob(0);
@@ -1510,56 +1509,24 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTrigge
     EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
 }
 
-/// @brief Graph with a single supervised process
 class GraphSupervisionFailureTest : public GraphTest
 {
-  protected:
-    void SetUp() override
-    {
-        ON_CALL(mock_factory_, constructSupervision).WillByDefault(InvokeWithoutArgs([]() {
-            auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
-            ON_CALL(*handle, activateSupervision).WillByDefault(Return(true));
-            ON_CALL(*handle, deactivateSupervision).WillByDefault(Return(true));
-            return handle;
-        }));
-        GraphTest::SetUp();
-    }
-
-    void SetConfig() override
-    {
-        auto procs = generateProcessComponents(1);
-        auto& profile = procs[0].component_properties.application_profile;
-        profile.application_type = ApplicationType::ReportingAndSupervised;
-        profile.alive_supervision = ComponentAliveSupervision{10U, 1U, 0U, 0U};
-        auto rts = generateRunTargets(1);
-        rts[1].depends_on = {procs[0].name};
-        auto config = ConfigBuilder{}
-                          .setComponents(std::move(procs))
-                          .setRunTargets(std::move(rts))
-                          .setInitialRunTarget("Startup")
-                          .setFallbackRunTarget(std::move(fallback_))
-                          .build();
-
-        graph_config_ = config.takeGraph();
-    }
 };
 
-TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
+TEST_F(GraphSupervisionFailureTest, supervisionFailureIsForwardedToComponent)
 {
     RecordProperty(
         "Description",
-        "Test that a supervision failure event is forwarded to the component, which kills its process if the "
-        "failure belongs to the current process run");
+        "Test that a supervision failure event is forwarded to the component, with its failure timestamp");
 
-    EXPECT_CALL(process_interface_, waitForkRunning(_, _)).WillOnce(Return(osal::OsalReturnType::kSuccess));
     completeTransition(IdentifierHash{run_target_name(0)});
     const auto component_id = IdentifierHash{process_name(0)};
     ASSERT_NE(findActivatedComponent(component_id), nullptr);
 
-    EXPECT_CALL(process_interface_, forceTermination).WillOnce(Return(osal::OsalReturnType::kSuccess));
+    const auto failure_timestamp = std::chrono::nanoseconds::max() - 1ns;
+    EXPECT_CALL(componentOf(process_name(0)), handleSupervisionFailure(failure_timestamp));
 
-    // A failure timestamped after the supervision was started
-    graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
+    graph_->handleComponentEvent(SupervisionFailure{component_id, failure_timestamp});
 }
 
 class GraphTransitionFailuresTest : public GraphTest
@@ -1654,11 +1621,9 @@ TEST_F(GraphUtilitiesTest, startTransitionWithUnrecognizedTargetDoesNotCrashOrTr
 
 TEST_F(GraphUtilitiesTest, forceKillProcesses)
 {
-    RecordProperty(
-        "Description",
-        "Verify that forceKillProcesses invokes the correct OSAL call on all ProcessInfoNode components");
+    RecordProperty("Description", "Verify that forceKillProcesses forcefully stops every component");
 
-    EXPECT_CALL(process_interface_, forceTermination).Times(1);
+    EXPECT_CALL(componentOf(process_name(0)), forceStop());
 
     // Start up the processes
     completeTransition(IdentifierHash{run_target_name(0)});

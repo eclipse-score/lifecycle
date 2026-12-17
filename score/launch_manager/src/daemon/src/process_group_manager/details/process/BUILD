@@ -64,20 +64,6 @@ cc_library(
 )
 
 cc_library(
-    name = "process_handling",
-    hdrs = ["process_handling.hpp"],
-    include_prefix = "score/mw/launch_manager/process_group_manager/details/process",
-    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details/process",
-    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
-    deps = [
-        ":iprocess",
-        ":safe_process_map",
-        "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
-        "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
-    ],
-)
-
-cc_library(
     name = "safe_process_map",
     srcs = ["safe_process_map.cpp"],
     hdrs = ["safe_process_map.hpp"],
