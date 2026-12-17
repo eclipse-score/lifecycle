@@ -78,8 +78,6 @@ kernel trace.
 
 - Linux with tracefs mounted at `/sys/kernel/tracing`.
   If it is missing: `sudo mount -t tracefs nodev /sys/kernel/tracing`.
-  (The Launch Manager also falls back to `/sys/kernel/debug/tracing`, but the Docker mount only
-  covers `/sys/kernel/tracing`.)
 - Docker, as for any integration test on `--config=x86_64-linux`.
 
 ### Run a test
@@ -137,7 +135,7 @@ Without `--config=bench` the `tracelogger` is not started and no file is written
 ### 2. View the trace
 
 ```sh
-source <path-to-sdp>/qnxsdp-env.sh      # sets QNX_HOST and QNX_TARGET
+source <path-to-sdp>/qnxsdp-env.sh
 traceprinter -f bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager_qemu/test.outputs/kernel_trace.kev > trace.txt
 grep USREVENT trace.txt
 ```
