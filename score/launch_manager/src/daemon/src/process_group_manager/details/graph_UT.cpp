@@ -1144,6 +1144,12 @@ class GraphComponentRecoveryTest : public GraphTest
         graph_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
     }
 
+    /// @brief Identifier of the process with the given index.
+    IdentifierHash idOf(int process_index)
+    {
+        return IdentifierHash{process_name(process_index)};
+    }
+
     /// @brief Pops the next job and checks that it is a recovery of the given process.
     ComponentTask popRecoveryJob(int process_index)
     {
@@ -1383,6 +1389,13 @@ TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
 class GraphUnrecoverableFailureTest : public GraphComponentRecoveryTest
 {
   protected:
+    /// @brief Restart recovery action, needed by fallback_run_target: keeps running while the fallback is active.
+    static constexpr int kProcessInFallbackRt{0};
+    /// @brief Restart recovery action, not needed by fallback_run_target.
+    static constexpr int kProcessNotInFallbackRt{1};
+    /// @brief No recovery action, not needed by fallback_run_target.
+    static constexpr int kProcessWithoutRecovery{2};
+
     void SetConfig() override
     {
         auto procs = generateProcessComponents(3);
@@ -1452,6 +1465,26 @@ TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersC
         "onCriticalError\\(FallbackRunTarget\\)");
 }
 
+TEST_F(GraphUnrecoverableFailureDeathTest, fallbackComponentCrashDuringFallbackTransitionTriggersCriticalError)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component needed by fallback_run_target while the transition to fallback_run_target is in "
+        "progress calls onCriticalError(kFallbackRunTarget) immediately.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    EXPECT_DEATH(
+        {
+            watchdog::MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
+            crash(kProcessInFallbackRt);
+        },
+        "onCriticalError\\(FallbackRunTarget\\)");
+}
+
 TEST_F(GraphUnrecoverableFailureTest, activationFailureAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
 {
     RecordProperty(
@@ -1508,6 +1541,194 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTrigge
     crash(0);
 
     EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+}
+
+TEST_F(GraphUnrecoverableFailureTest, nonFallbackComponentCrashDuringFallbackTransitionIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component that is not needed by fallback_run_target while the transition to "
+        "fallback_run_target is in progress neither triggers a critical error nor aborts the transition. The "
+        "transition stops the terminated component and reaches fallback_run_target.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    // No MockCriticalError: an unexpected critical error would abort the test.
+    crash(kProcessNotInFallbackRt);
+    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    // Only the processes not needed by fallback_run_target are stopped, the shared one keeps running.
+    std::vector<IdentifierHash> deactivated{};
+    while (const auto job = job_queue_->pop(1ms))
+    {
+        const ComponentTask& task = job->value();
+        ASSERT_EQ(task.type, ComponentTaskType::kDeactivate);
+        const IdentifierHash id = task.component.get().getIdentifier();
+        deactivated.push_back(id);
+        if (id == idOf(kProcessNotInFallbackRt))
+        {
+            // Already terminated: the deactivation succeeds without requesting a termination.
+            ASSERT_EQ(task.component.get().deactivate(task.stop_token), IComponent::RequestResult::kSuccess);
+        }
+        else
+        {
+            executeJobSuccessfully(task);
+        }
+        graph_->handleComponentEvent(DeactivationComplete{id});
+    }
+
+    EXPECT_THAT(deactivated, UnorderedElementsAre(idOf(kProcessNotInFallbackRt), idOf(kProcessWithoutRecovery)));
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_EQ(graph_->getRequestedRunTarget(), Graph::fallback_run_target_id);
+}
+
+/// @brief Graph with two ordinary Run Targets: RunTarget0 needs all three processes, RunTarget1 only proc[0].
+class GraphCrashOutsideTargetTest : public GraphComponentRecoveryTest
+{
+  protected:
+    /// @brief Needed by both Run Targets.
+    static constexpr int kProcessInBothRts{0};
+    /// @brief Restart recovery action, only needed by RunTarget0.
+    static constexpr int kProcessWithRestartOnlyInRt0{1};
+    /// @brief No recovery action, only needed by RunTarget0.
+    static constexpr int kProcessWithoutRecoveryOnlyInRt0{2};
+
+    void SetConfig() override
+    {
+        auto procs = generateProcessComponents(3);
+        procs[kProcessWithRestartOnlyInRt0].deployment_config.recovery_action = RestartAction{};
+        auto rts = generateRunTargets(2);
+        rts[1].depends_on = {
+            procs[kProcessInBothRts].name,
+            procs[kProcessWithRestartOnlyInRt0].name,
+            procs[kProcessWithoutRecoveryOnlyInRt0].name};
+        rts[2].depends_on = {procs[kProcessInBothRts].name};
+        auto config = ConfigBuilder{}
+                          .setComponents(std::move(procs))
+                          .setRunTargets(std::move(rts))
+                          .setInitialRunTarget("Startup")
+                          .setFallbackRunTarget(std::move(fallback_))
+                          .build();
+
+        graph_config_ = config.takeGraph();
+    }
+
+    /// @brief Executes all queued deactivation jobs and returns the deactivated components.
+    /// @param terminated Components that already terminated, their deactivation succeeds without requesting a
+    ///                   termination.
+    std::vector<IdentifierHash> drainDeactivations(const std::vector<IdentifierHash>& terminated)
+    {
+        std::vector<IdentifierHash> deactivated{};
+        while (const auto job = job_queue_->pop(1ms))
+        {
+            const ComponentTask& task = job->value();
+            EXPECT_EQ(task.type, ComponentTaskType::kDeactivate);
+            const IdentifierHash id = task.component.get().getIdentifier();
+            deactivated.push_back(id);
+            if (std::find(terminated.begin(), terminated.end(), id) != terminated.end())
+            {
+                EXPECT_EQ(task.component.get().deactivate(task.stop_token), IComponent::RequestResult::kSuccess);
+            }
+            else
+            {
+                executeJobSuccessfully(task);
+            }
+            graph_->handleComponentEvent(DeactivationComplete{id});
+        }
+        return deactivated;
+    }
+
+    const IdentifierHash other_run_target_{run_target_name(1)};
+};
+
+TEST_F(GraphCrashOutsideTargetTest, crashOfComponentsNotInNewTargetDuringTransitionIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "A crash of components that are not needed by the new Run Target while the transition to it is in progress "
+        "neither starts their recovery action nor aborts the transition, independent of the configured recovery "
+        "action. The transition stops the terminated components and reaches the new Run Target.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(other_run_target_));
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    crash(kProcessWithRestartOnlyInRt0);
+    crash(kProcessWithoutRecoveryOnlyInRt0);
+    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    const IdentifierHash with_restart{idOf(kProcessWithRestartOnlyInRt0)};
+    const IdentifierHash without_recovery{idOf(kProcessWithoutRecoveryOnlyInRt0)};
+    EXPECT_THAT(
+        drainDeactivations({with_restart, without_recovery}), UnorderedElementsAre(with_restart, without_recovery));
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_EQ(graph_->getRequestedRunTarget(), other_run_target_);
+}
+
+TEST_F(GraphCrashOutsideTargetTest, crashOfComponentInNewTargetDuringTransitionStillAborts)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component that is needed by the new Run Target while the transition to it is in progress "
+        "still aborts the transition.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(other_run_target_));
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    crash(kProcessInBothRts);
+
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+}
+
+TEST_F(GraphCrashOutsideTargetTest, crashDuringOffTransitionIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "A crash of a component while the transition to the Off Run Target is in progress does not abort the "
+        "shutdown, the Off Run Target is reached.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransitionToOffState());
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    // Without a recovery action, the crash would otherwise abort the transition.
+    crash(kProcessWithoutRecoveryOnlyInRt0);
+    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    const IdentifierHash without_recovery{idOf(kProcessWithoutRecoveryOnlyInRt0)};
+    EXPECT_THAT(
+        drainDeactivations({without_recovery}),
+        UnorderedElementsAre(idOf(kProcessInBothRts), idOf(kProcessWithRestartOnlyInRt0), without_recovery));
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_EQ(graph_->getRequestedRunTarget(), IdentifierHash{Graph::off_state_name});
+}
+
+TEST_F(GraphCrashOutsideTargetTest, crashReportedAfterRacingDeactivationIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "A crash that is only processed after the transition stopped the terminated component and reached the new "
+        "Run Target is ignored, no recovery action is started and the new Run Target stays active.");
+
+    completeTransition(active_run_target_);
+    ASSERT_TRUE(graph_->startTransition(other_run_target_));
+
+    // The termination is handled by the component before its deactivation runs, but the event is only processed
+    // after the transition finished.
+    auto* const node = findActivatedComponent(idOf(kProcessWithRestartOnlyInRt0));
+    ASSERT_NE(node, nullptr);
+    ASSERT_EQ(node->tryHandleTermination(ProcessHandle{kPid, nullptr}, 134), IComponent::TerminationResult::kFailure);
+    static_cast<void>(drainDeactivations({node->getIdentifier()}));
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+
+    graph_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
+
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_EQ(graph_->getRequestedRunTarget(), other_run_target_);
+    expectNoMoreJobs();
 }
 
 /// @brief Graph with a single supervised process

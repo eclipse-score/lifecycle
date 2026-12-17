@@ -301,6 +301,16 @@ class Graph final
     /// @param task The task to enqueue.
     void tryQueueNode(ComponentTask task);
 
+    /// @return True while the requested Run Target is being activated or is active (kInTransition, kSuccess,
+    /// kComponentRecovery). False while the graph is aborting or a transition failed.
+    /// @details kSuccess and kComponentRecovery are included because the termination of a component can race with its
+    /// deactivation: the deactivation completes and the transition finishes before the termination event is processed.
+    bool isActivatingOrActive() const;
+
+    /// @return True iff @p node is needed by the requested Run Target, i.e. it is the Run Target itself or one of its
+    /// transitive dependencies. Also true before the first transition.
+    bool isNeededByRequestedRunTarget(IdentifierHash node) const;
+
     /// @brief Enters kComponentRecovery and queues the recovery action of @p component.
     void startComponentRecovery(IComponent& component);
 

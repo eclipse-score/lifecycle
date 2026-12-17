@@ -49,7 +49,8 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- A component that crashes during a Run Target transition is now ignored - if the component is not part of the requested Run Target.
+  In this case the component would have anyway been terminated as part of the transition.
 
 Bug Fixes
 ~~~~~~~~~
