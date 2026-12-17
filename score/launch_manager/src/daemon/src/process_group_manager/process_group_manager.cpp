@@ -21,7 +21,6 @@
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
-#include "score/mw/launch_manager/osal/details/linux/linux_os_handler.hpp"
 #include "score/mw/launch_manager/osal/wait_for_file.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/completion_slot.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
@@ -133,7 +132,10 @@ bool ProcessGroupManager::initialize()
     }
 
     tracePoint("lm:create_process_components_begin");
-    createProcessComponentsObjects(total_processes);
+    if (!createProcessComponentsObjects(total_processes))
+    {
+        return false;
+    }
     tracePoint("lm:create_process_components_end");
 
     if (!initializeProcessGroups())
@@ -195,7 +197,7 @@ bool ProcessGroupManager::initializeProcessGroups()
     return true;
 }
 
-void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_processes)
+bool ProcessGroupManager::createProcessComponentsObjects(std::size_t total_processes)
 {
     LM_LOG_DEBUG() << "Creating component event queue...";
     event_queue_ = std::make_unique<ComponentEventQueue>(total_processes);
@@ -212,7 +214,12 @@ void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_proce
     process_map_ = std::make_shared<SafeProcessMap>(total_processes, *process_monitor_);
 
     LM_LOG_DEBUG() << "Creating OS handler...";
-    os_handler_ = std::make_unique<OsHandler>(*process_map_);
+    os_handler_ = osal::IOsHandler::create(*process_map_);
+    if (!os_handler_)
+    {
+        LM_LOG_ERROR() << "OS handler initialization failed";
+        return false;
+    }
 
     LM_LOG_DEBUG() << "Creating job queue with capacity" << static_cast<std::size_t>(ProcessLimits::kMaxProcesses);
     worker_jobs_ = std::make_shared<WorkerQueue>();
@@ -220,6 +227,8 @@ void ProcessGroupManager::createProcessComponentsObjects(std::size_t total_proce
     LM_LOG_DEBUG() << "Creating worker threads...";
     thread_pool_ = std::make_unique<ThreadPool<ComponentTask>>(
         worker_jobs_, static_cast<uint32_t>(ProcessLimits::kNumWorkerThreads), *process_monitor_);
+
+    return true;
 }
 
 bool ProcessGroupManager::run()
