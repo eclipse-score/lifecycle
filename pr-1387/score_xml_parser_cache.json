@@ -1,8 +1,8 @@
 [
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
@@ -12,10 +12,70 @@
     "url": ""
   },
   {
-    "name": "StaticMemoryTest__NoAllocationAfterStart",
+    "name": "StaticMemoryTest__HeartbeatDoesNotAllocate",
     "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
-    "line": 238,
+    "line": 292,
     "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__DeadlineStartAndStopDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 320,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__static_memory",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__LogicTransitionAndStateDoNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 348,
+    "need": "comp_req__health_monitor__nonblocking_api",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "StaticMemoryTest__WorkerEvaluationDoesNotAllocate",
+    "file": "score/health_monitor/src/cpp/internal/static_memory_test.cpp",
+    "line": 374,
+    "need": "comp_req__health_monitor__static_memory",
     "verify_type": "partially",
     "result": "passed",
     "result_text": "",
@@ -5462,7 +5522,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithNoSuchFileReturnsFileNotFound",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 715,
+    "line": 718,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5474,7 +5534,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithPermissionDeniedReturnsInsufficientPermission",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 728,
+    "line": 731,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5486,7 +5546,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__LoadBufferFailsWithGenericErrorReturnsGeneralError",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 741,
+    "line": 744,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5498,7 +5558,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__CorruptedBufferReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 754,
+    "line": 757,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5510,7 +5570,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__WrongSchemaVersionReturnsUnsupportedVersion",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 765,
+    "line": 768,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5522,7 +5582,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__MissingSchemaVersionReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 780,
+    "line": 783,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -5534,7 +5594,7 @@
   {
     "name": "FlatbufferConfigLoaderTest__MissingWorkerThreadsReturnsInvalidFormat",
     "file": "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_config_loader_UT.cpp",
-    "line": 800,
+    "line": 803,
     "need": "comp_req__launch_man__comp_dep_ver_run_time",
     "verify_type": "partially",
     "result": "passed",
@@ -6924,6 +6984,30 @@
     "url": ""
   },
   {
+    "name": "test_ready_condition_delay",
+    "file": "tests/integration/ready_conditions/delay/test.py",
+    "line": 19,
+    "need": "comp_req__launch_man__conf_of_comp_ready_cond",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_ready_condition_delay",
+    "file": "tests/integration/ready_conditions/delay/test.py",
+    "line": 19,
+    "need": "feat_req__lifecycle__conditional_startup",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "test_ready_condition_file",
     "file": "tests/integration/ready_conditions/file_state/exists/test.py",
     "line": 19,
@@ -7238,7 +7322,7 @@
   {
     "name": "test_component_activation_log",
     "file": "tests/integration/logs/activations/test.py",
-    "line": 25,
+    "line": 65,
     "need": "comp_req__launch_man__process_log",
     "verify_type": "partially",
     "result": "passed",
@@ -7527,6 +7611,18 @@
     "name": "test_sandbox_options_non_root",
     "file": "tests/integration/sandbox_options/non_root/test.py",
     "line": 49,
+    "need": "comp_req__launch_man__umask_support",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_sandbox_options_non_root",
+    "file": "tests/integration/sandbox_options/non_root/test.py",
+    "line": 49,
     "need": "comp_req__launch_man__capability_support",
     "verify_type": "partially",
     "result": "passed",
@@ -7696,6 +7792,18 @@
     "file": "tests/integration/sandbox_options/root/test.py",
     "line": 26,
     "need": "comp_req__launch_man__runmask_support",
+    "verify_type": "fully",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "test_sandbox_options",
+    "file": "tests/integration/sandbox_options/root/test.py",
+    "line": 26,
+    "need": "comp_req__launch_man__umask_support",
     "verify_type": "fully",
     "result": "passed",
     "result_text": "",
@@ -8378,7 +8486,7 @@
   {
     "name": "test_cyclic_dependencies_direct_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 579,
+    "line": 626,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8390,7 +8498,7 @@
   {
     "name": "test_cyclic_dependencies_indirect_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 601,
+    "line": 648,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8402,7 +8510,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 624,
+    "line": 671,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8414,7 +8522,7 @@
   {
     "name": "test_cyclic_dependencies_component_depends_on_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 659,
+    "line": 706,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8426,7 +8534,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_depends_on_unknown",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 678,
+    "line": 725,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8438,7 +8546,7 @@
   {
     "name": "test_cyclic_dependencies_self_referencing_component",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 697,
+    "line": 744,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",
@@ -8450,7 +8558,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": 840,
+    "line": 913,
     "need": "comp_req__launch_man__comp_dep_ver_cmp_time",
     "verify_type": "partially",
     "result": "passed",

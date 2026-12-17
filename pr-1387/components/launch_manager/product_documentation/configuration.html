@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/launch_manager/product_documentation/configuration';</script>
     <script>
@@ -661,6 +658,12 @@ Allowed values:</p>
 Constraint: Must be greater than 0.
 Default: <code class="docutils literal notranslate"><span class="pre">10</span></code></p>
 </dd>
+<dt>ready_condition.delay_ms (integer, optional)</dt><dd><p>Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
+For a component whose process reports via the lifecycle API, the delay starts once the process has reported <code class="docutils literal notranslate"><span class="pre">kRunning</span></code>.
+If the component’s process terminates before the delay has expired, the component fails to become ready.
+Exception: if <code class="docutils literal notranslate"><span class="pre">application_profile.is_self_terminating</span></code> is <code class="docutils literal notranslate"><span class="pre">true</span></code> and the process exits with status 0, the <strong>Launch Manager</strong> keeps waiting until the delay has expired.
+Constraint: Must be greater than 0 and less than <code class="docutils literal notranslate"><span class="pre">deployment_config.ready_timeout_ms</span></code>.</p>
+</dd>
 </dl>
 </section>
 <section id="deployment-config-object">
@@ -732,6 +735,10 @@ Constraint: Each item must be 0 or greater.</p>
 </dd>
 <dt>sandbox.affinity_mask (string, optional)</dt><dd><p>Description: Specifies the affinity mask defining on which CPU cores the component may be scheduled, as a hexadecimal string prefixed with <code class="docutils literal notranslate"><span class="pre">0x</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;0x3&quot;</span></code>). Bit 0 corresponds to core 0, bit 1 to core 1, and so on; up to 64 cores are supported. For example, <code class="docutils literal notranslate"><span class="pre">&quot;0x5&quot;</span></code> selects cores 0 and 2. If not configured, the component inherits the CPU affinity of the <strong>Launch Manager</strong> itself, i.e. no affinity system call is made on its behalf.
 Constraint: Must be a hexadecimal string with the <code class="docutils literal notranslate"><span class="pre">0x</span></code>/<code class="docutils literal notranslate"><span class="pre">0X</span></code> prefix, at most 16 hex digits (64 bits), and at least one bit set.</p>
+</dd>
+<dt>sandbox.umask (string, optional)</dt><dd><p>Description: Specifies the file mode creation mask (umask) applied to the component’s process, as an octal string (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;077&quot;</span></code>). Permission bits set in the mask are removed from the files and directories the component creates.
+Constraint: Must be an octal string in the range <code class="docutils literal notranslate"><span class="pre">&quot;0&quot;</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;0777&quot;</span></code>.
+Default: <code class="docutils literal notranslate"><span class="pre">&quot;077&quot;</span></code></p>
 </dd>
 </dl>
 </section>
@@ -943,7 +950,8 @@ Constraint: Must be between 4 and 64.</p>
 <span class="w">            </span><span class="nt">"supplementary_group_ids"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
 <span class="w">            </span><span class="nt">"security_policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">,</span>
 <span class="w">            </span><span class="nt">"scheduling_policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SCHED_OTHER"</span><span class="p">,</span>
-<span class="w">            </span><span class="nt">"scheduling_priority"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">            </span><span class="nt">"scheduling_priority"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nt">"umask"</span><span class="p">:</span><span class="w"> </span><span class="s2">"077"</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>

@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../../../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../../../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../../../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'components/launch_manager/detailed_design/fork_vs_posix_spawn';</script>
     <script>
@@ -582,12 +579,17 @@
 <td><p>Also <code class="docutils literal notranslate"><span class="pre">posix_spawnattr_setstackmax(soft</span> <span class="pre">limit)</span></code> + <code class="docutils literal notranslate"><span class="pre">POSIX_SPAWN_SETSTACKMAX</span></code>, because the main thread stack already exists while the process is held</p></td>
 <td><p>If the soft limit is <code class="docutils literal notranslate"><span class="pre">RLIM_INFINITY</span></code> or &gt; 4 GiB, a warning is logged and the main thread gets the <strong>default</strong> stack size. The rlimit itself is still applied with <code class="docutils literal notranslate"><span class="pre">prlimit()</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Working directory</strong> (<code class="docutils literal notranslate"><span class="pre">working_dir</span></code>)</p></td>
+<tr class="row-odd"><td><p><strong>Umask</strong> (<code class="docutils literal notranslate"><span class="pre">sandbox.umask</span></code>, optional)</p></td>
+<td><p>Child: <code class="docutils literal notranslate"><span class="pre">umask(mask)</span></code></p></td>
+<td><p>Launch Manager: <code class="docutils literal notranslate"><span class="pre">_umask(pid,</span> <span class="pre">mask)</span></code> on the held process. There is no spawn attribute for the umask</p></td>
+<td><p>Same result. Applied by Launch Manager to another process instead of by the child to itself</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Working directory</strong> (<code class="docutils literal notranslate"><span class="pre">working_dir</span></code>)</p></td>
 <td><p>Child: <code class="docutils literal notranslate"><span class="pre">chdir(working_dir)</span></code> <strong>after</strong> <code class="docutils literal notranslate"><span class="pre">setuid()</span></code>, so access is checked as the <strong>target uid</strong></p></td>
 <td><p>Launch Manager opens the directory (<code class="docutils literal notranslate"><span class="pre">O_RDONLY</span> <span class="pre">|</span> <span class="pre">O_DIRECTORY</span> <span class="pre">|</span> <span class="pre">O_CLOEXEC</span></code>) and passes the fd via <code class="docutils literal notranslate"><span class="pre">posix_spawnattr_setcwd_np()</span></code> + <code class="docutils literal notranslate"><span class="pre">POSIX_SPAWN_SETCWD</span></code>, so access is checked as <strong>Launch Manager’s uid</strong></p></td>
 <td><p>A directory the target uid cannot access was rejected before and is now accepted. However, the child fails to access any files if its credentials do not allow it.</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Security policy</strong> (<code class="docutils literal notranslate"><span class="pre">sandbox.security_policy</span></code>, optional)</p></td>
+<tr class="row-odd"><td><p><strong>Security policy</strong> (<code class="docutils literal notranslate"><span class="pre">sandbox.security_policy</span></code>, optional)</p></td>
 <td><p>Child: <code class="docutils literal notranslate"><span class="pre">secpol_transition_type(nullptr,</span> <span class="pre">name,</span> <span class="pre">1)</span></code> after <code class="docutils literal notranslate"><span class="pre">setuid()</span></code>/<code class="docutils literal notranslate"><span class="pre">chdir()</span></code>, just before <code class="docutils literal notranslate"><span class="pre">execve()</span></code>. <code class="docutils literal notranslate"><span class="pre">ENOTSUP</span></code> is ignored</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">secpol_posix_spawnattr_settypeid(name,</span> <span class="pre">SECPOL_TYPE_NAME)</span></code> (sets <code class="docutils literal notranslate"><span class="pre">POSIX_SPAWN_SETTYPEID</span></code>). <code class="docutils literal notranslate"><span class="pre">kOperationNotSupported</span></code> is ignored</p></td>
 <td><p>The process runs in its security type from the start, with no transition by the child. Launch Manager’s policy must allow spawning into the type instead of the child’s transition</p></td>
@@ -614,7 +616,7 @@
 <td><p>Child exits with <code class="docutils literal notranslate"><span class="pre">EXIT_FAILURE</span></code>. <code class="docutils literal notranslate"><span class="pre">startProcess()</span></code> already returned <code class="docutils literal notranslate"><span class="pre">kSuccess</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">startProcess()</span></code> returns <code class="docutils literal notranslate"><span class="pre">kFail</span></code>, <code class="docutils literal notranslate"><span class="pre">pid</span> <span class="pre">=</span> <span class="pre">-1</span></code>, no process is created</p></td>
 </tr>
-<tr class="row-odd"><td><p>Failure while configuring the held process (scheduling, groups, rlimits)</p></td>
+<tr class="row-odd"><td><p>Failure while configuring the held process (scheduling, groups, rlimits, umask)</p></td>
 <td><p>n/a (all done in the child)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code> sent to the held process, <code class="docutils literal notranslate"><span class="pre">startProcess()</span></code> returns <code class="docutils literal notranslate"><span class="pre">kSuccess</span></code>. Termination is reported through the normal path</p></td>
 </tr>
@@ -639,8 +641,8 @@
 <td><p>Not needed</p></td>
 </tr>
 <tr class="row-odd"><td><p>Order of application</p></td>
-<td><p>signals → comms fd → rlimits → pgid → scheduling → affinity → gid → groups → uid → chdir → secpol → exec</p></td>
-<td><p>At spawn: pgid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd. While held: scheduling → groups → rlimits. Then <code class="docutils literal notranslate"><span class="pre">SIGCONT</span></code></p></td>
+<td><p>signals → comms fd → rlimits → pgid → scheduling → affinity → umask → gid → groups → uid → chdir → secpol → exec</p></td>
+<td><p>At spawn: pgid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd. While held: scheduling → groups → rlimits → umask. Then <code class="docutils literal notranslate"><span class="pre">SIGCONT</span></code></p></td>
 </tr>
 </tbody>
 </table>
