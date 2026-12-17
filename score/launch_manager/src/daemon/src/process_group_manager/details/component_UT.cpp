@@ -12,7 +12,6 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/alive_monitor/mock_alive_supervision_handle.hpp"
-#include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/mock_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
@@ -106,14 +105,6 @@ std::shared_ptr<configuration::ComponentConfig> supervisedConfig()
     return config;
 }
 
-/// @brief Makes the factory hand out the given supervision handle.
-void provideSupervision(MockSupervisionFactory& factory, std::unique_ptr<NiceMock<MockAliveSupervisionHandle>> handle)
-{
-    ON_CALL(*handle, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
-}
-
 /// @brief A stop or force stop action which succeeds and reports the termination of the resource it was
 ///        called with, with @p status, from another thread.
 /// @details The reporting thread blocks until the component releases its lock while it waits for the
@@ -144,8 +135,6 @@ TEST(ComponentTest, StopActionCalled)
         "When it is deactivated. "
         "Then the stop action is called with the handle of the started process.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -157,7 +146,7 @@ TEST(ComponentTest, StopActionCalled)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -177,8 +166,6 @@ TEST(ComponentTest, DeactivateReturnsSuccessWhenStopActionReturnsSuccess)
         "When it is deactivated, the stop action succeeds and the termination is reported. "
         "Then deactivation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -190,7 +177,7 @@ TEST(ComponentTest, DeactivateReturnsSuccessWhenStopActionReturnsSuccess)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -213,8 +200,6 @@ TEST(ComponentTest, ReadyConditionWaitsWithConfiguredReadyTimeout)
         "When the component is activated. "
         "Then the ready condition is waited for with the configured ready timeout.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     auto* const start_action_ptr = start_action.get();
 
@@ -229,7 +214,7 @@ TEST(ComponentTest, ReadyConditionWaitsWithConfiguredReadyTimeout)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::move(config));
 
     InSequence sequence;
@@ -248,8 +233,6 @@ TEST(ComponentTest, ReadyConditionPreparedBeforeStart)
         "When it is activated. "
         "Then the ready condition is prepared before the resource is started, and waited on afterwards.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     auto* const start_action_ptr = start_action.get();
 
@@ -261,7 +244,7 @@ TEST(ComponentTest, ReadyConditionPreparedBeforeStart)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     InSequence sequence;
@@ -280,8 +263,6 @@ TEST(ComponentTest, ReadyConditionTimeoutReturnsTimeout)
         "When it is activated. "
         "Then activation returns kTimeout.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -296,7 +277,7 @@ TEST(ComponentTest, ReadyConditionTimeoutReturnsTimeout)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -313,8 +294,6 @@ TEST(ComponentTest, ReadyConditionErrorReturnsFailure)
         "When it is activated. "
         "Then activation returns kFailure.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -330,7 +309,7 @@ TEST(ComponentTest, ReadyConditionErrorReturnsFailure)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -347,8 +326,6 @@ TEST(ComponentTest, TerminationWhileStartingIsReportedToReadyCondition)
         "When the resource terminates. "
         "Then the termination and its exit status are reported to the ready condition.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -360,7 +337,7 @@ TEST(ComponentTest, TerminationWhileStartingIsReportedToReadyCondition)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     EXPECT_CALL(*ready_condition_ptr, prepare());
@@ -385,8 +362,6 @@ TEST(ComponentTest, TerminationWhileReadyIsNotReportedToReadyCondition)
         "When the resource terminates. "
         "Then the termination is not reported to the ready condition.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -398,7 +373,7 @@ TEST(ComponentTest, TerminationWhileReadyIsNotReportedToReadyCondition)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -414,8 +389,6 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupFailsActivation)
         "Then the termination is ignored, the stop token is not stopped and activation fails, "
         "so that only one event is reported for the activation.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -427,7 +400,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupFailsActivation)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -452,8 +425,6 @@ TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedR
         "Then the start action is called with the component, so that the resource can be tracked for it, and the "
         "ready condition is waited for on the handle returned by the start action.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     auto* const start_action_ptr = start_action.get();
     auto ready_condition = std::make_unique<MockReadyCondition>();
@@ -464,7 +435,7 @@ TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedR
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     const InSequence sequence;
@@ -491,8 +462,6 @@ TEST(ComponentTest, AlreadyTerminatedResourceFailsActivation)
         "Then the component handles the termination itself without a deadlock, the ready condition is informed "
         "before it is waited for, activation fails and the component is inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 1}}));
 
@@ -509,7 +478,7 @@ TEST(ComponentTest, AlreadyTerminatedResourceFailsActivation)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -526,8 +495,6 @@ TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
         "Given an inactive self-terminating component whose resource exits with status 0 before it is tracked. "
         "When the component is activated and the start action reports the termination. "
         "Then the termination is ignored, the ready condition is waited for and activation succeeds.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}));
@@ -551,7 +518,7 @@ TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::move(config));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -568,8 +535,6 @@ TEST(ComponentTest, TerminationDuringStartWaitsUntilComponentIsStarting)
         "When a termination is reported from another thread right after the resource was started and tracked. "
         "Then the termination waits until activation released the state, is ignored, and the activation fails.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     auto* const start_action_ptr = start_action.get();
 
@@ -581,7 +546,7 @@ TEST(ComponentTest, TerminationDuringStartWaitsUntilComponentIsStarting)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     std::atomic_bool termination_handled{false};
@@ -620,14 +585,12 @@ TEST(ComponentTest, DeactivateInTerminatedStateSucceeds)
         "When it is deactivated. "
         "Then deactivation succeeds without calling the stop action.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     Component component(
         std::make_unique<MockStartAction>(),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<MockReadyCondition>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -645,8 +608,6 @@ TEST(ComponentTest, DeactivateWithEmptyHandleIsInactiveImmediately)
         "Then the stop action is not called, deactivation succeeds and the component is not active without "
         "waiting for a termination.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
 
@@ -658,7 +619,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleIsInactiveImmediately)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
@@ -678,8 +639,6 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
         "When the component is activated again. "
         "Then activation succeeds and the component is active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     // Without a resource there is no termination to wait for, so the component
     // goes straight back to the terminated state and can be activated again.
     auto start_action = std::make_unique<MockStartAction>();
@@ -694,7 +653,7 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
@@ -716,8 +675,6 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
         "Then deactivation makes the component inactive immediately, since the termination was already handled, and "
         "the second activation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}))
@@ -734,7 +691,7 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::move(config));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -757,8 +714,6 @@ TEST(ComponentTest, DeactivateOfRunningProcessWaitsForTermination)
         "Then deactivation only returns once the termination is reported, without stopping the process "
         "forcefully, and the component can be activated again afterwards.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -770,7 +725,7 @@ TEST(ComponentTest, DeactivateOfRunningProcessWaitsForTermination)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     std::atomic_bool termination_reported{false};
@@ -799,8 +754,6 @@ TEST(ComponentTest, DeactivateForcesStopAfterShutdownTimeout)
         "When the component is deactivated and the shutdown timeout expires. "
         "Then the process is stopped forcefully, and deactivation succeeds once it terminated.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -815,7 +768,7 @@ TEST(ComponentTest, DeactivateForcesStopAfterShutdownTimeout)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     cpp::jthread termination_thread;
@@ -837,8 +790,6 @@ TEST(ComponentTest, ZeroShutdownTimeoutStopsForcefullyWithoutStopRequest)
         "Then the stop action is not called, the process is stopped forcefully right away, and deactivation "
         "succeeds once it terminated.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -852,7 +803,7 @@ TEST(ComponentTest, ZeroShutdownTimeoutStopsForcefullyWithoutStopRequest)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
     cpp::jthread termination_thread;
@@ -874,8 +825,6 @@ TEST(ComponentTest, ZeroShutdownTimeoutDoesNotStopEmptyHandle)
         "When the component is deactivated. "
         "Then neither the stop action nor the force stop action is called, and deactivation succeeds immediately.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
 
@@ -884,7 +833,7 @@ TEST(ComponentTest, ZeroShutdownTimeoutDoesNotStopEmptyHandle)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -901,8 +850,6 @@ TEST(ComponentTest, DeactivateFailsWhenProcessDoesNotTerminate)
         "Then deactivation fails after a bounded wait, the component is inactive and can be activated again, and a "
         "late termination is ignored.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -917,7 +864,7 @@ TEST(ComponentTest, DeactivateFailsWhenProcessDoesNotTerminate)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -937,8 +884,6 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigtermFailsForAlreadyTerminatedProces
         "Then the termination is still waited for, the process is not stopped forcefully, deactivation succeeds and "
         "the component is inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -950,7 +895,7 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigtermFailsForAlreadyTerminatedProces
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -971,8 +916,6 @@ TEST(ComponentTest, DeactivateFailsWhenSigtermCannotBeSent)
         "Then the process is not stopped forcefully, deactivation fails after a bounded wait and the component is "
         "inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -984,7 +927,7 @@ TEST(ComponentTest, DeactivateFailsWhenSigtermCannotBeSent)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1001,8 +944,6 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigkillFailsForAlreadyTerminatedProces
         "has terminated in the meantime. "
         "Then the termination is still waited for, deactivation succeeds and the component is inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1017,7 +958,7 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigkillFailsForAlreadyTerminatedProces
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     cpp::jthread termination_thread;
@@ -1038,8 +979,6 @@ TEST(ComponentTest, DeactivateFailsWhenSigkillCannotBeSent)
         "reported. "
         "Then deactivation fails after a bounded wait and the component is inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1054,7 +993,7 @@ TEST(ComponentTest, DeactivateFailsWhenSigkillCannotBeSent)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1073,8 +1012,6 @@ TEST(ComponentTest, DeactivateWithEmptyHandleSucceedsWhenStopActionFails)
         "Then the stop action is not called, so it cannot fail the deactivation, which succeeds because nothing is "
         "left running, and the component is not active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
 
@@ -1085,7 +1022,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleSucceedsWhenStopActionFails)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
@@ -1103,8 +1040,6 @@ TEST(ComponentTest, CanActivateAgainAfterUnexpectedTermination)
         "When the component is activated again. "
         "Then activation succeeds, there is no fault state.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1113,7 +1048,7 @@ TEST(ComponentTest, CanActivateAgainAfterUnexpectedTermination)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1132,8 +1067,6 @@ TEST(ComponentTest, DeactivateAfterUnexpectedTerminationSucceeds)
         "When the component is deactivated. "
         "Then deactivation succeeds without calling the stop action, the component already cleaned up.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1142,7 +1075,7 @@ TEST(ComponentTest, DeactivateAfterUnexpectedTerminationSucceeds)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1159,8 +1092,6 @@ TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
         "When its process exits with status 0. "
         "Then the termination is ignored and the component stays active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1169,7 +1100,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1186,8 +1117,6 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
         "When its process exits with a non-zero status. "
         "Then the termination is reported as a failure and the component is not active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1196,7 +1125,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1213,8 +1142,6 @@ TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
         "When its process exits with status 0 and the ready condition is met. "
         "Then the termination is ignored, activation succeeds and the component is active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1226,7 +1153,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     std::optional<IComponent::TerminationResult> termination_result;
@@ -1249,8 +1176,6 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInStartingStateFailsActivation)
         "When its process exits with a non-zero status. "
         "Then the termination is ignored, the activation fails and the component is not active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1265,7 +1190,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInStartingStateFailsActivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     std::optional<IComponent::TerminationResult> termination_result;
@@ -1288,8 +1213,6 @@ TEST(ComponentTest, StopTokenInterruptsWaitForReadyCondition)
         "When a stop is requested on the token passed to activate. "
         "Then the ready condition is interrupted, activation fails and the process is stopped.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1304,7 +1227,7 @@ TEST(ComponentTest, StopTokenInterruptsWaitForReadyCondition)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::stop_source stop_source;
@@ -1335,8 +1258,6 @@ TEST(ComponentTest, ReadyConditionMetDespiteStopRequestActivatesComponent)
         "When the ready condition is met anyway. "
         "Then activation succeeds, the token only interrupts the wait.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1348,7 +1269,7 @@ TEST(ComponentTest, ReadyConditionMetDespiteStopRequestActivatesComponent)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     cpp::stop_source stop_source;
@@ -1366,8 +1287,6 @@ TEST(ComponentTest, StoppedTokenDoesNotInterruptDeactivation)
         "When it is deactivated with a stopped token. "
         "Then the token is not passed on to the stop action and the termination is still waited for.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1379,7 +1298,7 @@ TEST(ComponentTest, StoppedTokenDoesNotInterruptDeactivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -1405,8 +1324,6 @@ TEST(ComponentTest, FailedActivationStopsProcessAndAllowsReactivation)
         "Then the process is stopped and its termination waited for before activate returns, and the component "
         "can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1423,7 +1340,7 @@ TEST(ComponentTest, FailedActivationStopsProcessAndAllowsReactivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -1446,8 +1363,6 @@ TEST(ComponentTest, FailedActivationForcesStopAfterShutdownTimeout)
         "When the shutdown timeout expires. "
         "Then the process is stopped forcefully and its termination waited for.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1466,7 +1381,7 @@ TEST(ComponentTest, FailedActivationForcesStopAfterShutdownTimeout)
         std::move(stop_action),
         std::move(force_stop_action),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     cpp::jthread termination_thread;
@@ -1485,8 +1400,6 @@ TEST(ComponentTest, FailedActivationDoesNotStopForcefullyWhenStopActionFails)
         "When the stop action fails. "
         "Then the process is not stopped forcefully, and the component can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1503,7 +1416,7 @@ TEST(ComponentTest, FailedActivationDoesNotStopForcefullyWhenStopActionFails)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -1518,8 +1431,6 @@ TEST(ComponentTest, FailedActivationDoesNotWaitForeverForForcedStop)
         "forcefully. "
         "When the activation cleans up. "
         "Then it gives up after a bounded wait, the component is inactive and a late termination is ignored.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
@@ -1538,7 +1449,7 @@ TEST(ComponentTest, FailedActivationDoesNotWaitForeverForForcedStop)
         std::move(stop_action),
         std::move(force_stop_action),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
@@ -1573,8 +1484,6 @@ TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
         "Then it is started 3 times, every attempt is cleaned up, the result of the last attempt is returned and "
         "the component is inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(3).WillRepeatedly(kStartsProcess);
 
@@ -1592,7 +1501,7 @@ TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(3U));
 
     cpp::jthread termination_thread;
@@ -1612,8 +1521,6 @@ TEST(ComponentTest, RetrySucceedsAfterFailedAttempt)
         "When it is activated and the second attempt succeeds. "
         "Then the first process is stopped, activation succeeds and the component is active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1630,7 +1537,7 @@ TEST(ComponentTest, RetrySucceedsAfterFailedAttempt)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(4U));
 
     cpp::jthread termination_thread;
@@ -1648,8 +1555,6 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupIsRetried)
         "When it is activated and the process of the second attempt starts up. "
         "Then the crash is ignored, so that the graph does not abort, and activation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1661,7 +1566,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupIsRetried)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(2U));
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -1684,8 +1589,6 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
         "Then the process is stopped, no further attempt is made, activation fails and the component is inactive, "
         "so that it can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1700,7 +1603,7 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(4U));
 
     cpp::stop_source stop_source;
@@ -1732,8 +1635,6 @@ TEST(ComponentTest, RetryIsDelayedByConfiguredDelay)
 
     constexpr std::chrono::milliseconds kRetryDelay{100};
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
@@ -1750,7 +1651,7 @@ TEST(ComponentTest, RetryIsDelayedByConfiguredDelay)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(2U, kRetryDelay));
 
     cpp::jthread termination_thread;
@@ -1777,8 +1678,6 @@ TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
     static constexpr std::chrono::milliseconds kCancelAfter{500};
     static constexpr std::chrono::milliseconds kLongRetryDelay{std::chrono::seconds{30}};
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1793,7 +1692,7 @@ TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(2U, kLongRetryDelay));
 
     cpp::jthread termination_thread;
@@ -1819,8 +1718,6 @@ TEST(ComponentTest, NoRetryDelayWithoutRetries)
         "When its only activation attempt fails. "
         "Then activation fails without waiting for the retry delay.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -1835,7 +1732,7 @@ TEST(ComponentTest, NoRetryDelayWithoutRetries)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(1U, kNeverExpires));
 
     cpp::jthread termination_thread;
@@ -1853,8 +1750,6 @@ TEST(ComponentTest, StartFailureIsRetried)
         "When starting its resource fails once. "
         "Then nothing is stopped, the start is retried and activation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .WillOnce(Return(Result<StartedResource>{MakeUnexpected(ExecErrc::kGeneralError)}))
@@ -1865,7 +1760,7 @@ TEST(ComponentTest, StartFailureIsRetried)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithAttempts(2U));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -1879,8 +1774,6 @@ TEST(ComponentTest, FailedCleanupIsNotRetried)
         "Given a component configured with activation retries whose first attempt fails. "
         "When its process cannot be asked to stop. "
         "Then no further attempt is made, since it could start a second instance, and activation fails.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
@@ -1896,7 +1789,7 @@ TEST(ComponentTest, FailedCleanupIsNotRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(4U));
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kTimeout);
@@ -1911,8 +1804,6 @@ TEST(ComponentTest, FailedCleanupOfAlreadyTerminatedProcessIsRetried)
         "When its process cannot be asked to stop, because it has already terminated, and the termination is "
         "reported. "
         "Then the next attempt is made and activation succeeds.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
@@ -1930,7 +1821,7 @@ TEST(ComponentTest, FailedCleanupOfAlreadyTerminatedProcessIsRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithAttempts(4U));
 
     cpp::jthread termination_thread;
@@ -1941,134 +1832,6 @@ TEST(ComponentTest, FailedCleanupOfAlreadyTerminatedProcessIsRetried)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, SupervisionConstructedFromConfig)
-{
-    RecordProperty(
-        "Description",
-        "Given a supervised component configuration with a name, a uid and an alive supervision configuration. "
-        "When the component is created. "
-        "Then alive supervision is constructed from the name, the uid and the alive supervision configuration.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    config->name = "comp";
-    config->deployment_config.sandbox.uid = 1000U;
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
-    config->component_properties.application_profile.alive_supervision->reporting_cycle_ms = 50U;
-
-    EXPECT_CALL(
-        factory,
-        constructSupervision(
-            IdentifierHash{"comp"}, 1000U, Field(&configuration::ComponentAliveSupervision::reporting_cycle_ms, 50U)))
-        .WillOnce(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{})));
-
-    Component component(
-        std::make_unique<MockStartAction>(),
-        std::make_unique<MockStopAction>(),
-        std::make_unique<MockForceStopAction>(),
-        std::make_unique<MockReadyCondition>(),
-        factory,
-        std::move(config));
-}
-
-TEST(ComponentTest, NoSupervisionConstructedWhenUnsupervised)
-{
-    RecordProperty(
-        "Description",
-        "Given an unsupervised component configuration. "
-        "When the component is created. "
-        "Then no alive supervision is constructed and no environment variable is added.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type = configuration::ApplicationType::Reporting;
-
-    EXPECT_CALL(factory, constructSupervision(_, _, _)).Times(0);
-
-    Component component(
-        std::make_unique<MockStartAction>(),
-        std::make_unique<MockStopAction>(),
-        std::make_unique<MockForceStopAction>(),
-        std::make_unique<MockReadyCondition>(),
-        factory,
-        std::move(config));
-
-    EXPECT_EQ(config_ptr->deployment_config.environmental_variables.size(), 0U);
-}
-
-TEST(ComponentTest, AliveInterfacePathAddedToEnvironment)
-{
-    RecordProperty(
-        "Description",
-        "Given a supervised component configuration. "
-        "When the component is created. "
-        "Then the connection id of the alive supervision is added to the environment as LCM_ALIVE_INTERFACE_PATH.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
-
-    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
-    ON_CALL(*handle, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
-
-    Component component(
-        std::make_unique<MockStartAction>(),
-        std::make_unique<MockStopAction>(),
-        std::make_unique<MockForceStopAction>(),
-        std::make_unique<MockReadyCondition>(),
-        factory,
-        std::move(config));
-
-    ASSERT_EQ(config_ptr->deployment_config.environmental_variables.size(), 1U);
-    const auto& variable = *config_ptr->deployment_config.environmental_variables.begin();
-    EXPECT_EQ(variable.key(), "LCM_ALIVE_INTERFACE_PATH");
-    EXPECT_EQ(variable.value(), "/test_path");
-}
-
-TEST(ComponentTest, FailedSupervisionConstructionFailsActivation)
-{
-    RecordProperty(
-        "Description",
-        "Given a supervised component whose alive supervision could not be constructed. "
-        "When it is activated. "
-        "Then activation fails without starting anything, and no environment variable is added.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
-
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{})));
-
-    Component component(
-        std::make_unique<MockStartAction>(),
-        std::make_unique<MockStopAction>(),
-        std::make_unique<MockForceStopAction>(),
-        std::make_unique<MockReadyCondition>(),
-        factory,
-        std::move(config));
-
-    const auto result = component.activate(cpp::stop_token{});
-
-    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
-    EXPECT_EQ(config_ptr->deployment_config.environmental_variables.size(), 0U);
-}
-
 TEST(ComponentTest, SupervisionActivatedWhenReady)
 {
     RecordProperty(
@@ -2076,8 +1839,6 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
         "Given a supervised component. "
         "When it is activated and its ready condition is met. "
         "Then supervision is activated.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
@@ -2089,16 +1850,13 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    ON_CALL(*supervision, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
 
     Component component(
         std::move(start_action),
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         std::move(config));
 
     EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
@@ -2122,10 +1880,8 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedWhileWaitingForR
         "When its process exits with status 0 and the ready condition is met. "
         "Then activation succeeds without activating supervision for the terminated process.");
 
-    NiceMock<MockSupervisionFactory> factory;
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* const supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
@@ -2138,7 +1894,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedWhileWaitingForR
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        std::move(handle),
         supervisedSelfTerminatingConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -2160,10 +1916,8 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
         "When the component is activated and its ready condition is met. "
         "Then activation succeeds without activating supervision for the terminated process.");
 
-    NiceMock<MockSupervisionFactory> factory;
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* const supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}));
@@ -2173,7 +1927,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedSelfTerminatingConfig());
 
     EXPECT_CALL(*supervision, activateSupervision(_)).Times(0);
@@ -2190,8 +1944,6 @@ TEST(ComponentTest, SupervisionActivationFailureStopsProcess)
         "When supervision cannot be activated. "
         "Then activation fails and the process is stopped, so it never runs without supervision.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2200,14 +1952,13 @@ TEST(ComponentTest, SupervisionActivationFailureStopsProcess)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     cpp::jthread termination_thread;
@@ -2228,8 +1979,6 @@ TEST(ComponentTest, SupervisionNotActivatedWhenStartFails)
         "When it is activated and starting its process fails. "
         "Then supervision is not activated.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .WillOnce(Return(Result<StartedResource>{MakeUnexpected(ExecErrc::kGeneralError)}));
@@ -2241,16 +1990,13 @@ TEST(ComponentTest, SupervisionNotActivatedWhenStartFails)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    ON_CALL(*supervision, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
 
     Component component(
         std::move(start_action),
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         std::move(config));
 
     EXPECT_CALL(*supervision, activateSupervision(_)).Times(0);
@@ -2266,8 +2012,6 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
         "When its process terminates. "
         "Then supervision is deactivated right away, without waiting for a deactivation.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
 
@@ -2278,9 +2022,6 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    ON_CALL(*supervision, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
-    ON_CALL(factory, constructSupervision(_, _, _))
-        .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
 
     InSequence sequence;
     EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
@@ -2291,7 +2032,7 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         std::move(config));
 
     static_cast<void>(component.activate(cpp::stop_token{}));
@@ -2308,21 +2049,18 @@ TEST(ComponentTest, SupervisionDeactivatedOnSuccessfulSelfTermination)
         "When its process terminates without failure. "
         "Then supervision is deactivated right away, while the component remains active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* const supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedSelfTerminatingConfig());
 
     InSequence sequence;
@@ -2342,8 +2080,6 @@ TEST(ComponentTest, SupervisionDeactivatedBeforeStopAction)
         "When it is deactivated. "
         "Then supervision is deactivated before the process is asked to stop.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2352,14 +2088,13 @@ TEST(ComponentTest, SupervisionDeactivatedBeforeStopAction)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ON_CALL(*supervision, activateSupervision(_)).WillByDefault(Return(true));
@@ -2382,8 +2117,6 @@ TEST(ComponentTest, SupervisionDeactivationFailureIsIgnoredOnDeactivate)
         "When it is deactivated and supervision cannot be deactivated. "
         "Then the process is stopped anyway and deactivation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2392,14 +2125,13 @@ TEST(ComponentTest, SupervisionDeactivationFailureIsIgnoredOnDeactivate)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
@@ -2421,21 +2153,18 @@ TEST(ComponentTest, SupervisionDeactivationFailureIsIgnoredOnTermination)
         "When its process terminates unexpectedly and supervision cannot be deactivated. "
         "Then the termination is a failure, the component is inactive and can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).Times(2).WillRepeatedly(kStartsProcess);
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ON_CALL(*supervision, activateSupervision(_)).WillByDefault(Return(true));
@@ -2456,8 +2185,6 @@ TEST(ComponentTest, SupervisionFailureWhileReadyStopsProcessForcefully)
         "When a supervision failure is reported which happened after supervision was activated. "
         "Then the process is stopped forcefully.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2467,14 +2194,13 @@ TEST(ComponentTest, SupervisionFailureWhileReadyStopsProcessForcefully)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2489,21 +2215,18 @@ TEST(ComponentTest, SupervisionFailureFromBeforeActivationIsIgnored)
         "When a supervision failure is reported which happened before supervision was activated. "
         "Then it is ignored.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2525,21 +2248,18 @@ TEST(ComponentTest, SupervisionPreparedBeforeActivationTimestamp)
         "Then the supervision is prepared before the activation timestamp is taken, so that everything the process "
         "reported before preparing is older than its activation.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* const supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     timespec prepared_at{};
@@ -2566,8 +2286,6 @@ TEST(ComponentTest, SupervisionPreparationFailureStopsProcess)
         "Then supervision is not activated, activation fails and the process is stopped, so it never runs without "
         "supervision.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2576,14 +2294,13 @@ TEST(ComponentTest, SupervisionPreparationFailureStopsProcess)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* const supervision = handle.get();
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     cpp::jthread termination_thread;
@@ -2609,8 +2326,6 @@ TEST(ComponentTest, SupervisionFailureAtActivationTimeStopsProcessForcefully)
         "alive monitor cycle. "
         "Then the process is stopped forcefully.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2621,14 +2336,13 @@ TEST(ComponentTest, SupervisionFailureAtActivationTimeStopsProcessForcefully)
     timespec activated_at{};
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     EXPECT_CALL(*handle, activateSupervision(_)).WillOnce(DoAll(SaveArg<0>(&activated_at), Return(true)));
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2643,22 +2357,19 @@ TEST(ComponentTest, SupervisionFailureJustBeforeActivationTimeIsIgnored)
         "When a supervision failure is reported 1ns before the activation timestamp. "
         "Then it is ignored, as it is from a previous activation.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
     timespec activated_at{};
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     EXPECT_CALL(*handle, activateSupervision(_)).WillOnce(DoAll(SaveArg<0>(&activated_at), Return(true)));
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2673,8 +2384,6 @@ TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
         "When a supervision failure is reported. "
         "Then it is ignored, a starting component is not supervised yet.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2683,14 +2392,13 @@ TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
-    provideSupervision(factory, std::move(handle));
 
     Component component(
         std::move(start_action),
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        std::move(handle),
         supervisedConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -2710,15 +2418,12 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
         "When a supervision failure is reported. "
         "Then it is ignored, since there is no process left to stop.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
     ON_CALL(*handle, deactivateSupervision(_)).WillByDefault(Return(true));
-    provideSupervision(factory, std::move(handle));
 
     auto config = supervisedConfig();
     config->component_properties.application_profile.is_self_terminating = true;
@@ -2728,7 +2433,7 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        std::move(handle),
         std::move(config));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2746,8 +2451,6 @@ TEST(ComponentTest, ForceStopStopsRunningProcess)
         "When forceStop is called. "
         "Then the process is stopped forcefully.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
 
@@ -2760,7 +2463,7 @@ TEST(ComponentTest, ForceStopStopsRunningProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2774,8 +2477,6 @@ TEST(ComponentTest, ForceStopStopsStartingProcess)
         "Given a component waiting for its ready condition. "
         "When forceStop is called. "
         "Then the process is stopped forcefully.");
-
-    NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
@@ -2791,7 +2492,7 @@ TEST(ComponentTest, ForceStopStopsStartingProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::move(ready_condition),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -2811,8 +2512,6 @@ TEST(ComponentTest, ForceStopDoesNothingWithoutRunningProcess)
         "When forceStop is called. "
         "Then the force stop action is not called.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
 
@@ -2821,7 +2520,7 @@ TEST(ComponentTest, ForceStopDoesNothingWithoutRunningProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     component.forceStop();
@@ -2858,8 +2557,6 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
 
     const ProcessTerminatedCase& param = GetParam();
 
-    NiceMock<MockSupervisionFactory> factory;
-
     std::promise<void> started;
     auto started_future = started.get_future();
 
@@ -2878,7 +2575,7 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<ProcessTerminatedReadyCondition>(),
-        factory,
+        nullptr,
         std::move(config));
 
     auto activation = std::async(std::launch::async, [&component] {
@@ -2911,8 +2608,6 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
         "When the component is deactivated. "
         "Then the component is terminated immediately and can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .Times(2)
@@ -2929,7 +2624,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -2954,8 +2649,6 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
         "When the component is deactivated. "
         "Then the component is terminated immediately and can be activated again.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .Times(2)
@@ -2972,7 +2665,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         selfTerminatingConfig());
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -2993,8 +2686,6 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileReady)
         "When the termination of the previous process is reported late. "
         "Then it is ignored and the component stays active, while a termination of the new process is a failure.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess).WillOnce(kRestartsProcess);
 
@@ -3010,7 +2701,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileReady)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -3032,8 +2723,6 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceDoesNotCompleteDeactivation
         "When the new process is deactivated and the termination of the previous process is reported meanwhile. "
         "Then the component keeps waiting for the termination of the new process.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess).WillOnce(kRestartsProcess);
 
@@ -3048,7 +2737,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceDoesNotCompleteDeactivation
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     cpp::jthread late_termination_thread;
@@ -3088,8 +2777,6 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileStarting)
         "When the termination of the previous process is reported while waiting for the ready condition. "
         "Then it is not reported to the ready condition and the activation succeeds.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess).WillOnce(kRestartsProcess);
 
@@ -3104,7 +2791,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileStarting)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithShutdownTimeout(kNeverExpires));
 
     EXPECT_CALL(*ready_condition_ptr, handleTermination(_, _)).Times(0);
@@ -3130,7 +2817,6 @@ TEST(ComponentTest, RecoveryActionIsTakenFromConfiguration)
         "When its recovery action is queried. "
         "Then the configured action is returned.");
 
-    NiceMock<MockSupervisionFactory> factory;
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->deployment_config.recovery_action = configuration::RestartAction{};
 
@@ -3139,7 +2825,7 @@ TEST(ComponentTest, RecoveryActionIsTakenFromConfiguration)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
-        factory,
+        nullptr,
         std::move(config));
 
     const auto& recovery_action = component.getRecoveryAction();
@@ -3155,14 +2841,12 @@ TEST(ComponentTest, RecoveryActionIsEmptyIfNotConfigured)
         "When its recovery action is queried. "
         "Then no action is returned.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     const Component component(
         std::make_unique<MockStartAction>(),
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
-        factory,
+        nullptr,
         std::make_shared<configuration::ComponentConfig>());
 
     EXPECT_FALSE(component.getRecoveryAction().has_value());
@@ -3185,8 +2869,6 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
         "When it is recovered and the first restart attempt fails. "
         "Then the attempt is retried like during an activation, recovery succeeds and the component is active.");
 
-    NiceMock<MockSupervisionFactory> factory;
-
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .WillOnce(kStartsProcess)
@@ -3207,7 +2889,7 @@ TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
-        factory,
+        nullptr,
         configWithRestartAction());
 
     cpp::jthread termination_thread;
@@ -3234,7 +2916,6 @@ TEST_P(ComponentRecoverWithoutRestartActionTest, RecoverFailsWithoutStarting)
         "When it is recovered. "
         "Then recovery fails, the process is not started and the component stays inactive.");
 
-    NiceMock<MockSupervisionFactory> factory;
     auto config = configWithShutdownTimeout(kNeverExpires);
     config->deployment_config.recovery_action = GetParam();
 
@@ -3243,7 +2924,7 @@ TEST_P(ComponentRecoverWithoutRestartActionTest, RecoverFailsWithoutStarting)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<StrictMock<MockReadyCondition>>(),
-        factory,
+        nullptr,
         std::move(config));
 
     EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
@@ -3287,7 +2968,7 @@ class ComponentShutdownTest : public Test
             std::move(stop_action),
             std::move(force_stop_action),
             std::make_unique<NiceMock<MockReadyCondition>>(),
-            factory_,
+            nullptr,
             configWithShutdownTimeout(shutdown_timeout));
 
         ASSERT_EQ(component_->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
@@ -3309,7 +2990,6 @@ class ComponentShutdownTest : public Test
         };
     }
 
-    NiceMock<MockSupervisionFactory> factory_;
     MockStopAction* stop_action_{nullptr};
     MockForceStopAction* force_stop_action_{nullptr};
     std::unique_ptr<Component> component_;

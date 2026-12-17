@@ -15,7 +15,6 @@
 #define SCORE_LCM_COMPONENT_HPP_INCLUDED
 
 #include "score/mw/launch_manager/alive_monitor/ialive_supervision_handle.hpp"
-#include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
@@ -61,14 +60,14 @@ class Component final : public IComponent
     /// @param stop_action How to gracefully stop the resource.
     /// @param force_stop_action How to forcefully stop the resource.
     /// @param ready_condition How to decide when the resource has finished its startup.
-    /// @param supervision_factory Factory used to construct alive supervision.
+    /// @param supervision_handle Pre-built alive supervision handle, or nullptr if unsupervised.
     /// @param config Configuration of the component.
     Component(
         std::unique_ptr<const IStartAction>&& start_action,
         std::unique_ptr<const IStopAction>&& stop_action,
         std::unique_ptr<const IForceStopAction>&& force_stop_action,
         std::unique_ptr<const IReadyCondition>&& ready_condition,
-        ISupervisionFactory& supervision_factory,
+        std::unique_ptr<IAliveSupervisionHandle> supervision_handle,
         std::shared_ptr<configuration::ComponentConfig>&& config);
 
     /// @brief Start the resource and set the component to active.

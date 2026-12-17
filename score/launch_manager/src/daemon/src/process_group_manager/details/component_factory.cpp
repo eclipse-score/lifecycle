@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
+#include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/delay_ready_condition.hpp"
@@ -23,6 +24,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
+#include "score/mw/lifecycle/execution_error.h"
 #include <score/assert.hpp>
 #include <type_traits>
 #include <utility>
@@ -34,6 +36,52 @@ namespace score::mw::lifecycle::internal
 
 namespace
 {
+
+using score::mw::lifecycle::internal::configuration::ApplicationType;
+
+/// @brief Whether a component of the given application type is under alive supervision.
+bool isSupervised(const ApplicationType& application_type) noexcept
+{
+    switch (application_type)
+    {
+        case ApplicationType::Native:
+        case ApplicationType::Reporting:
+            return false;
+        case ApplicationType::ReportingAndSupervised:
+        case ApplicationType::StateManager:
+            return true;
+    }
+
+    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("All possible cases are covered");
+}
+
+std::unique_ptr<IAliveSupervisionHandle> constructSupervision(
+    configuration::ComponentConfig& config,
+    ISupervisionFactory& supervision_factory)
+{
+    if (!isSupervised(config.component_properties.application_profile.application_type))
+    {
+        return nullptr;
+    }
+
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
+        config.component_properties.application_profile.alive_supervision.has_value(),
+        "Supervised component did not have alive supervision config");
+
+    LM_LOG_DEBUG() << "Component:" << config.name << "setting up alive supervision";
+    std::unique_ptr<IAliveSupervisionHandle> handle = supervision_factory.constructSupervision(
+        IdentifierHash{config.name},
+        config.deployment_config.sandbox.uid,
+        config.component_properties.application_profile.alive_supervision.value());
+    if (!handle)
+    {
+        LM_LOG_ERROR() << "Component:" << config.name << "failed to set up alive supervision";
+        return nullptr;
+    }
+
+    config.deployment_config.environmental_variables.add("LCM_ALIVE_INTERFACE_PATH", handle->getConnectionId());
+    return handle;
+}
 
 /// @brief Whether the process of a component reports kRunning through the lifecycle API.
 bool isReporting(const configuration::ComponentConfig& config) noexcept
@@ -155,6 +203,12 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
 
     std::unique_ptr<const IReadyCondition> ready_condition = createReadyCondition(*config, launcher_, file_waiter_);
 
+    std::unique_ptr<IAliveSupervisionHandle> supervision_handle = constructSupervision(*config, supervision_factory_);
+    if (isSupervised(config->component_properties.application_profile.application_type) && !supervision_handle)
+    {
+        return score::MakeUnexpected(ExecErrc::kGeneralError);
+    }
+
     // The actions refer to the configuration, which is kept alive by the component they belong to.
     auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
 
@@ -163,7 +217,7 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
         std::make_unique<const ProcessStopAction>(launcher_),
         std::make_unique<const ProcessForceStopAction>(launcher_),
         std::move(ready_condition),
-        supervision_factory_,
+        std::move(supervision_handle),
         std::move(config));
 }
 

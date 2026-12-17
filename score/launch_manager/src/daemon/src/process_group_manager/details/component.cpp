@@ -39,8 +39,6 @@ namespace score::mw::lifecycle::internal
 namespace
 {
 
-using score::mw::lifecycle::internal::configuration::ApplicationType;
-
 /// @brief Identifies a component in logs as "Component: <name>", followed by its handle if it has one.
 struct ComponentId
 {
@@ -76,50 +74,6 @@ std::ostream& operator<<(std::ostream& stream, const ComponentId& component_id)
 }
 #endif  // LC_LOG_SCORE_MW_LOG
 
-/// @brief Whether a component of the given application type is under alive supervision.
-bool isSupervised(const ApplicationType& application_type) noexcept
-{
-    switch (application_type)
-    {
-        case ApplicationType::Native:
-        case ApplicationType::Reporting:
-            return false;
-        case ApplicationType::ReportingAndSupervised:
-        case ApplicationType::StateManager:
-            return true;
-    }
-
-    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("All possible cases are covered");
-}
-
-std::unique_ptr<IAliveSupervisionHandle> constructSupervision(
-    configuration::ComponentConfig& config,
-    ISupervisionFactory& supervision_factory)
-{
-    if (!isSupervised(config.component_properties.application_profile.application_type))
-    {
-        return nullptr;
-    }
-
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
-        config.component_properties.application_profile.alive_supervision.has_value(),
-        "Supervised component did not have alive supervision config");
-
-    LM_LOG_DEBUG() << ComponentId{config.name} << "setting up alive supervision";
-    std::unique_ptr<IAliveSupervisionHandle> handle = supervision_factory.constructSupervision(
-        IdentifierHash{config.name},
-        config.deployment_config.sandbox.uid,
-        config.component_properties.application_profile.alive_supervision.value());
-    if (!handle)
-    {
-        LM_LOG_ERROR() << ComponentId{config.name} << "failed to set up alive supervision";
-        return nullptr;
-    }
-
-    config.deployment_config.environmental_variables.add("LCM_ALIVE_INTERFACE_PATH", handle->getConnectionId());
-    return handle;
-}
-
 }  // namespace
 
 // codeql[cpp/number-of-parameters-per-function] Dismiss: Using a struct for the parameters wouldn't make this easier to read.
@@ -128,14 +82,14 @@ Component::Component(
     std::unique_ptr<const IStopAction>&& stop_action,
     std::unique_ptr<const IForceStopAction>&& force_stop_action,
     std::unique_ptr<const IReadyCondition>&& ready_condition,
-    ISupervisionFactory& supervision_factory,
+    std::unique_ptr<IAliveSupervisionHandle> supervision_handle,
     std::shared_ptr<configuration::ComponentConfig>&& config)
     : start_action_(std::move(start_action)),
       stop_action_(std::move(stop_action)),
       force_stop_action_(std::move(force_stop_action)),
       ready_condition_(std::move(ready_condition)),
       config_(std::move(config)),
-      supervision_handle_(constructSupervision(*config_, supervision_factory)),
+      supervision_handle_(std::move(supervision_handle)),
       state_(TerminatedState{})
 {
 }
@@ -222,12 +176,6 @@ std::optional<Handle> Component::beginActivation(cpp::stop_token stop_token)
 
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         std::holds_alternative<TerminatedState>(state_), "Cannot activate component in a running state");
-
-    if (isSupervised(config_->component_properties.application_profile.application_type) && !supervision_handle_)
-    {
-        LM_LOG_ERROR() << ComponentId{config_->name} << "alive supervision could not be set up, aborting activation";
-        return std::nullopt;
-    }
 
     // Anything left over from a previous activation is dropped.
     ready_condition_->prepare();

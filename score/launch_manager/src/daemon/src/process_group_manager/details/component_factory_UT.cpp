@@ -665,15 +665,40 @@ TEST_F(ComponentFactoryTest, StartFailureFailsActivation)
     EXPECT_FALSE(component->active());
 }
 
-TEST_F(ComponentFactoryTest, SupervisedComponentSetsUpAliveSupervision)
+TEST_F(ComponentFactoryTest, SupervisedComponentSetsUpAliveSupervisionOnSuccess)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
         "Given a supervised component configuration with alive supervision. "
-        "When the factory creates a component. "
-        "Then alive supervision is constructed with the component name and uid.");
+        "When the factory creates a component and the supervision factory returns a valid handle. "
+        "Then create() returns a valid component with the component name and uid used for supervision.");
+
+    auto config =
+        makeConfig(configuration::ApplicationType::ReportingAndSupervised, configuration::ProcessState::Running);
+    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    ON_CALL(*handle, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
+    EXPECT_CALL(supervision_factory_, constructSupervision(IdentifierHash{"test_component"}, 1000U, _))
+        .WillOnce(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
+
+    Result<std::unique_ptr<Component>> result = factory_.create(config);
+
+    EXPECT_TRUE(result.has_value());
+    EXPECT_NE(result.value(), nullptr);
+}
+
+TEST_F(ComponentFactoryTest, SupervisedComponentFactoryReturnsErrorWhenSupervisionFails)
+{
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "Given a supervised component configuration with alive supervision. "
+        "When the factory creates a component and the supervision factory returns nullptr. "
+        "Then create() returns an error result and no component is created.");
 
     auto config =
         makeConfig(configuration::ApplicationType::ReportingAndSupervised, configuration::ProcessState::Running);
@@ -682,9 +707,83 @@ TEST_F(ComponentFactoryTest, SupervisedComponentSetsUpAliveSupervision)
     EXPECT_CALL(supervision_factory_, constructSupervision(IdentifierHash{"test_component"}, 1000U, _))
         .WillOnce(Return(ByMove(nullptr)));
 
-    const auto component = createComponent(config);
+    Result<std::unique_ptr<Component>> result = factory_.create(config);
 
-    EXPECT_NE(component, nullptr);
+    EXPECT_FALSE(result.has_value());
+}
+
+TEST_F(ComponentFactoryTest, SupervisionConstructedFromConfig)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a supervised component configuration with a name, a uid and an alive supervision configuration. "
+        "When the factory creates a component. "
+        "Then alive supervision is constructed from the name, the uid and the alive supervision configuration.");
+
+    auto config =
+        makeConfig(configuration::ApplicationType::ReportingAndSupervised, configuration::ProcessState::Running);
+    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    config->component_properties.application_profile.alive_supervision->reporting_cycle_ms = 50U;
+
+    EXPECT_CALL(
+        supervision_factory_,
+        constructSupervision(
+            IdentifierHash{"test_component"},
+            1000U,
+            Field(&configuration::ComponentAliveSupervision::reporting_cycle_ms, 50U)))
+        .WillOnce(Return(ByMove(
+            std::unique_ptr<IAliveSupervisionHandle>{std::make_unique<NiceMock<MockAliveSupervisionHandle>>()})));
+
+    EXPECT_TRUE(factory_.create(config).has_value());
+}
+
+TEST_F(ComponentFactoryTest, NoSupervisionConstructedWhenUnsupervised)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given an unsupervised component configuration. "
+        "When the factory creates a component. "
+        "Then no alive supervision is constructed and no environment variable is added.");
+
+    auto config = makeConfig(configuration::ApplicationType::Reporting, configuration::ProcessState::Running);
+    const auto* const config_ptr = config.get();
+
+    EXPECT_CALL(supervision_factory_, constructSupervision(_, _, _)).Times(0);
+
+    EXPECT_TRUE(factory_.create(config).has_value());
+    EXPECT_EQ(config_ptr->deployment_config.environmental_variables.size(), 0U);
+}
+
+TEST_F(ComponentFactoryTest, AliveInterfacePathAddedToEnvironment)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a supervised component configuration. "
+        "When the factory creates a component. "
+        "Then the connection id of the alive supervision is added to the environment as LCM_ALIVE_INTERFACE_PATH.");
+
+    auto config =
+        makeConfig(configuration::ApplicationType::ReportingAndSupervised, configuration::ProcessState::Running);
+    const auto* const config_ptr = config.get();
+    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    ON_CALL(*handle, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
+    EXPECT_CALL(supervision_factory_, constructSupervision(_, _, _))
+        .WillOnce(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{std::move(handle)})));
+
+    ASSERT_TRUE(factory_.create(config).has_value());
+
+    ASSERT_EQ(config_ptr->deployment_config.environmental_variables.size(), 1U);
+    const auto& variable = *config_ptr->deployment_config.environmental_variables.begin();
+    EXPECT_EQ(variable.key(), "LCM_ALIVE_INTERFACE_PATH");
+    EXPECT_EQ(variable.value(), "/test_path");
 }
 
 TEST_F(ComponentFactoryTest, TerminatedComponentIsReadyOnceProcessTerminatedSuccessfully)
