@@ -17,16 +17,16 @@
     },
     {
       "branches": {
-        "percent": 81,
-        "total": 2174
+        "percent": 83,
+        "total": 2140
       },
       "files": {
-        "measured": 145,
+        "measured": 147,
         "total": 196
       },
       "lines": {
-        "percent": 89,
-        "total": 7269
+        "percent": 90,
+        "total": 7356
       },
       "primary_need_id": "comp__lifecycle_launch_manager"
     }
