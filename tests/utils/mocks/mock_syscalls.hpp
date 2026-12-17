@@ -19,7 +19,6 @@
 #include <libgen.h>
 #include <semaphore.h>
 #include <sys/mman.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <cassert>
 #include <cerrno>
@@ -47,7 +46,6 @@ class SyscallMock
     MOCK_METHOD(pid_t, fork, (), ());
     MOCK_METHOD(int, execve, (const char*, char* const[], char* const[]), ());
     MOCK_METHOD(int, kill, (pid_t, int), ());
-    MOCK_METHOD(pid_t, wait, (int*), ());
     MOCK_METHOD(int, shm_open, (const char*, int, mode_t), ());
     MOCK_METHOD(int, shm_unlink, (const char*), ());
     MOCK_METHOD(int, ftruncate, (int, off_t), ());
@@ -118,19 +116,6 @@ int __wrap_kill(pid_t pid, int sig)
     }
 
     return __real_kill(pid, sig);
-}
-
-// wrap for wait
-extern pid_t __real_wait(int*);
-
-pid_t __wrap_wait(int* status)
-{
-    if (g_syscall_mock)
-    {
-        return g_syscall_mock->wait(status);
-    }
-
-    return __real_wait(status);
 }
 
 // wrap for shm_open
