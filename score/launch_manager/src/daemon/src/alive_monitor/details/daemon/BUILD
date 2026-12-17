@@ -54,6 +54,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/alive_monitor/details/timers:timers_os_clock",
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/configuration:config",
+        "@score_baselibs//score/language/futurecpp",
     ],
 )
 
@@ -100,6 +101,7 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor/details/timers:timers_os_clock",
         "//tests/utils/mocks:mock_syscalls",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:semaphore_mock",
     ],
 )
 

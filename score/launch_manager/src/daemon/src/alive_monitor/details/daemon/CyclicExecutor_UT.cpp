@@ -16,7 +16,6 @@
 
 #include <unistd.h>
 
-#include <atomic>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -29,6 +28,8 @@
 #include "score/mw/launch_manager/alive_monitor/details/timers/OsClockInterface.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
+#include "score/os/mocklib/semaphoremock.h"
+#include "score/stop_token.hpp"
 #include "tests/utils/mocks/mock_syscalls.hpp"
 
 using namespace testing;
@@ -41,11 +42,6 @@ class MockOsClockInterface : public timers::OsClockInterface
   public:
     MOCK_METHOD(int, clockGetTime, (struct timespec * ts), (const, noexcept, override));
     MOCK_METHOD(int, clockGetRes, (struct timespec * res), (const, noexcept, override));
-    MOCK_METHOD(
-        int,
-        clockNanosleep,
-        (int flags, const struct timespec* request, struct timespec* remain),
-        (const, noexcept, override));
 };
 
 class MockRecoveryClient : public IRecoveryClient
@@ -84,6 +80,7 @@ class CyclicExecutorTest : public ::testing::Test
 
     MockOsClockInterface mock_clock_;
     std::shared_ptr<MockRecoveryClient> mock_recovery_client_;
+    score::os::MockGuard<NiceMock<score::os::SemaphoreMock>, score::os::Semaphore> semaphore_mock_;
 };
 
 class CyclicExecutorConstructorTest : public CyclicExecutorTest
@@ -189,8 +186,9 @@ TEST_F(CyclicExecutorStartTest, StartCyclicExec_WithImmediateTermination_Returns
     struct timespec ts{10, 0};
     EXPECT_CALL(mock_clock_, clockGetTime).WillRepeatedly(DoAll(SetArgPointee<0>(ts), Return(0)));
 
-    std::atomic_bool terminate{true};
-    bool result = executor.startCyclicExec(terminate);
+    score::cpp::stop_source stop_source;
+    static_cast<void>(stop_source.request_stop());
+    bool result = executor.startCyclicExec(stop_source.get_token());
 
     EXPECT_TRUE(result);
 }
@@ -357,7 +355,7 @@ class CyclicExecutorLoopTest : public CyclicExecutorTest
     }
 
     configuration::AliveSupervisionConfig config_{};
-    std::atomic_bool terminate_{false};
+    score::cpp::stop_source stop_source_;
 };
 
 TEST_F(CyclicExecutorLoopTest, StartCyclicExec_InitialTimestampFails_ReturnsFalse)
@@ -367,7 +365,7 @@ TEST_F(CyclicExecutorLoopTest, StartCyclicExec_InitialTimestampFails_ReturnsFals
 
     EXPECT_CALL(mock_clock_, clockGetTime).WillRepeatedly(Return(-1));
 
-    EXPECT_FALSE(executor.startCyclicExec(terminate_));
+    EXPECT_FALSE(executor.startCyclicExec(stop_source_.get_token()));
 }
 
 TEST_F(CyclicExecutorLoopTest, StartCyclicExec_SleepInterrupted_BreaksLoop)
@@ -375,12 +373,13 @@ TEST_F(CyclicExecutorLoopTest, StartCyclicExec_SleepInterrupted_BreaksLoop)
     CyclicExecutor executor(mock_clock_, 5);
     ASSERT_EQ(executor.init(mock_recovery_client_, config_), daemon::EInitCode::kNoError);
 
-    EXPECT_CALL(mock_clock_, clockNanosleep).WillOnce(Invoke([this](int, const struct timespec*, struct timespec*) {
-        terminate_.store(true);
-        return EINTR;
+    // The stop request posts the semaphore, which ends the sleep.
+    EXPECT_CALL(*semaphore_mock_, sem_timedwait_monotonic).WillOnce(InvokeWithoutArgs([this]() {
+        static_cast<void>(stop_source_.request_stop());
+        return score::cpp::expected_blank<score::os::Error>{};
     }));
 
-    EXPECT_TRUE(executor.startCyclicExec(terminate_));
+    EXPECT_TRUE(executor.startCyclicExec(stop_source_.get_token()));
 }
 
 TEST_F(CyclicExecutorLoopTest, StartCyclicExec_SleepFails_ContinuesUntilTerminated)
@@ -388,12 +387,13 @@ TEST_F(CyclicExecutorLoopTest, StartCyclicExec_SleepFails_ContinuesUntilTerminat
     CyclicExecutor executor(mock_clock_, 5);
     ASSERT_EQ(executor.init(mock_recovery_client_, config_), daemon::EInitCode::kNoError);
 
-    EXPECT_CALL(mock_clock_, clockNanosleep).WillOnce(Invoke([this](int, const struct timespec*, struct timespec*) {
-        terminate_.store(true);
-        return EINVAL;
+    EXPECT_CALL(*semaphore_mock_, sem_timedwait_monotonic).WillOnce(InvokeWithoutArgs([this]() {
+        static_cast<void>(stop_source_.request_stop());
+        return score::cpp::expected_blank<score::os::Error>{
+            score::cpp::make_unexpected(score::os::Error::createFromErrno(EINVAL))};
     }));
 
-    EXPECT_TRUE(executor.startCyclicExec(terminate_));
+    EXPECT_TRUE(executor.startCyclicExec(stop_source_.get_token()));
 }
 
 TEST_F(CyclicExecutorLoopTest, StartCyclicExec_DeadlineAlreadyOver_ContinuesUntilTerminated)
@@ -409,11 +409,11 @@ TEST_F(CyclicExecutorLoopTest, StartCyclicExec_DeadlineAlreadyOver_ContinuesUnti
         .WillRepeatedly(DoAll(
             SetArgPointee<0>(pastDeadline),
             InvokeWithoutArgs([this] {
-                terminate_.store(true);
+                static_cast<void>(stop_source_.request_stop());
             }),
             Return(0)));
 
-    EXPECT_TRUE(executor.startCyclicExec(terminate_));
+    EXPECT_TRUE(executor.startCyclicExec(stop_source_.get_token()));
 }
 
 TEST_F(CyclicExecutorLoopTest, StartCyclicExec_MonotonicClockUnavailable_UsesMaxSyncTimestamp)
@@ -433,11 +433,11 @@ TEST_F(CyclicExecutorLoopTest, StartCyclicExec_MonotonicClockUnavailable_UsesMax
             SetArgPointee<0>(now),
             InvokeWithoutArgs([this] {
                 ON_CALL(*g_syscall_mock, clock_gettime).WillByDefault(Invoke(__real_clock_gettime));
-                terminate_.store(true);
+                static_cast<void>(stop_source_.request_stop());
             }),
             Return(0)));
 
-    const bool result = executor.startCyclicExec(terminate_);
+    const bool result = executor.startCyclicExec(stop_source_.get_token());
     g_syscall_mock.reset();
 
     EXPECT_TRUE(result);

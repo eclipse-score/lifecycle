@@ -26,6 +26,7 @@
 #include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
+#include "score/stop_token.hpp"
 
 namespace score::mw::lifecycle::internal::saf::daemon
 {
@@ -95,12 +96,10 @@ class CyclicExecutor final : public ISupervisionFactory
 
     /// @pre CyclicExecutor::init() has been invoked without errors
     /// @brief Start cyclic execution
-    /// @param[in] f_terminateCond Boolean predicate to determine when to terminate the cyclic loop
-    /// (e.g. due to a signal received)
+    /// @param[in] f_stopToken Token on which the end of the cyclic loop is requested. A stop request also ends the
+    /// sleep between two cycles.
     /// @return bool false in case start of cyclic execution failed
     ///
-    /// @tparam TerminationSignalPredType Template parameter for the boolean condition to terminate the loop. This is
-    /// normally deduced by the C++ compiler. It's a template parameter to also allow std::atomics for instance.
     /// @details
     /// Enter the cyclic loop:
     /// - Sleep for the configured interval
@@ -109,10 +108,8 @@ class CyclicExecutor final : public ISupervisionFactory
     /// @todo Introduce a threshold how many times a sleep may fail w/ an error, until the loop is terminated
     /// or add a strategy for recovery.
     /// @todo Add more sophisticated time handling (deviation reporting, reporting on sleep errors)
-    /// @todo Rework the signal handling
     /// @todo Monitor the correct increment of the sleep interval
-    template <typename TerminationSignalPredType>
-    bool startCyclicExec(const TerminationSignalPredType& f_terminateCond) noexcept
+    bool startCyclicExec(const score::cpp::stop_token& f_stopToken) noexcept
     {
         std::chrono::nanoseconds startTimestamp{cycle_timer_.start()};
         if (startTimestamp.count() == 0U)
@@ -121,7 +118,7 @@ class CyclicExecutor final : public ISupervisionFactory
             return false;
         }
 
-        while (!f_terminateCond.load())
+        while (!f_stopToken.stop_requested())
         {
             performCyclicTriggers();
 
@@ -132,10 +129,10 @@ class CyclicExecutor final : public ISupervisionFactory
 
             // Sleep for the remaining cycle time or break out of cyclic loop if termination is requested
             std::chrono::nanoseconds nsOverDeadline{0U};
-            const int sleepResult{cycle_timer_.sleep(f_terminateCond, nsOverDeadline)};
+            const int sleepResult{cycle_timer_.sleep(f_stopToken, nsOverDeadline)};
             if (sleepResult == EINTR)
             {
-                LM_LOG_INFO() << "Sleep was interrupted by termination signal";
+                LM_LOG_INFO() << "Sleep was interrupted by a stop request";
                 break;
             }
             else if (sleepResult == CycleTimer::kDeadlineAlreadyOver)

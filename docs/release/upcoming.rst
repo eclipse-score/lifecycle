@@ -53,6 +53,8 @@ Improvements
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
   ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
   See upgrade instructions below.
+- The shutdown of the Launch Manager no longer waits for the end of the Alive Monitor's evaluation cycle: stopping
+  the Alive Monitor ends its sleep right away. The sleep is still measured against the monotonic clock.
 
 Bug Fixes
 ~~~~~~~~~
