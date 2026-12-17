@@ -21,7 +21,9 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief An action which recovers after a failed Run Target transition.
+/// @brief An action which describes how to recover after a failure.
+/// @details A global recovery action acts on the entire graph, and
+///          runs in the main thread. Therefore, it must not block.
 class IGlobalRecoveryAction
 {
   public:

@@ -20,7 +20,9 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief An action which describes how to recover a failed component.
+/// @brief An action which describes how to recover after a failure.
+/// @details A local recovery action acts on a specific component,
+///          and runs on a worker thread.
 class ILocalRecoveryAction
 {
   public:
