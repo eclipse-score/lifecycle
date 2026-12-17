@@ -34,6 +34,7 @@ score_py_pytest(
         "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
         "//scripts/config_mapping:lifecycle_config.py",
     ],
+    target_compatible_with = ["@platforms//os:linux"],
     deps = [
         requirement("pytest"),
         requirement("jsonschema"),

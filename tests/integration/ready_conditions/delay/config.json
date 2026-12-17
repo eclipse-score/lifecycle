@@ -1,0 +1,134 @@
+{
+    "schema_version": 3,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/ready_condition_delay",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Native",
+                "is_self_terminating": false
+            },
+            "ready_condition": {
+                "process_state": "Running"
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "ready_condition": {
+                    "process_state": "Running"
+                },
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "is_self_terminating": false,
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 5000
+            }
+        },
+        "delayed_component": {
+            "component_properties": {
+                "binary_name": "delay_process",
+                "ready_condition": {
+                    "delay_ms": 500
+                }
+            }
+        },
+        "dependent_component": {
+            "component_properties": {
+                "binary_name": "delay_process",
+                "depends_on": [
+                    "delayed_component"
+                ],
+                "process_arguments": [
+                    "--check",
+                    "activation_requested",
+                    "--min-delay-ms",
+                    "500"
+                ],
+                "application_profile": {
+                    "application_type": "Reporting"
+                }
+            }
+        },
+        "terminating_component": {
+            "component_properties": {
+                "binary_name": "delay_process",
+                "process_arguments": [
+                    "--fail"
+                ],
+                "ready_condition": {
+                    "delay_ms": 500
+                }
+            }
+        },
+        "not_started_component": {
+            "component_properties": {
+                "binary_name": "fail_test",
+                "depends_on": [
+                    "terminating_component"
+                ]
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        },
+        "delay": {
+            "depends_on": [
+                "dependent_component",
+                "control_client_test_driver"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        },
+        "terminating": {
+            "depends_on": [
+                "not_started_component",
+                "control_client_test_driver"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "initial_run_target": "Startup",
+    "fallback_run_target": {
+        "depends_on": [
+            "control_client_test_driver"
+        ]
+    }
+}

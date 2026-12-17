@@ -51,7 +51,8 @@
                     "--scheduling-policy=SCHED_FIFO",
                     "--scheduling-priority=10",
                     "--working-dir=/tmp",
-                    "--affinity=all"
+                    "--affinity=all",
+                    "--umask=077"
                 ],
                 "ready_condition": {
                     "process_state": "Terminated"
@@ -70,7 +71,8 @@
                         456
                     ],
                     "scheduling_policy": "SCHED_FIFO",
-                    "scheduling_priority": 10
+                    "scheduling_priority": 10,
+                    "umask": "077"
                 },
                 "working_dir": "/tmp"
             }
@@ -155,7 +157,8 @@
                     "--uid=0",
                     "--gid=0",
                     "--working-dir=/tmp/tests/sandbox_options",
-                    "--affinity=0x2"
+                    "--affinity=0x2",
+                    "--umask=077"
                 ],
                 "ready_condition": {
                     "process_state": "Terminated"

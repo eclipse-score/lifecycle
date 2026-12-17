@@ -29,7 +29,8 @@
                     "RLIMIT_AS": 536870912,
                     "RLIMIT_CPU": 80
                 },
-                "affinity_mask": "0x3"
+                "affinity_mask": "0x3",
+                "umask": "027"
             }
         },
         "component_properties": {

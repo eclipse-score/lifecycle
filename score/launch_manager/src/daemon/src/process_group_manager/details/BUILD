@@ -81,6 +81,7 @@ cc_library(
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:process_force_stop_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:delay_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:empty_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:file_ready_condition",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:iready_condition",

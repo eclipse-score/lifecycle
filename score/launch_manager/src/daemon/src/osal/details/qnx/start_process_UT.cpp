@@ -17,6 +17,7 @@
 #include <secpol/secpol.h>
 #include <spawn.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
 #include <algorithm>
@@ -46,11 +47,12 @@ using namespace score::mw::lifecycle::internal;
 
 // NOLINTBEGIN
 
-/// @brief Mock for the function without a baselibs abstraction, replaced at link time.
+/// @brief Mock for the functions without a baselibs abstraction, replaced at link time.
 class ProcessControlMock
 {
   public:
     MOCK_METHOD(int, prlimit, (pid_t, int, const struct rlimit*, struct rlimit*), ());
+    MOCK_METHOD(mode_t, _umask, (pid_t, mode_t), ());
 };
 
 std::unique_ptr<ProcessControlMock> g_process_control_mock = nullptr;
@@ -59,6 +61,11 @@ extern "C" {
 int __wrap_prlimit(pid_t pid, int resource, const struct rlimit* new_limit, struct rlimit* old_limit)
 {
     return g_process_control_mock->prlimit(pid, resource, new_limit, old_limit);
+}
+
+mode_t __wrap__umask(pid_t pid, mode_t cmask)
+{
+    return g_process_control_mock->_umask(pid, cmask);
 }
 }
 
@@ -474,6 +481,57 @@ TEST_F(QnxStartProcessTest, prlimitFailureKillsHeldProcess)
     ExpectSchedulingSet();
     EXPECT_CALL(os_.qnx_unistd, setgroupspid).WillOnce(Return(OsSuccess()));
     EXPECT_CALL(*g_process_control_mock, prlimit).WillOnce(SetErrnoAndReturn(EPERM, -1));
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGKILL)).WillOnce(Return(OsSuccess()));
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).Times(0);
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+    EXPECT_EQ(pid_, kChildPid);
+}
+
+TEST_F(QnxStartProcessTest, umaskIsAppliedToHeldProcessBeforeContinue)
+{
+    RecordProperty(
+        "Description", "Verify that the configured umask is applied to the held process before it is continued");
+
+    config_.deployment_config.sandbox.umask = 23U;  // 027 in octal
+
+    ExpectSpawnSucceeds();
+    {
+        InSequence seq;
+        ExpectSchedulingSet();
+        EXPECT_CALL(os_.qnx_unistd, setgroupspid(_, _, kChildPid)).WillOnce(Return(OsSuccess()));
+        EXPECT_CALL(*g_process_control_mock, _umask(kChildPid, 23U)).WillOnce(Return(0U));
+        EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
+    }
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+}
+
+TEST_F(QnxStartProcessTest, umaskIsNotChangedWhenNotConfigured)
+{
+    RecordProperty("Description", "Verify that the umask of the process is not changed if no umask is configured");
+
+    config_.deployment_config.sandbox.umask = std::nullopt;
+
+    ExpectSpawnSucceeds();
+    ExpectHeldProcessConfigured();
+    EXPECT_CALL(*g_process_control_mock, _umask).Times(0);
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+}
+
+TEST_F(QnxStartProcessTest, umaskFailureKillsHeldProcess)
+{
+    RecordProperty(
+        "Description", "Verify that the held process is killed but reported as started if setting the umask fails");
+
+    config_.deployment_config.sandbox.umask = 63U;  // 077 in octal
+
+    ExpectSpawnSucceeds();
+    ExpectHeldProcessConfigured();
+    EXPECT_CALL(*g_process_control_mock, _umask(kChildPid, 63U))
+        .WillOnce(SetErrnoAndReturn(ESRCH, static_cast<mode_t>(-1)));
     EXPECT_CALL(os_.signal, Kill(kChildPid, SIGKILL)).WillOnce(Return(OsSuccess()));
     EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).Times(0);
 
