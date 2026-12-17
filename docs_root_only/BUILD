@@ -20,3 +20,9 @@ docs_bundle(
     srcs = ["index.rst"],  # Needs the extension docs/feat_req_verification_table.py
     visibility = ["//:__pkg__"],
 )
+
+docs_bundle(
+    name = "requirements_statistics",
+    srcs = ["requirements_statistics/index.rst"],  # Needs the extension docs/requirements_statistics.py
+    visibility = ["//:__pkg__"],
+)

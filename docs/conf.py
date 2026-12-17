@@ -19,8 +19,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 extensions = ["score_sphinx_bundle"]
 # Only available in lifecycle's own doc build (see //:BUILD).
-if (Path(__file__).parent / "feat_req_verification_table.py").exists():
-    extensions.append("feat_req_verification_table")
+for _extension in ("feat_req_verification_table", "requirements_statistics"):
+    if (Path(__file__).parent / f"{_extension}.py").exists():
+        extensions.append(_extension)
 
 project = "Lifecycle and Health Management"
 project_url = "https://eclipse-score.github.io/lifecycle/"

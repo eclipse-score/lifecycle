@@ -163,6 +163,8 @@ docs_bundle(
         ":control_cc",
         ":lifecycle_cc",
         ":lifecycle_rust",
+        # Requirement tags count on every platform.
+        "//score/launch_manager/src/daemon/src/osal:qnx_sources",
     ],
     data = [":schema"],
     primary_need_id = "comp__lifecycle_launch_manager",
