@@ -509,7 +509,7 @@
                   
   <section id="detailed-design">
 <span id="component-detailed-design-hm"></span><h1>Detailed Design<a class="headerlink" href="#detailed-design" title="Link to this heading">#</a></h1>
-<div class="need_container docutils container" id="SNCB-fb7c9d1e">
+<div class="need_container docutils container" id="SNCB-13170302">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__health_monitor_detailed_design">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -600,7 +600,13 @@
 <h4>Implementation approach for multi language<a class="headerlink" href="#implementation-approach-for-multi-language" title="Link to this heading">#</a></h4>
 <p>The Health Monitor has two independent implementations with the same monitoring behaviour: <cite>Rust</cite> in <code class="docutils literal notranslate"><span class="pre">src/rust</span></code> and <cite>C++</cite> in <code class="docutils literal notranslate"><span class="pre">src/cpp</span></code>.
 An application uses the implementation of its own language and links no code of the other.
-The <cite>Rust</cite> implementation also provides a C-compatible Foreign Function Interface (FFI); no <cite>C++</cite> code uses it.</p>
+The <cite>Rust</cite> implementation also provides a C-compatible Foreign Function Interface (FFI); no <cite>C++</cite> code uses it.
+Both implementations check a configuration in the same order and return the same errors, except in the cases below.
+The <cite>C++</cite> implementation rejects cycles longer than <code class="docutils literal notranslate"><span class="pre">std::chrono::steady_clock::duration::max()</span></code>.
+The <cite>Rust</cite> implementation accepts them.
+The <cite>Rust</cite> API never returns <code class="docutils literal notranslate"><span class="pre">DeadlineRunning</span></code>, because a running deadline cannot be started again in safe <cite>Rust</cite>.
+The <cite>Rust</cite> implementation passes the thread parameters to the <code class="docutils literal notranslate"><span class="pre">thread</span></code> library without a check.
+The <code class="docutils literal notranslate"><span class="pre">thread</span></code> library panics on an invalid setting or a failed thread creation instead of returning an error.</p>
 </section>
 <section id="rationale-behind-decomposition-into-units">
 <h4>Rationale Behind Decomposition into Units<a class="headerlink" href="#rationale-behind-decomposition-into-units" title="Link to this heading">#</a></h4>
