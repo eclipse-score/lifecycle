@@ -253,6 +253,20 @@ class BasicLmControlImpl final : public ILmControl
         return response.run_target;
     }
 
+    score::Result<void> lm_shutdown() override
+    {
+        return sendShutdownRequest("lm_shutdown", [](auto& proxy) {
+            return proxy.shutdown();
+        });
+    }
+
+    score::Result<void> lm_fast_shutdown() override
+    {
+        return sendShutdownRequest("lm_fast_shutdown", [](auto& proxy) {
+            return proxy.fast_shutdown();
+        });
+    }
+
     score::Result<void> wait_for_connection(std::chrono::milliseconds timeout, const score::cpp::stop_token& stop_token)
         override
     {
@@ -313,6 +327,37 @@ class BasicLmControlImpl final : public ILmControl
             LM_LOG_WARN() << "LmControl: could not confirm the activation_result notification registration:"
                           << result.error();
         }
+    }
+
+    /// @brief Sends a shutdown request, regular or fast, and maps the response.
+    /// @param name Name of the API method, for the log.
+    /// @param call Calls the method of the proxy that sends the request.
+    template <typename CallMethod>
+    score::Result<void> sendShutdownRequest(const std::string_view name, CallMethod&& call)
+    {
+        auto* const proxy = connectedProxy();
+        if (proxy == nullptr)
+        {
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        LM_LOG_DEBUG() << "LmControl:" << name;
+
+        const score::Result<MethodResultPtr<ShutdownResponse>> result = std::forward<CallMethod>(call)(*proxy);
+        if (!result.has_value())
+        {
+            LM_LOG_ERROR() << "LmControl:" << name << ": proxy method call failed with error:" << result.error();
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        const auto& response = *result.value();
+        if (response.status == RequestStatus::kRejected)
+        {
+            LM_LOG_DEBUG() << "LmControl:" << name << ": rejected by LM with code" << response.rejection_reason;
+            return score::MakeUnexpected(response.rejection_reason);
+        }
+
+        return {};
     }
 
     /// @brief Returns the proxy instance or nullptr if not connected

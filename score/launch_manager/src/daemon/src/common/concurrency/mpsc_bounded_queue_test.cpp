@@ -70,6 +70,32 @@ TEST_F(MpscBoundedQueueTest_Basic, TryPopNeverBlocksOnEmptyQueue)
     EXPECT_LT(elapsed, std::chrono::milliseconds{50});
 }
 
+TEST_F(MpscBoundedQueueTest_Basic, WakeReturnsWaitWithoutItem)
+{
+    RecordProperty("Description", "Verify that wake() makes the next wait() return although no item was pushed.");
+    queue_.wake();
+    EXPECT_TRUE(queue_.wait(std::chrono::milliseconds{0}).has_value());
+    EXPECT_FALSE(queue_.tryPop().has_value());
+    EXPECT_FALSE(queue_.wait(std::chrono::milliseconds{0}).has_value());
+}
+
+TEST_F(MpscBoundedQueueTest_Basic, WakeUnblocksWaitingConsumer)
+{
+    RecordProperty("Description", "Verify that wake() unblocks a consumer waiting in wait() before its timeout.");
+    std::thread waker([this]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds{50});
+        queue_.wake();
+    });
+
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = queue_.wait(std::chrono::seconds{10});
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    waker.join();
+
+    EXPECT_TRUE(result.has_value());
+    EXPECT_LT(elapsed, std::chrono::seconds{5});
+}
+
 TEST_F(MpscBoundedQueueTest_Basic, RvaluePushWorksWithMoveOnlyType)
 {
     RecordProperty(

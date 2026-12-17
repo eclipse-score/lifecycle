@@ -69,6 +69,8 @@ class MwComMock
 
     MOCK_METHOD(score::Result<ActivateRunTargetResponse>, ActivateRunTarget, (const ActivateRunTargetRequest& request));
     MOCK_METHOD(score::Result<GetActiveRunTargetResponse>, GetActiveRunTarget, ());
+    MOCK_METHOD(score::Result<ShutdownResponse>, Shutdown, ());
+    MOCK_METHOD(score::Result<ShutdownResponse>, FastShutdown, ());
 };
 
 /// @brief Delegating adapter for LmControlProxy::activation_result.
@@ -149,6 +151,26 @@ struct FakeProxy
             return score::MakeUnexpected(ExecErrc::kCommunicationError);
         }
         return std::make_shared<GetActiveRunTargetResponse>(std::move(result).value());
+    }
+
+    score::Result<std::shared_ptr<ShutdownResponse>> shutdown()
+    {
+        auto result = mock->Shutdown();
+        if (!result.has_value())
+        {
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+        return std::make_shared<ShutdownResponse>(std::move(result).value());
+    }
+
+    score::Result<std::shared_ptr<ShutdownResponse>> fast_shutdown()
+    {
+        auto result = mock->FastShutdown();
+        if (!result.has_value())
+        {
+            return score::MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+        return std::make_shared<ShutdownResponse>(std::move(result).value());
     }
 };
 
@@ -242,6 +264,12 @@ class LmControlUT : public ::testing::Test
         }));
         ON_CALL(mock_, GetActiveRunTarget()).WillByDefault(Invoke([] {
             return score::Result<GetActiveRunTargetResponse>{Available(RunTargetName{"Running"})};
+        }));
+        ON_CALL(mock_, Shutdown()).WillByDefault(Invoke([] {
+            return score::Result<ShutdownResponse>{ShutdownResponse{RequestStatus::kAccepted, ExecErrc::kGeneralError}};
+        }));
+        ON_CALL(mock_, FastShutdown()).WillByDefault(Invoke([] {
+            return score::Result<ShutdownResponse>{ShutdownResponse{RequestStatus::kAccepted, ExecErrc::kGeneralError}};
         }));
     }
 
@@ -367,11 +395,13 @@ TEST_F(LmControlUT, MethodsFailWhileNotYetConnected)
 {
     RecordProperty(
         "Description",
-        "Before the service is discovered, activate_run_target and get_active_run_target return "
-        "kCommunicationError without issuing any proxy calls.");
+        "Before the service is discovered, activate_run_target, get_active_run_target, lm_shutdown and "
+        "lm_fast_shutdown return kCommunicationError without issuing any proxy calls.");
 
     EXPECT_CALL(mock_, ActivateRunTarget(_)).Times(0);
     EXPECT_CALL(mock_, GetActiveRunTarget()).Times(0);
+    EXPECT_CALL(mock_, Shutdown()).Times(0);
+    EXPECT_CALL(mock_, FastShutdown()).Times(0);
 
     auto sut = MakeLmControl();
 
@@ -382,6 +412,14 @@ TEST_F(LmControlUT, MethodsFailWhileNotYetConnected)
     auto get = sut->get_active_run_target();
     ASSERT_FALSE(get.has_value());
     EXPECT_EQ(get.error(), ExecErrc::kCommunicationError);
+
+    auto shutdown = sut->lm_shutdown();
+    ASSERT_FALSE(shutdown.has_value());
+    EXPECT_EQ(shutdown.error(), ExecErrc::kCommunicationError);
+
+    auto fast_shutdown = sut->lm_fast_shutdown();
+    ASSERT_FALSE(fast_shutdown.has_value());
+    EXPECT_EQ(fast_shutdown.error(), ExecErrc::kCommunicationError);
 }
 
 TEST_F(LmControlUT, DiscoveryCreatesProxySubscribesAndSetsHandler)
@@ -711,6 +749,141 @@ TEST_F(LmControlUT, GetActiveRunTargetTransportFailureReturnsCommunicationError)
     auto result = sut->get_active_run_target();
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
+}
+
+// ---------------------------------------------------------------------------
+// lm_shutdown
+// ---------------------------------------------------------------------------
+
+TEST_F(LmControlUT, LmShutdownAcceptedReturnsSuccess)
+{
+    RecordProperty("Description", "lm_shutdown succeeds when the Launch Manager accepts the request.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, Shutdown())
+        .WillOnce(Return(ShutdownResponse{RequestStatus::kAccepted, ExecErrc::kGeneralError}));
+
+    EXPECT_TRUE(sut->lm_shutdown().has_value());
+}
+
+TEST_F(LmControlUT, LmShutdownRejectionSurfacesRejectionReason)
+{
+    RecordProperty("Description", "A rejected shutdown request surfaces the rejection reason as the returned error.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, Shutdown()).WillOnce(Return(ShutdownResponse{RequestStatus::kRejected, ExecErrc::kFailed}));
+
+    auto result = sut->lm_shutdown();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kFailed);
+}
+
+TEST_F(LmControlUT, LmShutdownTransportFailureReturnsCommunicationError)
+{
+    RecordProperty("Description", "A transport failure during lm_shutdown is reported as kCommunicationError.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, Shutdown()).WillOnce(Return(score::MakeUnexpected(ExecErrc::kFailed)));
+
+    auto result = sut->lm_shutdown();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
+}
+
+TEST_F(LmControlUT, LmShutdownAfterServiceWentAwayReturnsCommunicationError)
+{
+    RecordProperty(
+        "Description",
+        "Once the Launch Manager service went away, e.g. because the Launch Manager has shut down, lm_shutdown "
+        "returns kCommunicationError without issuing a proxy call.");
+
+    auto sut = MakeConnected();
+    ASSERT_TRUE(sut->lm_shutdown().has_value());
+
+    DisconnectService();
+
+    EXPECT_CALL(mock_, Shutdown()).Times(0);
+
+    auto result = sut->lm_shutdown();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
+}
+
+// ---------------------------------------------------------------------------
+// lm_fast_shutdown
+// ---------------------------------------------------------------------------
+
+TEST_F(LmControlUT, LmFastShutdownAcceptedReturnsSuccess)
+{
+    RecordProperty(
+        "Description",
+        "lm_fast_shutdown sends the fast shutdown request, not the regular one, and succeeds when the Launch Manager "
+        "accepts it.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, Shutdown()).Times(0);
+    EXPECT_CALL(mock_, FastShutdown())
+        .WillOnce(Return(ShutdownResponse{RequestStatus::kAccepted, ExecErrc::kGeneralError}));
+
+    EXPECT_TRUE(sut->lm_fast_shutdown().has_value());
+}
+
+TEST_F(LmControlUT, LmFastShutdownRejectionSurfacesRejectionReason)
+{
+    RecordProperty(
+        "Description",
+        "A rejected fast shutdown request, e.g. because a shutdown was already requested, surfaces the rejection "
+        "reason as the returned error.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, FastShutdown())
+        .WillOnce(Return(ShutdownResponse{RequestStatus::kRejected, ExecErrc::kShuttingDown}));
+
+    auto result = sut->lm_fast_shutdown();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(LmControlUT, LmFastShutdownTransportFailureReturnsCommunicationError)
+{
+    RecordProperty("Description", "A transport failure during lm_fast_shutdown is reported as kCommunicationError.");
+
+    auto sut = MakeConnected();
+
+    EXPECT_CALL(mock_, FastShutdown()).WillOnce(Return(score::MakeUnexpected(ExecErrc::kFailed)));
+
+    auto result = sut->lm_fast_shutdown();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ExecErrc::kCommunicationError);
+}
+
+TEST_F(LmControlUT, LmFastShutdownAfterServiceWentAwayReturnsCommunicationError)
+{
+    RecordProperty(
+        "Description",
+        "Once the Launch Manager service went away, because the Launch Manager has exited after the fast "
+        "shutdown, lm_fast_shutdown and lm_shutdown return kCommunicationError without issuing a proxy call.");
+
+    auto sut = MakeConnected();
+    ASSERT_TRUE(sut->lm_fast_shutdown().has_value());
+
+    DisconnectService();
+
+    EXPECT_CALL(mock_, FastShutdown()).Times(0);
+    EXPECT_CALL(mock_, Shutdown()).Times(0);
+
+    auto fast_shutdown = sut->lm_fast_shutdown();
+    ASSERT_FALSE(fast_shutdown.has_value());
+    EXPECT_EQ(fast_shutdown.error(), ExecErrc::kCommunicationError);
+
+    auto shutdown = sut->lm_shutdown();
+    ASSERT_FALSE(shutdown.has_value());
+    EXPECT_EQ(shutdown.error(), ExecErrc::kCommunicationError);
 }
 
 // ---------------------------------------------------------------------------

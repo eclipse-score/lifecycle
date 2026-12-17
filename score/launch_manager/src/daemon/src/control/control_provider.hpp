@@ -84,6 +84,18 @@ class BasicControlProvider
             return MakeUnexpected(static_cast<ExecErrc>(*setup_get_active_run_target_result.error()));
         }
 
+        const Result<void> setup_shutdown_result = control_provider->setupShutdown();
+        if (!setup_shutdown_result.has_value())
+        {
+            return MakeUnexpected(static_cast<ExecErrc>(*setup_shutdown_result.error()));
+        }
+
+        const Result<void> setup_fast_shutdown_result = control_provider->setupFastShutdown();
+        if (!setup_fast_shutdown_result.has_value())
+        {
+            return MakeUnexpected(static_cast<ExecErrc>(*setup_fast_shutdown_result.error()));
+        }
+
         control_provider->setupActivationResult();
 
         const Result<void> offer_service_result = control_provider->offerService();
@@ -187,6 +199,70 @@ class BasicControlProvider
         const RunTargetName run_target{result.value().get_name()};
 
         response = GetActiveRunTargetResponse{QueryStatus::kAvailable, run_target};
+    }
+
+    /// @brief Register the handler for shutdown.
+    Result<void> setupShutdown() noexcept
+    {
+        const auto result = skeleton_.shutdown.RegisterHandler([this](ShutdownResponse& response) {
+            this->handleShutdown(response);
+        });
+
+        if (!result.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to register handler for shutdown:" << result.error().Message();
+            return MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        return {};
+    }
+
+    /// @brief Handle a shutdown request.
+    /// @details Only requests the shutdown, so that it takes the same path as SIGTERM.
+    ///          A repeated request is accepted again and has no further effect. The request is rejected if a fast
+    ///          shutdown was already requested.
+    void handleShutdown(ShutdownResponse& response) noexcept
+    {
+        LM_LOG_INFO() << "Shutdown requested via LmControl";
+        respondToShutdownRequest(response, graph_->requestShutdown());
+    }
+
+    /// @brief Register the handler for fast_shutdown.
+    Result<void> setupFastShutdown() noexcept
+    {
+        const auto result = skeleton_.fast_shutdown.RegisterHandler([this](ShutdownResponse& response) {
+            this->handleFastShutdown(response);
+        });
+
+        if (!result.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to register handler for fast_shutdown:" << result.error().Message();
+            return MakeUnexpected(ExecErrc::kCommunicationError);
+        }
+
+        return {};
+    }
+
+    /// @brief Handle a fast shutdown request.
+    /// @details Only requests the fast shutdown. The request is rejected if a shutdown, regular or fast, was already
+    ///          requested by any trigger.
+    void handleFastShutdown(ShutdownResponse& response) noexcept
+    {
+        LM_LOG_INFO() << "Fast shutdown requested via LmControl";
+        respondToShutdownRequest(response, graph_->requestFastShutdown());
+    }
+
+    /// @brief Answers a shutdown request with the result of requesting the shutdown.
+    static void respondToShutdownRequest(ShutdownResponse& response, const Result<void>& result) noexcept
+    {
+        if (!result.has_value())
+        {
+            LM_LOG_WARN() << "Shutdown request rejected:" << result.error().Message();
+            response = ShutdownResponse{RequestStatus::kRejected, static_cast<ExecErrc>(*result.error())};
+            return;
+        }
+
+        response = ShutdownResponse{RequestStatus::kAccepted};
     }
 
     /// @brief Register the handler for activation_result.

@@ -63,6 +63,15 @@ inline const std::size_t kWorkerThreadStackSize{
     std::max(static_cast<std::size_t>(PTHREAD_STACK_MIN), std::size_t{32UL * 1024UL})};
 #endif
 
+/// @brief Stack size of the signal handler thread, in bytes. It only waits for a signal and logs, so it gets the
+/// smallest stack that still fits the logging. Sanitizer builds use the platform default, as for the worker threads.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr std::size_t kSignalHandlerThreadStackSize{0U};
+#else
+inline const std::size_t kSignalHandlerThreadStackSize{
+    std::max(static_cast<std::size_t>(PTHREAD_STACK_MIN), std::size_t{16UL * 1024UL})};
+#endif
+
 /// @brief Maximum number of checkpoints in the shared memory ring buffer, which a supervised process reports its alive
 /// indications to
 constexpr std::uint16_t kMaxCheckpointsInSharedMemory{512U};

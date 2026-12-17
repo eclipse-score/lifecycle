@@ -14,6 +14,7 @@
 #ifndef SCORE_LCM_COMPONENT_HPP_INCLUDED
 #define SCORE_LCM_COMPONENT_HPP_INCLUDED
 
+#include "score/concurrency/condition_variable.h"
 #include "score/mw/launch_manager/alive_monitor/ialive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
@@ -120,6 +121,14 @@ class Component final : public IComponent
     /// @note This method is invoked from the main thread and must not block.
     void forceStop();
 
+    /// @brief Makes the component leave its resource running, instead of stopping it.
+    /// @details Used by the fast shutdown, which ends the Launch Manager without stopping any process. A cancelled
+    /// activation leaves the started resource running. A deactivation does not request the resource to stop any more,
+    /// stops waiting for its termination and does not stop it forcefully. A stop request that was already sent is not
+    /// taken back.
+    /// @note This method is invoked from the main thread and must not block.
+    void keepRunningWhenCancelled() noexcept;
+
     /// @brief Return the name of the component.
     /// @return The name of the component.
     [[nodiscard]] IdentifierHash getIdentifier() const override;
@@ -200,8 +209,11 @@ class Component final : public IComponent
     /// @brief Protects the state from concurrent modifications.
     mutable std::mutex state_mutex_;
 
+    /// @brief Stopped by keepRunningWhenCancelled(). Read on the worker thread, and interrupts waitUntilTerminated().
+    cpp::stop_source keep_running_;
+
     /// @brief Notified when a termination ends TerminatingState, which is what waitUntilTerminated() waits for.
-    std::condition_variable termination_handled_;
+    concurrency::InterruptibleConditionalVariableBasic<std::mutex, std::condition_variable> termination_handled_;
 
     /// @brief The current state of the component.
     State state_;
@@ -239,7 +251,8 @@ class Component final : public IComponent
     [[nodiscard]] bool stopAfterFailedActivation();
 
     /// @brief Stop the resource and wait for its termination, forcefully if needed.
-    /// @details Always ends in TerminatedState. The lock is released while waiting.
+    /// @details Always ends in TerminatedState. The lock is released while waiting. After keepRunningWhenCancelled(),
+    /// the resource is left running, see leaveRunning().
     /// @pre @p lock holds the state lock.
     /// @param lock The lock on the state.
     /// @param handle The resource to stop.
@@ -251,7 +264,13 @@ class Component final : public IComponent
     /// @return Whether the resource terminated. If not, the component gives up on it and is terminated.
     [[nodiscard]] bool stopForcefullyAndWait(std::unique_lock<std::mutex>& lock, const Handle& handle);
 
+    /// @brief Gives up on the resource without stopping it, for the fast shutdown.
+    /// @pre The state lock is held and keepRunningWhenCancelled() was called.
+    /// @return False, the resource may still be running. The component is terminated.
+    [[nodiscard]] bool leaveRunning(const Handle& handle);
+
     /// @brief Wait until the termination of the resource was handled, or the timeout expired.
+    /// @details Also stops waiting when keepRunningWhenCancelled() is called.
     /// @pre @p lock holds the state lock.
     /// @param lock The lock on the state, released while waiting.
     /// @param timeout The maximum duration to wait.

@@ -1721,6 +1721,111 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
+TEST(ComponentTest, CancelledActivationLeavesResourceRunningForFastShutdown)
+{
+    RecordProperty(
+        "Description",
+        "Given a component configured with activation retries, which must keep its resource running when cancelled "
+        "for the fast shutdown. "
+        "When its activation is cancelled while the first attempt waits for the ready condition. "
+        "Then the process is not stopped, no further attempt is made and the activation fails.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    auto* const ready_condition_ptr = ready_condition.get();
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::move(ready_condition),
+        factory,
+        configWithAttempts(4U));
+    component.keepRunningWhenCancelled();
+
+    cpp::stop_source stop_source;
+    EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
+        .WillOnce(Invoke([&stop_source](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
+            static_cast<void>(stop_source.request_stop());
+            return Result<void>{MakeUnexpected(ExecErrc::kGeneralError)};
+        }));
+
+    EXPECT_EQ(component.activate(stop_source.get_token()), IComponent::RequestResult::kFailure);
+}
+
+TEST(ComponentTest, FastShutdownDuringDeactivationStopsWaitingWithoutForcedStop)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component whose process ignores the stop request, and a shutdown timeout which never "
+        "expires. "
+        "When the fast shutdown makes it keep its resource running while it waits for the termination. "
+        "Then the deactivation stops waiting and fails, the process is not stopped forcefully and the component is "
+        "inactive.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto stop_action = std::make_unique<MockStopAction>();
+    auto* const stop_action_ptr = stop_action.get();
+
+    Component component(
+        std::move(start_action),
+        std::move(stop_action),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        configWithShutdownTimeout(kNeverExpires));
+
+    // Like the main thread on a fast shutdown, while the worker thread waits for the termination.
+    cpp::jthread fast_shutdown_thread;
+    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke([&](cpp::stop_token, const Handle&) {
+        fast_shutdown_thread = cpp::jthread{[&component] {
+            component.keepRunningWhenCancelled();
+        }};
+        return Result<IComponent::RequestResult>{IComponent::RequestResult::kSuccess};
+    }));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, FastShutdownBeforeDeactivationDoesNotStopResource)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component which keeps its resource running for the fast shutdown. "
+        "When it is deactivated. "
+        "Then neither the stop action nor the force stop action is called, the deactivation fails and the component "
+        "is inactive.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        factory,
+        configWithShutdownTimeout(kNeverExpires));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+    component.keepRunningWhenCancelled();
+
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component.active());
+}
+
 TEST(ComponentTest, RetryIsDelayedByConfiguredDelay)
 {
     RecordProperty(

@@ -200,6 +200,51 @@ class ILmControl
     ///                              and information about active Run Target cannot be retrieved.
     virtual score::Result<RunTargetName> get_active_run_target() = 0;
 
+    /// @brief Request a regular shutdown of the Launch Manager.
+    ///
+    /// Sends a synchronous request to the Launch Manager and returns as soon as the
+    /// request is accepted. The shutdown itself runs asynchronously and is the same
+    /// as on SIGTERM: the Launch Manager cancels queued and in-progress activations,
+    /// activates the Off Run Target, which stops all components, and then exits.
+    ///
+    /// The State Manager is usually one of these components, so it receives SIGTERM
+    /// after this call and must handle it like any other component.
+    /// Repeated requests are accepted without further effect. Once the Launch Manager
+    /// has stopped serving requests, the call fails with kCommunicationError.
+    ///
+    /// @returns void when the Launch Manager accepted the request.
+    ///
+    /// @error kShuttingDown       A fast shutdown was already requested, see lm_fast_shutdown().
+    /// @error kCommunicationError Connection with Launch Manager could not be established and request cannot be
+    /// sent.
+    virtual score::Result<void> lm_shutdown() = 0;
+
+    /// @brief Request a fast shutdown of the Launch Manager.
+    ///
+    /// Sends a synchronous request to the Launch Manager and returns as soon as the
+    /// request is accepted. The Launch Manager then exits normally, with exit code 0,
+    /// without stopping any process it started: it drops queued activations, cancels
+    /// the ongoing activation or recovery and skips the Off Run Target. It sends no
+    /// SIGTERM or SIGKILL, also not to a process whose activation it cancels. A process
+    /// that it is stopping at that moment, e.g. for a Run Target switch, may already
+    /// have received SIGTERM: the Launch Manager no longer waits for its termination
+    /// and does not send SIGKILL.
+    ///
+    /// The caller and all other processes keep running after the Launch Manager has
+    /// exited, and nobody supervises them any more. Whoever requests the fast shutdown
+    /// is responsible for them, typically by restarting the system right afterwards.
+    /// Unlike lm_shutdown(), the request is accepted only once: after it, the Launch
+    /// Manager processes no further requests, so later calls to lm_fast_shutdown(),
+    /// lm_shutdown() and activate_run_target() fail. After a regular shutdown,
+    /// lm_fast_shutdown() fails as well.
+    ///
+    /// @returns void when the Launch Manager accepted the request.
+    ///
+    /// @error kShuttingDown       A shutdown, regular or fast, was already requested.
+    /// @error kCommunicationError Connection with Launch Manager could not be established and request cannot be
+    /// sent.
+    virtual score::Result<void> lm_fast_shutdown() = 0;
+
   protected:
     ILmControl() = default;
 };

@@ -647,6 +647,17 @@ void Graph::forceKillProcesses()
     }
 }
 
+void Graph::keepProcessesRunningWhenCancelled()
+{
+    for (const auto [id, node] : nodes_)
+    {
+        if (const auto* const process_component = std::get_if<std::unique_ptr<Component>>(&node))
+        {
+            (*process_component)->keepRunningWhenCancelled();
+        }
+    }
+}
+
 GraphState Graph::getState() const
 {
     return state_;

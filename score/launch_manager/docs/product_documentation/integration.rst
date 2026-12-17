@@ -161,6 +161,14 @@ Service types
     {
       "methodName": "GetActiveRunTarget",
       "methodId": 3
+    },
+    {
+      "methodName": "Shutdown",
+      "methodId": 4
+    },
+    {
+      "methodName": "FastShutdown",
+      "methodId": 5
     }
 
 Service instances
@@ -218,8 +226,8 @@ Two instances of ``LmControlService`` are required, one used by the
 
   ``.serviceInstances[].instances[].methods[].queueSize`` - 
   Number of calls that can be queued by ``mw::com`` for the method.
-  The example configures 1 for both ``ActivateRunTarget`` and
-  ``GetActiveRunTarget``.
+  The example configures 1 for ``ActivateRunTarget``, ``GetActiveRunTarget``,
+  ``Shutdown`` and ``FastShutdown``.
 
   .. code-block:: json
 
@@ -241,6 +249,14 @@ Two instances of ``LmControlService`` are required, one used by the
         },
         {
           "methodName": "GetActiveRunTarget",
+          "queueSize": 1
+        },
+        {
+          "methodName": "Shutdown",
+          "queueSize": 1
+        },
+        {
+          "methodName": "FastShutdown",
           "queueSize": 1
         }
       ]
@@ -346,6 +362,36 @@ Manager ready, which can lead to errors.
 
 Additionally, the State Manager component must have
 ``application_profile.application_type`` set to ``State_Manager``.
+
+The **State Manager** can request a regular shutdown of the Launch Manager with
+``lm_shutdown()`` instead of sending it a ``SIGTERM`` signal. The shutdown is the
+same as on ``SIGTERM``: the Launch Manager cancels any queued or ongoing Run Target
+activation, activates the ``Off`` Run Target, which stops all components, and then
+exits with exit code 0.
+``lm_shutdown()`` returns as soon as the Launch Manager has accepted the request.
+The **State Manager** itself is stopped like every other component, so it must
+handle the ``SIGTERM`` signal it receives afterwards.
+A repeated request is accepted without further effect. Once the Launch Manager
+has stopped serving requests, ``lm_shutdown()`` fails with ``kCommunicationError``.
+
+With ``lm_fast_shutdown()``, the **State Manager** requests a fast shutdown
+instead, for example when the system has to restart quickly. The Launch Manager
+then exits with exit code 0 without stopping any component: it drops the queued
+activations and cancels the ongoing activation or recovery, but it skips the
+``Off`` Run Target. It sends neither ``SIGTERM`` nor ``SIGKILL``, also not to a
+component whose activation it cancels. A component that the Launch Manager is
+stopping at that moment, for example for a Run Target switch, may already have
+received ``SIGTERM``: the Launch Manager no longer waits for its termination and
+does not send ``SIGKILL``.
+The **State Manager** and all other components keep running after the Launch
+Manager has exited, and nobody supervises them any more. The **State Manager**,
+or whoever requests the fast shutdown, is responsible for them, typically by
+restarting the system right afterwards. The components can still call their
+client libraries; a call that needs the Launch Manager fails instead of blocking.
+Only the first shutdown request counts: after a fast shutdown, and after a
+regular one, ``lm_fast_shutdown()`` is rejected with ``kShuttingDown``, and after
+a fast shutdown ``lm_shutdown()`` is rejected as well. Once the Launch Manager has
+exited, both fail with ``kCommunicationError``.
 
 Example
 ^^^^^^^

@@ -277,6 +277,12 @@ class Graph final
     /// @brief For forced shutdown, kill all leftover processes
     void forceKillProcesses();
 
+    /// @brief For the fast shutdown, makes every component leave its process running, see
+    /// Component::keepRunningWhenCancelled().
+    /// @details Call it before cancel(), so that no process is stopped by the cancellation, and ongoing deactivations
+    /// stop waiting for their processes.
+    void keepProcessesRunningWhenCancelled();
+
     /// @brief Returns the configured transition timeout for the Off state
     /// @details This is the timeout configured for the RunTarget named "Off" in the configuration, or a default value
     /// if not configured.

@@ -10,86 +10,91 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
-
 #ifndef OS_HANDLER_HPP_INCLUDED
 #define OS_HANDLER_HPP_INCLUDED
 
-#include <atomic>
+#include <sys/types.h>
+#include <signal.h>
 #include <chrono>
-#include <string>
-#include <thread>
+#include <cstdint>
+#include <memory>
 
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/os/sys_wait.h"
-#include "score/os/utils/thread.h"
+#include "score/os/utils/signal.h"
+#include "score/os/utils/signal_impl.h"
+#include <score/jthread.hpp>
+#include <score/stop_token.hpp>
 
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief Delay duration between successive iterations of the OsHandler's main loop when no processes are terminating.
-/// This constant prevents the OsHandler from consuming excessive CPU resources by sleeping for a specified duration
-/// if no processes are detected to be terminating.
-constexpr std::chrono::milliseconds OS_HANDLER_LOOP_DELAY{100};  // TODO - Define actual delay value
+/// @brief Delay between two collections of terminated child processes, used only if waiting for SIGCHLD fails.
+constexpr std::chrono::milliseconds OS_HANDLER_LOOP_DELAY{100};
 
 /// @brief The OsHandler class notifies a Component when a child process terminates.
 /// The Component object is responsible for handling process termination.
 /// The OsHandler runs as a separate thread, usually initiated by the process group manager.
 /// There will only be one instance of OsHandler during the Launch Manager's lifetime.
+/// @details The thread waits for SIGCHLD and then collects every terminated child process with a non-blocking
+/// waitpid(). It never blocks in wait(), so it can be stopped while child processes are still running, as after a
+/// fast shutdown.
+/// SIGCHLD must be blocked in every thread of the process, so that only this thread receives it. The OsHandler makes
+/// sure that SIGCHLD is not ignored (SIG_IGN), because terminated child processes would then be reaped automatically.
+/// If it cannot set the action for SIGCHLD, it reports a critical error.
 class OsHandler final
 {
   public:
-    /// @brief Constructs an OsHandler with safe process map and SysWait interface.
+    /// @brief Constructs an OsHandler with safe process map, SysWait and Signal interfaces.
     /// This constructor initializes the OsHandler, starts its execution thread, and prepares it to handle process
     /// terminations.
     /// @param map A reference to a SafeProcessMap that stores the mapping of processes to be managed.
-    /// @param sys_wait A reference to a score::os::SysWait instance used to wait for child process termination.
+    /// @param sys_wait A reference to a score::os::SysWait instance used to collect terminated child processes.
     ///        Defaults to the production singleton. A mock can be injected for testing.
-    OsHandler(SafeProcessMap& map, score::os::SysWait& sys_wait = score::os::SysWait::instance())
-        : safe_process_map_(map), sys_wait_(sys_wait)
-    {
-        score::os::set_thread_name(os_handler_, "os_handler");
-    }
+    /// @param signal OS abstraction used to wait for SIGCHLD. A mock can be injected for testing.
+    OsHandler(
+        SafeProcessMap& map,
+        score::os::SysWait& sys_wait = score::os::SysWait::instance(),
+        std::unique_ptr<score::os::Signal> signal = std::make_unique<score::os::SignalImpl>());
 
-    /// @brief Stops and and destroy the execution of the OsHandler's thread by setting the is_running_ flag to false,
-    /// allowing the thread to exit its main loop and then joining the thread to ensure proper termination.
-    ~OsHandler()
-    {
-        is_running_ = false;
-        os_handler_.join();
-    }
+    /// @brief Stops the thread and joins it. Returns also while child processes are still running.
+    ~OsHandler();
 
     // Rule of five
     /// @brief No copy constructor needed.
     OsHandler(const OsHandler&) = delete;
-
     /// @brief No copy assignment operator needed.
     OsHandler& operator=(const OsHandler&) = delete;
-
     /// @brief No move constructor needed.
     OsHandler(OsHandler&&) = delete;
-
     /// @brief No move assignment operator needed.
     OsHandler& operator=(OsHandler&&) = delete;
 
   private:
     /// @brief Main run function for the os handler's thread.
-    /// This method continuously checks for terminated processes using the OSAL waitForProcessTermination method
-    /// If a terminated process is found, it passes the exit status to the findTerminated method of SafeProcessMap,
-    /// which matches it with the corresponding Component and notifies the termination handler. If no
-    /// processes are terminating, it sleeps for a short duration to prevent CPU hogging.
-    void run();
+    /// Collects the terminated child processes each time SIGCHLD is received, until a stop is requested.
+    /// If waiting for SIGCHLD fails, it collects them periodically instead.
+    void run(const score::cpp::stop_token& stop_token);
+
+    /// @brief Collects every terminated child process with a non-blocking waitpid(). One SIGCHLD can stand for
+    /// several terminated child processes, because pending signals are not queued.
+    void collectTerminatedChildren();
+
+    /// @brief Passes the exit status of a terminated child process to the findTerminated method of SafeProcessMap,
+    /// which matches it with the corresponding Component and notifies the termination handler.
+    void reportTermination(pid_t pid, std::int32_t wait_status);
 
     /// @brief A reference to a SafeProcessMap that stores the mapping of processes to be managed.
     SafeProcessMap& safe_process_map_;
-
-    /// @brief Indicates whether the os handler's thread is currently running.
-    std::atomic_bool is_running_{true};
-
-    /// @brief Interface to wait for child process termination.
+    /// @brief Interface to collect terminated child processes.
     score::os::SysWait& sys_wait_;
-
-    /// @brief Thread object to manage execution of the run method.
-    std::thread os_handler_{&score::mw::lifecycle::internal::OsHandler::run, this};
+    /// @brief Interface to wait for SIGCHLD.
+    std::unique_ptr<score::os::Signal> signal_;
+    /// @brief The SIGCHLD action before the OsHandler set its own, restored on destruction.
+    struct sigaction previous_child_action_{};
+    /// @brief Thread object to manage execution of the run method. Declared last, so that it starts after and is
+    /// joined before the members it uses.
+    score::cpp::jthread os_handler_;
 };
 
 }  // namespace score::mw::lifecycle::internal

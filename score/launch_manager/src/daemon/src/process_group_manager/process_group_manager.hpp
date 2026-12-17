@@ -84,8 +84,6 @@ class ProcessGroupManager final : public IRunTargetControl
         std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
 
     /// @brief Initializes the process group manager.
-    /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
-    /// the run() method will be exited in the event of those signals
     /// Creates the process map, worker threads and worker job queues.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
@@ -96,13 +94,13 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Self-initiates the state transition to Startup, then enters
     /// and remains in a loop polling state managers and process groups using the
-    /// `processGroupHandler()` methods until SIGINT or SIGTERM is received, then transitions all the
+    /// `processGroupHandler()` methods until a shutdown is requested, then transitions all the
     /// process groups to the "Off" state before returning. Each time a piece of work is serviced, wait on
     /// the semaphore so as not to consume cpu cycles unduly.
     /// @return Returns true if the process group manager ran successfully, false otherwise.
     bool run();
 
-    /// @brief Cancels processGroupManager main routine as though SIGTERM had been sent
+    /// @brief Requests the shutdown, as though SIGTERM had been sent. Can be called from any thread.
     void cancel();
 
     [[nodiscard]] score::Result<IdentifierHash> getActiveRunTarget() const noexcept override;
@@ -110,6 +108,14 @@ class ProcessGroupManager final : public IRunTargetControl
     [[nodiscard]] score::Result<void> setRequestedRunTarget(IdentifierHash run_target, bool force) noexcept override;
 
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept override;
+
+    /// @brief Same as cancel(): run() leaves its main loop and transitions all process groups to "Off".
+    /// @return kShuttingDown if a fast shutdown was already requested.
+    [[nodiscard]] score::Result<void> requestShutdown() noexcept override;
+
+    /// @brief Posts FastShutdownRequested, so run() leaves its main loop and returns without stopping any process.
+    /// @return kShuttingDown if a shutdown, regular or fast, was already requested.
+    [[nodiscard]] score::Result<void> requestFastShutdown() noexcept override;
 
   private:
     /// @brief Drains every ComponentEvent currently queued to the (single) graph managed by this
@@ -159,6 +165,20 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @warning Side effect: Depending if it is needed to forcefully terminate processes, worker jobs might be stopped
     /// after this call
     void allProcessGroupsOff();
+
+    /// @brief Ends the Launch Manager without stopping any process, for the fast shutdown.
+    /// @details Drops the queued activations and cancels the ongoing transition or recovery, but skips the transition
+    /// to "Off": every started process keeps running, also one whose activation is cancelled.
+    void leaveAllProcessesRunning();
+
+    /// @brief Cancels the ongoing transition or recovery and waits until the cancellation is finished.
+    void cancelOngoingTransition();
+
+    /// @brief Handles the events that arrive while waiting for a transition during the shutdown.
+    void drainShutdownEvents();
+
+    /// @brief Stops the event queue and rejects the requests still queued with kShuttingDown.
+    void stopAcceptingRequests();
 
     /// @brief Initializes the process groups.
     /// @return Returns true if initialization was successful, false otherwise.
@@ -227,6 +247,13 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief The watchdog serviced during the main loop.
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
+
+    /// @brief Set when the main loop processes ShutdownRequested or FastShutdownRequested. Only accessed from the
+    /// main loop thread.
+    bool shutdown_requested_{false};
+
+    /// @brief Set when the main loop processes FastShutdownRequested. Only accessed from the main loop thread.
+    bool fast_shutdown_requested_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal
