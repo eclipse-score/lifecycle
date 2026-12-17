@@ -44,7 +44,8 @@ Changes to the Module
 New Features
 ~~~~~~~~~~~~
 
-- None
+- The State Manager can request a regular shutdown of the Launch Manager with the new method
+  ``ILmControl::lm_shutdown()``. The shutdown is the same as on ``SIGTERM``.
 
 Improvements
 ~~~~~~~~~~~~
@@ -91,6 +92,10 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- None
+- The ``LmControlService`` has the new method ``Shutdown``. Add it to the ``mw::com`` configuration of the Launch
+  Manager and of the State Manager: with a ``methodId`` in the service type and with a ``queueSize`` in both service
+  instances, as in the example configuration (see :ref:`lm_integration`). Without it, the Launch Manager terminates
+  when it offers the service, and the State Manager when it connects to the Launch Manager.
+- Classes that implement or mock ``ILmControl`` must implement the new method ``lm_shutdown()``.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*

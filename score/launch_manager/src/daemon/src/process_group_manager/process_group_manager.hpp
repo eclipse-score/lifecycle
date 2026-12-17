@@ -84,8 +84,6 @@ class ProcessGroupManager final : public IRunTargetControl
         std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
 
     /// @brief Initializes the process group manager.
-    /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
-    /// the run() method will be exited in the event of those signals
     /// Creates the process map, worker threads and worker job queues.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
@@ -96,13 +94,13 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Self-initiates the state transition to Startup, then enters
     /// and remains in a loop polling state managers and process groups using the
-    /// `processGroupHandler()` methods until SIGINT or SIGTERM is received, then transitions all the
+    /// `processGroupHandler()` methods until a shutdown is requested, then transitions all the
     /// process groups to the "Off" state before returning. Each time a piece of work is serviced, wait on
     /// the semaphore so as not to consume cpu cycles unduly.
     /// @return Returns true if the process group manager ran successfully, false otherwise.
     bool run();
 
-    /// @brief Cancels processGroupManager main routine as though SIGTERM had been sent
+    /// @brief Requests the shutdown, as though SIGTERM had been sent. Can be called from any thread.
     void cancel();
 
     [[nodiscard]] score::Result<IdentifierHash> getActiveRunTarget() const noexcept override;
@@ -110,6 +108,9 @@ class ProcessGroupManager final : public IRunTargetControl
     [[nodiscard]] score::Result<void> setRequestedRunTarget(IdentifierHash run_target, bool force) noexcept override;
 
     void registerActiveRunTargetCallback(ActivationCallbackT callback) noexcept override;
+
+    /// @brief Same as cancel(): run() leaves its main loop and transitions all process groups to "Off".
+    void requestShutdown() noexcept override;
 
   private:
     /// @brief Drains every ComponentEvent currently queued to the (single) graph managed by this
@@ -227,6 +228,9 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief The watchdog serviced during the main loop.
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
+
+    /// @brief Set when the main loop processes ShutdownRequested. Only accessed from the main loop thread.
+    bool shutdown_requested_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal

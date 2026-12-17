@@ -79,7 +79,7 @@ class MpscBoundedQueue
 
     /// @brief Waits up to `timeout` for at least one item to become available.
     /// @param timeout Maximum time to wait.
-    /// @return blank if an item is available (caller should drain via tryPop());
+    /// @return blank if an item is available or wake() was called (caller should drain via tryPop());
     ///         ConcurrencyErrc::kTimeout if the timeout elapsed with none available, or
     ///         ConcurrencyErrc::kStopped if the queue has been stopped.
     [[nodiscard]] score::Result<void> wait(std::chrono::milliseconds timeout)
@@ -88,7 +88,7 @@ class MpscBoundedQueue
         SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(ensure_single_consumer(), "Only a single consumer thread is allowed.");
 
         const bool has_item = not_empty_cv_.wait_for(lock, timeout, [this] {
-            return queue_.size() > 0U || stopped_;
+            return queue_.size() > 0U || stopped_ || woken_;
         });
 
         if (stopped_)
@@ -99,6 +99,7 @@ class MpscBoundedQueue
         {
             return score::MakeUnexpected(ConcurrencyErrc::kTimeout);
         }
+        woken_ = false;
         return score::Result<void>{};
     }
 
@@ -147,6 +148,17 @@ class MpscBoundedQueue
         not_empty_cv_.notify_all();
     }
 
+    /// @brief Wakes the consumer blocked in wait() without enqueuing an item. If no consumer is waiting, the next
+    ///        wait() returns immediately.
+    void wake()
+    {
+        {
+            std::lock_guard lock(mutex_);
+            woken_ = true;
+        }
+        not_empty_cv_.notify_one();
+    }
+
   private:
     /// @brief Checks whether the queue is stopped
     [[nodiscard]] bool is_stopped()
@@ -192,6 +204,8 @@ class MpscBoundedQueue
     FixedSizeQueue<T> queue_;
     /// @brief True if the queue has been stopped, false otherwise.
     bool stopped_{false};
+    /// @brief True if wake() was called and no wait() has returned since.
+    bool woken_{false};
     /// @brief Consumer thread id.
     /// @details Made mutable to allow this access instrumentation to be used in const methods
     mutable std::thread::id consumer_thread_id_{};

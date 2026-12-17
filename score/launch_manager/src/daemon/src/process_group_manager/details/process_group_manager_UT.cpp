@@ -20,9 +20,11 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_event_queue.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
+#include "score/mw/launch_manager/signal_handler/signal_handler.hpp"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/mw/launch_manager/watchdog/mock_iwatchdog.hpp"
 #include "score/os/mocklib/sys_wait_mock.h"
+#include "score/os/utils/mocklib/signalmock.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -33,10 +35,12 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -237,6 +241,87 @@ TEST_F(ProcessGroupManagerWatchdogTest, GivenMinimalConfig_ExpectWatchdogService
     EXPECT_TRUE(run_result);
 }
 
+/// @brief Source of the shutdown request in ProcessGroupManagerShutdownRequestTest.
+enum class ShutdownTrigger : std::uint8_t
+{
+    kSignal,
+    kCancel,
+};
+
+class ProcessGroupManagerShutdownRequestTest : public ProcessGroupManagerWatchdogTest,
+                                               public WithParamInterface<ShutdownTrigger>
+{
+};
+
+TEST_P(ProcessGroupManagerShutdownRequestTest, GivenRunning_ExpectRunReturns_WhenShutdownRequested)
+{
+    RecordProperty("Description", "A handled signal and a call to cancel() end run() the same way.");
+
+    // Given
+    using SigResult = score::cpp::expected<std::int32_t, score::os::Error>;
+    // SigWait() returns SIGTERM once the signal is raised, by the test or by SendSelfSigterm() on destruction.
+    std::promise<void> signal_raised;
+    const auto signal_raised_future = signal_raised.get_future().share();
+    std::once_flag raise_once;
+    const auto raise_signal = [&signal_raised, &raise_once]() {
+        std::call_once(raise_once, [&signal_raised]() {
+            signal_raised.set_value();
+        });
+    };
+    auto signal = std::make_unique<NiceMock<score::os::SignalMock>>();
+    ON_CALL(*signal, SigEmptySet(_)).WillByDefault(Return(SigResult{0}));
+    ON_CALL(*signal, SigAddSet(_, _)).WillByDefault(Return(SigResult{0}));
+    ON_CALL(*signal, SigWait(_, _)).WillByDefault([signal_raised_future](const sigset_t&, std::int32_t& received) {
+        signal_raised_future.wait();
+        received = SIGTERM;
+        return SigResult{0};
+    });
+    ON_CALL(*signal, SendSelfSigterm()).WillByDefault([&raise_signal]() {
+        raise_signal();
+        return SigResult{0};
+    });
+
+    // Expected
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1)).WillRepeatedly([this, &raise_signal]() {
+        if (GetParam() == ShutdownTrigger::kSignal)
+        {
+            raise_signal();
+        }
+        else
+        {
+            process_group_manager_->cancel();
+        }
+    });
+    // Both triggers run the same shutdown sequence, which stops the component once.
+    EXPECT_CALL(*process_interface_, requestTermination(kMockPid)).Times(1);
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    // When
+    ASSERT_TRUE(process_group_manager_->initialize());
+    std::atomic<std::uint32_t> signal_shutdown_requests{0U};
+    bool run_result{false};
+    {
+        const SignalHandler signal_handler{
+            [this, &signal_shutdown_requests]() {
+                ++signal_shutdown_requests;
+                process_group_manager_->cancel();
+            },
+            std::move(signal)};
+        run_result = process_group_manager_->run();
+    }
+
+    // Then
+    EXPECT_TRUE(run_result);
+    EXPECT_EQ(signal_shutdown_requests.load(), (GetParam() == ShutdownTrigger::kSignal) ? 1U : 0U);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ShutdownTriggers,
+    ProcessGroupManagerShutdownRequestTest,
+    Values(ShutdownTrigger::kSignal, ShutdownTrigger::kCancel));
+
 TEST_F(ProcessGroupManagerWatchdogTest, GivenComponentSlowToTerminate_ExpectWatchdogServiced_WhileShuttingDown)
 {
     RecordProperty(
@@ -339,6 +424,38 @@ TEST_F(
             {
                 recovery_callback_(IdentifierHash{"comp_a"}, std::chrono::nanoseconds{0});
             }
+
+            static_cast<void>(process_group_manager_->run());
+        },
+        "onCriticalError\\(QueueOverflow\\)");
+}
+
+TEST_F(
+    ProcessGroupManagerWatchdogDeathTest,
+    GivenShutdownRequested_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall)
+{
+    // Given
+    // One more than the component event queue can hold (makeMinimalConfig has a single component)
+    constexpr std::size_t kNumRecoveryRequests = ComponentEventQueue::capacityFor(1U) + 1U;
+
+    // Expected
+    // The overflow is reported although a shutdown was requested: events lost in the overflow, e.g. the result of a
+    // job, can keep the shutdown from completing.
+    EXPECT_DEATH(
+        {
+            ProcessGroupManagerWatchdogTest::SetUp();
+            expectNormalStartup();
+            MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
+            EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+
+            // When
+            static_cast<void>(process_group_manager_->initialize());
+            for (std::size_t i = 0U; i < kNumRecoveryRequests; ++i)
+            {
+                recovery_callback_(IdentifierHash{"comp_a"}, std::chrono::nanoseconds{0});
+            }
+            process_group_manager_->cancel();
 
             static_cast<void>(process_group_manager_->run());
         },
@@ -478,6 +595,44 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
     auto active_result = process_group_manager_->getActiveRunTarget();
     ASSERT_FALSE(active_result.has_value());
     EXPECT_EQ(active_result.error(), ExecErrc::kShuttingDown);
+}
+
+TEST_F(ProcessGroupManagerReportingTest, RequestShutdownEndsRunLikeSigterm)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requestShutdown(), also when repeated, ends run() successfully like SIGTERM, and that "
+        "requests afterwards return kShuttingDown.");
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    std::promise<void> release_running;
+    auto release_future = release_running.get_future().share();
+    ON_CALL(*process_interface_, waitForkRunning).WillByDefault([release_future](auto&&...) {
+        release_future.wait();
+        return osal::OsalReturnType::kSuccess;
+    });
+
+    ASSERT_TRUE(process_group_manager_->initialize());
+
+    bool run_result{false};
+    std::thread run_thread([this, &run_result]() {
+        run_result = process_group_manager_->run();
+    });
+
+    release_running.set_value();
+    IRunTargetControl& run_target_control = *process_group_manager_;
+    run_target_control.requestShutdown();
+    run_target_control.requestShutdown();
+    run_thread.join();
+
+    EXPECT_TRUE(run_result);
+
+    auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
+    ASSERT_FALSE(set_result.has_value());
+    EXPECT_EQ(set_result.error(), ExecErrc::kShuttingDown);
 }
 
 }  // namespace

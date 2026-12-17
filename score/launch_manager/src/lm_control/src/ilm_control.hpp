@@ -200,6 +200,24 @@ class ILmControl
     ///                              and information about active Run Target cannot be retrieved.
     virtual score::Result<RunTargetName> get_active_run_target() = 0;
 
+    /// @brief Request a regular shutdown of the Launch Manager.
+    ///
+    /// Sends a synchronous request to the Launch Manager and returns as soon as the
+    /// request is accepted. The shutdown itself runs asynchronously and is the same
+    /// as on SIGTERM: the Launch Manager cancels queued and in-progress activations,
+    /// activates the Off Run Target, which stops all components, and then exits.
+    ///
+    /// The State Manager is usually one of these components, so it receives SIGTERM
+    /// after this call and must handle it like any other component.
+    /// Repeated requests are accepted without further effect. Once the Launch Manager
+    /// has stopped serving requests, the call fails with kCommunicationError.
+    ///
+    /// @returns void when the Launch Manager accepted the request.
+    ///
+    /// @error kCommunicationError Connection with Launch Manager could not be established and request cannot be
+    /// sent.
+    virtual score::Result<void> lm_shutdown() = 0;
+
   protected:
     ILmControl() = default;
 };

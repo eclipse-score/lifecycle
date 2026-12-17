@@ -58,7 +58,7 @@ Launch Manager shutdown
 
    .. uml:: _assets/launch_manager_shutdown.puml
 
-   When the Launch Manager receives a SIGTERM signal, it will initiate transition to Run Target `Off` which leads to termination of all components.
+   When the Launch Manager receives a SIGTERM signal or a shutdown request from the State Manager via the Control interface, it will initiate transition to Run Target `Off` which leads to termination of all components.
    Afterwards, the Launch Manager process itself exits.
 
    For the detailed Run Target activation sequence, refer to :doc:`./run_target_activation`.
