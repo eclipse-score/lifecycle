@@ -65,13 +65,18 @@ struct FileState
     std::chrono::milliseconds polling_interval;
 };
 
+struct Delay
+{
+    std::chrono::milliseconds delay;
+};
+
 enum class ProcessState : std::uint8_t
 {
     Running = 0,
     Terminated = 1
 };
 
-using ReadyCondition = std::variant<ProcessState, FileState>;
+using ReadyCondition = std::variant<ProcessState, FileState, Delay>;
 
 struct ResourceLimit
 {
@@ -95,6 +100,7 @@ struct Sandbox
     std::int32_t scheduling_priority{};
     std::vector<ResourceLimit> rlimits;
     std::optional<std::uint64_t> affinity_mask;
+    std::optional<mode_t> umask;
 };
 struct DeploymentConfig
 {

@@ -66,7 +66,7 @@ TEST(ComponentRestart, ControlClientTestDriver)
 
     TEST_STEP("Register callback")
     {
-        const auto result = client->register_run_target_activation_callback(push_event);
+        const auto result = client->register_run_target_activation_callback(activation_received_callback);
         ASSERT_TRUE(result.has_value());
     }
 
@@ -80,7 +80,7 @@ TEST(ComponentRestart, ControlClientTestDriver)
         report_running();
     }
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target Startup")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kInitialActivation);

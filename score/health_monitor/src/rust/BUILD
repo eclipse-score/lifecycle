@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_rust//rust:defs.bzl", "miri_test", "rust_library", "rust_static_library", "rust_test")
+load("//tests/utils/bazel:unit_test.bzl", "lm_rust_test")
 
 COMMON_RUST_DEPS = [
     "@score_baselibs//score/allocator",
@@ -27,7 +28,10 @@ PROC_MACRO_DEPS = [
 
 rust_library(
     name = "health_monitoring_lib",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
     visibility = ["//score:__subpackages__"],
@@ -36,7 +40,10 @@ rust_library(
 
 rust_static_library(
     name = "health_monitoring_lib_ffi",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_name = "health_monitoring_lib",
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
@@ -46,7 +53,10 @@ rust_static_library(
 
 rust_static_library(
     name = "health_monitoring_lib_stub_supervisor",
-    srcs = glob(["**/*.rs"]),
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
     crate_features = ["stub_supervisor_api_client"],
     crate_root = "lib.rs",
     proc_macro_deps = PROC_MACRO_DEPS,
@@ -79,6 +89,82 @@ rust_test(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     deps = ["@score_baselibs//score/log_rust/stdout_logger"],
+)
+
+# Builds the crate without the stub feature and tests the launch manager alive client.
+# Only its tests run: the other tests would start the health monitor without a launch manager.
+# The tests run on one thread, because they change the process environment.
+rust_test(
+    name = "supervisor_client_tests",
+    args = [
+        "supervisor_api_client::score_supervisor_api_client::tests",
+        "--test-threads=1",
+    ],
+    crate = ":health_monitoring_lib",
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ] + select({
+        "//config:unit_qemu": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//config:unit_host": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["@score_baselibs//score/log_rust/stdout_logger"],
+)
+
+# Builds the library with the stub supervisor client for tests outside the crate.
+rust_library(
+    name = "health_monitoring_lib_stub",
+    testonly = True,
+    srcs = glob(
+        ["**/*.rs"],
+        exclude = ["tests/**"],
+    ),
+    crate_features = ["stub_supervisor_api_client"],
+    crate_name = "health_monitoring_lib",
+    crate_root = "lib.rs",
+    proc_macro_deps = PROC_MACRO_DEPS,
+    deps = COMMON_RUST_DEPS,
+)
+
+# Counts allocations with its own global allocator, so it is a binary of its own.
+# The harness allocates while it runs another test, so the tests run one at a time.
+lm_rust_test(
+    name = "static_memory_tests",
+    srcs = ["tests/static_memory.rs"],
+    args = ["--test-threads=1"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ],
+    deps = [
+        ":health_monitoring_lib_stub",
+        "@score_baselibs//score/log_rust/score_log",
+    ],
 )
 
 rust_test(

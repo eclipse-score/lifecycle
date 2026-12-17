@@ -55,7 +55,7 @@ void ExpectFallback(ILmControl& client, std::string_view run_target_name)
         EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 
-    pop_event([run_target, name](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([run_target, name](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for Run Target " + name)
         {
             EXPECT_EQ(source, RunTargetActivationSource::kStateManagerRequest);
@@ -63,7 +63,7 @@ void ExpectFallback(ILmControl& client, std::string_view run_target_name)
         }
     });
 
-    pop_event([](RunTargetActivationSource source, RunTargetName target) {
+    wait_for_activation([](RunTargetActivationSource source, RunTargetName target) {
         TEST_STEP("Callback for fallback Run Target")
         {
             EXPECT_EQ(source, RunTargetActivationSource::kRecoveryAction);

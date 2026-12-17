@@ -18,6 +18,8 @@ mod error;
 mod ffi;
 mod health_monitor;
 mod log;
+#[cfg(test)]
+mod mock_time;
 mod protected_memory;
 mod supervisor_api_client;
 mod tag;

@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <sched.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
 
@@ -105,9 +106,21 @@ void handleComms(ChildProcessConfig& param)
         return;
     }
 
-    param.fd = dup2(param.fd, param.shared_block->sync_fd);
+    int dup_result;
+    do
+    {
+        dup_result = dup2(param.fd, param.shared_block->sync_fd);
+    } while ((dup_result == -1) && (errno == EINTR));
+
+    if (dup_result == -1)
+    {
+        static_cast<void>(signal_safe_log_errno(errno, "dup2 at line ", __LINE__, " failed"));
+        sysexit(EXIT_FAILURE);
+    }
+    param.fd = dup_result;
 
     // Flag FD_CLOEXEC is cleared to ensure that sync_fd remains open after the execve call.
+    // F_SETFD does not block, so it cannot be interrupted by a signal; no EINTR retry is needed.
     if (-1 == fcntl(IpcCommsSync::sync_fd, F_SETFD, 0))
     {
         static_cast<void>(signal_safe_log_errno(errno, "fcntl at line ", __LINE__, " failed"));
@@ -224,6 +237,13 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
             static_cast<void>(signal_safe_log_errno(errno, "setaffinity failed"));
             retval = OsalReturnType::kFail;
         }
+    }
+
+    // req-Id: comp_req__launch_man__umask_support
+    // Set the file mode creation mask, umask() cannot fail
+    if (config.umask.has_value())
+    {
+        static_cast<void>(umask(config.umask.value()));
     }
 
     // Set group ID

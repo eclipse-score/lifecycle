@@ -54,7 +54,8 @@ Improvements
 Bug Fixes
 ~~~~~~~~~
 
-- None
+- The config mapping script (`lifecycle_config.py`) no longer crashes when given a `component` without `component_properies`
+  (see `PR #1397 <https://github.com/eclipse-score/lifecycle/pull/1397>`_).
 
 Other Changes by Label
 ~~~~~~~~~~~~~~~~~~~~~~

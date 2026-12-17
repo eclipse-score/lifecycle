@@ -227,6 +227,13 @@ ready_condition.file_state.polling_interval_ms (integer, optional)
     Constraint: Must be greater than 0.
     Default: ``10``
 
+ready_condition.delay_ms (integer, optional)
+    Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
+    For a component whose process reports via the lifecycle API, the delay starts once the process has reported ``kRunning``.
+    If the component's process terminates before the delay has expired, the component fails to become ready.
+    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps waiting until the delay has expired.
+    Constraint: Must be greater than 0 and less than ``deployment_config.ready_timeout_ms``.
+
 .. _lm_conf_deployment_config_object_:
 
 deployment_config (object)
@@ -324,6 +331,11 @@ sandbox.rlimits.RLIMIT_STACK (integer or object, optional)
 sandbox.affinity_mask (string, optional)
     Description: Specifies the affinity mask defining on which CPU cores the component may be scheduled, as a hexadecimal string prefixed with ``0x`` (e.g. ``"0x3"``). Bit 0 corresponds to core 0, bit 1 to core 1, and so on; up to 64 cores are supported. For example, ``"0x5"`` selects cores 0 and 2. If not configured, the component inherits the CPU affinity of the **Launch Manager** itself, i.e. no affinity system call is made on its behalf.
     Constraint: Must be a hexadecimal string with the ``0x``/``0X`` prefix, at most 16 hex digits (64 bits), and at least one bit set.
+
+sandbox.umask (string, optional)
+    Description: Specifies the file mode creation mask (umask) applied to the component's process, as an octal string (e.g. ``"077"``). Permission bits set in the mask are removed from the files and directories the component creates.
+    Constraint: Must be an octal string in the range ``"0"`` to ``"0777"``.
+    Default: ``"077"``
 
 .. _lm_conf_launch_manager_root_properties:
 

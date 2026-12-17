@@ -19,7 +19,7 @@
 
 // Given a correct configuration with:
 //   - An initial Run Target named "Startup"
-//   - Startup contains one Component named "component_logging"
+//   - Startup and switch_target contain a self-terminating Component named "component_logging"
 
 // When launch manager is started
 
@@ -40,7 +40,5 @@ TEST(ComponentActivationLog, ProcessLogging)
 int main()
 {
     TestRunner::Init();
-    const auto result = TestRunner::RunTests();
-    TestRunner::EndTest();
-    return result;
+    return TestRunner::RunTests();
 }

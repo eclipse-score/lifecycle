@@ -11,17 +11,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::deadline::DeadlineEvaluationError;
-use crate::heartbeat::HeartbeatEvaluationError;
-use crate::log::ScoreDebug;
-use crate::logic::LogicEvaluationError;
-use crate::tag::MonitorTag;
 use core::cell::Cell;
 use core::hash::Hash;
 use core::marker::PhantomData;
 use core::time::Duration;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Range of accepted time: `<min; max>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -88,44 +82,20 @@ pub(crate) trait Monitor {
     fn get_eval_handle(&self) -> MonitorEvalHandle;
 }
 
-/// Errors that can occur during monitor evaluation.
-/// Contains failing monitor type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, ScoreDebug)]
-#[allow(dead_code)]
-pub(crate) enum MonitorEvaluationError {
-    Deadline(DeadlineEvaluationError),
-    Heartbeat(HeartbeatEvaluationError),
-    Logic(LogicEvaluationError),
-}
-
-impl From<DeadlineEvaluationError> for MonitorEvaluationError {
-    fn from(value: DeadlineEvaluationError) -> Self {
-        MonitorEvaluationError::Deadline(value)
-    }
-}
-
-impl From<HeartbeatEvaluationError> for MonitorEvaluationError {
-    fn from(value: HeartbeatEvaluationError) -> Self {
-        MonitorEvaluationError::Heartbeat(value)
-    }
-}
-
-impl From<LogicEvaluationError> for MonitorEvaluationError {
-    fn from(value: LogicEvaluationError) -> Self {
-        MonitorEvaluationError::Logic(value)
-    }
-}
-
-/// Trait for evaluating monitors and reporting errors to be used by HealthMonitor.
+/// Trait for evaluating monitors, to be used by HealthMonitor.
 pub(crate) trait MonitorEvaluator {
     /// Run monitor evaluation.
+    /// A failing monitor logs its failure with its tag.
     ///
     /// - `hmon_starting_point` - starting point of all monitors.
-    /// - `on_error` - error handling, containing tag of failing object and error code.
-    fn evaluate(&self, hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError));
+    ///
+    /// Returns `false` if the monitor failed.
+    fn evaluate(&self, hmon_starting_point: Instant) -> bool;
 }
 
-/// Handle to a monitor evaluator, allowing for dynamic dispatch.
+/// Handle to a monitor evaluator behind a trait object.
+/// Clones share the evaluator.
+#[derive(Clone)]
 pub(crate) struct MonitorEvalHandle {
     inner: Arc<dyn MonitorEvaluator + Send + Sync>,
 }
@@ -137,8 +107,8 @@ impl MonitorEvalHandle {
 }
 
 impl MonitorEvaluator for MonitorEvalHandle {
-    fn evaluate(&self, hmon_starting_point: Instant, on_error: &mut dyn FnMut(&MonitorTag, MonitorEvaluationError)) {
-        self.inner.evaluate(hmon_starting_point, on_error)
+    fn evaluate(&self, hmon_starting_point: Instant) -> bool {
+        self.inner.evaluate(hmon_starting_point)
     }
 }
 
@@ -163,6 +133,11 @@ where
     T::try_from(millis).expect("Duration is too big for the integer of this type")
 }
 
+/// Returns whether `duration` has no part below one millisecond.
+pub(crate) fn is_whole_millis(duration: Duration) -> bool {
+    duration.subsec_nanos().is_multiple_of(1_000_000)
+}
+
 /// Marker for disabling [`Sync`].
 pub(crate) type PhantomUnsync = PhantomData<Cell<()>>;
 
@@ -171,11 +146,22 @@ pub use core::sync::atomic::{AtomicU64, Ordering};
 #[cfg(loom)]
 pub use loom::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(test)]
+pub(crate) use crate::mock_time::{timed_wait, Instant};
+#[cfg(not(test))]
+pub(crate) use std::time::Instant;
+
+/// Runs `wait`, a timed wait of at most `timeout`.
+#[cfg(not(test))]
+pub(crate) fn timed_wait<R>(timeout: Duration, wait: impl FnOnce(Duration) -> R) -> R {
+    wait(timeout)
+}
+
 #[cfg(all(test, not(loom)))]
 mod tests {
-    use crate::common::{duration_to_int, time_offset, TimeRange};
+    use crate::common::{duration_to_int, time_offset, Instant, TimeRange};
+    use crate::mock_time::MockClock;
     use core::time::Duration;
-    use std::time::Instant;
 
     #[test]
     fn time_range_new_valid() {
@@ -214,15 +200,16 @@ mod tests {
     #[test]
     fn time_offset_valid() {
         let monitor_starting_point = Instant::now();
+        MockClock::advance(Duration::from_millis(5));
         let hmon_starting_point = Instant::now();
         let result = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
-        // Allow small offset.
-        assert!(result.is_some_and(|o| o < 10));
+        assert_eq!(result, Some(5));
     }
 
     #[test]
     fn time_offset_wrong_order() {
         let hmon_starting_point = Instant::now();
+        MockClock::advance(Duration::from_millis(1));
         let monitor_starting_point = Instant::now();
         let result = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
         assert!(result.is_none());
@@ -233,9 +220,8 @@ mod tests {
     fn time_offset_diff_too_large() {
         const HUNDRED_DAYS_AS_SECS: u64 = 100 * 24 * 60 * 60;
         let monitor_starting_point = Instant::now();
-        let hmon_starting_point = Instant::now()
-            .checked_add(Duration::from_secs(HUNDRED_DAYS_AS_SECS))
-            .unwrap();
+        MockClock::advance(Duration::from_secs(HUNDRED_DAYS_AS_SECS));
+        let hmon_starting_point = Instant::now();
         let _ = time_offset::<u32>(hmon_starting_point, monitor_starting_point);
     }
 

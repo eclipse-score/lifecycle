@@ -224,6 +224,10 @@ bool parse_arguments(int argc, char** argv, ExpectedValues& out)
                 out.affinity = sandbox_options::AffinityExpectation{false, std::stoull(value, nullptr, 16)};
             }
         }
+        else if (match_option(arg, "umask", value))
+        {
+            out.umask = static_cast<mode_t>(std::stoul(value, nullptr, 8));
+        }
         else
         {
             std::cerr << "Unrecognized argument: " << arg << std::endl;
@@ -291,6 +295,14 @@ TEST(SandboxOptions, RunAndVerify)
         }
     }
 
+    if (expected.umask.has_value())
+    {
+        TEST_STEP("Verify umask")
+        {
+            EXPECT_TRUE(sandbox_options::verifyUmask(*expected.umask));
+        }
+    }
+
     if (!expected.rlimits.empty())
     {
         TEST_STEP("Verify resource limits")
@@ -326,7 +338,7 @@ int main(int argc, char** argv)
     if (!parse_arguments(argc, argv, expected))
     {
         std::cerr << "Recognized sandbox options: --uid, --gid, --supplementary-groups, "
-                     "--scheduling-policy, --scheduling-priority, --working-dir, --affinity, "
+                     "--scheduling-policy, --scheduling-priority, --working-dir, --affinity, --umask, "
                      "--rlimit-<as|core|cpu|data|fsize|nofile|stack>=<soft>,<hard>"
                   << std::endl;
         return 1;

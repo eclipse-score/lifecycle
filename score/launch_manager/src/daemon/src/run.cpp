@@ -30,6 +30,7 @@
 #include "score/filesystem/path.h"
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/AliveMonitorImpl.hpp"
+#include "score/mw/launch_manager/common/kernel_trace.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -49,26 +50,6 @@
 namespace score::mw::lifecycle::internal
 {
 
-/// @brief Runs the LCM daemon.
-/// This function runs the LCM daemon by calling the run() method of the provided
-/// ProcessGroupManager object. It logs an information message if the run is successful,
-/// and an error message if it fails.
-/// @param process_group_manager The ProcessGroupManager object to run.
-/// @return True if the run succeeds, false otherwise.
-bool runLCMDaemon(ProcessGroupManager& process_group_manager)
-{
-    if (process_group_manager.run())
-    {
-        LM_LOG_DEBUG() << "LCM run successfully";
-        return true;
-    }
-    else
-    {
-        LM_LOG_ERROR() << "LCM run failed";
-        return false;
-    }
-}
-
 /// @brief Reserves a file descriptor.
 /// @param fd file descriptor to reserve.
 /// @warning This function aborts if fd is already open or system calls fail.
@@ -83,7 +64,11 @@ void reserveFD(int fd)
         std::abort();
     }
 
-    int tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    int tmp_fd;
+    do
+    {
+        tmp_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+    } while ((tmp_fd == -1) && (errno == EINTR));
     if (tmp_fd < 0)
     {
         std::cerr << "Failed to reserve required file descriptor (" << fd << "), failed to open temporary file. "
@@ -93,7 +78,12 @@ void reserveFD(int fd)
 
     if (fd != tmp_fd)
     {
-        if (::dup2(tmp_fd, fd) == -1)
+        int dup_result;
+        do
+        {
+            dup_result = ::dup2(tmp_fd, fd);
+        } while ((dup_result == -1) && (errno == EINTR));
+        if (dup_result == -1)
         {
             ::close(tmp_fd);
 
@@ -102,6 +92,7 @@ void reserveFD(int fd)
             std::abort();
         }
 
+        // F_SETFD does not block, so it cannot be interrupted by a signal; no EINTR retry is needed.
         if (::fcntl(fd, F_SETFD, FD_CLOEXEC) == -1)
         {
             ::close(tmp_fd);
@@ -125,6 +116,7 @@ void reserveFD(int fd)
 /// @return The exit code. 0 for success, non-zero for failure.
 int run(int argc, const char* argv[])
 {
+    tracePoint("lm:run_begin");
     constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
     std::string_view config_path{"etc/launch_manager_config.bin"};
     // Arguments after "--" are ignored and passed to the watchdog implementation instead.
@@ -186,7 +178,9 @@ int run(int argc, const char* argv[])
         }
 
         configuration::FlatbufferConfigLoader config_loader;
+        tracePoint("lm:config_loader_start");
         auto config_result = config_loader.load(config_path);
+        tracePoint("lm:config_loader_end");
         if (!config_result.has_value())
         {
             LM_LOG_FATAL() << "Failed to load config from:" << config_path;
@@ -213,8 +207,10 @@ int run(int argc, const char* argv[])
 
         if (process_group_manager->initialize())
         {
+            tracePoint("lm:pgm_initialized");
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
                 ControlProvider::Create(process_group_manager.get());
+            tracePoint("lm:control_provider_initialized");
 
             if (!control_provider_result.has_value())
             {
@@ -225,10 +221,8 @@ int run(int argc, const char* argv[])
             else
             {
                 control_provider = std::move(control_provider_result).value();
-                if (runLCMDaemon(*process_group_manager))
-                {
-                    exit_code = EXIT_SUCCESS;
-                }
+                process_group_manager->run();
+                exit_code = EXIT_SUCCESS;
             }
         }
 
@@ -250,6 +244,7 @@ int run(int argc, const char* argv[])
 
     LM_LOG_INFO() << "Launch Manager completed with exit code value:" << exit_code;
 
+    tracePoint("lm:run_end");
     return exit_code;
 }
 

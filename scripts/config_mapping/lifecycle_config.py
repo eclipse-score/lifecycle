@@ -41,7 +41,8 @@ score_defaults = json.loads("""
             "security_policy": "",
             "scheduling_policy": "SCHED_OTHER",
             "scheduling_priority": 0,
-            "rlimits": {}
+            "rlimits": {},
+            "umask": "077"
         }
     },
     "component_properties": {
@@ -187,7 +188,7 @@ def preprocess_defaults(global_defaults, config):
         # Here we start with the merged defaults, then apply the component config on top, so that any fields specified in the component config will override the defaults.
         new_config["components"][component_name]["component_properties"] = dict_merge(
             merged_defaults["component_properties"],
-            component_config.get("component_properties"),
+            component_config.get("component_properties", {}),
         )
         new_config["components"][component_name]["deployment_config"] = dict_merge(
             merged_defaults["deployment_config"],
@@ -397,6 +398,8 @@ def gen_config(output_dir, config, input_filename):
             "security_policy": sandbox.get("security_policy", ""),
             "scheduling_policy": sched_policy,
             "scheduling_priority": sandbox.get("scheduling_priority", 0),
+            # The schema only accepts octal strings up to "0777".
+            "umask": int(sandbox.get("umask", "077"), 8),
         }
 
         rlimits_out = build_rlimits(component_name, sandbox)
@@ -588,12 +591,33 @@ def custom_validations(config):
         ready_condition = component_properties.get("ready_condition", {})
         process_state = ready_condition.get("process_state")
         file_state = ready_condition.get("file_state")
+        delay_ms = ready_condition.get("delay_ms")
 
-        # Validate that we don't have both conditions configured
-        if process_state and file_state:
+        # Validate that only one condition is configured
+        configured_conditions = [
+            condition
+            for condition in (process_state, file_state, delay_ms)
+            if condition is not None
+        ]
+        if len(configured_conditions) > 1:
             report_error(
-                f"Component '{component_name}': ready_condition must configure either "
-                '"process_state" or "file_state", but not both.'
+                f"Component '{component_name}': ready_condition must configure only one of "
+                '"process_state", "file_state" or "delay_ms".'
+            )
+            success = False
+
+        # Validate that the delay ends before the ready timeout, which also counts from process creation
+        ready_timeout_ms = component_config.get("deployment_config", {}).get(
+            "ready_timeout_ms"
+        )
+        if (
+            delay_ms is not None
+            and ready_timeout_ms is not None
+            and delay_ms >= ready_timeout_ms
+        ):
+            report_error(
+                f"Component '{component_name}': ready_condition delay_ms ({delay_ms}) must be less than "
+                f"ready_timeout_ms ({ready_timeout_ms})."
             )
             success = False
 

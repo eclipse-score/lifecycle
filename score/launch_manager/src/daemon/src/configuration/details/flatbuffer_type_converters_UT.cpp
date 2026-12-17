@@ -19,6 +19,7 @@
 #include <sched.h>
 #include <sys/resource.h>
 #include <sys/types.h>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -50,6 +51,39 @@ using ::testing::IsTrue;
         0 /*security_policy*/,
         fb::SchedulingPolicy::OTHER,
         0 /*scheduling_priority*/);
+}
+
+// ============================================================================
+// Helper: build a Component flatbuffer with a delay ready condition
+// ============================================================================
+
+::flatbuffers::Offset<fb::Component> buildDelayComponent(
+    ::flatbuffers::FlatBufferBuilder& fbb,
+    const std::uint32_t delay_ms,
+    const std::uint32_t ready_timeout_ms)
+{
+    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
+    auto bin_name = fbb.CreateString("my_binary");
+    auto ready_cond =
+        fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, delay_ms);
+    auto comp_props = fb::CreateComponentProperties(
+        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
+    auto bin_dir = fbb.CreateString("/opt");
+    auto work_dir = fbb.CreateString("/tmp");
+    auto sandbox = buildDefaultSandbox(fbb);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        ready_timeout_ms,
+        1000 /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        bin_dir,
+        work_dir,
+        1 /*activation_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        0 /*recovery_action*/,
+        sandbox);
+    auto comp_name = fbb.CreateString("DelayComp");
+    return fb::CreateComponent(fbb, comp_name, comp_props, deploy);
 }
 
 // ============================================================================
@@ -551,6 +585,60 @@ TEST_F(ConverterTest, ConvertReadyConditionWithMissingPollingIntervalReturnsErro
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
+TEST_F(ConverterTest, ConvertReadyConditionWithDelay)
+{
+    RecordProperty("Description", "convertReadyCondition maps delay_ms correctly.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, 500);
+    fbb.Finish(rc);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(
+        *result, ::testing::VariantWith<Delay>(::testing::Field(&Delay::delay, Eq(std::chrono::milliseconds{500}))));
+}
+
+TEST_F(ConverterTest, ConvertReadyConditionWithZeroDelayReturnsError)
+{
+    RecordProperty("Description", "convertReadyCondition with delay_ms of 0 returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, 0);
+    fbb.Finish(rc);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertReadyConditionWithDelayAndProcessStateReturnsError)
+{
+    RecordProperty("Description", "convertReadyCondition with both process_state and delay_ms returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Running, 0 /*file_state*/, 500);
+    fbb.Finish(rc);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertReadyConditionWithDelayAndFileStateReturnsError)
+{
+    RecordProperty("Description", "convertReadyCondition with both file_state and delay_ms returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs, 500);
+    fbb.Finish(rc);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
 TEST_F(ConverterTest, ConvertFileExistenceStateMapsDeath)
 {
     RecordProperty("Description", "convertFileExistenceState Fires an assertion if an undefined enum is given.");
@@ -634,7 +722,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
         fb::SchedulingPolicy::FIFO,
         50 /*scheduling_priority*/,
         rlimits,
-        3 /*affinity_mask*/);
+        3 /*affinity_mask*/,
+        63 /*umask, 077 in octal*/);
 
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
@@ -657,6 +746,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
     EXPECT_THAT(result->rlimits[1].limit.rlim_max, Eq(RLIM_INFINITY));
     ASSERT_THAT(result->affinity_mask.has_value(), IsTrue());
     EXPECT_THAT(result->affinity_mask.value(), Eq(3U));
+    ASSERT_THAT(result->umask.has_value(), IsTrue());
+    EXPECT_THAT(result->umask.value(), Eq(63U));
 }
 
 TEST_F(ConverterTest, ConvertSandboxNoRlimitsYieldsEmptyVector)
@@ -683,6 +774,42 @@ TEST_F(ConverterTest, ConvertSandboxWithoutAffinityMaskHasNoValue)
     auto result = convertSandbox(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->affinity_mask.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertSandboxWithoutUmaskHasNoValue)
+{
+    RecordProperty("Description", "Sandbox without umask configured leaves it as std::nullopt.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = buildDefaultSandbox(fbb);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->umask.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertSandboxUmaskOutOfRangeReturnsInvalidFormat)
+{
+    RecordProperty("Description", "Sandbox with a umask above 0777 returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        1000 /*uid*/,
+        1000 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::OTHER,
+        0 /*scheduling_priority*/,
+        0 /*rlimits*/,
+        ::flatbuffers::nullopt /*affinity_mask*/,
+        512 /*umask, 01000 in octal*/);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
 // ============================================================================
@@ -1385,6 +1512,33 @@ TEST_F(ConverterTest, ConvertComponentValid)
     EXPECT_STREQ(argv[1], "-v");
     EXPECT_STREQ(argv[2], "--config=x");
     EXPECT_EQ(argv[3], nullptr);
+}
+
+TEST_F(ConverterTest, ConvertComponentWithDelayLessThanReadyTimeout)
+{
+    RecordProperty("Description", "convertComponent accepts a delay_ms which is less than ready_timeout_ms.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    fbb.Finish(buildDelayComponent(fbb, 999 /*delay_ms*/, 1000 /*ready_timeout_ms*/));
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(
+        result->component_properties.ready_condition,
+        ::testing::VariantWith<Delay>(::testing::Field(&Delay::delay, Eq(std::chrono::milliseconds{999}))));
+}
+
+TEST_F(ConverterTest, ConvertComponentWithDelayNotLessThanReadyTimeoutReturnsError)
+{
+    RecordProperty(
+        "Description", "convertComponent returns InvalidFormat if delay_ms is not less than ready_timeout_ms.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    fbb.Finish(buildDelayComponent(fbb, 1000 /*delay_ms*/, 1000 /*ready_timeout_ms*/));
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
 TEST_F(ConverterTest, ConvertComponentsValid)

@@ -32,6 +32,9 @@ pub extern "C" fn logic_monitor_builder_create(
     let initial_state = unsafe { *initial_state };
 
     let logic_monitor_builder = LogicMonitorBuilder::new(initial_state);
+    // SAFETY:
+    // `logic_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *logic_monitor_builder_handle_out = Box::into_raw(Box::new(logic_monitor_builder)).cast();
     }
@@ -77,14 +80,13 @@ pub extern "C" fn logic_monitor_builder_add_state(
     // Its `data` pointer is non-null, also for an empty text.
     let state = unsafe { *state };
 
-    // SAFETY:
-    // `allowed_states` must contain a valid continuous array of views.
-    // Each view's text must be valid UTF-8 and outlive this call.
-    // Each view's `data` pointer must be non-null.
-    // The builder copies the text.
-    // Number of elements must match `num_allowed_states`.
-    // Null is allowed when `num_allowed_states` equals 0.
     let allowed_states = if num_allowed_states > 0 {
+        // SAFETY:
+        // `allowed_states` was checked for null above.
+        // The caller guarantees that it points to `num_allowed_states` initialized `StateTagView` values.
+        // Each view's text is valid UTF-8 and outlives this call.
+        // Each view's `data` pointer is non-null.
+        // The builder copies the text, so the slice does not outlive the function.
         unsafe { core::slice::from_raw_parts(allowed_states, num_allowed_states) }
     } else {
         &[]
@@ -144,7 +146,7 @@ pub extern "C" fn logic_monitor_transition(
     // This can be handled in C++ layer.
     match monitor.transition(target_state) {
         Ok(_) => FFICode::Success,
-        Err(_) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -167,12 +169,15 @@ pub extern "C" fn logic_monitor_state(logic_monitor_handle: FFIHandle, state_out
             // The text lives until `logic_monitor_destroy`.
             // The C caller must not use the view after that.
             let state = StateTagView::new(unsafe { &*(state.as_str() as *const str) });
+            // SAFETY:
+            // `state_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `StateTagView`.
             unsafe {
                 *state_out = state;
             }
             FFICode::Success
         },
-        Err(_) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -445,7 +450,7 @@ mod tests {
 
         let state3 = StateTagView::new("state3");
         let result = logic_monitor_transition(logic_monitor_handle, &state3 as *const StateTagView);
-        assert_eq!(result, FFICode::Failed);
+        assert_eq!(result, FFICode::InvalidTransition);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_handle);
@@ -560,6 +565,7 @@ mod tests {
         let mut current_state = MaybeUninit::uninit();
         let result = logic_monitor_state(logic_monitor_handle, current_state.as_mut_ptr());
         assert_eq!(result, FFICode::Success);
+        // SAFETY: `logic_monitor_state` initializes `current_state` when it returns `Success`.
         assert_eq!(unsafe { current_state.assume_init() }, state1);
 
         // Clean-up.
@@ -617,7 +623,7 @@ mod tests {
 
         let mut current_state = MaybeUninit::uninit();
         let result = logic_monitor_state(logic_monitor_handle, current_state.as_mut_ptr());
-        assert_eq!(result, FFICode::Failed);
+        assert_eq!(result, FFICode::InvalidState);
 
         // Clean-up.
         logic_monitor_destroy(logic_monitor_handle);

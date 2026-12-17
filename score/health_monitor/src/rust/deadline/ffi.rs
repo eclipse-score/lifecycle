@@ -46,6 +46,9 @@ pub extern "C" fn deadline_monitor_builder_create(deadline_monitor_builder_handl
     }
 
     let deadline_monitor_builder = DeadlineMonitorBuilder::new();
+    // SAFETY:
+    // `deadline_monitor_builder_handle_out` was checked for null above.
+    // The caller guarantees that it points to writable storage for one `FFIHandle`.
     unsafe {
         *deadline_monitor_builder_handle_out = Box::into_raw(Box::new(deadline_monitor_builder)).cast();
     }
@@ -134,6 +137,9 @@ pub extern "C" fn deadline_monitor_get_deadline(
 
     match deadline_monitor.get_deadline(deadline_tag) {
         Ok(handle) => {
+            // SAFETY:
+            // `deadline_handle_out` was checked for null above.
+            // The caller guarantees that it points to writable storage for one `FFIHandle`.
             unsafe {
                 *deadline_handle_out = handle;
             }
@@ -174,7 +180,7 @@ pub extern "C" fn deadline_start(deadline_handle: FFIHandle) -> FFICode {
     // SAFETY: `Deadline` has move-only semantic, as multiple owners are not allowed.
     match unsafe { deadline.start_internal() } {
         Ok(()) => FFICode::Success,
-        Err(_err) => FFICode::Failed,
+        Err(error) => error.into(),
     }
 }
 
@@ -315,6 +321,44 @@ mod tests {
     }
 
     #[test]
+    fn deadline_monitor_builder_repeated_deadline_tag_fails_build() {
+        let mut health_monitor_builder_handle: FFIHandle = null_mut();
+        let mut health_monitor_handle: FFIHandle = null_mut();
+        let mut deadline_monitor_builder_handle: FFIHandle = null_mut();
+
+        let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
+        let deadline_tag = DeadlineTagView::new("deadline_1");
+        let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
+        let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        for _ in 0..2 {
+            let result = deadline_monitor_builder_add_deadline(
+                deadline_monitor_builder_handle,
+                &deadline_tag as *const DeadlineTagView,
+                100,
+                200,
+            );
+            assert_eq!(result, FFICode::Success);
+        }
+        let _ = health_monitor_builder_add_deadline_monitor(
+            health_monitor_builder_handle,
+            &deadline_monitor_tag as *const MonitorTagView,
+            deadline_monitor_builder_handle,
+        );
+
+        let health_monitor_builder_build_result = health_monitor_builder_build(
+            health_monitor_builder_handle,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut health_monitor_handle as *mut FFIHandle,
+        );
+        assert!(health_monitor_handle.is_null());
+        assert_eq!(health_monitor_builder_build_result, FFICode::InvalidArgument);
+
+        // Clean-up not needed - health monitor builder was already consumed by the `build`.
+    }
+
+    #[test]
     fn deadline_monitor_get_deadline_succeeds() {
         let mut health_monitor_builder_handle: FFIHandle = null_mut();
         let mut health_monitor_handle: FFIHandle = null_mut();
@@ -407,7 +451,7 @@ mod tests {
             &mut deadline_handle as *mut FFIHandle,
         );
         assert!(deadline_handle.is_null());
-        assert_eq!(deadline_monitor_get_deadline_result, FFICode::NotFound);
+        assert_eq!(deadline_monitor_get_deadline_result, FFICode::UnknownTag);
 
         // Clean-up.
         deadline_monitor_destroy(deadline_monitor_handle);
@@ -439,23 +483,32 @@ mod tests {
         let deadline_monitor_tag = MonitorTagView::new("deadline_monitor");
         let _ = health_monitor_builder_create(&mut health_monitor_builder_handle as *mut FFIHandle);
         let _ = deadline_monitor_builder_create(&mut deadline_monitor_builder_handle as *mut FFIHandle);
+        let deadline_tag = DeadlineTagView::new("deadline_1");
+        let _ = deadline_monitor_builder_add_deadline(
+            deadline_monitor_builder_handle,
+            &deadline_tag as *const DeadlineTagView,
+            100,
+            200,
+        );
         let _ = health_monitor_builder_add_deadline_monitor(
             health_monitor_builder_handle,
             &deadline_monitor_tag as *const MonitorTagView,
             deadline_monitor_builder_handle,
         );
-        let _ = health_monitor_builder_build(
+        let health_monitor_builder_build_result = health_monitor_builder_build(
             health_monitor_builder_handle,
             null_mut(),
             null_mut(),
             null_mut(),
             &mut health_monitor_handle as *mut FFIHandle,
         );
-        let _ = health_monitor_get_deadline_monitor(
+        assert_eq!(health_monitor_builder_build_result, FFICode::Success);
+        let health_monitor_get_deadline_monitor_result = health_monitor_get_deadline_monitor(
             health_monitor_handle,
             &deadline_monitor_tag as *const MonitorTagView,
             &mut deadline_monitor_handle as *mut FFIHandle,
         );
+        assert_eq!(health_monitor_get_deadline_monitor_result, FFICode::Success);
 
         let deadline_monitor_get_deadline_result = deadline_monitor_get_deadline(
             deadline_monitor_handle,
@@ -615,7 +668,7 @@ mod tests {
 
         let _ = deadline_start(deadline_handle);
         let deadline_start_result = deadline_start(deadline_handle);
-        assert_eq!(deadline_start_result, FFICode::Failed);
+        assert_eq!(deadline_start_result, FFICode::DeadlineFailed);
 
         // Clean-up.
         deadline_destroy(deadline_handle);

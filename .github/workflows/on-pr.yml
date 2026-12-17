@@ -30,7 +30,7 @@ jobs:
     name: Common checks
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/on-pr.yml@on-pr/v0.0.1
+    uses: eclipse-score/cicd-workflows/.github/workflows/on-pr.yml@200f97be787848974e55d1f4ef5615efbaa97ff8 # on-pr/v0.0.1
 
   build:
     name: Build and test ${{ matrix.name }}
@@ -56,7 +56,7 @@ jobs:
             test: true
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
     with:
       # Empty target inputs skip that phase; Bazel still builds selected tests.
       build-targets: ${{ matrix.build && '//examples/... //score/...' || '' }}
@@ -101,6 +101,12 @@ jobs:
           command: clippy
           args: --all-features --all-targets --workspace -- -D warnings
 
+      - name: check clippy errors (production supervisor client)
+        uses: actions-rs/cargo@v1
+        with:
+          command: clippy
+          args: -p health_monitoring_lib --lib -- -D warnings
+
   coverage:
     name: Coverage
     uses: ./.github/workflows/code_coverage.yml
@@ -121,7 +127,7 @@ jobs:
     name: Bazel dependency check (DWYU)
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
     with:
       build-targets: //score/...
       bazel-configs: x86_64-linux dwyu
@@ -137,7 +143,7 @@ jobs:
     name: Build with custom watchdog
     permissions:
       contents: read
-    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
     with:
       # Build Launch Manager with a custom watchdog implementation.
       build-targets: //...
@@ -170,7 +176,7 @@ jobs:
     needs:
       - build
       - coverage
-    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@ff883cfc550bfdf775a7f988ec343d5c17595dc7 # main (2026-11-25)
+    uses: eclipse-score/cicd-workflows/.github/workflows/docs.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # docs/v0.3.0
     permissions:
       contents: read
     with:
