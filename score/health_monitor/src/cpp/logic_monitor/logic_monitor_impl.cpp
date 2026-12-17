@@ -48,7 +48,7 @@ std::string_view ToString(const LogicEvaluationError error) noexcept
             return "UnmappedError";
         default:
             return "Unknown";
-            // COV_JUSTIFIED_END
+            // COV_JUSTIFIED_STOP
     }
 }
 
