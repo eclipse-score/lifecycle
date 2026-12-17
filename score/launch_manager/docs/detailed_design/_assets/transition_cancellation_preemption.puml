@@ -23,7 +23,7 @@ queue "Component Event Queue" as EventQueue
 
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
-participant "Graph" as Graph
+participant "RunTargetActivator" as RunTargetActivator
 participant "Transition" as Transition
 end box
 
@@ -36,27 +36,27 @@ end box
 
 participant "Operating System" as OS
 
-note over Graph
-  graph is in state kInTransition: some components are in flight
+note over RunTargetActivator
+  activator is in state kInTransition: some components are in flight
   on the workers, others are still waiting in the worker queue
 end note
 
 ' --- preemption --------------------------------------------------------------
 Client -> EventQueue: request another Run Target
 EventQueue -> PGM ++: run target request
-PGM -> Graph ++: set new pending Run Target
-PGM -> Graph: cancel the running transition
-note over Graph
-  The graph moves to kInTransition -> kAborting and requests
+PGM -> RunTargetActivator ++: set new pending Run Target
+PGM -> RunTargetActivator: cancel the running transition
+note over RunTargetActivator
+  The activator moves to kInTransition -> kAborting and requests
   cancellation of any ongoing component tasks.
 end note
 PGM --> Client: request accepted
-deactivate Graph
+deactivate RunTargetActivator
 deactivate PGM
 
-note over Graph
+note over RunTargetActivator
   From here no further component is dispatched: new components
-  are only taken from the transition while the graph is in
+  are only taken from the transition while the activator is in
   kInTransition.
 end note
 
@@ -120,39 +120,39 @@ deactivate Monitor
 ' --- settling ----------------------------------------------------------------
 loop until every component in flight has reported back
     EventQueue -> PGM ++: component event
-    PGM -> Graph ++: apply the component event
-    note over Graph
-      While the graph is kAborting a result is only counted. The
+    PGM -> RunTargetActivator ++: apply the component event
+    note over RunTargetActivator
+      While the activator is kAborting a result is only counted. The
       transition is not advanced and nothing new is dispatched.
     end note
-    deactivate Graph
+    deactivate RunTargetActivator
     deactivate PGM
 end
 
-note over Graph
+note over RunTargetActivator
   Every component in flight reports back. The longest a
   cancellation can take is the termination of the processes
   in flight: the shutdown timeout plus the SIGKILL delay.
 end note
 
-note over Graph
-  With the last component in flight the graph moves to
+note over RunTargetActivator
+  With the last component in flight the activator moves to
   kUndefinedState. Components that were already running are
   deliberately left running.
 end note
 
 ' --- the next transition -----------------------------------------------------
-PGM -> PGM ++: handle the graph state
-PGM -> Graph ++: start the transition to the pending Run Target
-Graph -> Transition ++: set up a transition to the Run Target
+PGM -> PGM ++: handle the activator state
+PGM -> RunTargetActivator ++: start the transition to the pending Run Target
+RunTargetActivator -> Transition ++: set up a transition to the Run Target
 note over Transition
   The stop set of the new transition is derived from the live
   state of the components, so everything the cancelled transition
   left running is picked up and stopped if the new target does
   not need it.
 end note
-Transition --> Graph --: components ready to be stopped
-deactivate Graph
+Transition --> RunTargetActivator --: components ready to be stopped
+deactivate RunTargetActivator
 deactivate PGM
 
 legend bottom

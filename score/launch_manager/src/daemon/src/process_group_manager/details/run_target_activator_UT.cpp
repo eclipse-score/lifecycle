@@ -31,8 +31,8 @@
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/osal/mock_ifile_waiter.hpp"
-#include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/run_target_activator.hpp"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 
 namespace score::mw::lifecycle::internal
@@ -55,7 +55,7 @@ class MockProcessMap : public SafeProcessMapInserter
         (override));
 };
 
-class GraphTest : public ::testing::Test
+class RunTargetActivatorTest : public ::testing::Test
 {
   protected:
     void SetUp() override
@@ -71,9 +71,9 @@ class GraphTest : public ::testing::Test
 
         SetConfig();
 
-        // The Graph builds its nodes from the configuration, so it can only be created once the
+        // The RunTargetActivator builds its nodes from the configuration, so it can only be created once the
         // (fixture-specific) config is in place.
-        graph_ = std::make_unique<Graph>(
+        activator_ = std::make_unique<RunTargetActivator>(
             10U,
             graph_config_,
             job_queue_,
@@ -83,7 +83,7 @@ class GraphTest : public ::testing::Test
     void TearDown() override
     {
         // The components share the semaphore, so they are destroyed before it is deinitialised.
-        graph_.reset();
+        activator_.reset();
         static_cast<void>(sync_->send_sync_.deinit());
     }
 
@@ -187,7 +187,7 @@ class GraphTest : public ::testing::Test
     /// @brief Execute a Run Target activation that activates or deactivates a single node
     void completeTransition(IdentifierHash target)
     {
-        graph_->startTransition(target);
+        activator_->startTransition(target);
 
         while (true)
         {
@@ -200,16 +200,16 @@ class GraphTest : public ::testing::Test
             if (job->value().type == ComponentTaskType::kActivate)
             {
                 activated_components_.push_back(&job->value().component.get());
-                graph_->handleComponentEvent(ActivationSuccessful{job->value().component.get().getIdentifier()});
+                activator_->handleComponentEvent(ActivationSuccessful{job->value().component.get().getIdentifier()});
             }
             else
             {
-                graph_->handleComponentEvent(DeactivationComplete{job->value().component.get().getIdentifier()});
+                activator_->handleComponentEvent(DeactivationComplete{job->value().component.get().getIdentifier()});
             }
         }
 
-        ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
-        ASSERT_EQ(graph_->getRequestedRunTarget(), target);
+        ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
+        ASSERT_EQ(activator_->getRequestedRunTarget(), target);
     }
 
     /// @return The component activated by completeTransition() with the given identifier, or nullptr.
@@ -233,7 +233,7 @@ class GraphTest : public ::testing::Test
     std::shared_ptr<MockProcessMap> mock_process_map_ = std::make_shared<MockProcessMap>();
     NiceMock<MockAliveSupervisionHandle> mock_alive_supervision_handle_{};
     MockSupervisionFactory mock_factory_{};
-    std::unique_ptr<Graph> graph_{};
+    std::unique_ptr<RunTargetActivator> activator_{};
 
     RunTargetConfig startup_ = {"Startup", {}, 500, {}};
     RunTargetConfig off_ = {"Off", {}, 500, {}};
@@ -243,7 +243,7 @@ class GraphTest : public ::testing::Test
     };
 };
 
-class GraphOrdinaryTransitionTest : public GraphTest
+class RunTargetActivatorOrdinaryTransitionTest : public RunTargetActivatorTest
 {
   protected:
     void SetConfig() override
@@ -263,13 +263,13 @@ class GraphOrdinaryTransitionTest : public GraphTest
     }
 };
 
-TEST_F(GraphOrdinaryTransitionTest, correctJobDetails)
+TEST_F(RunTargetActivatorOrdinaryTransitionTest, correctJobDetails)
 {
     RecordProperty("Description", "Test that, in a simple transition, the correct job information is passed");
 
     const auto target = IdentifierHash{run_target_name(1)};
 
-    graph_->startTransition(target);
+    activator_->startTransition(target);
 
     const auto job = job_queue_->pop();
     ASSERT_TRUE(job->has_value()) << "startTransition didn't push anything to the queue";
@@ -277,24 +277,24 @@ TEST_F(GraphOrdinaryTransitionTest, correctJobDetails)
     EXPECT_EQ(job->value().component.get().getIdentifier(), IdentifierHash{process_name(1)});
 }
 
-TEST_F(GraphOrdinaryTransitionTest, simpleActivationTransition)
+TEST_F(RunTargetActivatorOrdinaryTransitionTest, simpleActivationTransition)
 {
     RecordProperty(
         "Description", "Test that a simple transition activates the expected Run Target and process successfully");
 
     const auto target = IdentifierHash{run_target_name(0)};
 
-    graph_->startTransition(target);
+    activator_->startTransition(target);
 
     const auto job = job_queue_->pop();
     executeJobSuccessfully(job->value());
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
-    EXPECT_EQ(graph_->getRequestedRunTarget(), target);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
+    EXPECT_EQ(activator_->getRequestedRunTarget(), target);
 }
 
-TEST_F(GraphOrdinaryTransitionTest, simpleDeactivationTransition)
+TEST_F(RunTargetActivatorOrdinaryTransitionTest, simpleDeactivationTransition)
 {
     RecordProperty(
         "Description", "Test that a simple transition deactivates the expected Run Target and process successfully");
@@ -302,17 +302,17 @@ TEST_F(GraphOrdinaryTransitionTest, simpleDeactivationTransition)
     completeTransition(IdentifierHash{run_target_name(0)});
 
     const auto target = IdentifierHash{off_.name};
-    graph_->startTransition(target);
+    activator_->startTransition(target);
 
     const auto job = job_queue_->pop();
     executeJobSuccessfully(job->value());
-    graph_->handleComponentEvent(DeactivationComplete{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(DeactivationComplete{IdentifierHash{process_name(0)}});
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
-    EXPECT_EQ(graph_->getRequestedRunTarget(), target);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
+    EXPECT_EQ(activator_->getRequestedRunTarget(), target);
 }
 
-TEST_F(GraphOrdinaryTransitionTest, GivenGetActiveRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert)
+TEST_F(RunTargetActivatorOrdinaryTransitionTest, GivenGetActiveRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert)
 {
     RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
@@ -327,13 +327,15 @@ TEST_F(GraphOrdinaryTransitionTest, GivenGetActiveRunTargetEvent_WhenHandleCompo
 
 #ifndef NDEBUG
     // When
-    EXPECT_DEATH({ graph_->handleComponentEvent(event); }, "Assertion failed");
+    EXPECT_DEATH({ activator_->handleComponentEvent(event); }, "Assertion failed");
 #else
-    graph_->handleComponentEvent(event);
+    activator_->handleComponentEvent(event);
 #endif  // NDEBUG
 }
 
-TEST_F(GraphOrdinaryTransitionTest, GivenSetRequestedRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert)
+TEST_F(
+    RunTargetActivatorOrdinaryTransitionTest,
+    GivenSetRequestedRunTargetEvent_WhenHandleComponentEventCalled_ThenAssert)
 {
     RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
@@ -348,13 +350,15 @@ TEST_F(GraphOrdinaryTransitionTest, GivenSetRequestedRunTargetEvent_WhenHandleCo
 
 #ifndef NDEBUG
     // When
-    EXPECT_DEATH({ graph_->handleComponentEvent(event); }, "Assertion failed");
+    EXPECT_DEATH({ activator_->handleComponentEvent(event); }, "Assertion failed");
 #else
-    graph_->handleComponentEvent(event);
+    activator_->handleComponentEvent(event);
 #endif  // NDEBUG
 }
 
-TEST_F(GraphOrdinaryTransitionTest, GivenGetActiveRunTargetEvent_WhenUnblockComponentEventCalled_ThenSlotIsCompleted)
+TEST_F(
+    RunTargetActivatorOrdinaryTransitionTest,
+    GivenGetActiveRunTargetEvent_WhenUnblockComponentEventCalled_ThenSlotIsCompleted)
 {
     RecordProperty("DerivationTechnique", "explorative-testing");
     RecordProperty(
@@ -370,31 +374,7 @@ TEST_F(GraphOrdinaryTransitionTest, GivenGetActiveRunTargetEvent_WhenUnblockComp
     auto event = GetActiveRunTarget{&slot};
 
     // When
-    graph_->unblockComponentEvent(event, COMPLETION_REASON);
-
-    // Then
-    auto completion = slot.wait();
-    ASSERT_FALSE(completion.has_value());
-    EXPECT_EQ(completion.error(), COMPLETION_REASON);
-}
-
-TEST_F(GraphOrdinaryTransitionTest, GivenSetRequestedRunTarget_WhenUnblockComponentEventCalled_ThenSlotIsCompleted)
-{
-    RecordProperty("DerivationTechnique", "explorative-testing");
-    RecordProperty(
-        "Description",
-        "Given a SetRequestedRunTarget event. "
-        "When the event is passed to unblockComponentEvent(). "
-        "Then the slot is completed with an error. "
-        "And the wait() does not block.");
-
-    // Given
-    constexpr auto COMPLETION_REASON = ExecErrc::kFailed;
-    CompletionSlot<Result<void>> slot;
-    auto event = SetRequestedRunTarget{IdentifierHash{run_target_name(0)}, &slot};
-
-    // When
-    graph_->unblockComponentEvent(event, COMPLETION_REASON);
+    activator_->unblockComponentEvent(event, COMPLETION_REASON);
 
     // Then
     auto completion = slot.wait();
@@ -403,7 +383,33 @@ TEST_F(GraphOrdinaryTransitionTest, GivenSetRequestedRunTarget_WhenUnblockCompon
 }
 
 TEST_F(
-    GraphOrdinaryTransitionTest,
+    RunTargetActivatorOrdinaryTransitionTest,
+    GivenSetRequestedRunTarget_WhenUnblockComponentEventCalled_ThenSlotIsCompleted)
+{
+    RecordProperty("DerivationTechnique", "explorative-testing");
+    RecordProperty(
+        "Description",
+        "Given a SetRequestedRunTarget event. "
+        "When the event is passed to unblockComponentEvent(). "
+        "Then the slot is completed with an error. "
+        "And the wait() does not block.");
+
+    // Given
+    constexpr auto COMPLETION_REASON = ExecErrc::kFailed;
+    CompletionSlot<Result<void>> slot;
+    auto event = SetRequestedRunTarget{IdentifierHash{run_target_name(0)}, &slot};
+
+    // When
+    activator_->unblockComponentEvent(event, COMPLETION_REASON);
+
+    // Then
+    auto completion = slot.wait();
+    ASSERT_FALSE(completion.has_value());
+    EXPECT_EQ(completion.error(), COMPLETION_REASON);
+}
+
+TEST_F(
+    RunTargetActivatorOrdinaryTransitionTest,
     GivenGetActiveRunTargetWithNullSlotEvent_WhenUnblockComponentEventCalled_ThenNullCheck)
 {
     RecordProperty("DerivationTechnique", "explorative-testing");
@@ -419,11 +425,11 @@ TEST_F(
     auto event = GetActiveRunTarget{nullptr};
 
     // When, Then
-    graph_->unblockComponentEvent(event, COMPLETION_REASON);
+    activator_->unblockComponentEvent(event, COMPLETION_REASON);
 }
 
 TEST_F(
-    GraphOrdinaryTransitionTest,
+    RunTargetActivatorOrdinaryTransitionTest,
     GivenSetRequestedRunTargetWithNullSlot_WhenUnblockComponentEventCalled_ThenNullCheck)
 {
     RecordProperty("DerivationTechnique", "explorative-testing");
@@ -439,10 +445,10 @@ TEST_F(
     auto event = SetRequestedRunTarget{IdentifierHash{run_target_name(0)}, nullptr};
 
     // When, Then
-    graph_->unblockComponentEvent(event, COMPLETION_REASON);
+    activator_->unblockComponentEvent(event, COMPLETION_REASON);
 }
 
-TEST_F(GraphOrdinaryTransitionTest, GivenInvalidEvent_WhenUnblockComponentEventCalled_ThenAssert)
+TEST_F(RunTargetActivatorOrdinaryTransitionTest, GivenInvalidEvent_WhenUnblockComponentEventCalled_ThenAssert)
 {
     RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
@@ -457,20 +463,20 @@ TEST_F(GraphOrdinaryTransitionTest, GivenInvalidEvent_WhenUnblockComponentEventC
 
 #ifndef NDEBUG
     // When, Then
-    EXPECT_DEATH({ graph_->unblockComponentEvent(event, COMPLETION_REASON); }, "Assertion failed");
+    EXPECT_DEATH({ activator_->unblockComponentEvent(event, COMPLETION_REASON); }, "Assertion failed");
 #else
     // When, Then
-    graph_->unblockComponentEvent(event, COMPLETION_REASON);
+    activator_->unblockComponentEvent(event, COMPLETION_REASON);
 #endif  // NDEBUG
 }
 
-class GraphActivationSourceTest : public GraphTest
+class RunTargetActivatorActivationSourceTest : public RunTargetActivatorTest
 {
   protected:
     void SetUp() override
     {
-        GraphTest::SetUp();
-        graph_->registerActiveRunTargetCallback([this](IdentifierHash target, RunTargetActivationSource source) {
+        RunTargetActivatorTest::SetUp();
+        activator_->registerActiveRunTargetCallback([this](IdentifierHash target, RunTargetActivationSource source) {
             activations_.emplace_back(target, source);
         });
     }
@@ -478,97 +484,99 @@ class GraphActivationSourceTest : public GraphTest
     std::vector<std::pair<IdentifierHash, RunTargetActivationSource>> activations_{};
 };
 
-TEST_F(GraphActivationSourceTest, explicitRequestForFallbackIsStateManagerRequest)
+TEST_F(RunTargetActivatorActivationSourceTest, explicitRequestForFallbackIsStateManagerRequest)
 {
     RecordProperty(
         "Description",
         "Test that a transition to the fallback Run Target that was not started as a recovery action is "
         "reported as kStateManagerRequest");
 
-    graph_->startTransition(IdentifierHash{Graph::recovery_state_name});
+    activator_->startTransition(IdentifierHash{RunTargetActivator::recovery_state_name});
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
     ASSERT_EQ(activations_.size(), 1U);
-    EXPECT_EQ(activations_[0].first, IdentifierHash{Graph::recovery_state_name});
+    EXPECT_EQ(activations_[0].first, IdentifierHash{RunTargetActivator::recovery_state_name});
     EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kStateManagerRequest);
 }
 
-TEST_F(GraphActivationSourceTest, recoveryTransitionIsRecoveryAction)
+TEST_F(RunTargetActivatorActivationSourceTest, recoveryTransitionIsRecoveryAction)
 {
     RecordProperty("Description", "Test that a transition started as a recovery action is reported as kRecoveryAction");
 
-    graph_->startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+    activator_->startTransition(
+        IdentifierHash{RunTargetActivator::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
     ASSERT_EQ(activations_.size(), 1U);
     EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kRecoveryAction);
 }
 
-TEST_F(GraphActivationSourceTest, recoverySourceDoesNotLeakIntoNextTransition)
+TEST_F(RunTargetActivatorActivationSourceTest, recoverySourceDoesNotLeakIntoNextTransition)
 {
     RecordProperty(
         "Description", "Test that a transition following a recovery action is reported as kStateManagerRequest again");
 
-    graph_->startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
-    graph_->startTransition(IdentifierHash{startup_.name});
+    activator_->startTransition(
+        IdentifierHash{RunTargetActivator::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+    activator_->startTransition(IdentifierHash{startup_.name});
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
     ASSERT_EQ(activations_.size(), 2U);
     EXPECT_EQ(activations_[1].first, IdentifierHash{startup_.name});
     EXPECT_EQ(activations_[1].second, RunTargetActivationSource::kStateManagerRequest);
 }
 
-class GraphInitialTransitionTest : public GraphTest
+class RunTargetActivatorInitialTransitionTest : public RunTargetActivatorTest
 {
 };
 
-TEST_F(GraphInitialTransitionTest, nothingToDo)
+TEST_F(RunTargetActivatorInitialTransitionTest, nothingToDo)
 {
     RecordProperty("Description", "Test that the initial transition to an empty Run Target succeeds immediately");
 
-    graph_->startInitialTransition(IdentifierHash{startup_.name});
+    activator_->startInitialTransition(IdentifierHash{startup_.name});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
 }
 
-TEST_F(GraphInitialTransitionTest, jobFailure)
+TEST_F(RunTargetActivatorInitialTransitionTest, jobFailure)
 {
     RecordProperty("Description", "Test that startInitialTransition() sends the correct result due to a failing job");
 
-    graph_->startInitialTransition(IdentifierHash{run_target_name(0)});
+    activator_->startInitialTransition(IdentifierHash{run_target_name(0)});
 
     const auto job = job_queue_->pop()->value();
     failActivationJob(job);
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ActivationFailed{IdentifierHash{process_name(0)}, IComponent::RequestResult::kFailure});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphInitialTransitionTest, cancel)
+TEST_F(RunTargetActivatorInitialTransitionTest, cancel)
 {
     RecordProperty(
         "Description", "Test that startInitialTransition() sends the correct result when the transition is cancelled");
 
-    graph_->startInitialTransition(IdentifierHash{run_target_name(0)});
+    activator_->startInitialTransition(IdentifierHash{run_target_name(0)});
 
-    graph_->cancel();
+    activator_->cancel();
 
     // Job still in flight, so the graph remains in kAborting until it finishes.
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     const auto job = job_queue_->pop()->value();
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-class GraphOffTransitionTest : public GraphTest
+class RunTargetActivatorOffTransitionTest : public RunTargetActivatorTest
 {
 };
 
-TEST_F(GraphOffTransitionTest, normalShutdown)
+TEST_F(RunTargetActivatorOffTransitionTest, normalShutdown)
 {
     RecordProperty(
         "Description",
@@ -577,31 +585,31 @@ TEST_F(GraphOffTransitionTest, normalShutdown)
 
     completeTransition(IdentifierHash{run_target_name(0)});
 
-    const auto start_res = graph_->startTransitionToOffState();
+    const auto start_res = activator_->startTransitionToOffState();
 
     const auto job = job_queue_->pop();
 
     EXPECT_TRUE(start_res);
-    EXPECT_TRUE(graph_->isTransitioningToOff());
+    EXPECT_TRUE(activator_->isTransitioningToOff());
     ASSERT_TRUE(job->has_value());
     EXPECT_EQ(job.value()->type, ComponentTaskType::kDeactivate);
     EXPECT_EQ(job->value().component.get().getIdentifier(), IdentifierHash{process_name(0)});
 }
 
-TEST_F(GraphOffTransitionTest, shutdownDuringTransition)
+TEST_F(RunTargetActivatorOffTransitionTest, shutdownDuringTransition)
 {
     RecordProperty(
         "Description",
         "Test that, in the case of a shutdown while a cancellation is in progress, no new transition is started");
-    graph_->startTransition(IdentifierHash{run_target_name(0)});
-    const auto first_pending_state = graph_->getPendingTransition().run_target;
+    activator_->startTransition(IdentifierHash{run_target_name(0)});
+    const auto first_pending_state = activator_->getPendingTransition().run_target;
 
-    graph_->cancel();
+    activator_->cancel();
     // Job still in flight, cancellation does not complete.
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
-    const auto start_res = graph_->startTransitionToOffState();
-    const auto second_pending_state = graph_->getPendingTransition().run_target;
+    const auto start_res = activator_->startTransitionToOffState();
+    const auto second_pending_state = activator_->getPendingTransition().run_target;
 
     EXPECT_FALSE(start_res);
     EXPECT_EQ(first_pending_state, second_pending_state);
@@ -609,7 +617,7 @@ TEST_F(GraphOffTransitionTest, shutdownDuringTransition)
 
 /// @brief Fixture whose configuration deliberately omits the "Off" Run Target, so the graph has to
 /// create the node itself.
-class GraphImplicitOffTargetTest : public GraphTest
+class RunTargetActivatorImplicitOffTargetTest : public RunTargetActivatorTest
 {
   protected:
     void SetConfig() override
@@ -635,7 +643,7 @@ class GraphImplicitOffTargetTest : public GraphTest
     }
 };
 
-TEST_F(GraphImplicitOffTargetTest, offRunTargetIsCreatedWhenNotConfigured)
+TEST_F(RunTargetActivatorImplicitOffTargetTest, offRunTargetIsCreatedWhenNotConfigured)
 {
     RecordProperty(
         "Description",
@@ -645,30 +653,30 @@ TEST_F(GraphImplicitOffTargetTest, offRunTargetIsCreatedWhenNotConfigured)
     completeTransition(IdentifierHash{run_target_name(0)});
 
     // Without a generated Off node there would be nothing to transition to.
-    ASSERT_TRUE(graph_->startTransitionToOffState());
-    EXPECT_TRUE(graph_->isTransitioningToOff());
+    ASSERT_TRUE(activator_->startTransitionToOffState());
+    EXPECT_TRUE(activator_->isTransitioningToOff());
 
     const auto job = job_queue_->pop();
     ASSERT_TRUE(job->has_value());
     EXPECT_EQ(job->value().type, ComponentTaskType::kDeactivate);
     executeJobSuccessfully(job->value());
-    graph_->handleComponentEvent(DeactivationComplete{job->value().component.get().getIdentifier()});
+    activator_->handleComponentEvent(DeactivationComplete{job->value().component.get().getIdentifier()});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
-    EXPECT_EQ(graph_->getRequestedRunTarget(), IdentifierHash{"Off"});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
+    EXPECT_EQ(activator_->getRequestedRunTarget(), IdentifierHash{"Off"});
 }
 
-TEST_F(GraphImplicitOffTargetTest, offTransitionTimeoutFallsBackToDefault)
+TEST_F(RunTargetActivatorImplicitOffTargetTest, offTransitionTimeoutFallsBackToDefault)
 {
     RecordProperty(
         "Description",
         "Test that getOffStateTransitionTimeout returns the built-in default when the configuration does not define an "
         "Off Run Target");
 
-    EXPECT_EQ(graph_->getOffStateTransitionTimeout(), internal::kDefaultOffStateTransitionTimeout);
+    EXPECT_EQ(activator_->getOffStateTransitionTimeout(), internal::kDefaultOffStateTransitionTimeout);
 }
 
-TEST_F(GraphImplicitOffTargetTest, offRunTargetUsesDefaultTransitionTimeout)
+TEST_F(RunTargetActivatorImplicitOffTargetTest, offRunTargetUsesDefaultTransitionTimeout)
 {
     RecordProperty(
         "Description",
@@ -677,16 +685,16 @@ TEST_F(GraphImplicitOffTargetTest, offRunTargetUsesDefaultTransitionTimeout)
     completeTransition(IdentifierHash{run_target_name(0)});
 
     const auto before = std::chrono::steady_clock::now();
-    ASSERT_TRUE(graph_->startTransitionToOffState());
+    ASSERT_TRUE(activator_->startTransitionToOffState());
     const auto after = std::chrono::steady_clock::now();
     const std::chrono::milliseconds timeout = internal::kDefaultOffStateTransitionTimeout;
 
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
-    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_TRUE(activator_->cancelTransitionIfTimedOut(after + timeout));
 }
 
 /// @brief Fixture that configures the "Off" Run Target with a distinctive transition timeout.
-class GraphOffStateTimeoutTest : public GraphTest
+class RunTargetActivatorOffStateTimeoutTest : public RunTargetActivatorTest
 {
   protected:
     void SetConfig() override
@@ -710,23 +718,23 @@ class GraphOffStateTimeoutTest : public GraphTest
     static constexpr std::uint32_t kOffTimeoutMs = 1234;
 };
 
-TEST_F(GraphOffStateTimeoutTest, returnsConfiguredOffTimeout)
+TEST_F(RunTargetActivatorOffStateTimeoutTest, returnsConfiguredOffTimeout)
 {
     RecordProperty(
         "Description",
         "Test that getOffStateTransitionTimeout returns the transition_timeout_ms configured for the Off Run Target");
 
-    EXPECT_EQ(graph_->getOffStateTransitionTimeout(), std::chrono::milliseconds{kOffTimeoutMs});
+    EXPECT_EQ(activator_->getOffStateTransitionTimeout(), std::chrono::milliseconds{kOffTimeoutMs});
 }
 
 /// @brief Fixture with Run Targets that have different transition timeouts.
-class GraphTransitionTimeoutTest : public GraphTest
+class RunTargetActivatorTransitionTimeoutTest : public RunTargetActivatorTest
 {
   protected:
     void SetUp() override
     {
-        GraphTest::SetUp();
-        graph_->registerActiveRunTargetCallback([this](IdentifierHash target, RunTargetActivationSource source) {
+        RunTargetActivatorTest::SetUp();
+        activator_->registerActiveRunTargetCallback([this](IdentifierHash target, RunTargetActivationSource source) {
             activations_.emplace_back(target, source);
         });
     }
@@ -774,7 +782,7 @@ class GraphTransitionTimeoutTest : public GraphTest
     std::vector<std::pair<IdentifierHash, RunTargetActivationSource>> activations_{};
 };
 
-TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, fallbackTimeoutIsUsed)
 {
     RecordProperty(
         "Description",
@@ -785,68 +793,68 @@ TEST_F(GraphTransitionTimeoutTest, fallbackTimeoutIsUsed)
 
     // Stopping test_process_0 keeps the transition to the fallback Run Target in progress.
     const auto before = std::chrono::steady_clock::now();
-    graph_->startTransition(IdentifierHash{Graph::recovery_state_name});
+    activator_->startTransition(IdentifierHash{RunTargetActivator::recovery_state_name});
     const auto after = std::chrono::steady_clock::now();
-    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
     const std::chrono::milliseconds timeout{kFallbackTimeoutMs};
 
     // Before the deadline: no timeout fires, graph stays in kInTransition.
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(before + timeout - 1ms));
 
     // After the deadline: timeout fires and onCriticalError(kFallbackRunTarget) is called.
     EXPECT_DEATH(
         {
             watchdog::MockCriticalError critical_error;
             EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
-            graph_->cancelTransitionIfTimedOut(after + timeout);
+            activator_->cancelTransitionIfTimedOut(after + timeout);
         },
         "onCriticalError\\(FallbackRunTarget\\)");
 }
 
-TEST_F(GraphTransitionTimeoutTest, zeroTimeoutDoesNotLimitActivation)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, zeroTimeoutDoesNotLimitActivation)
 {
     RecordProperty("Description", "Test that an activation without a configured transition timeout never expires");
 
-    graph_->startTransition(IdentifierHash{run_target_name(2)});
+    activator_->startTransition(IdentifierHash{run_target_name(2)});
     const auto job = job_queue_->pop()->value();
     waitPastShortTimeout();
 
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
-    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
 
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
 }
 
-TEST_F(GraphTransitionTimeoutTest, deadlineBoundary)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, deadlineBoundary)
 {
     RecordProperty(
         "Description", "Test that the transition timeout is reached exactly when the configured time has elapsed");
 
     const auto before = std::chrono::steady_clock::now();
-    graph_->startTransition(IdentifierHash{run_target_name(1)});
+    activator_->startTransition(IdentifierHash{run_target_name(1)});
     const auto after = std::chrono::steady_clock::now();
     const std::chrono::milliseconds timeout{kLongTimeoutMs};
 
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(before + timeout - 1ms));
-    EXPECT_EQ(graph_->getState(), GraphState::kInTransition);
-    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(after + timeout));
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(before + timeout - 1ms));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
+    EXPECT_TRUE(activator_->cancelTransitionIfTimedOut(after + timeout));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 }
 
-TEST_F(GraphTransitionTimeoutTest, finishedTransitionIsNotCancelled)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, finishedTransitionIsNotCancelled)
 {
     RecordProperty("Description", "Test that a transition which has already finished is not cancelled later");
 
     completeTransition(IdentifierHash{run_target_name(3)});
     waitPastShortTimeout();
 
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
 }
 
-TEST_F(GraphTransitionTimeoutTest, activationWithinTimeoutSucceeds)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, activationWithinTimeoutSucceeds)
 {
     RecordProperty("Description", "Test that an activation finishing within its transition timeout succeeds");
 
@@ -856,129 +864,130 @@ TEST_F(GraphTransitionTimeoutTest, activationWithinTimeoutSucceeds)
     EXPECT_EQ(activations_[0].first, IdentifierHash{run_target_name(1)});
 }
 
-TEST_F(GraphTransitionTimeoutTest, expiredActivationIsCancelledWhileJobInFlight)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, expiredActivationIsCancelledWhileJobInFlight)
 {
     RecordProperty(
         "Description",
         "Test that an expired activation which is cancelled while a job is in flight fails once the job finishes, "
         "as done by the ProcessGroupManager main loop");
 
-    graph_->startTransition(IdentifierHash{run_target_name(3)});
+    activator_->startTransition(IdentifierHash{run_target_name(3)});
     const auto job = job_queue_->pop()->value();
     waitPastShortTimeout();
 
-    ASSERT_TRUE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    ASSERT_TRUE(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
     EXPECT_TRUE(activations_.empty());
 }
 
-TEST_F(GraphTransitionTimeoutTest, lateCompletionFailsTransition)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, lateCompletionFailsTransition)
 {
     RecordProperty(
         "Description",
         "Test that an activation completing after its transition timeout fails, even before the main loop checked "
         "the timeout");
 
-    graph_->startTransition(IdentifierHash{run_target_name(3)});
+    activator_->startTransition(IdentifierHash{run_target_name(3)});
     const auto job = job_queue_->pop()->value();
     waitPastShortTimeout();
 
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
     EXPECT_TRUE(activations_.empty());
 }
 
-TEST_F(GraphTransitionTimeoutTest, lateInitialActivationReportsFallbackAsRecoveryAction)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, lateInitialActivationReportsFallbackAsRecoveryAction)
 {
     RecordProperty(
         "Description",
         "Test that the fallback Run Target activated after an expired initial activation is reported as "
         "kRecoveryAction");
 
-    graph_->startInitialTransition(IdentifierHash{run_target_name(3)});
+    activator_->startInitialTransition(IdentifierHash{run_target_name(3)});
     const auto job = job_queue_->pop()->value();
     waitPastShortTimeout();
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
-    ASSERT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 
     // As started by the ProcessGroupManager when the graph is in kUndefinedState.
-    graph_->startTransition(IdentifierHash{Graph::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
+    activator_->startTransition(
+        IdentifierHash{RunTargetActivator::recovery_state_name}, RunTargetActivationSource::kRecoveryAction);
     const auto deactivation = job_queue_->pop()->value();
     ASSERT_EQ(deactivation.type, ComponentTaskType::kDeactivate);
     executeJobSuccessfully(deactivation);
-    graph_->handleComponentEvent(DeactivationComplete{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(DeactivationComplete{IdentifierHash{process_name(0)}});
 
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
     ASSERT_EQ(activations_.size(), 1U);
-    EXPECT_EQ(activations_[0].first, IdentifierHash{Graph::recovery_state_name});
+    EXPECT_EQ(activations_[0].first, IdentifierHash{RunTargetActivator::recovery_state_name});
     EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kRecoveryAction);
 }
 
-TEST_F(GraphTransitionTimeoutTest, noSuccessorIsStartedAfterDeadline)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, noSuccessorIsStartedAfterDeadline)
 {
     RecordProperty(
         "Description",
         "Test that no further component is started once the transition timeout has expired, even before the main "
         "loop checked the timeout");
 
-    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    activator_->startTransition(IdentifierHash{run_target_name(0)});
     const auto job = job_queue_->pop()->value();
     ASSERT_EQ(job.component.get().getIdentifier(), IdentifierHash{process_name(0)});
     waitPastShortTimeout();
 
     executeJobSuccessfully(job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
 
     EXPECT_FALSE(job_queue_->pop(1ms).has_value());
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphTransitionTimeoutTest, offTransitionRespectsTimeout)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, offTransitionRespectsTimeout)
 {
     RecordProperty(
         "Description", "Test that a transition to Off is limited by its transition timeout like any other Run Target");
 
     completeTransition(IdentifierHash{run_target_name(1)});
-    ASSERT_TRUE(graph_->startTransitionToOffState());
-    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+    ASSERT_TRUE(activator_->startTransitionToOffState());
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
     waitPastShortTimeout();
 
-    EXPECT_TRUE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_TRUE(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 }
 
-TEST_F(GraphTransitionTimeoutTest, cancellationIsNotChargedToNextActivation)
+TEST_F(RunTargetActivatorTransitionTimeoutTest, cancellationIsNotChargedToNextActivation)
 {
     RecordProperty(
         "Description",
         "Test that the time taken to cancel a transition does not count towards the timeout of the next one");
 
-    graph_->startTransition(IdentifierHash{run_target_name(1)});
+    activator_->startTransition(IdentifierHash{run_target_name(1)});
     const auto old_job = job_queue_->pop()->value();
-    graph_->cancel();
-    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    activator_->cancel();
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     // The cancelled activation takes longer to finish than the next Run Target's transition timeout.
     waitPastShortTimeout();
     executeJobSuccessfully(old_job);
-    graph_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
-    ASSERT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    activator_->handleComponentEvent(ActivationSuccessful{IdentifierHash{process_name(0)}});
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 
-    graph_->startTransition(IdentifierHash{run_target_name(3)});
+    activator_->startTransition(IdentifierHash{run_target_name(3)});
 
-    EXPECT_NE(graph_->getState(), GraphState::kUndefinedState);
-    EXPECT_FALSE(graph_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
+    EXPECT_NE(activator_->getState(), RunTargetActivatorState::kUndefinedState);
+    EXPECT_FALSE(activator_->cancelTransitionIfTimedOut(std::chrono::steady_clock::now()));
 }
 
-class GraphHandleComponentEventTest : public GraphTest
+class RunTargetActivatorHandleComponentEventTest : public RunTargetActivatorTest
 {
     void SetConfig() override
     {
@@ -996,73 +1005,73 @@ class GraphHandleComponentEventTest : public GraphTest
     }
 };
 
-TEST_F(GraphHandleComponentEventTest, failedFirstDuringTransition)
+TEST_F(RunTargetActivatorHandleComponentEventTest, failedFirstDuringTransition)
 {
     RecordProperty(
         "Description",
         "Test that when more than one job is queued, the first failure invalidates the transition and stops the next "
         "job");
-    graph_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
+    activator_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
 
     // Fail the first job
     const auto first_job = job_queue_->pop();
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ActivationFailed{first_job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
 
     const auto second_job = job_queue_->pop();
 
     EXPECT_TRUE(second_job->value().stop_token.stop_requested());
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 }
 
-TEST_F(GraphHandleComponentEventTest, failureFollowedBySuccessFails)
+TEST_F(RunTargetActivatorHandleComponentEventTest, failureFollowedBySuccessFails)
 {
     RecordProperty(
         "Description", "Test that when more than one job is queued, a failure is not overwritten by a later success");
 
-    graph_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
+    activator_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
 
     // Fail the first job
     const auto first_job = job_queue_->pop();
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ActivationFailed{first_job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
 
     const auto second_job = job_queue_->pop();
     executeJobSuccessfully(second_job->value());
-    graph_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
+    activator_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphHandleComponentEventTest, cancelAfterFailureStaysAborting)
+TEST_F(RunTargetActivatorHandleComponentEventTest, cancelAfterFailureStaysAborting)
 {
     RecordProperty(
         "Description",
         "Test that calling cancel() after a failure already moved the graph to kAborting keeps it in kAborting "
         "until the remaining in-flight job finishes");
 
-    graph_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
+    activator_->startTransition(IdentifierHash{run_target_name(0)});  // Two nodes queued
 
     // Fail the first job
     const auto first_job = job_queue_->pop();
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ActivationFailed{first_job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     // A new request supersedes the already-aborting transition; the graph should remain in kAborting
     // because the second job is still in flight.
-    graph_->cancel();
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    activator_->cancel();
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     const auto second_job = job_queue_->pop();
     executeJobSuccessfully(second_job->value());
-    graph_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
+    activator_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphHandleComponentEventTest, unexpectedTerminationDuringSuccess)
+TEST_F(RunTargetActivatorHandleComponentEventTest, unexpectedTerminationDuringSuccess)
 {
     RecordProperty(
         "Description",
@@ -1077,39 +1086,39 @@ TEST_F(GraphHandleComponentEventTest, unexpectedTerminationDuringSuccess)
     EXPECT_EQ(
         component->tryHandleTermination(ProcessHandle{kPid, nullptr}, 134), IComponent::TerminationResult::kFailure);
 
-    graph_->handleComponentEvent(UnexpectedTermination{component->getIdentifier()});
+    activator_->handleComponentEvent(UnexpectedTermination{component->getIdentifier()});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphHandleComponentEventTest, unexpectedTerminationDuringTransition)
+TEST_F(RunTargetActivatorHandleComponentEventTest, unexpectedTerminationDuringTransition)
 {
     RecordProperty(
         "Description",
         "Test that when an activated component terminates during a transition, the transition is aborted and the "
         "correct pending event set");
 
-    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    activator_->startTransition(IdentifierHash{run_target_name(0)});
 
     const auto first_job = job_queue_->pop();
     executeJobSuccessfully(first_job->value());
     const auto component_index = first_job.value()->component.get().getIdentifier();
-    graph_->handleComponentEvent(ActivationSuccessful{component_index});
+    activator_->handleComponentEvent(ActivationSuccessful{component_index});
 
     auto* const component = &first_job.value()->component.get();
 
     EXPECT_EQ(
         component->tryHandleTermination(ProcessHandle{kPid, nullptr}, 134), IComponent::TerminationResult::kFailure);
 
-    graph_->handleComponentEvent(UnexpectedTermination{component_index});
+    activator_->handleComponentEvent(UnexpectedTermination{component_index});
 
     const auto second_job = job_queue_->pop();
     executeJobSuccessfully(second_job->value());
-    graph_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
+    activator_->handleComponentEvent(ActivationSuccessful{second_job->value().component.get().getIdentifier()});
 }
 
-/// @brief Graph with two processes configured with a restart recovery action and one without.
-class GraphComponentRecoveryTest : public GraphTest
+/// @brief RunTargetActivator with two processes configured with a restart recovery action and one without.
+class RunTargetActivatorComponentRecoveryTest : public RunTargetActivatorTest
 {
   protected:
     void SetConfig() override
@@ -1141,7 +1150,7 @@ class GraphComponentRecoveryTest : public GraphTest
         ASSERT_NE(node, nullptr);
         ASSERT_EQ(
             node->tryHandleTermination(ProcessHandle{pid, nullptr}, 134), IComponent::TerminationResult::kFailure);
-        graph_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
+        activator_->handleComponentEvent(UnexpectedTermination{node->getIdentifier()});
     }
 
     /// @brief Pops the next job and checks that it is a recovery of the given process.
@@ -1165,7 +1174,7 @@ class GraphComponentRecoveryTest : public GraphTest
         EXPECT_CALL(*mock_process_map_, insertIfNotTerminated)
             .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kInserted}));
         ASSERT_EQ(job.component.get().activate(job.stop_token), IComponent::RequestResult::kSuccess);
-        graph_->handleComponentEvent(ComponentRecoverySuccessful{job.component.get().getIdentifier()});
+        activator_->handleComponentEvent(ComponentRecoverySuccessful{job.component.get().getIdentifier()});
     }
 
     void expectNoMoreJobs()
@@ -1176,7 +1185,7 @@ class GraphComponentRecoveryTest : public GraphTest
     const IdentifierHash active_run_target_{run_target_name(0)};
 };
 
-TEST_F(GraphComponentRecoveryTest, crashWithRestartActionRecoversToSuccess)
+TEST_F(RunTargetActivatorComponentRecoveryTest, crashWithRestartActionRecoversToSuccess)
 {
     RecordProperty(
         "Description",
@@ -1185,25 +1194,25 @@ TEST_F(GraphComponentRecoveryTest, crashWithRestartActionRecoversToSuccess)
 
     completeTransition(active_run_target_);
     int callback_calls = 0;
-    graph_->registerActiveRunTargetCallback([&callback_calls](IdentifierHash, RunTargetActivationSource) {
+    activator_->registerActiveRunTargetCallback([&callback_calls](IdentifierHash, RunTargetActivationSource) {
         callback_calls++;
     });
 
     crash(0);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kComponentRecovery);
     const auto job = popRecoveryJob(0);
     EXPECT_FALSE(job.stop_token.stop_requested());
     expectNoMoreJobs();
 
     executeRecoveryJobSuccessfully(job);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
-    EXPECT_EQ(graph_->getRequestedRunTarget(), active_run_target_);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
+    EXPECT_EQ(activator_->getRequestedRunTarget(), active_run_target_);
     EXPECT_EQ(callback_calls, 0);
 }
 
-TEST_F(GraphComponentRecoveryTest, parallelRecoveriesReturnToSuccessAfterLast)
+TEST_F(RunTargetActivatorComponentRecoveryTest, parallelRecoveriesReturnToSuccessAfterLast)
 {
     RecordProperty(
         "Description",
@@ -1217,15 +1226,15 @@ TEST_F(GraphComponentRecoveryTest, parallelRecoveriesReturnToSuccessAfterLast)
     const auto first_job = popRecoveryJob(0);
     const auto second_job = popRecoveryJob(1);
 
-    graph_->handleComponentEvent(ComponentRecoverySuccessful{first_job.component.get().getIdentifier()});
-    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+    activator_->handleComponentEvent(ComponentRecoverySuccessful{first_job.component.get().getIdentifier()});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kComponentRecovery);
     EXPECT_FALSE(second_job.stop_token.stop_requested());
 
-    graph_->handleComponentEvent(ComponentRecoverySuccessful{second_job.component.get().getIdentifier()});
-    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    activator_->handleComponentEvent(ComponentRecoverySuccessful{second_job.component.get().getIdentifier()});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
 }
 
-TEST_F(GraphComponentRecoveryTest, recoveryFailedForLastJobGoesToUndefined)
+TEST_F(RunTargetActivatorComponentRecoveryTest, recoveryFailedForLastJobGoesToUndefined)
 {
     RecordProperty("Description", "Test that a failed recovery for the last job leads to kUndefinedState");
 
@@ -1233,13 +1242,13 @@ TEST_F(GraphComponentRecoveryTest, recoveryFailedForLastJobGoesToUndefined)
 
     crash(0);
     const auto job = popRecoveryJob(0);
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ComponentRecoveryFailed{job.component.get().getIdentifier(), IComponent::RequestResult::kTimeout});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphComponentRecoveryTest, recoveryFailedStopsOtherRecoveries)
+TEST_F(RunTargetActivatorComponentRecoveryTest, recoveryFailedStopsOtherRecoveries)
 {
     RecordProperty(
         "Description",
@@ -1253,17 +1262,17 @@ TEST_F(GraphComponentRecoveryTest, recoveryFailedStopsOtherRecoveries)
     const auto first_job = popRecoveryJob(0);
     const auto second_job = popRecoveryJob(1);
 
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ComponentRecoveryFailed{first_job.component.get().getIdentifier(), IComponent::RequestResult::kFailure});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     EXPECT_TRUE(second_job.stop_token.stop_requested());
 
-    graph_->handleComponentEvent(JobSkipped{second_job.component.get().getIdentifier()});
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    activator_->handleComponentEvent(JobSkipped{second_job.component.get().getIdentifier()});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionDuringRecoveryAborts)
+TEST_F(RunTargetActivatorComponentRecoveryTest, crashWithoutRecoveryActionDuringRecoveryAborts)
 {
     RecordProperty(
         "Description",
@@ -1277,15 +1286,15 @@ TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionDuringRecoveryAbort
 
     crash(2);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     EXPECT_TRUE(job.stop_token.stop_requested());
     expectNoMoreJobs();
 
-    graph_->handleComponentEvent(JobSkipped{job.component.get().getIdentifier()});
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    activator_->handleComponentEvent(JobSkipped{job.component.get().getIdentifier()});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphComponentRecoveryTest, crashAgainAfterSuccessfulRecoveryRecoversAgain)
+TEST_F(RunTargetActivatorComponentRecoveryTest, crashAgainAfterSuccessfulRecoveryRecoversAgain)
 {
     RecordProperty(
         "Description",
@@ -1296,16 +1305,16 @@ TEST_F(GraphComponentRecoveryTest, crashAgainAfterSuccessfulRecoveryRecoversAgai
 
     crash(0);
     executeRecoveryJobSuccessfully(popRecoveryJob(0));
-    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kSuccess);
 
     crash(0, kRestartedPid);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kComponentRecovery);
     const auto job = popRecoveryJob(0);
     EXPECT_FALSE(job.stop_token.stop_requested());
 }
 
-TEST_F(GraphComponentRecoveryTest, cancelDuringRecovery)
+TEST_F(RunTargetActivatorComponentRecoveryTest, cancelDuringRecovery)
 {
     RecordProperty(
         "Description",
@@ -1317,23 +1326,23 @@ TEST_F(GraphComponentRecoveryTest, cancelDuringRecovery)
     crash(0);
     const auto job = popRecoveryJob(0);
 
-    graph_->cancel();
+    activator_->cancel();
 
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     EXPECT_TRUE(job.stop_token.stop_requested());
 
-    graph_->handleComponentEvent(JobSkipped{job.component.get().getIdentifier()});
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    activator_->handleComponentEvent(JobSkipped{job.component.get().getIdentifier()});
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphComponentRecoveryTest, crashWithRestartActionDuringTransitionAborts)
+TEST_F(RunTargetActivatorComponentRecoveryTest, crashWithRestartActionDuringTransitionAborts)
 {
     RecordProperty(
         "Description",
         "Test that a crash of a component with a restart recovery action during a Run Target transition aborts the "
         "transition instead of starting a recovery");
 
-    graph_->startTransition(active_run_target_);  // Three nodes queued
+    activator_->startTransition(active_run_target_);  // Three nodes queued
     std::vector<ComponentTask> other_jobs{};
     for (int i = 0; i < 3; i++)
     {
@@ -1343,7 +1352,7 @@ TEST_F(GraphComponentRecoveryTest, crashWithRestartActionDuringTransitionAborts)
         {
             executeJobSuccessfully(job->value());
             activated_components_.push_back(&job->value().component.get());
-            graph_->handleComponentEvent(ActivationSuccessful{job->value().component.get().getIdentifier()});
+            activator_->handleComponentEvent(ActivationSuccessful{job->value().component.get().getIdentifier()});
         }
         else
         {
@@ -1351,11 +1360,11 @@ TEST_F(GraphComponentRecoveryTest, crashWithRestartActionDuringTransitionAborts)
         }
     }
     ASSERT_EQ(other_jobs.size(), 2U);
-    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
 
     crash(0);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     expectNoMoreJobs();
     for (const auto& job : other_jobs)
     {
@@ -1363,7 +1372,7 @@ TEST_F(GraphComponentRecoveryTest, crashWithRestartActionDuringTransitionAborts)
     }
 }
 
-TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
+TEST_F(RunTargetActivatorComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
 {
     RecordProperty(
         "Description",
@@ -1374,13 +1383,13 @@ TEST_F(GraphComponentRecoveryTest, crashWithoutRecoveryActionEscalates)
 
     crash(2);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
     expectNoMoreJobs();
 }
 
-/// @brief Graph whose fallback_run_target keeps a recoverable component running, so that a component
+/// @brief RunTargetActivator whose fallback_run_target keeps a recoverable component running, so that a component
 ///        can crash while the fallback Run Target is the active target.
-class GraphUnrecoverableFailureTest : public GraphComponentRecoveryTest
+class RunTargetActivatorUnrecoverableFailureTest : public RunTargetActivatorComponentRecoveryTest
 {
   protected:
     void SetConfig() override
@@ -1405,11 +1414,11 @@ class GraphUnrecoverableFailureTest : public GraphComponentRecoveryTest
 };
 
 /// @brief Death-test alias so gtest runs these before non-death tests.
-class GraphUnrecoverableFailureDeathTest : public GraphUnrecoverableFailureTest
+class RunTargetActivatorUnrecoverableFailureDeathTest : public RunTargetActivatorUnrecoverableFailureTest
 {
 };
 
-TEST_F(GraphUnrecoverableFailureDeathTest, activationFailedDuringFallbackTriggersCriticalError)
+TEST_F(RunTargetActivatorUnrecoverableFailureDeathTest, activationFailedDuringFallbackTriggersCriticalError)
 {
     RecordProperty(
         "Description",
@@ -1418,8 +1427,9 @@ TEST_F(GraphUnrecoverableFailureDeathTest, activationFailedDuringFallbackTrigger
 
     EXPECT_DEATH(
         {
-            graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
-            ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+            activator_->startTransition(
+                RunTargetActivator::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction);
+            ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kInTransition);
 
             const auto job = job_queue_->pop(1ms);
             ASSERT_TRUE(job.has_value());
@@ -1427,13 +1437,13 @@ TEST_F(GraphUnrecoverableFailureDeathTest, activationFailedDuringFallbackTrigger
             watchdog::MockCriticalError critical_error;
             EXPECT_CALL(critical_error, onCriticalError(watchdog::CriticalErrorType::kFallbackRunTarget, _));
 
-            graph_->handleComponentEvent(
+            activator_->handleComponentEvent(
                 ActivationFailed{job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
         },
         "onCriticalError\\(FallbackRunTarget\\)");
 }
 
-TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersCriticalError)
+TEST_F(RunTargetActivatorUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersCriticalError)
 {
     RecordProperty(
         "Description",
@@ -1441,7 +1451,7 @@ TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersC
         "component recovery, but calls onCriticalError(kFallbackRunTarget) immediately.");
 
     // Make fallback_run_target the active target; its dependency proc[0] is running.
-    completeTransition(IdentifierHash{Graph::recovery_state_name});
+    completeTransition(IdentifierHash{RunTargetActivator::recovery_state_name});
 
     EXPECT_DEATH(
         {
@@ -1452,49 +1462,55 @@ TEST_F(GraphUnrecoverableFailureDeathTest, componentCrashDuringFallbackTriggersC
         "onCriticalError\\(FallbackRunTarget\\)");
 }
 
-TEST_F(GraphUnrecoverableFailureTest, activationFailureAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+TEST_F(
+    RunTargetActivatorUnrecoverableFailureTest,
+    activationFailureAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
 {
     RecordProperty(
         "Description",
         "An activation failure received after forced fallback cancellation does not trigger a critical error.");
-    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    ASSERT_TRUE(activator_->startTransition(
+        RunTargetActivator::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
     const auto job = job_queue_->pop(1ms);
     ASSERT_TRUE(job.has_value());
     ASSERT_EQ(job->value().type, ComponentTaskType::kActivate);
-    static_cast<void>(graph_->setPendingState(active_run_target_));
-    graph_->setRequestStartTime();
-    graph_->cancel();
-    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    static_cast<void>(activator_->setPendingState(active_run_target_));
+    activator_->setRequestStartTime();
+    activator_->cancel();
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     EXPECT_TRUE(job->value().stop_token.stop_requested());
     // No MockCriticalError: an unexpected critical error would abort the test.
-    graph_->handleComponentEvent(
+    activator_->handleComponentEvent(
         ActivationFailed{job->value().component.get().getIdentifier(), IComponent::RequestResult::kFailure});
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
-    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
+    EXPECT_EQ(activator_->getPendingTransition().run_target, active_run_target_);
 }
-TEST_F(GraphUnrecoverableFailureTest, componentCrashAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
+TEST_F(
+    RunTargetActivatorUnrecoverableFailureTest,
+    componentCrashAfterForcedFallbackCancellationDoesNotTriggerCriticalError)
 {
     RecordProperty(
         "Description",
         "A component crash received after forced fallback cancellation does not trigger a critical error.");
     completeTransition(active_run_target_);
-    ASSERT_TRUE(graph_->startTransition(Graph::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
-    static_cast<void>(graph_->setPendingState(active_run_target_));
-    graph_->setRequestStartTime();
-    graph_->cancel();
-    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+    ASSERT_TRUE(activator_->startTransition(
+        RunTargetActivator::fallback_run_target_id, RunTargetActivationSource::kRecoveryAction));
+    static_cast<void>(activator_->setPendingState(active_run_target_));
+    activator_->setRequestStartTime();
+    activator_->cancel();
+    ASSERT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     // No MockCriticalError: an unexpected critical error would abort the test.
     crash(0);
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
     while (const auto job = job_queue_->pop(1ms))
     {
-        graph_->handleComponentEvent(JobSkipped{job->value().component.get().getIdentifier()});
+        activator_->handleComponentEvent(JobSkipped{job->value().component.get().getIdentifier()});
     }
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
-    EXPECT_EQ(graph_->getPendingTransition().run_target, active_run_target_);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
+    EXPECT_EQ(activator_->getPendingTransition().run_target, active_run_target_);
 }
 
-TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTriggerCriticalError)
+TEST_F(RunTargetActivatorUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTriggerCriticalError)
 {
     RecordProperty(
         "Description",
@@ -1507,11 +1523,11 @@ TEST_F(GraphUnrecoverableFailureTest, componentCrashOutsideFallbackDoesNotTrigge
     // making this test fail naturally.
     crash(0);
 
-    EXPECT_EQ(graph_->getState(), GraphState::kComponentRecovery);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kComponentRecovery);
 }
 
-/// @brief Graph with a single supervised process
-class GraphSupervisionFailureTest : public GraphTest
+/// @brief RunTargetActivator with a single supervised process
+class RunTargetActivatorSupervisionFailureTest : public RunTargetActivatorTest
 {
   protected:
     void SetUp() override
@@ -1522,7 +1538,7 @@ class GraphSupervisionFailureTest : public GraphTest
             ON_CALL(*handle, deactivateSupervision).WillByDefault(Return(true));
             return handle;
         }));
-        GraphTest::SetUp();
+        RunTargetActivatorTest::SetUp();
     }
 
     void SetConfig() override
@@ -1544,7 +1560,7 @@ class GraphSupervisionFailureTest : public GraphTest
     }
 };
 
-TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
+TEST_F(RunTargetActivatorSupervisionFailureTest, supervisionFailureKillsActiveComponent)
 {
     RecordProperty(
         "Description",
@@ -1559,82 +1575,83 @@ TEST_F(GraphSupervisionFailureTest, supervisionFailureKillsActiveComponent)
     EXPECT_CALL(process_interface_, forceTermination).WillOnce(Return(osal::OsalReturnType::kSuccess));
 
     // A failure timestamped after the supervision was started
-    graph_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
+    activator_->handleComponentEvent(SupervisionFailure{component_id, std::chrono::nanoseconds::max() - 1ns});
 }
 
-class GraphTransitionFailuresTest : public GraphTest
+class RunTargetActivatorTransitionFailuresTest : public RunTargetActivatorTest
 {
 };
 
-TEST_F(GraphTransitionFailuresTest, UnusualOrderOfFailures)
+TEST_F(RunTargetActivatorTransitionFailuresTest, UnusualOrderOfFailures)
 {
     RecordProperty(
         "Description",
         "Test that even if an unexpected termination is recieved before a successful activation, the graph reacts "
         "correctly");
 
-    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    activator_->startTransition(IdentifierHash{run_target_name(0)});
 
     const auto first_job = job_queue_->pop();
     const auto component_id = first_job.value()->component.get().getIdentifier();
 
-    graph_->handleComponentEvent(UnexpectedTermination{component_id});
-    graph_->handleComponentEvent(ActivationSuccessful{component_id});
+    activator_->handleComponentEvent(UnexpectedTermination{component_id});
+    activator_->handleComponentEvent(ActivationSuccessful{component_id});
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState) << "Graph should be in a final state";
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState)
+        << "RunTargetActivator should be in a final state";
 }
 
-class GraphCancelTest : public GraphTest
+class RunTargetActivatorCancelTest : public RunTargetActivatorTest
 {
 };
 
-TEST_F(GraphCancelTest, notInTransition)
+TEST_F(RunTargetActivatorCancelTest, notInTransition)
 {
     RecordProperty(
         "Description", "Test that calling cancel() while the graph isn't in transition activates the undefined state");
 
-    graph_->cancel();
+    activator_->cancel();
 
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-TEST_F(GraphCancelTest, cancelsOngoingTransition)
+TEST_F(RunTargetActivatorCancelTest, cancelsOngoingTransition)
 {
     RecordProperty("Description", "Test that cancel() stops and fails an ongoing transition");
 
-    graph_->startInitialTransition(IdentifierHash{run_target_name(0)});
+    activator_->startInitialTransition(IdentifierHash{run_target_name(0)});
 
-    graph_->cancel();
+    activator_->cancel();
 
     // Job still in flight, so the graph remains in kAborting until it finishes.
-    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kAborting);
 
     const auto job = job_queue_->pop();
 
-    graph_->handleComponentEvent(JobSkipped{IdentifierHash{process_name(0)}});
+    activator_->handleComponentEvent(JobSkipped{IdentifierHash{process_name(0)}});
 
     EXPECT_TRUE(job->value().stop_token.stop_requested());
-    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+    EXPECT_EQ(activator_->getState(), RunTargetActivatorState::kUndefinedState);
 }
 
-class GraphUtilitiesTest : public GraphTest
+class RunTargetActivatorUtilitiesTest : public RunTargetActivatorTest
 {
 };
 
-TEST_F(GraphUtilitiesTest, isValidRunTarget)
+TEST_F(RunTargetActivatorUtilitiesTest, isValidRunTarget)
 {
     RecordProperty(
         "Description",
         "Test that isValidRunTarget() reports true for a Run Target name that exists in the graph's "
         "configuration and false for one that doesn't.");
 
-    EXPECT_TRUE(graph_->isValidRunTarget(IdentifierHash{run_target_name(0)}));
-    EXPECT_TRUE(graph_->isValidRunTarget(IdentifierHash{startup_.name}));
-    EXPECT_TRUE(graph_->isValidRunTarget(IdentifierHash{off_.name}));
-    EXPECT_FALSE(graph_->isValidRunTarget(IdentifierHash{"NotARealRunTarget"}));
+    EXPECT_TRUE(activator_->isValidRunTarget(IdentifierHash{run_target_name(0)}));
+    EXPECT_TRUE(activator_->isValidRunTarget(IdentifierHash{startup_.name}));
+    EXPECT_TRUE(activator_->isValidRunTarget(IdentifierHash{off_.name}));
+    EXPECT_FALSE(activator_->isValidRunTarget(IdentifierHash{"NotARealRunTarget"}));
 }
 
-TEST_F(GraphUtilitiesTest, startTransitionWithUnrecognizedTargetDoesNotCrashOrTransition)
+TEST_F(RunTargetActivatorUtilitiesTest, startTransitionWithUnrecognizedTargetDoesNotCrashOrTransition)
 {
     RecordProperty(
         "Description",
@@ -1643,16 +1660,16 @@ TEST_F(GraphUtilitiesTest, startTransitionWithUnrecognizedTargetDoesNotCrashOrTr
         "TransitionBuilder::createTransition()'s always-on assert). It should simply not start a "
         "transition, leaving the graph in whatever state it was already in.");
 
-    const auto state_before = graph_->getState();
+    const auto state_before = activator_->getState();
 
     bool started = true;
-    EXPECT_NO_FATAL_FAILURE(started = graph_->startTransition(IdentifierHash{"NotARealRunTarget"}));
+    EXPECT_NO_FATAL_FAILURE(started = activator_->startTransition(IdentifierHash{"NotARealRunTarget"}));
 
     EXPECT_FALSE(started);
-    EXPECT_EQ(graph_->getState(), state_before);
+    EXPECT_EQ(activator_->getState(), state_before);
 }
 
-TEST_F(GraphUtilitiesTest, forceKillProcesses)
+TEST_F(RunTargetActivatorUtilitiesTest, forceKillProcesses)
 {
     RecordProperty(
         "Description",
@@ -1663,43 +1680,43 @@ TEST_F(GraphUtilitiesTest, forceKillProcesses)
     // Start up the processes
     completeTransition(IdentifierHash{run_target_name(0)});
 
-    graph_->forceKillProcesses();
+    activator_->forceKillProcesses();
 }
 
-TEST_F(GraphUtilitiesTest, toString)
+TEST_F(RunTargetActivatorUtilitiesTest, toString)
 {
     RecordProperty("Description", "Test that toString() returns a reasonable value for all enum values");
 
-    for (auto i = 0; i <= static_cast<uint_least8_t>(GraphState::kComponentRecovery); i++)
+    for (auto i = 0; i <= static_cast<uint_least8_t>(RunTargetActivatorState::kComponentRecovery); i++)
     {
-        const auto name = graph_->toString(static_cast<GraphState>(i));
+        const auto name = activator_->toString(static_cast<RunTargetActivatorState>(i));
         EXPECT_GT(name.length(), 2);
     }
 
-    const auto undefined_name = graph_->toString(static_cast<GraphState>(100));
+    const auto undefined_name = activator_->toString(static_cast<RunTargetActivatorState>(100));
     EXPECT_GT(undefined_name.length(), 2);
 }
 
-TEST_F(GraphUtilitiesTest, gettersSetters)
+TEST_F(RunTargetActivatorUtilitiesTest, gettersSetters)
 {
     RecordProperty("Description", "Test that basic getters return the value the setter sets");
 
     const IdentifierHash pending_state{"Pending"};
-    const auto previous_pending_state = graph_->getPendingTransition().run_target;
-    EXPECT_EQ(graph_->setPendingState(pending_state), previous_pending_state);
-    EXPECT_EQ(graph_->getPendingTransition().run_target, pending_state);
-    EXPECT_EQ(graph_->getPendingTransition().source, RunTargetActivationSource::kStateManagerRequest);
+    const auto previous_pending_state = activator_->getPendingTransition().run_target;
+    EXPECT_EQ(activator_->setPendingState(pending_state), previous_pending_state);
+    EXPECT_EQ(activator_->getPendingTransition().run_target, pending_state);
+    EXPECT_EQ(activator_->getPendingTransition().source, RunTargetActivationSource::kStateManagerRequest);
 
-    graph_->setPendingState(pending_state, RunTargetActivationSource::kRecoveryAction);
-    EXPECT_EQ(graph_->getPendingTransition().run_target, pending_state);
-    EXPECT_EQ(graph_->getPendingTransition().source, RunTargetActivationSource::kRecoveryAction);
-    graph_->setPendingState(IdentifierHash{""});
-    EXPECT_EQ(graph_->getPendingTransition().source, RunTargetActivationSource::kStateManagerRequest);
+    activator_->setPendingState(pending_state, RunTargetActivationSource::kRecoveryAction);
+    EXPECT_EQ(activator_->getPendingTransition().run_target, pending_state);
+    EXPECT_EQ(activator_->getPendingTransition().source, RunTargetActivationSource::kRecoveryAction);
+    activator_->setPendingState(IdentifierHash{""});
+    EXPECT_EQ(activator_->getPendingTransition().source, RunTargetActivationSource::kStateManagerRequest);
 
     const auto before_time = std::chrono::steady_clock::now();
-    graph_->setRequestStartTime();
+    activator_->setRequestStartTime();
     const auto after_time = std::chrono::steady_clock::now();
-    const auto graph_time = graph_->getRequestStartTime();
+    const auto graph_time = activator_->getRequestStartTime();
     EXPECT_GE(graph_time, before_time);
     EXPECT_LE(graph_time, after_time);
 }

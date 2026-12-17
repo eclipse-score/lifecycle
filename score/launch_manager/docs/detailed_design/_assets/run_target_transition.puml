@@ -23,7 +23,7 @@ queue "Component Event Queue" as EventQueue
 
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
-participant "Graph" as Graph
+participant "RunTargetActivator" as RunTargetActivator
 participant "Transition" as Transition
 end box
 
@@ -43,18 +43,18 @@ alt #Pink the Run Target does not exist, or it is already active or being transi
     PGM --> Client: request rejected
 
 else #White a transition to another Run Target is running
-    PGM -> Graph ++: set new pending Run Target
-    PGM -> Graph: cancel the running transition
-    note over Graph
+    PGM -> RunTargetActivator ++: set new pending Run Target
+    PGM -> RunTargetActivator: cancel the running transition
+    note over RunTargetActivator
       kInTransition becomes kAborting and the stop token of the
       running transition is requested.
     end note
-    deactivate Graph
+    deactivate RunTargetActivator
     PGM --> Client: request accepted
 
-else #White the graph is not in a transition
-    PGM -> Graph ++: set new pending Run Target
-    deactivate Graph
+else #White the activator is not in a transition
+    PGM -> RunTargetActivator ++: set new pending Run Target
+    deactivate RunTargetActivator
     PGM --> Client: request accepted
 end
 deactivate PGM
@@ -65,19 +65,19 @@ note over PGM
 end note
 
 ' --- start -------------------------------------------------------------------
-PGM -> PGM ++: handle the graph state
+PGM -> PGM ++: handle the activator state
 note over PGM
-  A pending Run Target is only picked up while the graph is in
+  A pending Run Target is only picked up while the activator is in
   kSuccess or kUndefinedState, so a cancelled transition is first
   allowed to settle - see Transition Cancellation / Preemption.
 end note
 
-PGM -> Graph ++: start the transition
-note over Graph
-  The graph moves to kInTransition
+PGM -> RunTargetActivator ++: start the transition
+note over RunTargetActivator
+  The activator moves to kInTransition
 end note
 
-Graph -> Transition ++: set up a transition to the Run Target
+RunTargetActivator -> Transition ++: set up a transition to the Run Target
 note over Transition
   The transition works in two phases:
   1. Stopping phase: every component that is running and is not
@@ -89,19 +89,19 @@ end note
 
 ' --- dispatch ----------------------------------------------------------------
 loop while the transition reports components that are ready to be started/stopped
-    Transition --> Graph: a component is ready to be activated/stopped
+    Transition --> RunTargetActivator: a component is ready to be activated/stopped
 
     alt #White the component is a Run Target node
-        Graph -> Graph: activate or deactivate in place
-        Graph -> Transition: component has finished
-        note over Graph
+        RunTargetActivator -> RunTargetActivator: activate or deactivate in place
+        RunTargetActivator -> Transition: component has finished
+        note over RunTargetActivator
           Run Target nodes are virtual and have no process, so
           they finish immediately and can make further components
           ready within the same dispatch loop.
         end note
 
     else #White the component is a process
-        Graph -> WorkerQueue: activation or deactivation of the component
+        RunTargetActivator -> WorkerQueue: activation or deactivation of the component
         note over WorkerQueue
           What a worker does with it is shown in Component
           Activation and Component Deactivation.
@@ -109,9 +109,9 @@ loop while the transition reports components that are ready to be started/stoppe
     end
 end
 deactivate Transition
-deactivate Graph
+deactivate RunTargetActivator
 deactivate PGM
-note over Graph
+note over RunTargetActivator
   Only components without unfinished predecessors are dispatched;
   the rest follow as their predecessors report back. Several
   components are therefore in flight at the same time.
@@ -120,11 +120,11 @@ end note
 ' --- progress ----------------------------------------------------------------
 loop one iteration per component result
     EventQueue -> PGM ++: component event
-    PGM -> Graph ++: apply the component event
+    PGM -> RunTargetActivator ++: apply the component event
 
     alt #Pink the component failed
-        note over Graph
-          The graph moves to kAborting and the stop token is
+        note over RunTargetActivator
+          The activator moves to kAborting and the stop token is
           requested: components that have not been taken by a
           worker report as skipped, components in flight finish
           their current step - see Transition Cancellation /
@@ -132,9 +132,9 @@ loop one iteration per component result
         end note
 
     else #White the component finished and the phase is not complete
-        Graph -> Transition ++: component has finished
-        Transition --> Graph --: the components this one has unblocked
-        Graph -> WorkerQueue: activation or deactivation of those components
+        RunTargetActivator -> Transition ++: component has finished
+        Transition --> RunTargetActivator --: the components this one has unblocked
+        RunTargetActivator -> WorkerQueue: activation or deactivation of those components
         note over Transition
           Activation: a component is ready once all of its
           dependencies started by this transition have finished.
@@ -143,38 +143,38 @@ loop one iteration per component result
         end note
 
     else #White the stopping phase is complete
-        Graph -> Transition ++: component has finished
+        RunTargetActivator -> Transition ++: component has finished
         note over Transition
           Starting phase: the components of the target subgraph
           that are not active yet, starting with those that have
           no dependencies left to wait for.
         end note
-        Transition --> Graph --: the components ready to be started
-        Graph -> WorkerQueue: activation of those components
+        Transition --> RunTargetActivator --: the components ready to be started
+        RunTargetActivator -> WorkerQueue: activation of those components
 
     else #F2FAF2 the starting phase is complete
-        Graph -> Transition ++: component has finished
-        Transition --> Graph --: the transition is finished
-        note over Graph
-          The graph moves to kSuccess: the requested Run Target
+        RunTargetActivator -> Transition ++: component has finished
+        Transition --> RunTargetActivator --: the transition is finished
+        note over RunTargetActivator
+          The activator moves to kSuccess: the requested Run Target
           is the active one.
         end note
-        Graph -> Client: the Run Target is active
+        RunTargetActivator -> Client: the Run Target is active
     end
 
-    deactivate Graph
+    deactivate RunTargetActivator
     deactivate PGM
 end
 
-note over Graph
+note over RunTargetActivator
   An aborted transition ends differently: once the last component
-  in flight has reported back, the graph moves to kUndefinedState
+  in flight has reported back, the activator moves to kUndefinedState
   and the main loop starts a transition to the fallback Run Target
   - see Process Termination and Supervision Failure.
 end note
 
 legend bottom
-  The graph never waits for a component. It dispatches what is ready, returns to
+  The activator never waits for a component. It dispatches what is ready, returns to
   the main loop, and advances the transition whenever a result arrives.
 
   Only processes are given to the workers; Run Target nodes are resolved on the

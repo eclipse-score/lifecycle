@@ -94,7 +94,7 @@ class FixedSizeQueue
     /// @return Reference to the most recently pushed element.
     [[nodiscard]] const T& back() const
     {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_MESSAGE(!empty(), "Can only be called on a non-empty queue.");
+        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(!empty(), "Can only be called on a non-empty queue.");
         const std::size_t index = (tail_ + capacity_ - 1U) % capacity_;
         return *slots_[index];
     }

@@ -28,7 +28,7 @@ namespace score::mw::lifecycle::internal
 {
 
 /// @brief A node finished activating successfully.
-/// @details Handled by the Graph to update the state of an ongoing transition
+/// @details Handled by the RunTargetActivator to update the state of an ongoing transition
 struct [[nodiscard]] ActivationSuccessful
 {
     /// @brief The identifier of the node that activated.
@@ -36,7 +36,7 @@ struct [[nodiscard]] ActivationSuccessful
 };
 
 /// @brief A node failed to activate.
-/// @details Handled by the Graph to update the state of an ongoing transition
+/// @details Handled by the RunTargetActivator to update the state of an ongoing transition
 struct [[nodiscard]] ActivationFailed
 {
     /// @brief The identifier of the node that failed.
@@ -46,7 +46,7 @@ struct [[nodiscard]] ActivationFailed
 };
 
 /// @brief A node finished deactivating.
-/// @details Handled by the Graph to update the state of an ongoing transition
+/// @details Handled by the RunTargetActivator to update the state of an ongoing transition
 struct [[nodiscard]] DeactivationComplete
 {
     /// @brief The identifier of the node that deactivated.
@@ -54,7 +54,7 @@ struct [[nodiscard]] DeactivationComplete
 };
 
 /// @brief A node finished its component-local recovery action successfully.
-/// @details Handled by the Graph to update the state of an ongoing component recovery
+/// @details Handled by the RunTargetActivator to update the state of an ongoing component recovery
 struct [[nodiscard]] ComponentRecoverySuccessful
 {
     /// @brief The identifier of the node that recovered.
@@ -62,7 +62,7 @@ struct [[nodiscard]] ComponentRecoverySuccessful
 };
 
 /// @brief The component-local recovery action of a node failed.
-/// @details Handled by the Graph to escalate the failure
+/// @details Handled by the RunTargetActivator to escalate the failure
 struct [[nodiscard]] ComponentRecoveryFailed
 {
     /// @brief The identifier of the node that failed to recover.
@@ -72,7 +72,7 @@ struct [[nodiscard]] ComponentRecoveryFailed
 };
 
 /// @brief A node terminated without having been requested to.
-/// @details Handled by the Graph to initiate recovery action
+/// @details Handled by the RunTargetActivator to initiate recovery action
 struct [[nodiscard]] UnexpectedTermination
 {
     /// @brief The identifier of the node that terminated.
@@ -80,7 +80,7 @@ struct [[nodiscard]] UnexpectedTermination
 };
 
 /// @brief A job was queued but cancelled by the time it was processed
-/// @details Handled by the Graph to keep track of ongoing jobs on the worker threads
+/// @details Handled by the RunTargetActivator to keep track of ongoing jobs on the worker threads
 struct [[nodiscard]] JobSkipped
 {
     /// @brief The identifier of the node that was skipped.
@@ -88,7 +88,7 @@ struct [[nodiscard]] JobSkipped
 };
 
 /// @brief Alive supervision has failed for the given process identifier.
-/// @details Handled by the Graph to initiate recovery action
+/// @details Handled by the RunTargetActivator to initiate recovery action
 struct [[nodiscard]] SupervisionFailure
 {
     /// @brief The identifier of the node that failed.

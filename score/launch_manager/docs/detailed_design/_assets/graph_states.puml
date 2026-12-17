@@ -13,12 +13,12 @@
 
 @startuml graph_states
 
-title Graph State Machine
+title RunTargetActivator State Machine
 
 kSuccess : the requested Run Target is active
 kInTransition : Run Target transition is in progress
 kAborting : Wait for ongoing jobs to finish after\na failure or transition cancellation
-kUndefinedState : No ongoing jobs, graph is in\nan undefined but consistent state
+kUndefinedState : No ongoing jobs, activator is in\nan undefined but consistent state
 state kComponentRecovery
 kComponentRecovery : At least one Component-local\nRecovery action is being executed
 
@@ -59,7 +59,7 @@ legend bottom
   A Run Target request will record the "pending Run Target".
   The cyclic main loop will check in each iteration for a recorded pending Run Target
   and initiates the Run Target transition when in kSuccess or kUndefinedState state.
-  In kComponentRecovery the ongoing component RAs are stopped first and the graph
+  In kComponentRecovery the ongoing component RAs are stopped first and the activator
   waits for them in kAborting.
 
   kUndefinedState is not terminal. Every main loop iteration leaves it, towards a
@@ -69,7 +69,7 @@ legend bottom
   Before a new transition can be started any currently ongoing jobs need to finish.
   kAborting is the state that is waiting for jobs to finish. No new jobs will be started
   in this state. When the in-flight job count reaches zero (no more jobs in process),
-  the graph moves to kUndefinedState.
+  the activator moves to kUndefinedState.
   
   Requests made while in kAborting do not change the state immediately, but only change the
   target for the transition that will be started in kUndefinedState.
@@ -81,15 +81,15 @@ legend bottom
   Only the failed component is recovered, its dependents keep running. The active
   Run Target is still reported as active while in this state, and a request for the
   active Run Target does not interrupt the recovery. Further failures with a component
-  RA are recovered in parallel. When the last component RA succeeds, the graph returns
+  RA are recovered in parallel. When the last component RA succeeds, the activator returns
   to kSuccess. If a component RA fails, or a component without a local component RA fails,
-  the remaining component RAs are stopped and the graph leaves via kAborting or
+  the remaining component RAs are stopped and the activator leaves via kAborting or
   kUndefinedState towards the pending Run Target, or the fallback Run Target otherwise.
 
   If a component RA cannot be queued for execution (only during shutdown, when the worker
-  queue is stopped), the graph aborts as for a failed component RA.
+  queue is stopped), the activator aborts as for a failed component RA.
 
-  A supervision failure does not change the graph state. The process is killed (SIGKILL)
+  A supervision failure does not change the activator state. The process is killed (SIGKILL)
   and the resulting unexpected termination drives the reaction described above.
 end legend
 

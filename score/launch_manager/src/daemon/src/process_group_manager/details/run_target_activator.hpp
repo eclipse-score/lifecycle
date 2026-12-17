@@ -11,8 +11,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#ifndef GRAPH_HPP_INCLUDED
-#define GRAPH_HPP_INCLUDED
+#ifndef RUN_TARGET_ACTIVATOR_HPP_INCLUDED
+#define RUN_TARGET_ACTIVATOR_HPP_INCLUDED
 
 #include <atomic>
 #include <chrono>
@@ -49,8 +49,8 @@ namespace score::mw::lifecycle::internal
 using WorkerQueue =
     MPMCConcurrentQueue<std::optional<ComponentTask>, static_cast<std::size_t>(ProcessLimits::kMaxProcesses)>;
 
-/// @brief GraphState - the graph/process group state.
-/// @details Enumeration representing the state of the graph.
+/// @brief RunTargetActivatorState - the Run Target activation state.
+/// @details Enumeration representing the activation state.
 /// @note The allowed/disallowed states are managed by
 /// the private method setState, which ensures valid transitions
 /// between states. Invalid transitions are replaced by a valid new state.
@@ -83,19 +83,19 @@ using WorkerQueue =
 /// kComponentRecovery | kAborting            | kAborting
 /// kComponentRecovery | kUndefinedState      | kAborting
 /// @endverbatim
-enum class GraphState : std::uint_least8_t
+enum class RunTargetActivatorState : std::uint_least8_t
 {
-    ///@brief Graph is not running and process group state is known
+    ///@brief Run Target is not being activated and state is known
     kSuccess = 0U,
 
-    ///@brief Graph is running, process group state is in transition
+    ///@brief Run Target activation is in progress
     kInTransition = 1U,
 
-    ///@brief Graph is running but the transition has been aborted (error or cancellation because a new
-    /// transition is pending); process group state is not known
+    ///@brief Transition has been aborted (error or cancellation because a new
+    /// transition is pending); Run Target state is not known
     kAborting = 2U,
 
-    ///@brief Graph is not running but process group state is not known
+    ///@brief No activation in progress but Run Target state is not known
     kUndefinedState = 3U,
 
     ///@brief At least one component-local recovery action is being executed. The requested Run Target is still
@@ -129,13 +129,13 @@ enum class GraphState : std::uint_least8_t
 /// kComponentRecovery -> kInTransition      kAborting
 /// kComponentRecovery -> kUndefinedState    kAborting
 // clang-format off
-static constexpr GraphState state_results[][static_cast<uint>(GraphState::kComponentRecovery) + 1U] = {
+static constexpr RunTargetActivatorState state_results[][static_cast<uint>(RunTargetActivatorState::kComponentRecovery) + 1U] = {
     //from kSuccess                    kInTransition               kAborting                    kUndefinedState               kComponentRecovery              to new_state
-    {GraphState::kSuccess,            GraphState::kSuccess,       GraphState::kUndefinedState, GraphState::kUndefinedState, GraphState::kSuccess},            // kSuccess
-    {GraphState::kInTransition,       GraphState::kInTransition,  GraphState::kAborting,       GraphState::kInTransition,   GraphState::kAborting},           // kInTransition
-    {GraphState::kUndefinedState,     GraphState::kAborting,      GraphState::kAborting,       GraphState::kUndefinedState, GraphState::kAborting},           // kAborting
-    {GraphState::kUndefinedState,     GraphState::kAborting,      GraphState::kUndefinedState, GraphState::kUndefinedState, GraphState::kAborting},           // kUndefinedState
-    {GraphState::kComponentRecovery,  GraphState::kInTransition,  GraphState::kAborting,       GraphState::kUndefinedState, GraphState::kComponentRecovery}  // kComponentRecovery
+    {RunTargetActivatorState::kSuccess,            RunTargetActivatorState::kSuccess,       RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kSuccess},            // kSuccess
+    {RunTargetActivatorState::kInTransition,       RunTargetActivatorState::kInTransition,  RunTargetActivatorState::kAborting,       RunTargetActivatorState::kInTransition,   RunTargetActivatorState::kAborting},           // kInTransition
+    {RunTargetActivatorState::kUndefinedState,     RunTargetActivatorState::kAborting,      RunTargetActivatorState::kAborting,       RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kAborting},           // kAborting
+    {RunTargetActivatorState::kUndefinedState,     RunTargetActivatorState::kAborting,      RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kAborting},           // kUndefinedState
+    {RunTargetActivatorState::kComponentRecovery,  RunTargetActivatorState::kInTransition,  RunTargetActivatorState::kAborting,       RunTargetActivatorState::kUndefinedState, RunTargetActivatorState::kComponentRecovery}  // kComponentRecovery
 };
 // clang-format on
 
@@ -148,14 +148,14 @@ struct PendingTransition
     RunTargetActivationSource source{RunTargetActivationSource::kStateManagerRequest};
 };
 
-/// @brief Manages the processes and state transitions for a single process group.
+/// @brief Activates Run Targets: owns the component nodes, runs the transitions and tracks the activation state.
 ///
-/// Each Graph holds a set of Component instances (one per process) arranged in a
-/// dependency graph. During a state transition the Graph stops processes that are no longer
+/// Each RunTargetActivator holds a set of Component instances (one per process) arranged in a
+/// dependency graph. During a state transition the RunTargetActivator stops processes that are no longer
 /// needed and starts the ones required for the new state, respecting dependency order. If
-/// the transition completes without errors the graph enters kSuccess. Otherwise it enters
+/// the transition completes without errors the activator enters kSuccess. Otherwise it enters
 /// kUndefinedState.
-class Graph final
+class RunTargetActivator final
 {
   public:
     /// @brief A node of the graph, holding one of the currently supported component implementations.
@@ -169,31 +169,31 @@ class Graph final
     /// @brief Pre-computed IdentifierHash of fallback_run_target, cached for direct comparison.
     static const IdentifierHash fallback_run_target_id;
 
-    /// @brief Constructor to initialize a Graph object.
+    /// @brief Constructor to initialize a RunTargetActivator object.
     /// @param max_num_nodes Maximum number of nodes this graph can hold.
     /// @param configuration Configuration containing Run Target and component information.
     /// @param job_queue Queue to push component jobs to for multithreaded processing.
     /// @param process_handling The interfaces used to start, stop and report on the OS processes.
-    Graph(
+    RunTargetActivator(
         uint32_t max_num_nodes,
         configuration::GraphConfig& configuration,
         std::shared_ptr<WorkerQueue> job_queue,
         ProcessHandling process_handling);
 
-    /// @brief Destructor to clean up resources used by the Graph object.
-    ~Graph();
+    /// @brief Destructor to clean up resources used by the RunTargetActivator object.
+    ~RunTargetActivator();
 
     /// @brief Copy constructor (deleted).
-    Graph(const Graph&) = delete;
+    RunTargetActivator(const RunTargetActivator&) = delete;
 
     /// @brief Copy assignment operator (deleted).
-    Graph& operator=(const Graph&) = delete;
+    RunTargetActivator& operator=(const RunTargetActivator&) = delete;
 
     /// @brief Move constructor(deleted).
-    Graph(Graph&&) noexcept = delete;
+    RunTargetActivator(RunTargetActivator&&) noexcept = delete;
 
     /// @brief Move assignment operator(deleted).
-    Graph& operator=(Graph&&) noexcept = delete;
+    RunTargetActivator& operator=(RunTargetActivator&&) noexcept = delete;
 
     /// @brief Applies a ComponentEvent to this graph.
     /// @param event The event to process.
@@ -212,24 +212,24 @@ class Graph final
     void cancel();
 
     /// @brief Begin transitioning this process group to the given state.
-    /// @return False if pg_state is not a recognized Run Target in this graph's configuration; the
+    /// @return False if run_target is not a recognized Run Target in this graph's configuration; the
     /// transition is not started in that case. True otherwise.
-    /// @param pg_state The target process group state.
+    /// @param run_target The target process group state.
     /// @param source Why the transition is started; reported to the activation callback unless this is the
     /// initial transition (always kInitialActivation).
     bool startTransition(
-        IdentifierHash pg_state,
+        IdentifierHash run_target,
         RunTargetActivationSource source = RunTargetActivationSource::kStateManagerRequest);
 
-    /// @return True if pg_state is a Run Target known to this graph's configuration.
-    /// @param pg_state The process group state to check.
-    bool isValidRunTarget(IdentifierHash pg_state);
+    /// @return True if run_target is a Run Target known to this graph's configuration.
+    /// @param run_target The process group state to check.
+    bool isValidRunTarget(IdentifierHash run_target);
 
     /// @brief Begin the initial machine group startup transition.
     /// Behaves like startTransition but also reports the initial state transition result
     /// to the ProcessGroupManager on failure.
-    /// @param pg_state The initial machine group startup state.
-    void startInitialTransition(IdentifierHash pg_state);
+    /// @param run_target The initial machine group startup state.
+    void startInitialTransition(IdentifierHash run_target);
 
     /// @brief Begin transitioning this process group to the "Off" state.
     /// Stops all processes in the group even if no explicit "Off" state is configured.
@@ -240,10 +240,11 @@ class Graph final
     bool isTransitioningToOff() const;
 
     /// @return The current graph state.
-    GraphState getState() const;
+    RunTargetActivatorState getState() const;
 
     /// @return The currently requested Run Target.
-    /// @note Only meaningful when getState() returns GraphState::kSuccess or GraphState::kComponentRecovery.
+    /// @note Only meaningful when getState() returns RunTargetActivatorState::kSuccess or
+    /// RunTargetActivatorState::kComponentRecovery.
     IdentifierHash getRequestedRunTarget();
 
     /// @brief Replaces the pending state with new_state and returns the previous pending state.
@@ -260,7 +261,7 @@ class Graph final
     /// @brief A utility function that converts codes to strings for logging purposes
     /// @param state The state to convert
     /// @return A string representing the state
-    static std::string_view toString(GraphState state);
+    static std::string_view toString(RunTargetActivatorState state);
 
     /// @brief Records the current time as the start of a state transition request.
     void setRequestStartTime();
@@ -294,7 +295,7 @@ class Graph final
     /// @brief Sets the current state of the graph.
     /// @param new_state The new state to set for the graph.
     /// @returns False if the requested state was not set
-    bool setState(GraphState new_state);
+    bool setState(RunTargetActivatorState new_state);
 
     /// @brief Pushes the given task onto the worker queue while the graph is in transition or component recovery.
     /// Retries on timeout.
@@ -338,7 +339,7 @@ class Graph final
     Transition<IdentifierHash, Node>* current_transition_{nullptr};
 
     /// @brief Current state of the graph.
-    GraphState state_{GraphState::kSuccess};
+    RunTargetActivatorState state_{RunTargetActivatorState::kSuccess};
 
     /// @brief the requested Run Target.
     IdentifierHash requested_state_{};
@@ -384,4 +385,4 @@ class Graph final
 
 }  // namespace score::mw::lifecycle::internal
 
-#endif  /// GRAPH_HPP_INCLUDED
+#endif  /// RUN_TARGET_ACTIVATOR_HPP_INCLUDED
