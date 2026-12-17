@@ -153,6 +153,22 @@ jobs:
       bazel-args: --lockfile_mode=off
       cache-key: custom-watchdog-build
 
+  sbom:
+    name: SBOM
+    permissions:
+      contents: read
+    uses: eclipse-score/cicd-workflows/.github/workflows/bazel.yml@59bdabd07a2efc7a77e3b406c61505b3bdd30c75 # bazel/v0.3.0
+    with:
+      # Product SBOM, see quality/sbom/README.md.
+      build-targets: //:sbom_product
+      bazel-configs: x86_64-linux
+      cache-key: sbom
+      # release.yml attaches the files of this artifact to the release.
+      artifact-name: sbom
+      extra-artifact-paths: |
+        bazel-bin/quality/sbom/sbom_product.spdx.json
+        bazel-bin/quality/sbom/sbom_product.cdx.json
+
   docs-check:
     name: Check documentation
     uses: eclipse-score/cicd-workflows/.github/workflows/docs-verify.yml@8d80e8df150cae21d53cbc8031d0f970648f7a67 # v0.0.3
@@ -223,6 +239,7 @@ jobs:
       - dwyu
       - iwyu
       - custom-watchdog-build
+      - sbom
       - gitlint
     runs-on: ubuntu-slim
     permissions: {}

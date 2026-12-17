@@ -32,6 +32,13 @@ Verification Report
    Verification report for the Lifecycle module. This report is generated based on the module verification plan and the module verification work product (:need:`wp__verification_module_ver_report`), and covers all components of the module.
 
 
+Software Bill of Materials
+--------------------------
+
+The Software Bill of Materials (SBOM) lists the external dependencies of the Launch Manager, the lifecycle client libraries and the health monitoring libraries in the Linux x86_64 build.
+Every CI build generates it.
+Each `Lifecycle release <https://github.com/eclipse-score/lifecycle/releases>`_ attaches it in SPDX 2.3 (``sbom_product.spdx.json``) and CycloneDX 1.6 (``sbom_product.cdx.json``).
+
 
 The following additional tables are used for checking traceability completeness.
 
