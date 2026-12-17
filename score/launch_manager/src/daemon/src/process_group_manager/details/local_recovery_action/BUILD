@@ -12,6 +12,7 @@
 # *******************************************************************************
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 cc_library(
     name = "ilocal_recovery_action",
@@ -46,4 +47,22 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [":ilocal_recovery_action"],
+)
+
+lm_cc_test(
+    name = "restart_recovery_action_UT",
+    srcs = ["restart_recovery_action_UT.cpp"],
+    deps = [
+        ":restart_recovery_action",
+        "//score/launch_manager:error",
+        "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details:component",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/start_action:mock_start_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/stop_action:mock_stop_action",
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/language/futurecpp",
+    ],
 )
