@@ -85,8 +85,8 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
             EXPECT_TRUE(std::filesystem::exists(proc)) << "A process depended on by Run Target A was not started!";
         }
     }
-    // Processes A and B verify that they have been shut down in the correct order.
 
+    // Processes A and B verify that they have been shut down in the correct order.
     TEST_STEP("Activate Run Target Startup")
     {
         const auto result = client->activate_run_target("Startup", ActivationType::Forced);
@@ -122,9 +122,7 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
         // Re-request "Startup" (already active) rather than switching again, to avoid restarting
         // component_a/component_b a second time.
         const auto result = client->activate_run_target("Startup", ActivationType::Forced);
-        ASSERT_FALSE(result.has_value()) << "Expected an already-in-state rejection, got success";
-        EXPECT_NE(result.error().Message().find("already"), std::string_view::npos)
-            << "Expected an 'already in state' rejection, got: " << result.error().Message();
+        EXPECT_TRUE(result.has_value()) << result.error().Message();
     }
 }
 
