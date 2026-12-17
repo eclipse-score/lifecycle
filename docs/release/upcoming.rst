@@ -91,6 +91,8 @@ Known Vulnerabilities
 Upgrade Instructions
 ~~~~~~~~~~~~~~~~~~~~
 
-- None
+- The integer values of the health monitor ``ErrorCode`` in C++ and Rust are one higher than in v0.12.1.
+  Code that uses the enumerators needs only a rebuild.
+  Code that uses the integer values needs a change.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
