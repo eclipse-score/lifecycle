@@ -42,6 +42,12 @@ bazel_dep(name = "score_rust_policies", version = "0.0.5", dev_dependency = True
 bazel_dep(name = "score_devcontainer", version = "1.15.0", dev_dependency = True)
 bazel_dep(name = "score_coverage", version = "0.4.2", dev_dependency = True)
 
+# Product SBOM (SPDX 2.3 + CycloneDX 1.6) for the release, see //:sbom_product.
+bazel_dep(name = "score_sbom", version = "0.1.2", dev_dependency = True)
+
+sbom_ext = use_extension("@score_sbom//:extensions.bzl", "sbom_metadata", dev_dependency = True)
+use_repo(sbom_ext, "sbom_metadata")
+
 bazel_dep(name = "score_process_description", version = "2.3.2")
 bazel_dep(name = "score_platform", version = "0.8.0")
 

@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   # Build, test, generate coverage, and so on to avoid creating a broken release.
-  # The following job depends on the coverage-html artifact being created.
+  # The following job depends on the coverage-html and sbom artifacts being created.
   pr:
     name: PR
     uses: ./.github/workflows/on-pr.yml
@@ -135,6 +135,12 @@ jobs:
           tar --sort=name --owner=0 --group=0 --numeric-owner \
             -cJf "$CODEQL_ARCHIVE.tar.xz" "$CODEQL_ARCHIVE"
 
+      - name: Download SBOM
+        uses: actions/download-artifact@v8
+        with:
+          name: sbom
+          path: sbom
+
       - name: Create draft release
         uses: softprops/action-gh-release@v3
         id: draft_release
@@ -144,9 +150,12 @@ jobs:
           draft: true
           generate_release_notes: false
           target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
           files: |
             ${{ env.COVERAGE_ARCHIVE }}.tar.xz
             ${{ env.CODEQL_ARCHIVE }}.tar.xz
+            sbom/sbom_product.spdx.json
+            sbom/sbom_product.cdx.json
 
       - name: Link to release in workflow summary
         run: |

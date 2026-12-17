@@ -49,7 +49,8 @@ New Features
 Improvements
 ~~~~~~~~~~~~
 
-- None
+- The release attaches the Software Bill of Materials (SBOM) of the Linux x86_64 build in SPDX 2.3 (`sbom_product.spdx.json`)
+  and CycloneDX 1.6 (`sbom_product.cdx.json`) (see `issue #1186 <https://github.com/eclipse-score/lifecycle/issues/1186>`_).
 
 Bug Fixes
 ~~~~~~~~~

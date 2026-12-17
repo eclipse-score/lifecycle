@@ -109,6 +109,21 @@ use_format_targets(languages = [
 # The coverage reporter locates the workspace root at runtime via //:MODULE.bazel.
 exports_files(["MODULE.bazel"])
 
+# The product SBOM (//quality/sbom) reads module versions from MODULE.bazel.lock.
+exports_files(
+    ["MODULE.bazel.lock"],
+    visibility = ["//quality/sbom:__pkg__"],
+)
+
+# Product SBOM, defined in //quality/sbom so that this package loads no dev dependency:
+# it holds the docs and must load when Lifecycle is not the root module.
+alias(
+    name = "sbom_product",
+    actual = "//quality/sbom:sbom_product",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
 # Docs
 _IS_ROOT_MODULE = repository_name() == "@"
 
