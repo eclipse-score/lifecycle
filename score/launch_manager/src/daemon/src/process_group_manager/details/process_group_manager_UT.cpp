@@ -726,9 +726,10 @@ TEST_F(ProcessGroupHandlerTest, TransitionsAreQueued)
     process_group_manager_->run();
 }
 
-TEST_F(ProcessGroupHandlerTest, QueuedTransitionToTheSameTargetIsIgnored)
+TEST_F(ProcessGroupHandlerTest, QueuedTransitionToTheSameTargetIsForwarded)
 {
-    RecordProperty("Description", "Verify that a queued request to the run target the graph is already in is ignored");
+    RecordProperty(
+        "Description", "Verify that a queued request to the run target the graph is already in starts a transition");
 
     PendingTransition pending_transition{};
     const IdentifierHash desired_target{"RunTarget"};
@@ -759,15 +760,14 @@ TEST_F(ProcessGroupHandlerTest, QueuedTransitionToTheSameTargetIsIgnored)
         return GraphState::kSuccess;
     });
     EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
-        .Times(testing::Exactly(0));
+        .WillOnce(Return(true));
     process_group_manager_->run();
 }
 
-TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsIgnored)
+TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsForwarded)
 {
     RecordProperty(
-        "Description",
-        "Verify that a request to the run target the graph is already in doesn't start a new transition");
+        "Description", "Verify that a request to the run target the graph is already in starts a new transition");
 
     const IdentifierHash desired_target{"RunTarget"};
     PendingTransition pending_transition{desired_target, RunTargetActivationSource::kStateManagerRequest};
@@ -783,7 +783,7 @@ TEST_F(ProcessGroupHandlerTest, TransitionToTheSameTargetIsIgnored)
 
     EXPECT_CALL(*g_mock_graph, getState).Times(AtLeast(1)).WillRepeatedly(Return(GraphState::kSuccess));
     EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
-        .Times(testing::Exactly(0));
+        .WillOnce(Return(true));
     process_group_manager_->run();
 }
 
