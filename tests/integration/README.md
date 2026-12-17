@@ -105,7 +105,7 @@ run one test at a time and keep the host otherwise quiet to get a clean trace.
 
 On QNX, each `tracePoint()` call inserts a user event (`_NTO_TRACE_USERFIRST`, with the label as text) into the QNX
 kernel trace. The `tracelogger` of the QNX SDP is included in the `x86_64-qnx` QEMU image, and is only started by the
-integration tests when `--config=bench` is used (it sets `SCORE_KERNEL_TRACE=1`, see `qnx_kernel_trace` in
+integration tests when `--config=bench` is used (it sets `ENABLE_KERNEL_TRACE_IN_TESTS=1`, see `qnx_kernel_trace` in
 [`tests/utils/plugins/integration.py`](../utils/plugins/integration.py)).
 After the test, the trace is copied from the VM into the test outputs and can be decoded on the host.
 

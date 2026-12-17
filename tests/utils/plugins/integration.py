@@ -77,7 +77,7 @@ def pytest_configure(config):
         os.environ["SCORE_TEST_RUNNER"] = test_runner
 
 
-KERNEL_TRACE_ENV = "SCORE_KERNEL_TRACE"
+KERNEL_TRACE_ENV = "ENABLE_KERNEL_TRACE_IN_TESTS"
 _LINUX_TRACEFS = "/sys/kernel/tracing"
 _LINUX_TRACE_BUFFER_KB = 65536  # per CPU, avoids dropped events in the stress tests
 _LINUX_TRACE_REMOTE_FILE = "/tmp/kernel_trace.txt"
@@ -109,7 +109,7 @@ def _log_trace_location(local_path: Path) -> None:
 @pytest.fixture(scope=determine_target_scope)
 def docker_configuration():
     """
-    If the environment variable `SCORE_KERNEL_TRACE=1` is set (`--config=bench` does this) and the host has tracefs,
+    If the environment variable `ENABLE_KERNEL_TRACE_IN_TESTS=1` is set (`--config=bench` does this) and the host has tracefs,
     the host's tracefs is bind mounted into the container, so that the kernel trace points of the
     Launch Manager end up in the host's kernel trace.
     """
@@ -121,7 +121,7 @@ def docker_configuration():
 
 @pytest.fixture(autouse=True, scope=determine_target_scope)
 def qnx_kernel_trace(request):
-    """Record the QNX kernel trace of a QEMU test with `tracelogger`, if `SCORE_KERNEL_TRACE=1` is set.
+    """Record the QNX kernel trace of a QEMU test with `tracelogger`, if `ENABLE_KERNEL_TRACE_IN_TESTS=1` is set.
 
     The trace is copied to the "undeclared" test outputs as `kernel_trace.kev`
     (`bazel-testlogs/<test>/test.outputs/outputs.zip`), and can be decoded with `traceprinter`.
@@ -168,7 +168,7 @@ def qnx_kernel_trace(request):
 
 @pytest.fixture(autouse=True, scope=determine_target_scope)
 def linux_kernel_trace(request):
-    """Record the Linux kernel trace of a Docker test, if `SCORE_KERNEL_TRACE=1` is set.
+    """Record the Linux kernel trace of a Docker test, if `ENABLE_KERNEL_TRACE_IN_TESTS=1` is set.
 
     The tracefs of the host is mounted into the container by `docker_configuration`. Before the test the trace
     is cleared and switched on, after it the trace is copied to the "undeclared" test outputs as `kernel_trace.txt`
