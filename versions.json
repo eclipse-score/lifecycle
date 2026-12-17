@@ -210,5 +210,10 @@
     "version": "pr-1443",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1443/",
     "name": "pr-1443 (3f26fc9)"
+  },
+  {
+    "version": "pr-1445",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1445/",
+    "name": "pr-1445 (55d339f)"
   }
 ]
