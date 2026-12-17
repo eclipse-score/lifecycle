@@ -18,7 +18,7 @@
 
 namespace score::mw::lifecycle::internal::saf::timers
 {
-/// @brief Interface for POSIX clock system calls (free functions such as clock_nanosleep())
+/// @brief Interface for POSIX clock system calls (free functions such as clock_gettime())
 /// @note The clockId parameter is set to CLOCK_MONOTONIC for all calls
 /// @details The interface allows to mock the direct system calls to 'clock_xx()' for unit
 /// and multiple unit tests.
@@ -37,13 +37,6 @@ class OsClockInterface
     OsClockInterface(OsClockInterface&&) = delete;
     /// @brief No Move Assignment
     OsClockInterface& operator=(OsClockInterface&&) = delete;
-
-    /// @brief Sleep for the amount of time
-    /// @details By default the POSIX clock_nanosleep() call shall be used
-    virtual int clockNanosleep(int f_flags, const struct timespec* f_req, struct timespec* f_rem) const
-    {
-        return ::clock_nanosleep(CLOCK_MONOTONIC, f_flags, f_req, f_rem);
-    }
 
     /// @brief Get the current timestamp for the given clock
     /// @details By default the POSIX clock_gettime() call shall be used

@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <new>
@@ -277,6 +278,30 @@ TEST_F(AliveMonitorImplMonitoringTest, StartAndStopMonitoring_AfterInit_ReturnsW
     monitor.stopMonitoring();
 
     SUCCEED();
+}
+
+TEST_F(AliveMonitorImplMonitoringTest, StopMonitoring_DuringLongCycle_ReturnsBeforeCycleEnds)
+{
+    RecordProperty(
+        "Description",
+        "Verify that stopMonitoring ends the sleep of the monitoring thread, so that it does not wait for "
+        "the end of the evaluation cycle.");
+
+    configuration::AliveSupervisionConfig config{};
+    config.evaluation_cycle_ms = 60000;
+
+    AliveMonitorImpl monitor(mock_client_, config, 5);
+    ASSERT_TRUE(monitor.init());
+
+    monitor.startMonitoring();
+    // Gives the thread time to finish its first evaluation and to start sleeping.
+    std::this_thread::sleep_for(std::chrono::milliseconds{100});
+
+    const auto stop_requested = std::chrono::steady_clock::now();
+    monitor.stopMonitoring();
+    const auto stopped = std::chrono::steady_clock::now();
+
+    EXPECT_LT(stopped - stop_requested, std::chrono::seconds{5});
 }
 
 TEST_F(AliveMonitorImplMonitoringTest, StopMonitoring_WithoutStart_ReturnsWithoutDeadlock)

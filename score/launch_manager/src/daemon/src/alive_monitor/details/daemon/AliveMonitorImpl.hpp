@@ -13,13 +13,13 @@
 #ifndef SAF_DAEMON_ALIVE_MONITOR_IMPL_HPP_INCLUDED
 #define SAF_DAEMON_ALIVE_MONITOR_IMPL_HPP_INCLUDED
 
-#include <atomic>
 #include <memory>
 #include <thread>
 
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/CyclicExecutor.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
+#include "score/stop_token.hpp"
 
 namespace score::mw::lifecycle
 {
@@ -60,9 +60,9 @@ class AliveMonitorImpl : public IAliveMonitor
     [[nodiscard]] bool init() noexcept override;
 
   private:
-    /// @brief Run the AliveMonitor functionality in a cyclic manner until cancellation is requested.
-    /// @param cancel_thread Atomic boolean flag to signal thread cancellation.
-    bool threadFn(std::atomic_bool& cancel_thread) noexcept;
+    /// @brief Run the AliveMonitor functionality in a cyclic manner until a stop is requested.
+    /// @param stop_token Token on which the stop is requested. It also ends the sleep between two cycles.
+    bool threadFn(const score::cpp::stop_token& stop_token) noexcept;
 
     /// @brief Client to send recovery requests to.
     SptrIRecoveryClient recovery_client_{nullptr};
@@ -74,8 +74,8 @@ class AliveMonitorImpl : public IAliveMonitor
     AliveSupervisionConfig config_;
     /// @brief Thread in which the alive monitor shall run.
     std::thread alive_monitor_thread_{};
-    /// @brief If true, exit the alive monitor thread's loop.
-    std::atomic_bool stop_thread_{false};
+    /// @brief Requests the alive monitor thread to exit its loop, also while it sleeps.
+    score::cpp::stop_source stop_source_{};
     /// @brief The number of components that require alive supervision.
     std::size_t supervised_components_;
 };

@@ -11,7 +11,6 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include <score/assert.hpp>
-#include <atomic>
 #include <cstddef>
 #include <exception>
 #include <iostream>
@@ -25,6 +24,7 @@
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/os/utils/thread.h"
+#include <score/stop_token.hpp>
 
 namespace score::mw::lifecycle::internal::saf::daemon
 {
@@ -72,25 +72,25 @@ bool AliveMonitorImpl::init() noexcept
 void AliveMonitorImpl::startMonitoring() noexcept
 {
     alive_monitor_thread_ = std::thread([this]() {
-        threadFn(stop_thread_);
+        threadFn(stop_source_.get_token());
     });
     score::os::set_thread_name(alive_monitor_thread_, "health_mon");
 }
 
 void AliveMonitorImpl::stopMonitoring() noexcept
 {
-    stop_thread_.store(true);
+    static_cast<void>(stop_source_.request_stop());
     if (alive_monitor_thread_.joinable())
     {
         alive_monitor_thread_.join();
     }
 }
 
-bool AliveMonitorImpl::threadFn(std::atomic_bool& cancel_thread) noexcept
+bool AliveMonitorImpl::threadFn(const score::cpp::stop_token& stop_token) noexcept
 {
     SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
         daemon_ != nullptr, "HealthMonitor: Instance is not initialized!");
-    return daemon_->startCyclicExec(cancel_thread);
+    return daemon_->startCyclicExec(stop_token);
 }
 
 ISupervisionFactory& AliveMonitorImpl::getSupervisionFactory() const noexcept
