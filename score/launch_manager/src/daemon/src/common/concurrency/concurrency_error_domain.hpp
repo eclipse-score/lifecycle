@@ -56,7 +56,7 @@ class ConcurrencyErrorDomain final : public score::result::ErrorDomain
                 return "Timeout was triggered";
             default:
                 return "Unknown concurrency error";
-                // COV_JUSTIFIED_END
+                // COV_JUSTIFIED_STOP
         }
     }
 };
@@ -85,7 +85,7 @@ inline std::ostream& operator<<(std::ostream& os, ConcurrencyErrc errc) noexcept
             return os << "kTimeout";
         default:
             return os << static_cast<score::result::ErrorCode>(errc);
-            // COV_JUSTIFIED_END
+            // COV_JUSTIFIED_STOP
     }
 }
 
@@ -112,7 +112,7 @@ inline score::mw::log::LogStream& operator<<(score::mw::log::LogStream& os, Conc
             return os << "kTimeout";
         default:
             return os << static_cast<score::result::ErrorCode>(errc);
-            // COV_JUSTIFIED_END
+            // COV_JUSTIFIED_STOP
     }
 }
 
