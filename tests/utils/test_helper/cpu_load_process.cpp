@@ -25,12 +25,12 @@
  * The CPU load can be configured to run before and/or after the report_running() call.
  * To run the CPU load before calling report_running(), pass --init-time <number of seconds>
  * To run the CPU load after calling report_running(), pass --run-time <number of seconds>
-
- * With --post-to-semaphore the process posts once to the named semaphore after it is up (after reporting running,
- * if requested) and before the load starts. This allows a test to count the processes that have been started.
+ *
+ * With --post-to-semaphore the process posts once to the named semaphore at the very end, after all load stages
+ * have finished (or were cut short by SIGTERM/SIGINT). This allows a test to count the processes that have finished.
  *
  * The process will continuously iterate the sequence until the configured time is reached, or a SIGTERM/SIGINT is
- received.
+ * received. A SIGTERM/SIGINT skips all remaining stages.
  */
 
 #include "tests/utils/test_helper/arg_parser.hpp"
@@ -39,7 +39,6 @@
 #include <score/stop_token.hpp>
 #include <cerrno>
 #include <chrono>
-#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
@@ -54,14 +53,14 @@
 // Define types for configurable parameters
 using HelpType = bool;
 using StepsType = std::uint64_t;
-using TimeType = std::int64_t;
+using TimeType = std::uint64_t;
 using ReportRunningType = bool;
 using DutyCycleType = std::uint32_t;
 using PostToSemaphoreType = std::string_view;
 
 // Define default values
 static constexpr StepsType DEFAULT_STEPS = 1'000'000;
-static constexpr TimeType UNUSED_TIME_SECONDS = -1;
+static constexpr TimeType DEFAULT_TIME_SECONDS = 0;
 static constexpr DutyCycleType DEFAULT_DUTY_CYCLE = 100;
 static constexpr double LOGISTIC_R = 3.99;
 static constexpr double LOGISTIC_SEED = 0.123456789;
@@ -80,7 +79,7 @@ struct InitTimeArg
 {
     static constexpr std::string_view name = "--init-time";
     using type = TimeType;
-    static constexpr type default_value = UNUSED_TIME_SECONDS;
+    static constexpr type default_value = DEFAULT_TIME_SECONDS;
 };
 
 /// @brief Program argument for run time in seconds
@@ -88,7 +87,7 @@ struct RunTimeArg
 {
     static constexpr std::string_view name = "--run-time";
     using type = TimeType;
-    static constexpr type default_value = UNUSED_TIME_SECONDS;
+    static constexpr type default_value = DEFAULT_TIME_SECONDS;
 };
 
 /// @brief Program argument to report running state using LM API
@@ -114,12 +113,26 @@ struct PostToSemaphoreArg
     static constexpr type default_value{};
 };
 
+/// @brief Get the signals that should trigger us to stop
+/// @return Stop signals
+sigset_t stopSignals()
+{
+    sigset_t signals;
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGTERM);
+    sigaddset(&signals, SIGINT);
+    return signals;
+}
+
 /// @brief Waits until `max_time` elapsed or SIGTERM/SIGINT is received, then requests stop.
 /// @details The signals must be blocked in all threads, so that they are only consumed here via sigtimedwait.
 /// This avoids doing any work in an asynchronous signal handler.
-void WaitForTimeoutOrSignal(const sigset_t& signals, TimeType max_time, score::cpp::stop_source& stop_source)
+/// @return true if a signal ended the wait, false if the time elapsed (or the wait failed unexpectedly).
+bool WaitForTimeoutOrSignal(TimeType max_time, score::cpp::stop_source& stop_source)
 {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(max_time);
+    const sigset_t signals = stopSignals();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(static_cast<std::int64_t>(max_time));
+    bool signalled = false;
     while (true)
     {
         const auto remaining = deadline - std::chrono::steady_clock::now();
@@ -132,7 +145,8 @@ void WaitForTimeoutOrSignal(const sigset_t& signals, TimeType max_time, score::c
         const timespec ts{static_cast<time_t>(secs.count()), static_cast<long>(nanos.count())};
         if (sigtimedwait(&signals, nullptr, &ts) >= 0)
         {
-            break;  // signal received
+            signalled = true;
+            break;
         }
         if (errno != EINTR)
         {
@@ -140,6 +154,7 @@ void WaitForTimeoutOrSignal(const sigset_t& signals, TimeType max_time, score::c
         }
     }
     stop_source.request_stop();
+    return signalled;
 }
 }  // namespace
 
@@ -205,17 +220,6 @@ bool calcChaoticSequence(
     return true;
 }
 
-/// @brief Get the signals that should trigger us to stop
-/// @return Stop signals
-sigset_t stopSignals()
-{
-    sigset_t signals;
-    sigemptyset(&signals);
-    sigaddset(&signals, SIGTERM);
-    sigaddset(&signals, SIGINT);
-    return signals;
-}
-
 /// @brief Block SIGTERM & SIGINT
 /// @pre Should be called at the start of main(), before any thread is created (threads inherit the mask).
 /// @details Blocked signals will be consumed synchronously by the timeout thread using sigtimedwait.
@@ -250,20 +254,28 @@ void load(const std::string_view stage_name, const DutyCycleType duty_cycle, con
               << " iterations. Last result: " << last_successful_result << "\n";
 }
 
-void run_load_until_stopped(const std::string_view stage_name, const DutyCycleType duty_cycle, TimeType max_time)
+/// @brief Runs the CPU load for `max_time` seconds, or until SIGTERM/SIGINT is received.
+/// @return true if a signal ended the stage (the caller should then skip all remaining stages).
+bool run_load_until_stopped(const std::string_view stage_name, const DutyCycleType duty_cycle, TimeType max_time)
 {
+    if (max_time == 0)
+    {
+        return false;
+    }
+
     score::cpp::stop_source stop_source;
     score::cpp::stop_token stop_token = stop_source.get_token();
 
     // Start a thread that waits for the timeout or a SIGTERM/SIGINT and then requests stop
-    std::thread timeout_thread{[&stop_source, max_time]() {
-        sigset_t signals = stopSignals();
-        WaitForTimeoutOrSignal(signals, max_time, stop_source);
+    bool signalled = false;
+    std::thread timeout_thread{[&stop_source, &signalled, max_time]() {
+        signalled = WaitForTimeoutOrSignal(max_time, stop_source);
     }};
 
     // Run the CPU load until stopped by the timeout thread
     load(stage_name, duty_cycle, stop_token);
-    timeout_thread.join();
+    timeout_thread.join();  // join() synchronizes-with the thread's write to `signalled`
+    return signalled;
 }
 
 int main(int argc, char** argv)
@@ -274,8 +286,14 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    auto [help, init_time, run_time, report_running_enabled, duty_cycle, semaphore_arg] = score::mw::lifecycle::test::
-        ParseArgs<HelpArg, InitTimeArg, RunTimeArg, ReportRunningArg, DutyCycleArg, PostToSemaphoreArg>(argc, argv);
+    const auto parsed = score::mw::lifecycle::test::
+        TryParseArgs<HelpArg, InitTimeArg, RunTimeArg, ReportRunningArg, DutyCycleArg, PostToSemaphoreArg>(argc, argv);
+    if (!parsed)
+    {
+        std::fprintf(stderr, "Error: %s\n", parsed.error.c_str());
+        return 1;
+    }
+    const auto& [help, init_time, run_time, report_running_enabled, duty_cycle, semaphore_arg] = *parsed.values;
     // A default-constructed string_view has a null data pointer, so this distinguishes "absent" from "empty".
     const bool post_to_semaphore = semaphore_arg.data() != nullptr;
     const std::string semaphore_name{semaphore_arg};
@@ -291,27 +309,22 @@ int main(int argc, char** argv)
             "  --init-time       Time in seconds to run CPU load, before report_running() (only valid if "
             "--report-running is set)\n");
         std::printf("  --run-time        Time in seconds to run CPU load, after report_running()\n");
-        std::printf("  --report-running  Report running status via LM API before execution\n");
+        std::printf(
+            "  --report-running  Report running status via LM API (after the init stage, before the run stage)\n");
         std::printf("  --duty-cycle      Target CPU utilization percentage 1-100 (default: %u)\n", DEFAULT_DUTY_CYCLE);
-        std::printf("  --post-to-semaphore  Post once to this named semaphore (e.g. /name) once the process is up\n");
+        std::printf("  --post-to-semaphore  Post once to this named semaphore (e.g. /name) at the very end\n");
         return 0;
     }
 
-    if (init_time == UNUSED_TIME_SECONDS && run_time == UNUSED_TIME_SECONDS)
+    if (init_time == 0 && run_time == 0)
     {
-        std::fprintf(stderr, "Error: At least one of --init-time and --run-time must be provided.\n");
+        std::fprintf(stderr, "Error: At least one of --init-time and --run-time must be provided, and non-zero.\n");
         return 1;
     }
 
-    if (init_time != UNUSED_TIME_SECONDS && !report_running_enabled)
+    if (init_time != 0 && !report_running_enabled)
     {
         std::fprintf(stderr, "Error: --init-time is invalid when --report-running is not used.\n");
-        return 1;
-    }
-
-    if ((init_time < UNUSED_TIME_SECONDS) || (run_time < UNUSED_TIME_SECONDS))
-    {
-        std::fprintf(stderr, "Error: Negative time provided.\n");
         return 1;
     }
 
@@ -328,41 +341,28 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // Signal that this process is up, before the load starts
-    if (post_to_semaphore && !score::mw::lifecycle::test::PostToNamedSemaphore(semaphore_name))
-    {
-        return 2;
-    }
-
-    // -1 was used to detect
-    if (init_time == UNUSED_TIME_SECONDS)
-    {
-        init_time = 0;
-    }
-
-    if (run_time == UNUSED_TIME_SECONDS)
-    {
-        run_time = 0;
-    }
-
     std::cout << "CPU load (Total Time = init time + run_time = " << init_time << " + " << run_time << " = "
               << (init_time + run_time) << "s, Duty Cycle = " << duty_cycle << "%)\n";
 
-    if (init_time > 0)
-    {
-        run_load_until_stopped("Init", duty_cycle, init_time);
-    }
+    // A SIGTERM/SIGINT during a stage skips all remaining stages
+    const bool signalled = run_load_until_stopped("Init", duty_cycle, init_time);
 
-    // Report running to Lifecycle Management API if requested before starting any load
-    if (report_running_enabled)
+    if (!signalled)
     {
-        std::cout << "Reporting running state to LM API...\n";
-        score::mw::lifecycle::report_running();
-    }
+        // Report running to Lifecycle Management API if requested
+        if (report_running_enabled)
+        {
+            std::cout << "Reporting running state to LM API...\n";
+            score::mw::lifecycle::report_running();
+        }
 
-    if (run_time > 0)
-    {
         run_load_until_stopped("Run", duty_cycle, run_time);
+    }
+
+    // Signal that this process is done, at the very end
+    if (post_to_semaphore && !score::mw::lifecycle::test::PostToNamedSemaphore(semaphore_name))
+    {
+        return 2;
     }
 
     return 0;
