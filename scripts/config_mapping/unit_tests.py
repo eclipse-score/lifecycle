@@ -31,12 +31,14 @@ from lifecycle_config import (
     get_working_dir,
     is_supervised,
     load_json_file,
+    main,
     output_filename,
     parse_affinity_mask,
     preprocess_defaults,
     schema_validation,
     score_defaults,
     SCHED_POLICY_MAP,
+    SCHEMA_VALIDATION_DEPENDENCY_ERROR,
     RLIMIT_UNLIMITED_SENTINEL,
 )
 
@@ -1891,6 +1893,37 @@ def test_schema_validation_smoke():
     assert schema_validation({"name": "test", "count": 42}, schema) is True
     # Invalid config (missing required field)
     assert schema_validation({"count": 42}, schema) is False
+
+
+def test_schema_validation_fails_if_jsonschema_is_not_installed(
+    monkeypatch, schema_file, tmp_path
+):
+    """
+    In previous versions, schema validation was skipped if jsonschema was not
+    installed. Test that this situation is now a clear failure.
+    """
+
+    config = Path(__file__).parent / "tests" / "smoke_test" / "input" / "lm_config.json"
+
+    monkeypatch.setitem(sys.modules, "jsonschema", None)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lifecycle_config.py",
+            str(config),
+            "--schema",
+            str(schema_file),
+            "-o",
+            str(tmp_path),
+        ],
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == SCHEMA_VALIDATION_DEPENDENCY_ERROR
+    assert not list(tmp_path.iterdir())
 
 
 def _minimal_config_with_ready_timeout_ms(ready_timeout_ms):
