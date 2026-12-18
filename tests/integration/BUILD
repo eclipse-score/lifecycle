@@ -24,6 +24,7 @@ test_suite(
         "//tests/integration/component_order",
         "//tests/integration/component_restart/recovery_exhausted:component_restart_recovery_exhausted",
         "//tests/integration/component_restart/recovery_succeeds:component_restart_recovery_succeeds",
+        "//tests/integration/component_restart/recovery_timeout:component_restart_recovery_timeout",
         "//tests/integration/crash_ignores_dependents",
         "//tests/integration/crash_on_startup",
         "//tests/integration/explicit_fallback_request",
