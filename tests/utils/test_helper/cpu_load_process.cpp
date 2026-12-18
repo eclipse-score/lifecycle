@@ -61,6 +61,8 @@ using PostToSemaphoreType = std::string_view;
 // Define default values
 static constexpr StepsType DEFAULT_STEPS = 1'000'000;
 static constexpr TimeType DEFAULT_TIME_SECONDS = 0;
+/// Upper limit for --init-time and --run-time (1 day), which also keeps the deadline arithmetic far from overflow
+static constexpr TimeType MAX_TIME_SECONDS = 24U * 60U * 60U;
 static constexpr DutyCycleType DEFAULT_DUTY_CYCLE = 100;
 static constexpr double LOGISTIC_R = 3.99;
 static constexpr double LOGISTIC_SEED = 0.123456789;
@@ -314,6 +316,15 @@ int main(int argc, char** argv)
         std::printf("  --duty-cycle      Target CPU utilization percentage 1-100 (default: %u)\n", DEFAULT_DUTY_CYCLE);
         std::printf("  --post-to-semaphore  Post once to this named semaphore (e.g. /name) at the very end\n");
         return 0;
+    }
+
+    if (init_time > MAX_TIME_SECONDS || run_time > MAX_TIME_SECONDS)
+    {
+        std::fprintf(
+            stderr,
+            "Error: --init-time and --run-time must not exceed %u seconds.\n",
+            static_cast<unsigned>(MAX_TIME_SECONDS));
+        return 1;
     }
 
     if (init_time == 0 && run_time == 0)
