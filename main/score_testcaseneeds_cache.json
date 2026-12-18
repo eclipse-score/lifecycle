@@ -20554,7 +20554,7 @@
   {
     "name": "test_schema_validation_failures[missing_recovery_action]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20568,7 +20568,7 @@
   {
     "name": "test_schema_validation_failures[invalid_activation_attempts]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20582,7 +20582,7 @@
   {
     "name": "test_schema_validation_failures[zero_activation_attempts]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20596,7 +20596,7 @@
   {
     "name": "test_schema_validation_failures[invalid_activation_retry_delay_ms]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20610,7 +20610,7 @@
   {
     "name": "test_schema_validation_failures[negative_activation_retry_delay_ms]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20624,7 +20624,7 @@
   {
     "name": "test_schema_validation_failures[negative_scheduling_priority]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20638,7 +20638,7 @@
   {
     "name": "test_schema_validation_failures[invalid_scheduling_priority]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20652,7 +20652,7 @@
   {
     "name": "test_schema_validation_failures[invalid_uid]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20666,7 +20666,7 @@
   {
     "name": "test_schema_validation_failures[invalid_gid]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20680,7 +20680,7 @@
   {
     "name": "test_schema_validation_failures[invalid_umask]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20694,7 +20694,7 @@
   {
     "name": "test_schema_validation_failures[invalid_supplementary_group_ids]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20708,7 +20708,7 @@
   {
     "name": "test_schema_validation_failures[invalid_failed_cycles_tolerance]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20722,7 +20722,7 @@
   {
     "name": "test_schema_validation_failures[invalid_min_indications]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20736,7 +20736,7 @@
   {
     "name": "test_schema_validation_failures[invalid_max_indications]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20750,7 +20750,7 @@
   {
     "name": "test_schema_validation_failures[invalid_bin_dir]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20764,7 +20764,7 @@
   {
     "name": "test_schema_validation_failures[invalid_component_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20778,7 +20778,7 @@
   {
     "name": "test_schema_validation_failures[invalid_run_target_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20792,7 +20792,7 @@
   {
     "name": "test_schema_validation_failures[invalid_fallback_dependency]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20806,7 +20806,7 @@
   {
     "name": "test_schema_validation_failures[invalid_initial_run_target]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20820,7 +20820,7 @@
   {
     "name": "test_schema_validation_failures[invalid_switch_run_target]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20834,7 +20834,7 @@
   {
     "name": "test_schema_validation_failures[invalid_restart_parameters]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20848,7 +20848,35 @@
   {
     "name": "test_schema_validation_failures[invalid_delay_ms]",
     "file": "scripts/config_mapping/integration_tests.py",
-    "line": "362",
+    "line": "370",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_failures[zero_alive_evaluation_cycle_ms]",
+    "file": "scripts/config_mapping/integration_tests.py",
+    "line": "370",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_failures[invalid_alive_evaluation_cycle_ms]",
+    "file": "scripts/config_mapping/integration_tests.py",
+    "line": "370",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20918,7 +20946,7 @@
   {
     "name": "test_preprocessing_empty_components",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "257",
+    "line": "259",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20932,7 +20960,21 @@
   {
     "name": "test_preprocessing_fallback_with_custom_defaults",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "272",
+    "line": "276",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_preprocessing_alive_evaluation_cycle_ms",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "296",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20946,7 +20988,7 @@
   {
     "name": "test_preprocessing_alive_supervision_presence_based_on_app_type",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "288",
+    "line": "317",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20960,7 +21002,7 @@
   {
     "name": "test_preprocessing_application_type_defaults_to_reporting_and_supervised[no_component_properties]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "354",
+    "line": "387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20974,7 +21016,7 @@
   {
     "name": "test_preprocessing_application_type_defaults_to_reporting_and_supervised[empty_component_properties]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "354",
+    "line": "387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20988,7 +21030,7 @@
   {
     "name": "test_preprocessing_application_type_defaults_to_reporting_and_supervised[empty_application_profile]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "354",
+    "line": "387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21002,7 +21044,7 @@
   {
     "name": "test_preprocessing_application_type_defaults_to_reporting_and_supervised[application_profile_without_application_type]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "354",
+    "line": "387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21016,7 +21058,7 @@
   {
     "name": "test_preprocessing_preserves_component_description",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "389",
+    "line": "422",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21030,7 +21072,7 @@
   {
     "name": "test_preprocessing_env_vars_deep_merge",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "409",
+    "line": "444",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21044,7 +21086,7 @@
   {
     "name": "test_preprocessing_no_defaults_section",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "446",
+    "line": "481",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21058,7 +21100,7 @@
   {
     "name": "test_preprocessing_file_state_defaults",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "487",
+    "line": "526",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21072,7 +21114,7 @@
   {
     "name": "test_preprocessing_file_state_defaults_overridden",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "506",
+    "line": "545",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21086,7 +21128,7 @@
   {
     "name": "test_preprocessing_file_state_defaults_not_applied_for_process_state",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "521",
+    "line": "560",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21100,7 +21142,7 @@
   {
     "name": "test_cyclic_dependencies_no_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "550",
+    "line": "591",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21114,7 +21156,7 @@
   {
     "name": "test_cyclic_dependencies_direct_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "564",
+    "line": "605",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21128,7 +21170,7 @@
   {
     "name": "test_cyclic_dependencies_indirect_component_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "586",
+    "line": "627",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21142,7 +21184,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_cycle",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "609",
+    "line": "650",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21156,7 +21198,7 @@
   {
     "name": "test_cyclic_dependencies_diamond_no_false_positive",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "628",
+    "line": "669",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21170,7 +21212,7 @@
   {
     "name": "test_cyclic_dependencies_component_depends_on_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "644",
+    "line": "685",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21184,7 +21226,7 @@
   {
     "name": "test_cyclic_dependencies_run_target_depends_on_unknown",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "663",
+    "line": "704",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21198,7 +21240,7 @@
   {
     "name": "test_cyclic_dependencies_self_referencing_component",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "682",
+    "line": "723",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21212,7 +21254,7 @@
   {
     "name": "test_cyclic_dependencies_unreachable_components_ignored",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "701",
+    "line": "742",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21226,7 +21268,7 @@
   {
     "name": "test_custom_validations_passes_valid_config",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "741",
+    "line": "783",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21240,7 +21282,7 @@
   {
     "name": "test_custom_validations_initial_run_target_other_than_startup",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "746",
+    "line": "788",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21254,7 +21296,7 @@
   {
     "name": "test_custom_validations_no_startup_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "753",
+    "line": "795",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21268,7 +21310,7 @@
   {
     "name": "test_custom_validations_fallback_as_run_target_name",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "761",
+    "line": "803",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21282,7 +21324,7 @@
   {
     "name": "test_custom_validations_component_and_run_target_same_name",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "767",
+    "line": "809",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21296,7 +21338,7 @@
   {
     "name": "test_custom_validations_recovery_target_not_fallback",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "773",
+    "line": "815",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21310,7 +21352,7 @@
   {
     "name": "test_custom_validations_component_recovery_target_not_fallback",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "781",
+    "line": "823",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21324,7 +21366,7 @@
   {
     "name": "test_custom_validations_component_recovery_target_fallback",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "789",
+    "line": "831",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21338,7 +21380,7 @@
   {
     "name": "test_custom_validations_component_restart_recovery_action",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "797",
+    "line": "839",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21352,7 +21394,7 @@
   {
     "name": "test_custom_validations_ready_condition_file_state",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "805",
+    "line": "847",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21366,7 +21408,7 @@
   {
     "name": "test_custom_validations_ready_condition_both_states",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "813",
+    "line": "855",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21380,7 +21422,7 @@
   {
     "name": "test_custom_validations_ready_condition_delay",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "824",
+    "line": "866",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21394,7 +21436,7 @@
   {
     "name": "test_custom_validations_ready_condition_delay_and_process_state",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "832",
+    "line": "874",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21408,7 +21450,7 @@
   {
     "name": "test_custom_validations_ready_condition_delay_not_less_than_ready_timeout",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "840",
+    "line": "882",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21422,7 +21464,7 @@
   {
     "name": "test_custom_validations_cyclic_deps_fails",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "850",
+    "line": "892",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21436,7 +21478,7 @@
   {
     "name": "test_custom_validations_multiple_errors",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "869",
+    "line": "911",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21450,7 +21492,7 @@
   {
     "name": "test_gen_config_minimal",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "881",
+    "line": "923",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21464,7 +21506,21 @@
   {
     "name": "test_gen_config_delay_ready_condition",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "917",
+    "line": "960",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_gen_config_maps_launch_manager_section",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "994",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21478,7 +21534,7 @@
   {
     "name": "test_gen_config_with_alive_supervision",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "951",
+    "line": "1021",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21492,7 +21548,7 @@
   {
     "name": "test_gen_config_without_alive_supervision",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "998",
+    "line": "1069",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21506,7 +21562,7 @@
   {
     "name": "test_gen_config_rlimit_scalar_shorthand",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1064",
+    "line": "1137",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21520,7 +21576,7 @@
   {
     "name": "test_gen_config_rlimit_explicit_pair",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1072",
+    "line": "1145",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21534,7 +21590,7 @@
   {
     "name": "test_gen_config_rlimit_unlimited_soft",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1082",
+    "line": "1155",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21548,7 +21604,7 @@
   {
     "name": "test_gen_config_rlimit_unlimited_hard_only",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1097",
+    "line": "1170",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21562,7 +21618,7 @@
   {
     "name": "test_gen_config_rlimit_scalar_unlimited",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1107",
+    "line": "1180",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21576,7 +21632,7 @@
   {
     "name": "test_gen_config_rlimit_soft_greater_than_hard_rejected",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1121",
+    "line": "1194",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21590,7 +21646,7 @@
   {
     "name": "test_gen_config_rlimit_core_zero_accepted",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1129",
+    "line": "1202",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21604,7 +21660,7 @@
   {
     "name": "test_gen_config_no_rlimits_omits_key",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1137",
+    "line": "1210",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21618,7 +21674,7 @@
   {
     "name": "test_schema_rejects_unknown_rlimit_key",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1162",
+    "line": "1235",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21632,7 +21688,7 @@
   {
     "name": "test_schema_rejects_non_exact_rlimit_key_spelling[as]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1170",
+    "line": "1243",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21646,7 +21702,7 @@
   {
     "name": "test_schema_rejects_non_exact_rlimit_key_spelling[rlimit_as]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1170",
+    "line": "1243",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21660,7 +21716,7 @@
   {
     "name": "test_schema_rejects_non_exact_rlimit_key_spelling[RLIMIT_as]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1170",
+    "line": "1243",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21674,7 +21730,7 @@
   {
     "name": "test_schema_rejects_negative_rlimit_value",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1177",
+    "line": "1250",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21688,7 +21744,7 @@
   {
     "name": "test_schema_rejects_non_integer_rlimit_value",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1184",
+    "line": "1257",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21702,7 +21758,7 @@
   {
     "name": "test_schema_rejects_arbitrary_string_rlimit_value",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1191",
+    "line": "1264",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21716,7 +21772,7 @@
   {
     "name": "test_schema_accepts_rlimit_core_zero",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1200",
+    "line": "1273",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21730,7 +21786,7 @@
   {
     "name": "test_schema_accepts_unlimited_in_both_positions",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1207",
+    "line": "1280",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21744,7 +21800,7 @@
   {
     "name": "test_gen_config_without_affinity_mask",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1213",
+    "line": "1286",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21758,7 +21814,7 @@
   {
     "name": "test_gen_config_affinity_mask",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1247",
+    "line": "1321",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21772,7 +21828,7 @@
   {
     "name": "test_gen_config_umask",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1253",
+    "line": "1327",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21786,7 +21842,7 @@
   {
     "name": "test_gen_config_umask_default",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1259",
+    "line": "1333",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21800,7 +21856,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0x3-3]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21814,7 +21870,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0X3-3]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21828,7 +21884,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xff-255]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21842,7 +21898,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xFF-255]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21856,7 +21912,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0x00000001-1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21870,7 +21926,7 @@
   {
     "name": "test_parse_affinity_mask_accepts_valid_values[0xFFFFFFFFFFFFFFFF-18446744073709551615]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1265",
+    "line": "1339",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21884,7 +21940,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[0x0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1280",
+    "line": "1354",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21898,7 +21954,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[3_0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1280",
+    "line": "1354",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21912,7 +21968,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[0xZZ]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1280",
+    "line": "1354",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21926,7 +21982,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[3_1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1280",
+    "line": "1354",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21940,7 +21996,7 @@
   {
     "name": "test_parse_affinity_mask_rejects_invalid_values[None]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1280",
+    "line": "1354",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21954,7 +22010,7 @@
   {
     "name": "test_gen_config_output_filename_matches_spec",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1295",
+    "line": "1369",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21968,7 +22024,7 @@
   {
     "name": "test_gen_config_env_variables_list_format",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1312",
+    "line": "1387",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21982,7 +22038,7 @@
   {
     "name": "test_gen_config_run_target_with_dependencies",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1350",
+    "line": "1426",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21996,7 +22052,7 @@
   {
     "name": "test_gen_config_recovery_action_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1400",
+    "line": "1478",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22010,7 +22066,7 @@
   {
     "name": "test_gen_config_component_recovery_action_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1452",
+    "line": "1532",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22024,7 +22080,7 @@
   {
     "name": "test_gen_config_component_recovery_action_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1458",
+    "line": "1538",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22038,7 +22094,7 @@
   {
     "name": "test_gen_config_component_recovery_action_unknown_rejected",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1468",
+    "line": "1548",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22052,7 +22108,7 @@
   {
     "name": "test_schema_accepts_component_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1482",
+    "line": "1562",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22066,7 +22122,7 @@
   {
     "name": "test_schema_rejects_component_restart_parameters[number_of_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1488",
+    "line": "1568",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22080,7 +22136,7 @@
   {
     "name": "test_schema_rejects_component_restart_parameters[delay_before_restart_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1488",
+    "line": "1568",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22094,7 +22150,7 @@
   {
     "name": "test_schema_rejects_component_restart_and_switch_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1500",
+    "line": "1580",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22108,7 +22164,7 @@
   {
     "name": "test_schema_rejects_run_target_restart",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1508",
+    "line": "1588",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22122,7 +22178,7 @@
   {
     "name": "test_gen_config_scheduling_policy_mapping",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1515",
+    "line": "1595",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22136,7 +22192,7 @@
   {
     "name": "test_gen_config_activation_retry_passed_through[activation_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1592",
+    "line": "1674",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22150,7 +22206,7 @@
   {
     "name": "test_gen_config_activation_retry_passed_through[activation_retry_delay_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1592",
+    "line": "1674",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22164,7 +22220,7 @@
   {
     "name": "test_gen_config_activation_retry_default[activation_attempts-1]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1599",
+    "line": "1681",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22178,7 +22234,7 @@
   {
     "name": "test_gen_config_activation_retry_default[activation_retry_delay_ms-0]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1599",
+    "line": "1681",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22192,7 +22248,7 @@
   {
     "name": "test_gen_config_activation_retry_inherited_and_overridden[activation_attempts]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1611",
+    "line": "1693",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22206,7 +22262,7 @@
   {
     "name": "test_gen_config_activation_retry_inherited_and_overridden[activation_retry_delay_ms]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1611",
+    "line": "1693",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22220,7 +22276,7 @@
   {
     "name": "test_gen_config_unmapped_scheduling_policy",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1620",
+    "line": "1702",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22234,7 +22290,7 @@
   {
     "name": "test_gen_config_with_empty_components_list_generates_empty_array",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1660",
+    "line": "1743",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22248,7 +22304,7 @@
   {
     "name": "test_output_filename_basic",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1684",
+    "line": "1768",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22262,7 +22318,7 @@
   {
     "name": "test_output_filename_multiple_dots",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1688",
+    "line": "1772",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22276,7 +22332,7 @@
   {
     "name": "test_output_filename_no_extension",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1692",
+    "line": "1776",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22290,7 +22346,7 @@
   {
     "name": "test_output_filename_dot_in_name",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1696",
+    "line": "1780",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22304,7 +22360,7 @@
   {
     "name": "test_get_working_dir_explicit",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1705",
+    "line": "1789",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22318,7 +22374,7 @@
   {
     "name": "test_get_working_dir_defaults_to_bin_dir",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1711",
+    "line": "1795",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22332,7 +22388,7 @@
   {
     "name": "test_get_working_dir_empty_string_falls_back",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1715",
+    "line": "1799",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22346,7 +22402,7 @@
   {
     "name": "test_is_supervised[State_Manager-True]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22360,7 +22416,7 @@
   {
     "name": "test_is_supervised[Reporting_And_Supervised-True]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22374,7 +22430,7 @@
   {
     "name": "test_is_supervised[REPORTING-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22388,7 +22444,7 @@
   {
     "name": "test_is_supervised[NOT_REPORTING-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22402,7 +22458,7 @@
   {
     "name": "test_is_supervised[Supervised_Only-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22416,7 +22472,7 @@
   {
     "name": "test_is_supervised[-False]",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1730",
+    "line": "1814",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22430,7 +22486,7 @@
   {
     "name": "test_load_json_file",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1750",
+    "line": "1834",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22444,7 +22500,7 @@
   {
     "name": "test_load_json_file_nonexistent",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1760",
+    "line": "1844",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22458,7 +22514,7 @@
   {
     "name": "test_schema_validation_smoke",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1772",
+    "line": "1856",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22472,7 +22528,7 @@
   {
     "name": "test_schema_validation_rejects_out_of_range_ms_field",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1805",
+    "line": "1891",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -22486,7 +22542,161 @@
   {
     "name": "test_schema_validation_requires_fallback_run_target",
     "file": "scripts/config_mapping/unit_tests.py",
-    "line": "1824",
+    "line": "1910",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_rejects_launch_manager_settings_at_top_level[initial_run_target-Startup]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1921",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_rejects_launch_manager_settings_at_top_level[fallback_run_target-value1]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1921",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_rejects_launch_manager_settings_at_top_level[alive_supervision-value2]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1921",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_rejects_launch_manager_settings_in_defaults[launch_manager-value0]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1940",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_rejects_launch_manager_settings_in_defaults[alive_supervision-value1]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1940",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_requires_launch_manager_section",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1958",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_alive_evaluation_cycle_ms_range[1-True]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1971",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_alive_evaluation_cycle_ms_range[4294967295-True]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1971",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_alive_evaluation_cycle_ms_range[0-False]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1971",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_alive_evaluation_cycle_ms_range[4294967296-False]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1971",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "test_schema_validation_alive_evaluation_cycle_ms_range[1.5-False]",
+    "file": "scripts/config_mapping/unit_tests.py",
+    "line": "1971",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
