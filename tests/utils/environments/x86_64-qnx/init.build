@@ -125,6 +125,7 @@ libsecpol.so.1                           # Security policy library
 libslog2.so.1                            # System logging library (slog2_* functions)
 libslog2parse.so.1                       # System log parsing library
 libsocket.so.4                           # Socket library (needed by libcrypto)
+libtracelog.so.1                         # Kernel trace logging library (needed by tracelogger)
 libz.so                                  # Zlib compression library
 
 # qcrypto plugin loaded by the random service at runtime
@@ -178,6 +179,7 @@ slay                                     # Kill or modify a process by name or I
 slog2info                                # System log viewer - displays logged messages
 slogger2                                 # System logging daemon - collects and manages log messages
 sshd                                     # SSH daemon (ITF test harness communicates via SSH)
+tracelogger                              # Kernel trace logger - records kernel events (see tests/integration/README.md)
 
 /usr/lib/ssh/sftp-server=${QNX_TARGET}/${PROCESSOR}/usr/libexec/sftp-server  # SFTP server (file transfer for ITF)
 /usr/libexec/sshd-session=${QNX_TARGET}/${PROCESSOR}/usr/libexec/sshd-session  # SSH session handler (required by OpenSSH 9.8+)

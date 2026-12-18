@@ -132,9 +132,9 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
-    tracePoint("lm:create_process_components_begin");
+    tracePoint("lm:create_proc_components_begin");
     createProcessComponentsObjects(total_processes);
-    tracePoint("lm:create_process_components_end");
+    tracePoint("lm:create_proc_components_end");
 
     initializeProcessGroups();
 
