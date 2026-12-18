@@ -15,15 +15,21 @@
 #define SCORE_LCM_ICOMPONENT_HPP_INCLUDED
 
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
-#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include <score/stop_token.hpp>
 #include <chrono>
 #include <cstdint>
-#include <optional>
+#include <memory>
+#include <variant>
 
 namespace score::mw::lifecycle::internal
 {
+
+class ILocalRecoveryAction;
+class IGlobalRecoveryAction;
+
+using RecoveryAction = std::
+    variant<std::monostate, std::shared_ptr<const ILocalRecoveryAction>, std::shared_ptr<const IGlobalRecoveryAction>>;
 
 /// @brief A class that implements IComponent is a node in the configuration that can be activated or deactivated.
 ///
@@ -78,22 +84,10 @@ class IComponent
     {
     }
 
-    /// @returns The recovery action to execute after the component failed unexpectedly, or std::nullopt if none is
-    ///          configured. Actions with scope configuration::RecoveryActionScope::kLocal are executed by
-    ///          @c recover(), all others by the caller.
-    [[nodiscard]] virtual const std::optional<configuration::RecoveryAction>& getRecoveryAction() const
+    /// @returns The recovery action, or std::monostate if no action is configured.
+    [[nodiscard]] virtual RecoveryAction getRecoveryAction() const
     {
-        static const std::optional<configuration::RecoveryAction> no_recovery_action{};
-        return no_recovery_action;
-    }
-
-    /// @brief Execute the component-local recovery action after the component failed unexpectedly.
-    /// @pre The component has been deactivated after the failure.
-    /// @pre @c getRecoveryAction() returns an action with scope configuration::RecoveryActionScope::kLocal.
-    /// @p stop_token Token that can be stopped to exit the recovery early.
-    virtual RequestResult recover(score::cpp::stop_token /* stop_token */)
-    {
-        return RequestResult::kFailure;
+        return std::monostate{};
     }
 
     /// @returns The identifier of the component in the graph.

@@ -17,7 +17,6 @@
 #include "score/mw/launch_manager/alive_monitor/ialive_supervision_handle.hpp"
 #include "score/mw/launch_manager/alive_monitor/isupervision_factory.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
-#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/iforce_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/iready_condition.hpp"
@@ -61,6 +60,7 @@ class Component final : public IComponent
     /// @param stop_action How to gracefully stop the resource.
     /// @param force_stop_action How to forcefully stop the resource.
     /// @param ready_condition How to decide when the resource has finished its startup.
+    /// @param recovery_action How to recover the component after unexpected termination.
     /// @param supervision_factory Factory used to construct alive supervision.
     /// @param config Configuration of the component.
     Component(
@@ -68,6 +68,7 @@ class Component final : public IComponent
         std::unique_ptr<const IStopAction>&& stop_action,
         std::unique_ptr<const IForceStopAction>&& force_stop_action,
         std::unique_ptr<const IReadyCondition>&& ready_condition,
+        RecoveryAction recovery_action,
         ISupervisionFactory& supervision_factory,
         std::shared_ptr<configuration::ComponentConfig>&& config);
 
@@ -129,18 +130,7 @@ class Component final : public IComponent
     [[nodiscard]] bool active() const override;
 
     /// @brief Return the configured recovery action.
-    /// @return The recovery action of the component configuration, or std::nullopt if none is configured.
-    [[nodiscard]] const std::optional<configuration::RecoveryAction>& getRecoveryAction() const override;
-
-    /// @brief Restart the resource after it terminated unexpectedly.
-    /// @details The component is activated the same way as by activate(), including the activation retries.
-    ///          Only a configuration::RestartAction can be executed by the component, any other or no
-    ///          recovery action fails without starting the resource.
-    /// @note This method is invoked from a dedicated worker thread only and is allowed to do blocking wait.
-    /// @pre The component is inactive after the unexpected termination of its resource.
-    /// @param stop_token Token which can be used to interrupt the wait for the ready condition.
-    /// @return The result of activate(), or kFailure if no restart recovery action is configured.
-    RequestResult recover(cpp::stop_token stop_token) override;
+    [[nodiscard]] RecoveryAction getRecoveryAction() const override;
 
   private:
     /// @brief How to start the resource.
@@ -154,6 +144,9 @@ class Component final : public IComponent
 
     /// @brief How to decide when the resource has finished its startup.
     const std::unique_ptr<const IReadyCondition> ready_condition_;
+
+    /// @brief How to execute the configured component recovery action.
+    const RecoveryAction recovery_action_;
 
     /// @brief Configuration of the component.
     const std::shared_ptr<configuration::ComponentConfig> config_;

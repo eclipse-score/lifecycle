@@ -33,6 +33,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/igraph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
@@ -155,7 +156,7 @@ struct PendingTransition
 /// needed and starts the ones required for the new state, respecting dependency order. If
 /// the transition completes without errors the graph enters kSuccess. Otherwise it enters
 /// kUndefinedState.
-class Graph final
+class Graph final : public IGraph
 {
   public:
     /// @brief A node of the graph, holding one of the currently supported component implementations.
@@ -181,7 +182,7 @@ class Graph final
         ProcessHandling process_handling);
 
     /// @brief Destructor to clean up resources used by the Graph object.
-    ~Graph();
+    ~Graph() override;
 
     /// @brief Copy constructor (deleted).
     Graph(const Graph&) = delete;
@@ -209,7 +210,7 @@ class Graph final
     /// of a failure. Stops ongoing jobs and sets the graph state to kAborting.
     /// If no jobs are in progress, transitions immediately to kUndefinedState; otherwise the last finishing job does
     /// so in nodeExecuted().
-    void cancel();
+    void cancel() override;
 
     /// @brief Begin transitioning this process group to the given state.
     /// @return False if pg_state is not a recognized Run Target in this graph's configuration; the
@@ -252,7 +253,7 @@ class Graph final
     /// @return The previous pending state.
     IdentifierHash setPendingState(
         IdentifierHash new_state,
-        RunTargetActivationSource source = RunTargetActivationSource::kStateManagerRequest);
+        RunTargetActivationSource source = RunTargetActivationSource::kStateManagerRequest) override;
 
     /// @return The pending state together with why it was requested.
     PendingTransition getPendingTransition() const;
@@ -263,7 +264,7 @@ class Graph final
     static std::string_view toString(GraphState state);
 
     /// @brief Records the current time as the start of a state transition request.
-    void setRequestStartTime();
+    void setRequestStartTime() override;
 
     /// @return The timestamp recorded at the start of the current state transition request.
     std::chrono::time_point<std::chrono::steady_clock> getRequestStartTime();
@@ -301,8 +302,8 @@ class Graph final
     /// @param task The task to enqueue.
     void tryQueueNode(ComponentTask task);
 
-    /// @brief Enters kComponentRecovery and queues the recovery action of @p component.
-    void startComponentRecovery(IComponent& component);
+    /// @brief Enters kComponentRecovery and queues the local recovery action of @p component.
+    void startComponentRecovery(IComponent& component, std::shared_ptr<const ILocalRecoveryAction> recovery_action);
 
     /// @brief Every node that is ready to execute is either executed in place (RunTarget) or queued for execution
     /// (Component).

@@ -16,10 +16,12 @@
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_event.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/ilocal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <score/assert.hpp>
 #include <score/stop_token.hpp>
 #include <functional>
+#include <memory>
 
 namespace score::mw::lifecycle::internal
 {
@@ -44,7 +46,8 @@ void ProcessMonitor::doWork(ComponentTask&& task)
                 return component.deactivate(task.stop_token);
                 break;
             case ComponentTaskType::kRecover:
-                return component.recover(task.stop_token);
+                SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(task.recovery_action != nullptr);
+                return task.recovery_action->recover(task.stop_token, component);
                 break;
         }
         SCORE_LANGUAGE_FUTURECPP_UNREACHABLE();

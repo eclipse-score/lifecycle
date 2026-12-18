@@ -119,7 +119,6 @@ cc_library(
     visibility = ["//score:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
-        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
         "@score_baselibs//score/language/futurecpp",
     ],
@@ -157,5 +156,16 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
     deps = [
         ":icomponent",
+    ],
+)
+
+lm_cc_test(
+    name = "run_target_UT",
+    srcs = ["run_target_UT.cpp"],
+    deps = [
+        ":run_target",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:mock_global_recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
+        "@googletest//:gtest_main",
     ],
 )

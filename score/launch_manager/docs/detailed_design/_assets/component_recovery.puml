@@ -18,6 +18,7 @@ title Component Recovery
 box "Main loop thread" #F0F4FA
 participant "ProcessGroupManager" as PGM
 participant "Graph" as Graph
+participant "IGlobalRecoveryAction" as GlobalAction
 end box
 
 queue "Worker Queue" as WorkerQueue
@@ -27,6 +28,7 @@ box "OsHandler thread or worker" #F4F0FA
 participant "OsHandler" as OsHandler
 participant "ProcessMonitor" as Monitor
 participant "Component" as Component
+participant "ILocalRecoveryAction" as Action
 end box
 
 participant "Alive Supervision" as Supervision
@@ -52,13 +54,21 @@ end group
 EventQueue -> PGM ++: component event
 PGM -> Graph ++: handleComponentEvent()
 
-Graph -> Component ++: getRecoveryAction()
-return configured recovery action, if any
+alt fallback Run Target requested && Graph State == kSuccess || kInTransition || kComponentRecovery
+  Graph -> Graph: watchdog::onCriticalError(kFallbackRunTarget)
+  note over Graph
+    No recovery is possible once the fallback Run Target
+    is active or being activated, whatever action is configured.
+  end note
+  deactivate Graph
+  deactivate PGM
+else local recovery action configured && Graph State == kSuccess || kComponentRecovery
+  Graph -> Component ++: getRecoveryAction()
+  return std::shared_ptr<const ILocalRecoveryAction>
 
-alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kComponentRecovery
   group #White Executing the local recovery action
-    Graph -> Graph: setState(kComponentRecovery)
-    Graph -> WorkerQueue: ComponentTask{kRecover}
+    Graph -> Graph: startComponentRecovery(): setState(kComponentRecovery)
+    Graph -> WorkerQueue: ComponentTask{kRecover, component, stop_token, action}
     deactivate Graph
     deactivate PGM
 
@@ -67,27 +77,25 @@ alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kCompon
     alt stop token already stopped (recovery cancelled)
       Monitor -> EventQueue: JobSkipped
     else
-      Monitor -> Component ++: recover(stop_token)
-      note over Component
-        Executes the configured
-        local recovery action
-      end note
+      Monitor -> Action ++: recover(stop_token, component)
+      Action -> Component ++: e.g. RestartRecoveryAction: activate(stop_token)
+      return result
 
       alt Recovery successful
-        Component --> Monitor: kSuccess
+        Action --> Monitor: kSuccess
         Monitor -> EventQueue: ComponentRecoverySuccessful
       else Recovery failed, stop token stopped meanwhile
-        Component --> Monitor: kFailure / kTimeout
+        Action --> Monitor: kFailure / kTimeout
         Monitor -> EventQueue: JobSkipped
         note over Monitor
           A cancelled recovery is never
           reported as a recovery failure.
         end note
       else #Pink Recovery failed
-        Component --> Monitor: kFailure / kTimeout
-        deactivate Component
+        Action --> Monitor: kFailure / kTimeout
         Monitor -> EventQueue: ComponentRecoveryFailed
       end alt
+      deactivate Action
     end alt
     deactivate Monitor
   end group
@@ -116,12 +124,26 @@ alt kLocal recovery action (RestartAction) && Graph State == kSuccess || kCompon
   end alt
   deactivate Graph
   deactivate PGM
-else no recovery action || kGlobal recovery action || other Graph State
+else global recovery action configured
+  Graph -> Component ++: getRecoveryAction()
+  return std::shared_ptr<const IGlobalRecoveryAction>
+  group #White Planned global recovery
+    Graph -> GlobalAction ++: recover(stop_token, graph)
+    note over GlobalAction
+      Runs on the main loop thread and must not block.
+      The action operates on the graph through IGraph.
+    end note
+    GlobalAction --> Graph: kSuccess / kFailure / kTimeout
+    deactivate GlobalAction
+  end group
+  deactivate Graph
+  deactivate PGM
+else std::monostate (no recovery action) || local recovery action in other Graph State
+  Graph -> Component ++: getRecoveryAction()
+  return std::monostate or ILocalRecoveryAction
   Graph -> Graph: cancel()
   note over Graph
     kAborting while jobs are running, kUndefinedState otherwise.
-    kGlobal actions (SwitchRunTargetAction) currently
-    always switch to the fallback Run Target.
   end note
   deactivate Graph
   deactivate PGM
@@ -129,9 +151,9 @@ end alt
 
 legend bottom
   In kUndefinedState the main loop starts the pending Run Target, or the fallback Run Target otherwise.
-  A request for a different Run Target, or a shutdown, while in kComponentRecovery cancels the
+  A forced request for a different Run Target, or a shutdown, while in kComponentRecovery cancels
   ongoing recoveries: the Graph moves to kAborting and stops their stop token.
-  A request for the active Run Target is answered with kAlreadyInState and does not interrupt the recovery.
+  A forced request for the active Run Target is answered with kAlreadyInState; non-forced requests are queued.
 end legend
 
 @enduml

@@ -15,6 +15,8 @@
 #include "score/mw/launch_manager/alive_monitor/mock_supervision_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/mock_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/mock_global_recovery_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/mock_local_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/mock_ready_condition.hpp"
@@ -157,6 +159,7 @@ TEST(ComponentTest, StopActionCalled)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -190,6 +193,7 @@ TEST(ComponentTest, DeactivateReturnsSuccessWhenStopActionReturnsSuccess)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -229,6 +233,7 @@ TEST(ComponentTest, ReadyConditionWaitsWithConfiguredReadyTimeout)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -261,6 +266,7 @@ TEST(ComponentTest, ReadyConditionPreparedBeforeStart)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -296,6 +302,7 @@ TEST(ComponentTest, ReadyConditionTimeoutReturnsTimeout)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -330,6 +337,7 @@ TEST(ComponentTest, ReadyConditionErrorReturnsFailure)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -360,6 +368,7 @@ TEST(ComponentTest, TerminationWhileStartingIsReportedToReadyCondition)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -398,6 +407,7 @@ TEST(ComponentTest, TerminationWhileReadyIsNotReportedToReadyCondition)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -427,6 +437,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupFailsActivation)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -464,6 +475,7 @@ TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedR
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -509,6 +521,7 @@ TEST(ComponentTest, AlreadyTerminatedResourceFailsActivation)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -551,6 +564,7 @@ TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -581,6 +595,7 @@ TEST(ComponentTest, TerminationDuringStartWaitsUntilComponentIsStarting)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -627,6 +642,7 @@ TEST(ComponentTest, DeactivateInTerminatedStateSucceeds)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -658,6 +674,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleIsInactiveImmediately)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -694,6 +711,7 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -734,6 +752,7 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -770,6 +789,7 @@ TEST(ComponentTest, DeactivateOfRunningProcessWaitsForTermination)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -815,6 +835,7 @@ TEST(ComponentTest, DeactivateForcesStopAfterShutdownTimeout)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -852,6 +873,7 @@ TEST(ComponentTest, ZeroShutdownTimeoutStopsForcefullyWithoutStopRequest)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
@@ -884,6 +906,7 @@ TEST(ComponentTest, ZeroShutdownTimeoutDoesNotStopEmptyHandle)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(std::chrono::milliseconds{0}));
 
@@ -917,6 +940,7 @@ TEST(ComponentTest, DeactivateFailsWhenProcessDoesNotTerminate)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -950,6 +974,7 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigtermFailsForAlreadyTerminatedProces
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -984,6 +1009,7 @@ TEST(ComponentTest, DeactivateFailsWhenSigtermCannotBeSent)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1017,6 +1043,7 @@ TEST(ComponentTest, DeactivateSucceedsWhenSigkillFailsForAlreadyTerminatedProces
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -1054,6 +1081,7 @@ TEST(ComponentTest, DeactivateFailsWhenSigkillCannotBeSent)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -1085,6 +1113,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleSucceedsWhenStopActionFails)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1113,6 +1142,7 @@ TEST(ComponentTest, CanActivateAgainAfterUnexpectedTermination)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -1142,6 +1172,7 @@ TEST(ComponentTest, DeactivateAfterUnexpectedTerminationSucceeds)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -1169,6 +1200,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -1196,6 +1228,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -1226,6 +1259,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -1265,6 +1299,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInStartingStateFailsActivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -1304,6 +1339,7 @@ TEST(ComponentTest, StopTokenInterruptsWaitForReadyCondition)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1348,6 +1384,7 @@ TEST(ComponentTest, ReadyConditionMetDespiteStopRequestActivatesComponent)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -1379,6 +1416,7 @@ TEST(ComponentTest, StoppedTokenDoesNotInterruptDeactivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1423,6 +1461,7 @@ TEST(ComponentTest, FailedActivationStopsProcessAndAllowsReactivation)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1466,6 +1505,7 @@ TEST(ComponentTest, FailedActivationForcesStopAfterShutdownTimeout)
         std::move(stop_action),
         std::move(force_stop_action),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -1503,6 +1543,7 @@ TEST(ComponentTest, FailedActivationDoesNotStopForcefullyWhenStopActionFails)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -1538,6 +1579,7 @@ TEST(ComponentTest, FailedActivationDoesNotWaitForeverForForcedStop)
         std::move(stop_action),
         std::move(force_stop_action),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -1592,6 +1634,7 @@ TEST(ComponentTest, FailedActivationIsRetriedUpToConfiguredAttempts)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(3U));
 
@@ -1630,6 +1673,7 @@ TEST(ComponentTest, RetrySucceedsAfterFailedAttempt)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(4U));
 
@@ -1661,6 +1705,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupIsRetried)
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(2U));
 
@@ -1700,6 +1745,7 @@ TEST(ComponentTest, CancelledActivationIsNotRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(4U));
 
@@ -1750,6 +1796,7 @@ TEST(ComponentTest, RetryIsDelayedByConfiguredDelay)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(2U, kRetryDelay));
 
@@ -1793,6 +1840,7 @@ TEST(ComponentTest, CancellationDuringRetryDelayStopsRetrying)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(2U, kLongRetryDelay));
 
@@ -1835,6 +1883,7 @@ TEST(ComponentTest, NoRetryDelayWithoutRetries)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(1U, kNeverExpires));
 
@@ -1865,6 +1914,7 @@ TEST(ComponentTest, StartFailureIsRetried)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithAttempts(2U));
 
@@ -1896,6 +1946,7 @@ TEST(ComponentTest, FailedCleanupIsNotRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(4U));
 
@@ -1930,6 +1981,7 @@ TEST(ComponentTest, FailedCleanupOfAlreadyTerminatedProcessIsRetried)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithAttempts(4U));
 
@@ -1970,6 +2022,7 @@ TEST(ComponentTest, SupervisionConstructedFromConfig)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 }
@@ -1995,6 +2048,7 @@ TEST(ComponentTest, NoSupervisionConstructedWhenUnsupervised)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2027,6 +2081,7 @@ TEST(ComponentTest, AliveInterfacePathAddedToEnvironment)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2060,6 +2115,7 @@ TEST(ComponentTest, FailedSupervisionConstructionFailsActivation)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2098,6 +2154,7 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2138,6 +2195,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedWhileWaitingForR
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         supervisedSelfTerminatingConfig());
 
@@ -2173,6 +2231,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedSelfTerminatingConfig());
 
@@ -2207,6 +2266,7 @@ TEST(ComponentTest, SupervisionActivationFailureStopsProcess)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2250,6 +2310,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenStartFails)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2291,6 +2352,7 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2322,6 +2384,7 @@ TEST(ComponentTest, SupervisionDeactivatedOnSuccessfulSelfTermination)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedSelfTerminatingConfig());
 
@@ -2359,6 +2422,7 @@ TEST(ComponentTest, SupervisionDeactivatedBeforeStopAction)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2399,6 +2463,7 @@ TEST(ComponentTest, SupervisionDeactivationFailureIsIgnoredOnDeactivate)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2435,6 +2500,7 @@ TEST(ComponentTest, SupervisionDeactivationFailureIsIgnoredOnTermination)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2474,6 +2540,7 @@ TEST(ComponentTest, SupervisionFailureWhileReadyStopsProcessForcefully)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2503,6 +2570,7 @@ TEST(ComponentTest, SupervisionFailureFromBeforeActivationIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2539,6 +2607,7 @@ TEST(ComponentTest, SupervisionPreparedBeforeActivationTimestamp)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2583,6 +2652,7 @@ TEST(ComponentTest, SupervisionPreparationFailureStopsProcess)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2628,6 +2698,7 @@ TEST(ComponentTest, SupervisionFailureAtActivationTimeStopsProcessForcefully)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2658,6 +2729,7 @@ TEST(ComponentTest, SupervisionFailureJustBeforeActivationTimeIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2690,6 +2762,7 @@ TEST(ComponentTest, SupervisionFailureWhileNotReadyIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         supervisedConfig());
 
@@ -2728,6 +2801,7 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2760,6 +2834,7 @@ TEST(ComponentTest, ForceStopStopsRunningProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -2791,6 +2866,7 @@ TEST(ComponentTest, ForceStopStopsStartingProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::move(force_stop_action),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -2821,6 +2897,7 @@ TEST(ComponentTest, ForceStopDoesNothingWithoutRunningProcess)
         std::make_unique<StrictMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
@@ -2878,6 +2955,7 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
         std::make_unique<NiceMock<MockStopAction>>(),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::make_unique<ProcessTerminatedReadyCondition>(),
+        RecoveryAction{},
         factory,
         std::move(config));
 
@@ -2929,6 +3007,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -2972,6 +3051,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
         std::move(stop_action),
         std::make_unique<MockForceStopAction>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         selfTerminatingConfig());
 
@@ -3010,6 +3090,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileReady)
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kShortShutdownTimeout));
 
@@ -3048,6 +3129,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceDoesNotCompleteDeactivation
         std::move(stop_action),
         std::move(force_stop_action),
         std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -3104,6 +3186,7 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileStarting)
         std::move(stop_action),
         std::make_unique<StrictMock<MockForceStopAction>>(),
         std::move(ready_condition),
+        RecoveryAction{},
         factory,
         configWithShutdownTimeout(kNeverExpires));
 
@@ -3122,140 +3205,60 @@ TEST(ComponentTest, LateTerminationOfPreviousInstanceIsIgnoredWhileStarting)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, RecoveryActionIsTakenFromConfiguration)
+TEST(ComponentTest, GlobalRecoveryActionIsStored)
 {
-    RecordProperty(
-        "Description",
-        "Given a component configured with a restart recovery action. "
-        "When its recovery action is queried. "
-        "Then the configured action is returned.");
-
     NiceMock<MockSupervisionFactory> factory;
-    auto config = std::make_shared<configuration::ComponentConfig>();
-    config->deployment_config.recovery_action = configuration::RestartAction{};
+    auto recovery_action = std::make_shared<StrictMock<MockGlobalRecoveryAction>>();
 
     const Component component(
         std::make_unique<MockStartAction>(),
         std::make_unique<MockStopAction>(),
         std::make_unique<MockForceStopAction>(),
         std::make_unique<MockReadyCondition>(),
-        factory,
-        std::move(config));
-
-    const auto& recovery_action = component.getRecoveryAction();
-    ASSERT_TRUE(recovery_action.has_value());
-    EXPECT_TRUE(std::holds_alternative<configuration::RestartAction>(*recovery_action));
-}
-
-TEST(ComponentTest, RecoveryActionIsEmptyIfNotConfigured)
-{
-    RecordProperty(
-        "Description",
-        "Given a component without a configured recovery action. "
-        "When its recovery action is queried. "
-        "Then no action is returned.");
-
-    NiceMock<MockSupervisionFactory> factory;
-
-    const Component component(
-        std::make_unique<MockStartAction>(),
-        std::make_unique<MockStopAction>(),
-        std::make_unique<MockForceStopAction>(),
-        std::make_unique<MockReadyCondition>(),
+        RecoveryAction{recovery_action},
         factory,
         std::make_shared<configuration::ComponentConfig>());
 
-    EXPECT_FALSE(component.getRecoveryAction().has_value());
+    const RecoveryAction action = component.getRecoveryAction();
+    ASSERT_TRUE(std::holds_alternative<std::shared_ptr<const IGlobalRecoveryAction>>(action));
+    EXPECT_EQ(std::get<std::shared_ptr<const IGlobalRecoveryAction>>(action), recovery_action);
 }
 
-/// @brief Configuration with a restart recovery action which retries a failed activation once.
-std::shared_ptr<configuration::ComponentConfig> configWithRestartAction()
+TEST(ComponentTest, LocalRecoveryActionIsStored)
 {
-    auto config = configWithAttempts(2U);
-    config->deployment_config.recovery_action = configuration::RestartAction{};
-    return config;
+    NiceMock<MockSupervisionFactory> factory;
+    auto recovery_action = std::make_shared<StrictMock<MockLocalRecoveryAction>>();
+
+    const Component component(
+        std::make_unique<MockStartAction>(),
+        std::make_unique<MockStopAction>(),
+        std::make_unique<MockForceStopAction>(),
+        std::make_unique<MockReadyCondition>(),
+        RecoveryAction{recovery_action},
+        factory,
+        std::make_shared<configuration::ComponentConfig>());
+
+    const RecoveryAction action = component.getRecoveryAction();
+    ASSERT_TRUE(std::holds_alternative<std::shared_ptr<const ILocalRecoveryAction>>(action));
+    EXPECT_EQ(std::get<std::shared_ptr<const ILocalRecoveryAction>>(action), recovery_action);
 }
 
-TEST(ComponentTest, RecoverRestartsComponentWithActivationRetries)
+TEST(ComponentTest, RecoveryActionIsEmptyByDefault)
 {
-    RecordProperty(
-        "Description",
-        "Given an active component with a restart recovery action and activation retries whose process terminated "
-        "unexpectedly. "
-        "When it is recovered and the first restart attempt fails. "
-        "Then the attempt is retried like during an activation, recovery succeeds and the component is active.");
-
     NiceMock<MockSupervisionFactory> factory;
 
-    auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _))
-        .WillOnce(kStartsProcess)
-        .WillOnce(kRestartsProcess)
-        .WillOnce(kRestartsProcess);
-
-    auto stop_action = std::make_unique<MockStopAction>();
-    auto* const stop_action_ptr = stop_action.get();
-
-    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
-    EXPECT_CALL(*ready_condition, wait(_, _, _))
-        .WillOnce(Return(Result<void>{}))
-        .WillOnce(Return(Result<void>{MakeUnexpected(ExecErrc::kGeneralError)}))
-        .WillOnce(Return(Result<void>{}));
-
-    Component component(
-        std::move(start_action),
-        std::move(stop_action),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::move(ready_condition),
+    const Component component(
+        std::make_unique<MockStartAction>(),
+        std::make_unique<MockStopAction>(),
+        std::make_unique<MockForceStopAction>(),
+        std::make_unique<MockReadyCondition>(),
+        RecoveryAction{},
         factory,
-        configWithRestartAction());
+        std::make_shared<configuration::ComponentConfig>());
 
-    cpp::jthread termination_thread;
-    EXPECT_CALL(*stop_action_ptr, stop(_, _)).WillOnce(Invoke(reportTerminationLater(component, termination_thread)));
-
-    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    ASSERT_EQ(terminateFromOtherThread(component, 1), IComponent::TerminationResult::kFailure);
-    ASSERT_FALSE(component.active());
-
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
-    EXPECT_TRUE(component.active());
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(component.getRecoveryAction()));
 }
 
-/// @brief Recovery actions with which the component cannot recover itself.
-class ComponentRecoverWithoutRestartActionTest : public TestWithParam<std::optional<configuration::RecoveryAction>>
-{
-};
-
-TEST_P(ComponentRecoverWithoutRestartActionTest, RecoverFailsWithoutStarting)
-{
-    RecordProperty(
-        "Description",
-        "Given a component with a switch Run Target recovery action or without any recovery action. "
-        "When it is recovered. "
-        "Then recovery fails, the process is not started and the component stays inactive.");
-
-    NiceMock<MockSupervisionFactory> factory;
-    auto config = configWithShutdownTimeout(kNeverExpires);
-    config->deployment_config.recovery_action = GetParam();
-
-    Component component(
-        std::make_unique<StrictMock<MockStartAction>>(),
-        std::make_unique<StrictMock<MockStopAction>>(),
-        std::make_unique<StrictMock<MockForceStopAction>>(),
-        std::make_unique<StrictMock<MockReadyCondition>>(),
-        factory,
-        std::move(config));
-
-    EXPECT_EQ(component.recover(cpp::stop_token{}), IComponent::RequestResult::kFailure);
-    EXPECT_FALSE(component.active());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    RecoveryActions,
-    ComponentRecoverWithoutRestartActionTest,
-    Values(
-        std::optional<configuration::RecoveryAction>{},
-        std::optional<configuration::RecoveryAction>{configuration::SwitchRunTargetAction{"fallback"}}));
 /// @brief Fixture for the graceful and immediate shutdown behaviour of an active component.
 class ComponentShutdownTest : public Test
 {
@@ -3287,6 +3290,7 @@ class ComponentShutdownTest : public Test
             std::move(stop_action),
             std::move(force_stop_action),
             std::make_unique<NiceMock<MockReadyCondition>>(),
+            RecoveryAction{},
             factory_,
             configWithShutdownTimeout(shutdown_timeout));
 

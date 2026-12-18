@@ -12,8 +12,10 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
+#include "score/mw/launch_manager/configuration/recovery_action_config.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/force_stop_action/process_force_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/restart_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/delay_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/empty_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/file_ready_condition.hpp"
@@ -23,7 +25,9 @@
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <score/assert.hpp>
+#include <optional>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -158,11 +162,19 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
     // The actions refer to the configuration, which is kept alive by the component they belong to.
     auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
 
+    RecoveryAction recovery_action{};
+    if (config->deployment_config.recovery_action.has_value() &&
+        std::holds_alternative<configuration::RestartAction>(*config->deployment_config.recovery_action))
+    {
+        recovery_action = std::make_shared<const RestartRecoveryAction>();
+    }
+
     return std::make_unique<Component>(
         std::move(start_action),
         std::make_unique<const ProcessStopAction>(launcher_),
         std::make_unique<const ProcessForceStopAction>(launcher_),
         std::move(ready_condition),
+        std::move(recovery_action),
         supervision_factory_,
         std::move(config));
 }

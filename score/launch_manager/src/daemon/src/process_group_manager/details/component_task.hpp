@@ -14,10 +14,12 @@
 #ifndef SCORE_LCM_COMPONENT_TASK_HPP_INCLUDED
 #define SCORE_LCM_COMPONENT_TASK_HPP_INCLUDED
 
+#include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/ilocal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <score/stop_token.hpp>
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 namespace score::mw::lifecycle::internal
 {
@@ -29,7 +31,7 @@ enum class ComponentTaskType : std::uint_least8_t
     kActivate = 0U,
     /// @brief This task is to deactivate the component
     kDeactivate = 1U,
-    /// @brief This task is to execute the component-local recovery action of a failed component
+    /// @brief This task is to execute the recovery action of a failed component
     kRecover = 2U,
 };
 
@@ -44,6 +46,9 @@ struct [[nodiscard]] ComponentTask
 
     /// @brief Token to exit and abandon the task early
     score::cpp::stop_token stop_token;
+
+    /// @brief The recovery action to execute, for ComponentTaskType::kRecover
+    std::shared_ptr<const ILocalRecoveryAction> recovery_action{};
 };
 
 }  // namespace score::mw::lifecycle::internal

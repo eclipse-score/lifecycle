@@ -31,7 +31,6 @@ cc_library(
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/configuration:environment_config",
-        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:iforce_stop_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:iready_condition",
@@ -54,6 +53,9 @@ lm_cc_test(
         "//score/launch_manager/src/daemon/src/alive_monitor:mock_supervision_factory",
         "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:mock_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/global_recovery_action:mock_global_recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:mock_local_recovery_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:mock_iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_launcher",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:mock_ready_condition",
@@ -77,8 +79,11 @@ cc_library(
         ":component",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
+        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/force_stop_action:process_force_stop_action",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:restart_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:safe_process_map",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/ready_condition:delay_ready_condition",
@@ -118,6 +123,7 @@ cc_library(
     visibility = ["//score:__subpackages__"],
     deps = [
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
         "@score_baselibs//score/language/futurecpp",
     ],
 )
@@ -254,6 +260,18 @@ lm_cc_test(
 )
 
 cc_library(
+    name = "igraph",
+    hdrs = ["igraph.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager/details",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager/details:__subpackages__"],
+    deps = [
+        "//score/launch_manager/src/daemon/src/common:identifier_hash",
+        "//score/launch_manager/src/lm_control",
+    ],
+)
+
+cc_library(
     name = "graph",
     srcs = ["graph.cpp"],
     hdrs = ["graph.hpp"],
@@ -269,6 +287,7 @@ cc_library(
         ":component_of",
         ":component_task",
         ":dependency_graph",
+        ":igraph",
         ":transition",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/common:constants",
@@ -279,11 +298,11 @@ cc_library(
         "//score/launch_manager/src/daemon/src/common/concurrency:mpmc_concurrent_queue",
         "//score/launch_manager/src/daemon/src/configuration:component_config",
         "//score/launch_manager/src/daemon/src/configuration:config",
-        "//score/launch_manager/src/daemon/src/configuration:recovery_action_config",
         "//score/launch_manager/src/daemon/src/osal:semaphore",
         "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
         "//score/launch_manager/src/daemon/src/process_group_manager:run_target",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/local_recovery_action:ilocal_recovery_action",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:iprocess",
         "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_handling",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",

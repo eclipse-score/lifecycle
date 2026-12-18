@@ -128,12 +128,14 @@ Component::Component(
     std::unique_ptr<const IStopAction>&& stop_action,
     std::unique_ptr<const IForceStopAction>&& force_stop_action,
     std::unique_ptr<const IReadyCondition>&& ready_condition,
+    RecoveryAction recovery_action,
     ISupervisionFactory& supervision_factory,
     std::shared_ptr<configuration::ComponentConfig>&& config)
     : start_action_(std::move(start_action)),
       stop_action_(std::move(stop_action)),
       force_stop_action_(std::move(force_stop_action)),
       ready_condition_(std::move(ready_condition)),
+      recovery_action_(std::move(recovery_action)),
       config_(std::move(config)),
       supervision_handle_(constructSupervision(*config_, supervision_factory)),
       state_(TerminatedState{})
@@ -593,22 +595,9 @@ bool Component::active() const
     return std::holds_alternative<ReadyState>(state_);
 }
 
-const std::optional<configuration::RecoveryAction>& Component::getRecoveryAction() const
+RecoveryAction Component::getRecoveryAction() const
 {
-    return config_->deployment_config.recovery_action;
-}
-
-IComponent::RequestResult Component::recover(cpp::stop_token stop_token)
-{
-    const std::optional<configuration::RecoveryAction>& recovery_action = config_->deployment_config.recovery_action;
-    if (!recovery_action.has_value() || !std::holds_alternative<configuration::RestartAction>(*recovery_action))
-    {
-        LM_LOG_ERROR() << ComponentId{config_->name} << "cannot be recovered, no restart recovery action is configured";
-        return RequestResult::kFailure;
-    }
-
-    LM_LOG_INFO() << ComponentId{config_->name} << "restarting after unexpected termination";
-    return activate(stop_token);
+    return recovery_action_;
 }
 
 std::optional<std::chrono::nanoseconds> Component::activateSupervision() const

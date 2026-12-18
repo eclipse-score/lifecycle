@@ -18,6 +18,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <memory>
+#include <utility>
 
 namespace score::mw::lifecycle::internal
 {
@@ -31,13 +33,20 @@ class RunTarget final : public IComponent
     /// @brief Creates a Run Target node.
     /// @param index Unique identifier of this Run Target.
     /// @param transition_timeout The transition timeout configured for this Run Target.
-    explicit RunTarget(const IdentifierHash& index, const std::chrono::milliseconds transition_timeout)
-        : identifier_(index), transition_timeout_(transition_timeout)
+    /// @param recovery_action The recovery action to store for this Run Target.
+    explicit RunTarget(
+        const IdentifierHash& index,
+        const std::chrono::milliseconds transition_timeout,
+        RecoveryAction recovery_action = {})
+        : identifier_(index), transition_timeout_(transition_timeout), recovery_action_(std::move(recovery_action))
     {
     }
 
     RunTarget(RunTarget&& other) noexcept
-        : identifier_(other.identifier_), transition_timeout_(other.transition_timeout_), active_(other.active_.load())
+        : identifier_(other.identifier_),
+          transition_timeout_(other.transition_timeout_),
+          recovery_action_(std::move(other.recovery_action_)),
+          active_(other.active_.load())
     {
     }
     RunTarget(const RunTarget&) = delete;
@@ -55,6 +64,11 @@ class RunTarget final : public IComponent
     {
         active_ = false;
         return RequestResult::kSuccess;
+    }
+
+    RecoveryAction getRecoveryAction() const override
+    {
+        return recovery_action_;
     }
 
     TerminationResult tryHandleTermination(const Handle&, int32_t) override
@@ -86,6 +100,8 @@ class RunTarget final : public IComponent
     IdentifierHash identifier_;
     /// @brief Transition timeout configured for this Run Target.
     std::chrono::milliseconds transition_timeout_;
+    /// @brief Action to execute if a transition into this Run Target fails.
+    RecoveryAction recovery_action_;
     /// @brief True if the Run Target has been activated and has not yet been deactivated.
     std::atomic<bool> active_{false};
 };
