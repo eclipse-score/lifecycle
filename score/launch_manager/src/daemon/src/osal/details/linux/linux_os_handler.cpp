@@ -16,11 +16,12 @@
 #include <score/expected.hpp>
 #include <stdint.h>
 #include <stdlib.h>
+#include <thread>
 
-namespace score::mw::lifecycle::internal
+namespace score::mw::lifecycle::internal::osal
 {
 
-void OsHandler::run(void)
+void LinuxOsHandler::run(void)
 {
     while (is_running_)
     {
@@ -51,13 +52,8 @@ void OsHandler::run(void)
             LM_LOG_DEBUG() << "PID" << result.value() << "was killed by signal" << WTERMSIG(wait_status);
         }
 
-        if (score::mw::lifecycle::internal::SafeProcessMapReturnType::kInsertionError ==
-            safe_process_map_.findTerminated(result.value(), wait_status))
-        {
-            LM_LOG_ERROR() << "No more resources available to track process with PID" << result.value()
-                           << "(SafeProcessMap capacity exceeded).";
-        }
+        listener_.onProcessTerminated(result.value(), wait_status);
     }
 }
 
-}  // namespace score::mw::lifecycle::internal
+}  // namespace score::mw::lifecycle::internal::osal

@@ -12,6 +12,7 @@
  ********************************************************************************/
 
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
 #include <score/assert.hpp>
 
@@ -50,6 +51,15 @@ SafeProcessMapReturnType SafeProcessMap::findTerminated(osal::ProcessID key, int
     }
 
     return result.type;
+}
+
+void SafeProcessMap::onProcessTerminated(osal::ProcessID pid, std::int32_t status)
+{
+    if (SafeProcessMapReturnType::kInsertionError == findTerminated(pid, status))
+    {
+        LM_LOG_ERROR() << "No more resources available to track process with PID" << pid
+                       << "(SafeProcessMap capacity exceeded).";
+    }
 }
 
 SafeProcessMapInsertResult SafeProcessMap::insertIfNotTerminated(osal::ProcessID key, IComponent* component)

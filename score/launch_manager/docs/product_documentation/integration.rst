@@ -332,6 +332,28 @@ It:
       :language: cpp
 
 
+Daemonized Processes
+--------------------
+
+On QNX, a process may detach from the Launch Manager with ``procmgr_daemon()``.
+The process keeps its process ID and the Launch Manager keeps monitoring it:
+it detects the termination of the daemon and stops it like any other process.
+
+The exit status that the Launch Manager observes differs from the one of a regular process:
+
+-  If the daemon **exits** (e.g. by ``exit()`` or by returning from ``main()``), the Launch Manager
+   observes the ``status`` that the daemon passed to ``procmgr_daemon()``, not the exit code of the daemon.
+-  If the daemon is **killed by a signal** (e.g. it crashes), the Launch Manager observes that signal.
+
+For a **Self-terminating** component, a termination with exit status ``0`` is expected.
+Therefore, a self-terminating daemon that called ``procmgr_daemon(EXIT_SUCCESS, ...)`` and later exits with a
+failure is considered to have terminated successfully.
+For a **Non-self-terminating** component, every termination that the Launch Manager did not request is unexpected,
+independent of the exit status.
+
+Daemons created with ``daemon()`` are not supported, see :ref:`known limitations <lm_known_limitations_component>`.
+
+
 State management
 ----------------
 

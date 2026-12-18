@@ -11,19 +11,19 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#ifndef OS_HANDLER_HPP_INCLUDED
-#define OS_HANDLER_HPP_INCLUDED
+#ifndef LINUX_OS_HANDLER_HPP_INCLUDED
+#define LINUX_OS_HANDLER_HPP_INCLUDED
 
 #include <atomic>
 #include <chrono>
-#include <string>
-#include <thread>
+#include <memory>
 
-#include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/osal/ios_handler.hpp"
+#include "score/mw/launch_manager/osal/process_termination_listener.hpp"
 #include "score/os/sys_wait.h"
-#include "score/os/utils/thread.h"
+#include <score/jthread.hpp>
 
-namespace score::mw::lifecycle::internal
+namespace score::mw::lifecycle::internal::osal
 {
 
 /// @brief Delay duration between successive iterations of the OsHandler's main loop when no processes are terminating.
@@ -31,28 +31,30 @@ namespace score::mw::lifecycle::internal
 /// if no processes are detected to be terminating.
 constexpr std::chrono::milliseconds OS_HANDLER_LOOP_DELAY{100};  // TODO - Define actual delay value
 
-/// @brief The OsHandler class notifies a Component when a child process terminates.
-/// The Component object is responsible for handling process termination.
-/// The OsHandler runs as a separate thread, usually initiated by the process group manager.
-/// There will only be one instance of OsHandler during the Launch Manager's lifetime.
-class OsHandler final
+/// @brief The LinuxOsHandler class notifies an IProcessTerminationListener when a child process terminates.
+/// The listener is responsible for handling process termination.
+/// The LinuxOsHandler runs as a separate thread, usually initiated by the process group manager.
+/// There will only be one instance of LinuxOsHandler during the Launch Manager's lifetime.
+class LinuxOsHandler final : public IOsHandler
 {
   public:
-    /// @brief Constructs an OsHandler with safe process map and SysWait interface.
-    /// This constructor initializes the OsHandler, starts its execution thread, and prepares it to handle process
-    /// terminations.
-    /// @param map A reference to a SafeProcessMap that stores the mapping of processes to be managed.
+    /// @brief Creates a LinuxOsHandler and starts its execution thread.
+    /// Production code uses IOsHandler::create(). This overload allows to inject a mock for testing.
+    /// @param listener A reference to the listener that is notified about terminated child processes.
     /// @param sys_wait A reference to a score::os::SysWait instance used to wait for child process termination.
     ///        Defaults to the production singleton. A mock can be injected for testing.
-    OsHandler(SafeProcessMap& map, score::os::SysWait& sys_wait = score::os::SysWait::instance())
-        : safe_process_map_(map), sys_wait_(sys_wait)
+    /// @return The running LinuxOsHandler. Never nullptr.
+    static std::unique_ptr<LinuxOsHandler> create(
+        IProcessTerminationListener& listener,
+        score::os::SysWait& sys_wait = score::os::SysWait::instance())
     {
-        score::os::set_thread_name(os_handler_, "os_handler");
+        // The constructor is private, so std::make_unique cannot be used.
+        return std::unique_ptr<LinuxOsHandler>{new LinuxOsHandler(listener, sys_wait)};
     }
 
     /// @brief Stops and and destroy the execution of the OsHandler's thread by setting the is_running_ flag to false,
     /// allowing the thread to exit its main loop and then joining the thread to ensure proper termination.
-    ~OsHandler()
+    ~LinuxOsHandler() override
     {
         is_running_ = false;
         os_handler_.join();
@@ -60,27 +62,35 @@ class OsHandler final
 
     // Rule of five
     /// @brief No copy constructor needed.
-    OsHandler(const OsHandler&) = delete;
+    LinuxOsHandler(const LinuxOsHandler&) = delete;
 
     /// @brief No copy assignment operator needed.
-    OsHandler& operator=(const OsHandler&) = delete;
+    LinuxOsHandler& operator=(const LinuxOsHandler&) = delete;
 
     /// @brief No move constructor needed.
-    OsHandler(OsHandler&&) = delete;
+    LinuxOsHandler(LinuxOsHandler&&) = delete;
 
     /// @brief No move assignment operator needed.
-    OsHandler& operator=(OsHandler&&) = delete;
+    LinuxOsHandler& operator=(LinuxOsHandler&&) = delete;
 
   private:
+    /// @brief Constructs a LinuxOsHandler with a process termination listener and SysWait interface.
+    /// This constructor initializes the LinuxOsHandler, starts its execution thread, and prepares it to handle process
+    /// terminations.
+    LinuxOsHandler(IProcessTerminationListener& listener, score::os::SysWait& sys_wait)
+        : listener_(listener), sys_wait_(sys_wait)
+    {
+    }
+
     /// @brief Main run function for the os handler's thread.
     /// This method continuously checks for terminated processes using the OSAL waitForProcessTermination method
-    /// If a terminated process is found, it passes the exit status to the findTerminated method of SafeProcessMap,
+    /// If a terminated process is found, it passes the exit status to the onProcessTerminated method of the listener,
     /// which matches it with the corresponding Component and notifies the termination handler. If no
     /// processes are terminating, it sleeps for a short duration to prevent CPU hogging.
     void run();
 
-    /// @brief A reference to a SafeProcessMap that stores the mapping of processes to be managed.
-    SafeProcessMap& safe_process_map_;
+    /// @brief A reference to the listener that is notified about terminated child processes.
+    IProcessTerminationListener& listener_;
 
     /// @brief Indicates whether the os handler's thread is currently running.
     std::atomic_bool is_running_{true};
@@ -89,9 +99,9 @@ class OsHandler final
     score::os::SysWait& sys_wait_;
 
     /// @brief Thread object to manage execution of the run method.
-    std::thread os_handler_{&score::mw::lifecycle::internal::OsHandler::run, this};
+    score::cpp::jthread os_handler_{score::cpp::jthread::name_hint{"os_handler"}, &LinuxOsHandler::run, this};
 };
 
-}  // namespace score::mw::lifecycle::internal
+}  // namespace score::mw::lifecycle::internal::osal
 
-#endif  /// OS_HANDLER_HPP_INCLUDED
+#endif  /// LINUX_OS_HANDLER_HPP_INCLUDED
