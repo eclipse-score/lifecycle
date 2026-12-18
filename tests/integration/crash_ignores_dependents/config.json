@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "bin_dir": "/tmp/tests/crash_ignores_dependents",
@@ -81,13 +81,13 @@
             ]
         }
     },
-    "initial_run_target": "Startup",
-    "alive_supervision": {
-        "evaluation_cycle_ms": 50
-    },
-    "fallback_run_target": {
-        "depends_on": [
-            "test_process"
-        ]
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "test_process"
+            ]
+        },
+        "alive_evaluation_cycle_ms": 50
     }
 }

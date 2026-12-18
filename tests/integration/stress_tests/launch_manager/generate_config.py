@@ -88,7 +88,7 @@ def generate(name: str, scheduling_priority: int) -> dict:
     }
 
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "defaults": {
             "deployment_config": {
                 "bin_dir": f"/tmp/tests/{name}",
@@ -114,8 +114,10 @@ def generate(name: str, scheduling_priority: int) -> dict:
         },
         "components": components,
         "run_targets": run_targets,
-        "initial_run_target": "Startup",
-        "fallback_run_target": {"depends_on": [driver]},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {"depends_on": [driver]},
+        },
     }
 
 

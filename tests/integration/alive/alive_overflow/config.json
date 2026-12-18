@@ -1,5 +1,5 @@
 {
-    "schema_version": 3,
+    "schema_version": 4,
     "defaults": {
         "deployment_config": {
             "bin_dir": "/tmp/tests/alive_overflow",
@@ -87,13 +87,13 @@
             ]
         }
     },
-    "initial_run_target": "Startup",
-    "alive_supervision": {
-        "evaluation_cycle_ms": 50
-    },
-    "fallback_run_target": {
-        "depends_on": [
-            "fail_test_component"
-        ]
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "fail_test_component"
+            ]
+        },
+        "alive_evaluation_cycle_ms": 50
     }
 }
