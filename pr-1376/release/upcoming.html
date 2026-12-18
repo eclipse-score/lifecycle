@@ -499,7 +499,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-aff93204">
+  <div class="need_container docutils container" id="SNCB-1c923d11">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -567,6 +567,10 @@ being a non-profit and open source organization, can not take over any liability
 <section id="improvements">
 <h3>Improvements<a class="headerlink" href="#improvements" title="Link to this heading">#</a></h3>
 <ul class="simple">
+<li><p>The settings of the Launch Manager itself are grouped in the new <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code> section of the
+Launch Manager configuration: <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code>, <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> and
+<code class="docutils literal notranslate"><span class="pre">alive_evaluation_cycle_ms</span></code>, which replaces <code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code>.
+See upgrade instructions below.</p></li>
 <li><p>The health monitor can return an error for a time range that is not valid, instead of aborting.
 C++ has the new <code class="docutils literal notranslate"><span class="pre">TimeRange::Create()</span></code>, and Rust has the new <code class="docutils literal notranslate"><span class="pre">TimeRange::from_range()</span></code>.
 The C++ constructor <code class="docutils literal notranslate"><span class="pre">TimeRange(min,</span> <span class="pre">max)</span></code> and Rust <code class="docutils literal notranslate"><span class="pre">TimeRange::new()</span></code> still abort or panic, and are deprecated
@@ -621,6 +625,13 @@ The C++ constructor <code class="docutils literal notranslate"><span class="pre"
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
+<li><p>The Launch Manager configuration <code class="docutils literal notranslate"><span class="pre">schema_version</span></code> is increased from <code class="docutils literal notranslate"><span class="pre">3</span></code> to <code class="docutils literal notranslate"><span class="pre">4</span></code>. Set
+<code class="docutils literal notranslate"><span class="pre">&quot;schema_version&quot;:</span> <span class="pre">4</span></code> in all Launch Manager configuration files. The Launch Manager rejects
+configurations with any other <code class="docutils literal notranslate"><span class="pre">schema_version</span></code>.</p></li>
+<li><p>The settings of the Launch Manager itself move into the new <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code> section:
+move <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code> and <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> into <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code>, and replace
+<code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code> (at the root level or in <code class="docutils literal notranslate"><span class="pre">defaults</span></code>) with
+<code class="docutils literal notranslate"><span class="pre">launch_manager.alive_evaluation_cycle_ms</span></code>.</p></li>
 <li><p>Breaking change: Rust <code class="docutils literal notranslate"><span class="pre">TimeRange::from_interval()</span></code> returns <code class="docutils literal notranslate"><span class="pre">Result&lt;TimeRange,</span> <span class="pre">ErrorCode&gt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">TimeRange</span></code>.
 Code that uses the old return type does not compile until it handles the error.</p></li>
 <li><p>Replace the deprecated C++ constructor <code class="docutils literal notranslate"><span class="pre">TimeRange(min,</span> <span class="pre">max)</span></code> with <code class="docutils literal notranslate"><span class="pre">TimeRange::Create()</span></code>, and the deprecated Rust
