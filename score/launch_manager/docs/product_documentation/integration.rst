@@ -346,6 +346,25 @@ Manager ready, which can lead to errors.
 
 Additionally, the State Manager component must have
 ``application_profile.application_type`` set to ``State_Manager``.
+The Launch Manager offers the ``LmControlService`` only if at least one component
+has this application type. Configurations that declare the State Manager as
+``Reporting_And_Supervised`` must change it to ``State_Manager``, otherwise the
+State Manager cannot connect.
+
+The Launch Manager offers the ``LmControlService`` right before it starts the
+first State Manager. It stays offered across State Manager restarts. If it cannot
+be offered, the activation of the State Manager fails like the start of any
+other component, and is retried according to ``activation_attempts``.
+If no State Manager is configured, the Launch Manager never uses ``mw::com``.
+
+When a State Manager is configured, the Launch Manager parses and validates the
+``mw::com`` configuration at startup. A missing or invalid configuration
+terminates the Launch Manager.
+
+On qnx, offering the ``LmControlService`` needs ``pipe``, ``fsevmgr`` and a
+world-writable ``/tmp_discovery``. Therefore the State Manager component must depend,
+directly or transitively, on the components that start ``pipe`` and ``fsevmgr`` and
+that mount a world-writable ``/tmp_discovery``.
 
 Example
 ^^^^^^^

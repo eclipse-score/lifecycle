@@ -36,6 +36,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/process/process_launcher.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_monitor.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/icontrol_service.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
@@ -74,6 +75,8 @@ class ProcessGroupManager final : public IRunTargetControl
     /// @param recovery_client Client delivering recovery requests on supervision failures.
     /// @param watchdog The watchdog initialized at the end of initialize() and serviced during the main loop. Must not
     /// be nullptr.
+    /// @param control_service Offered right before the first State Manager is started, or nullptr if no service is to
+    /// be offered. Must outlive this object.
     /// @param process_interface The interface used to launch and terminate processes. Defaults to the POSIX
     /// ProcessLauncher.
     ProcessGroupManager(
@@ -81,6 +84,7 @@ class ProcessGroupManager final : public IRunTargetControl
         std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
         std::shared_ptr<IRecoveryClient> recovery_client,
         std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
+        IControlService* control_service,
         std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
 
     /// @brief Initializes the process group manager.
@@ -184,6 +188,9 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Component and Run Target configuration used to construct the graph.
     configuration::GraphConfig configuration_;
+
+    /// @brief Offered right before the first State Manager is started, or nullptr.
+    IControlService* control_service_;
 
     /// @brief OS abstraction used by component actions to launch and control processes.
     std::unique_ptr<osal::IProcess> process_interface_;

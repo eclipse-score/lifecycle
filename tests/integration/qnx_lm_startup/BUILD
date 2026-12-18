@@ -12,8 +12,10 @@
 # *******************************************************************************
 load("@score_itf//:defs.bzl", "py_itf_test")
 
-# Boots the QNX image in which the Launch Manager starts the system and checks
-# that the Startup Run Target came up. Unlike `integration_test`, nothing is
+# Boots the QNX image in which the Launch Manager is the only process started by
+# the startup script and checks that the Startup Run Target came up, that the
+# State Manager reached the Running Run Target and that no component inherited a
+# file descriptor from the Launch Manager. Unlike `integration_test`, nothing is
 # deployed: the image under test is the subject of the test.
 
 _IMAGE = "//tests/utils/environments/x86_64-qnx-lm:qemu_image"

@@ -35,6 +35,10 @@ dwyu_make_cc_info_mapping(
         "@score_communication//score/mw/com": {
             MAP_DIRECT_DEPS: "all",
         },
+        # The flatbuffers/*.h headers are in :flatbufferscpp_headers, which is private to the package.
+        "@score_baselibs//score/flatbuffers:flatbufferscpp": {
+            MAP_DIRECT_DEPS: [canonical("@score_baselibs//score/flatbuffers:flatbufferscpp_headers")],
+        },
     },
     visibility = ["//visibility:public"],
 )

@@ -21,6 +21,7 @@ cc_library(
     strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager",
     visibility = ["//score:__subpackages__"],
     deps = [
+        ":icontrol_service",
         ":irun_target_control",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:i_alive_monitor",
@@ -65,6 +66,7 @@ cc_library(
     tags = ["dwyu:skip"],
     visibility = ["//score:__subpackages__"],
     deps = [
+        ":icontrol_service",
         ":irun_target_control",
         "//score/launch_manager:error",
         "//score/launch_manager/src/daemon/src/alive_monitor:i_alive_monitor",
@@ -108,6 +110,30 @@ cc_library(
     deps = [
         "//score/launch_manager/src/daemon/src/common:identifier_hash",
         "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
+    name = "icontrol_service",
+    hdrs = ["icontrol_service.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager",
+    visibility = ["//score/launch_manager/src/daemon/src:__subpackages__"],
+    deps = [
+        "@score_baselibs//score/result",
+    ],
+)
+
+cc_library(
+    name = "mock_control_service",
+    testonly = True,
+    hdrs = ["mock_control_service.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager",
+    visibility = ["//score/launch_manager/src/daemon/src:__subpackages__"],
+    deps = [
+        ":icontrol_service",
+        "@googletest//:gtest",
     ],
 )
 

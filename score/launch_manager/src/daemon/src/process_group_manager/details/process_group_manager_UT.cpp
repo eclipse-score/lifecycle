@@ -187,6 +187,7 @@ class ProcessGroupManagerTest : public Test
             std::move(alive_monitor),
             std::move(recovery_client),
             std::move(watchdog),
+            nullptr,
             std::move(process_interface));
     }
 
@@ -452,6 +453,7 @@ TEST_F(ProcessGroupManagerTest, TooManyProcessesFailsStartup)
         std::make_unique<NiceMock<MockAliveMonitor>>(),
         std::make_shared<NiceMock<MockRecoveryClient>>(),
         std::make_unique<NiceMock<MockWatchdog>>(),
+        nullptr,
         std::make_unique<NiceMock<osal::MockIProcess>>());
 
     // When

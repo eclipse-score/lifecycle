@@ -21,16 +21,43 @@ cc_library(
     visibility = ["//score/launch_manager/src/daemon:__pkg__"],
     deps = [
         "//score/launch_manager/src/daemon/src/common:log",
-        "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
         "//score/launch_manager/src/lm_control",
+    ],
+)
+
+cc_library(
+    name = "lazy_control_provider",
+    hdrs = ["lazy_control_provider.hpp"],
+    include_prefix = "score/mw/launch_manager/control",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/control",
+    visibility = ["//score/launch_manager/src/daemon:__pkg__"],
+    deps = [
+        "//score/launch_manager:error",
+        "//score/launch_manager/src/daemon/src/common:identifier_hash",
+        "//score/launch_manager/src/daemon/src/common:kernel_trace",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icontrol_service",
+        "//score/launch_manager/src/daemon/src/process_group_manager:irun_target_control",
+        "//score/launch_manager/src/lm_control",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/result",
+    ],
+)
+
+lm_cc_test(
+    name = "lazy_control_provider_UT",
+    srcs = ["lazy_control_provider_UT.cpp"],
+    deps = [
+        ":lazy_control_provider",
+        "//score/launch_manager:error",
+        "@googletest//:gtest_main",
     ],
 )
 
 lm_cc_test(
     name = "control_provider_UT",
     srcs = ["control_provider_UT.cpp"],
-    linkopts = ["-Wl,--wrap=fcntl"],
     deps = [
         ":control_provider",
         "//score/launch_manager:error",

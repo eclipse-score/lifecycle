@@ -87,7 +87,8 @@ void CreateDependencyGraph(
         *process_handling.process_interface_,
         *process_handling.process_map_,
         *process_handling.file_waiter_,
-        process_handling.supervision_factory};
+        process_handling.supervision_factory,
+        process_handling.control_service};
 
     // add all comps
     for (auto& component_config : config.components_)

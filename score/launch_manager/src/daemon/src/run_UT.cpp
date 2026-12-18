@@ -16,14 +16,20 @@
 
 #include <gtest/gtest.h>
 
+#include <utility>
+
+#include "score/mw/launch_manager/configuration/component_config.hpp"
+#include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 
 namespace score::mw::lifecycle::internal
 {
-// Defined in run.cpp. Not part of run.hpp because it is internal to the daemon.
+// Defined in run.cpp. Not part of run.hpp because they are internal to the daemon.
 void reserveFD(int fd);
+bool hasStateManager(const configuration::GraphConfig& graph);
 }  // namespace score::mw::lifecycle::internal
 
+using score::mw::lifecycle::internal::hasStateManager;
 using score::mw::lifecycle::internal::reserveFD;
 using score::mw::lifecycle::internal::osal::IpcCommsSync;
 
@@ -98,4 +104,56 @@ TEST_F(reserve_fd_test, reserve_fd_test_open_cloexec_fd)
     ::close(pipe_fds[1]);
 
     EXPECT_DEATH(reserveFD(kFd), "file descriptor already in use");
+}
+
+namespace
+{
+
+namespace config = score::mw::lifecycle::internal::configuration;
+
+config::ComponentConfig makeComponent(config::ApplicationType application_type)
+{
+    config::ComponentConfig component;
+    component.component_properties.application_profile.application_type = application_type;
+    return component;
+}
+
+}  // namespace
+
+TEST(has_state_manager_test, has_state_manager_test_no_components)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty("Description", "Without components there is no State Manager, so mw::com is never used.");
+
+    const config::GraphConfig graph;
+
+    EXPECT_FALSE(hasStateManager(graph));
+}
+
+TEST(has_state_manager_test, has_state_manager_test_only_other_application_types)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty("Description", "Only components of the type State_Manager count as a State Manager.");
+
+    config::GraphConfig graph;
+    graph.components_.push_back(makeComponent(config::ApplicationType::Native));
+    graph.components_.push_back(makeComponent(config::ApplicationType::Reporting));
+    graph.components_.push_back(makeComponent(config::ApplicationType::ReportingAndSupervised));
+
+    EXPECT_FALSE(hasStateManager(graph));
+}
+
+TEST(has_state_manager_test, has_state_manager_test_one_state_manager)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty("Description", "A single State_Manager component among others is enough.");
+
+    config::GraphConfig graph;
+    graph.components_.push_back(makeComponent(config::ApplicationType::Native));
+    graph.components_.push_back(makeComponent(config::ApplicationType::StateManager));
+
+    EXPECT_TRUE(hasStateManager(graph));
 }

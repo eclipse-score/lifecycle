@@ -89,6 +89,39 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "state_manager_start_action",
+    srcs = ["state_manager_start_action.cpp"],
+    hdrs = ["state_manager_start_action.hpp"],
+    include_prefix = "score/mw/launch_manager/process_group_manager/details/start_action",
+    strip_include_prefix = "/score/launch_manager/src/daemon/src/process_group_manager/details/start_action",
+    visibility = ["//score/launch_manager/src/daemon/src/process_group_manager:__subpackages__"],
+    deps = [
+        ":istart_action",
+        "//score/launch_manager:error",
+        "//score/launch_manager/src/daemon/src/common:identifier_hash",
+        "//score/launch_manager/src/daemon/src/common:log",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icomponent",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icontrol_service",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/result",
+        "@score_baselibs//score/result:error",
+    ],
+)
+
+lm_cc_test(
+    name = "state_manager_start_action_UT",
+    srcs = ["state_manager_start_action_UT.cpp"],
+    deps = [
+        ":mock_start_action",
+        ":state_manager_start_action",
+        "//score/launch_manager:error",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_component",
+        "//score/launch_manager/src/daemon/src/process_group_manager:mock_control_service",
+        "@googletest//:gtest_main",
+    ],
+)
+
 lm_cc_test(
     name = "process_start_action_UT",
     srcs = ["process_start_action_UT.cpp"],

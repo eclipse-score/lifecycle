@@ -28,6 +28,8 @@
 #include <vector>
 
 #include "score/filesystem/path.h"
+#include "score/mw/com/runtime.h"
+#include "score/mw/com/runtime_configuration.h"
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/AliveMonitorImpl.hpp"
 #include "score/mw/launch_manager/common/kernel_trace.hpp"
@@ -36,15 +38,13 @@
 #include "score/mw/launch_manager/configuration/config.hpp"
 #include "score/mw/launch_manager/configuration/flatbuffer_config_loader.hpp"
 #include "score/mw/launch_manager/control/control_provider.hpp"
+#include "score/mw/launch_manager/control/lazy_control_provider.hpp"
 #include "score/mw/launch_manager/osal/ipc_comms.hpp"
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
-#include "score/mw/lifecycle/run_target_activation_source.hpp"
-#include "score/result/error.h"
-#include "score/result/result.h"
 #include <score/expected.hpp>
 
 namespace score::mw::lifecycle::internal
@@ -106,6 +106,38 @@ void reserveFD(int fd)
         ::close(tmp_fd);
     }
 }
+
+/// @brief Whether a State Manager is configured, i.e. whether the control service is ever needed.
+bool hasStateManager(const configuration::GraphConfig& graph)
+{
+    return std::any_of(graph.components_.begin(), graph.components_.end(), [](const configuration::ComponentConfig& c) {
+        return c.component_properties.application_profile.application_type ==
+               configuration::ApplicationType::StateManager;
+    });
+}
+
+/// @brief Shuts the control service down on scope exit, also when an exception unwinds the stack, so its handlers
+///        never run against a destroyed process group manager.
+class ControlServiceShutdownGuard
+{
+  public:
+    explicit ControlServiceShutdownGuard(LazyControlProvider<ControlProvider>& control_service) noexcept
+        : control_service_{control_service}
+    {
+    }
+    ~ControlServiceShutdownGuard()
+    {
+        control_service_.shutdown();
+    }
+
+    ControlServiceShutdownGuard(const ControlServiceShutdownGuard&) = delete;
+    ControlServiceShutdownGuard(ControlServiceShutdownGuard&&) = delete;
+    ControlServiceShutdownGuard& operator=(const ControlServiceShutdownGuard&) = delete;
+    ControlServiceShutdownGuard& operator=(ControlServiceShutdownGuard&&) = delete;
+
+  private:
+    LazyControlProvider<ControlProvider>& control_service_;
+};
 
 /// @brief Main function to start the LCM daemon.
 /// This function initializes and runs the LCM daemon by creating a ProcessGroupManager,
@@ -188,6 +220,19 @@ int run(int argc, const char* argv[])
         }
         LM_LOG_DEBUG() << "Launch Manager Started !!!!";
 
+        const bool has_state_manager = hasStateManager(config_result.value().graph());
+        if (has_state_manager)
+        {
+            // Only parses and validates the configuration, so it works before pipe, fsevmgr and /tmp_discovery
+            // exist. It terminates the process if the configuration is missing or invalid.
+            score::mw::com::runtime::InitializeRuntime(score::mw::com::runtime::RuntimeConfiguration{});
+        }
+        else
+        {
+            // Older configurations declared the State Manager as Reporting_And_Supervised, which no longer offers it.
+            LM_LOG_INFO() << "No component has application_type State_Manager, the LmControlService is never offered";
+        }
+
         std::shared_ptr<IRecoveryClient> recoveryClient{std::make_shared<RecoveryClient>()};
 
         const std::size_t supervised_components = static_cast<std::size_t>(std::count_if(
@@ -200,37 +245,36 @@ int run(int argc, const char* argv[])
         std::unique_ptr<saf::daemon::IAliveMonitor> healthMonitor{std::make_unique<saf::daemon::AliveMonitorImpl>(
             recoveryClient, config_result.value().takeAliveSupervision(), supervised_components)};
 
-        auto process_group_manager = std::make_unique<ProcessGroupManager>(
-            config_result.value().takeGraph(), std::move(healthMonitor), recoveryClient, std::move(watchdog));
+        // Outlives the process group manager, because the activation callback registered in its graph refers to it.
+        LazyControlProvider<ControlProvider> control_service;
 
-        std::unique_ptr<ControlProvider> control_provider;
+        auto process_group_manager = std::make_unique<ProcessGroupManager>(
+            config_result.value().takeGraph(),
+            std::move(healthMonitor),
+            recoveryClient,
+            std::move(watchdog),
+            has_state_manager ? &control_service : nullptr);
+
+        // Declared after process_group_manager, so on unwind the service is shut down before the manager is destroyed.
+        const ControlServiceShutdownGuard control_service_shutdown_guard{control_service};
 
         if (process_group_manager->initialize())
         {
             tracePoint("lm:pgm_initialized");
-            score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
-                ControlProvider::Create(process_group_manager.get());
-            tracePoint("lm:control_provider_initialized");
-
-            if (!control_provider_result.has_value())
+            if (has_state_manager)
             {
-                LM_LOG_FATAL() << "Failed to set up LmControl service provider:"
-                               << control_provider_result.error().Message();
-                exit_code = EXIT_FAILURE;
+                control_service.attach(*process_group_manager);
             }
-            else
-            {
-                control_provider = std::move(control_provider_result).value();
-                process_group_manager->run();
-                exit_code = EXIT_SUCCESS;
-            }
+            process_group_manager->run();
+            exit_code = EXIT_SUCCESS;
         }
 
         if (process_group_manager)
         {
-            // Handlers registered by the control provider hold a pointer to the process group manager,
-            // so stop serving requests before destroying it.
-            control_provider.reset();
+            // Handlers of the offered service hold a pointer to the process group manager, so stop serving requests
+            // before tearing it down. Also keeps workers that are still starting a State Manager from offering it
+            // again.
+            control_service.shutdown();
             process_group_manager->deinitialize();
             process_group_manager.reset();
         }

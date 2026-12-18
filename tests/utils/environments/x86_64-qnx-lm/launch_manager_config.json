@@ -73,11 +73,100 @@
                 }
             }
         },
+        "slogger2": {
+            "description": "System logger, required by fsevmgr and devb-ram",
+            "component_properties": {
+                "binary_name": "slogger2",
+                "process_arguments": ["-m", "-s", "253952", "-G", "7", "-V", "-g", "486"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/slog2"}
+                }
+            }
+        },
+        "pipe": {
+            "description": "Pipe manager, required by the inotify reader of mw::com",
+            "component_properties": {
+                "binary_name": "pipe",
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/pipe"}
+                }
+            }
+        },
+        "fsevmgr": {
+            "description": "File system event manager, provides the inotify of mw::com service discovery",
+            "component_properties": {
+                "binary_name": "fsevmgr",
+                "depends_on": ["slogger2"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/fsnotify"}
+                }
+            }
+        },
+        "devb_ram_discovery": {
+            "description": "RAM disk for /tmp_discovery",
+            "component_properties": {
+                "binary_name": "devb-ram",
+                "process_arguments": ["ram", "capacity=1", "blk", "ramdisk=10m,cache=512k,vnode=256"],
+                "depends_on": ["slogger2"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "file_state": {"file_path": "/dev/ram0"}
+                }
+            }
+        },
+        "mkqnx6fs_discovery": {
+            "description": "Format the /tmp_discovery RAM disk",
+            "component_properties": {
+                "binary_name": "mkqnx6fs",
+                "process_arguments": ["-q", "/dev/ram0"],
+                "depends_on": ["devb_ram_discovery"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "mount_discovery": {
+            "description": "Mount the /tmp_discovery RAM disk",
+            "component_properties": {
+                "binary_name": "mount",
+                "process_arguments": ["/dev/ram0", "/tmp_discovery"],
+                "depends_on": ["mkqnx6fs_discovery"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "chmod_discovery": {
+            "description": "Make /tmp_discovery world writable",
+            "component_properties": {
+                "binary_name": "chmod",
+                "process_arguments": ["777", "/tmp_discovery"],
+                "depends_on": ["mount_discovery"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
         "devb_ram_tmp": {
-            "description": "RAM disk for /tmp",
+            "description": "RAM disk for /tmp; started after the discovery one, so that it always becomes /dev/ram1",
             "component_properties": {
                 "binary_name": "devb-ram",
                 "process_arguments": ["ram", "capacity=1", "blk", "ramdisk=256m,cache=512k,vnode=256"],
+                "depends_on": ["devb_ram_discovery", "slogger2"],
                 "application_profile": {
                     "is_self_terminating": true
                 },
@@ -116,6 +205,80 @@
                 "binary_name": "chmod",
                 "process_arguments": ["777", "/tmp"],
                 "depends_on": ["mount_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "state_manager": {
+            "description": "State Manager; the Launch Manager offers its control service right before this starts",
+            "component_properties": {
+                "binary_name": "state_manager",
+                "depends_on": ["pipe", "fsevmgr", "chmod_discovery", "chmod_tmp"],
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                },
+                "ready_condition": {"process_state": "Running"}
+            }
+        },
+        "fd_check_concurrent_1": {
+            "description": "Records inherited file descriptors; starts in parallel with the State Manager",
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/fd_check_concurrent_1"],
+                "depends_on": ["pipe", "fsevmgr", "chmod_discovery", "chmod_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "fd_check_concurrent_2": {
+            "description": "Records inherited file descriptors; starts in parallel with the State Manager",
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/fd_check_concurrent_2"],
+                "depends_on": ["pipe", "fsevmgr", "chmod_discovery", "chmod_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "fd_check_concurrent_3": {
+            "description": "Records inherited file descriptors; starts in parallel with the State Manager",
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/fd_check_concurrent_3"],
+                "depends_on": ["pipe", "fsevmgr", "chmod_discovery", "chmod_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "fd_check_concurrent_4": {
+            "description": "Records inherited file descriptors; starts in parallel with the State Manager",
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/fd_check_concurrent_4"],
+                "depends_on": ["pipe", "fsevmgr", "chmod_discovery", "chmod_tmp"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {"process_state": "Terminated"}
+            }
+        },
+        "fd_check_late": {
+            "description": "Records inherited file descriptors; starts after the control service is offered",
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/fd_check_late"],
+                "depends_on": ["state_manager"],
                 "application_profile": {
                     "is_self_terminating": true
                 },
@@ -181,7 +344,31 @@
                 "chmod_tmp",
                 "io_sock",
                 "ifconfig",
-                "sshd"
+                "sshd",
+                "state_manager",
+                "fd_check_concurrent_1",
+                "fd_check_concurrent_2",
+                "fd_check_concurrent_3",
+                "fd_check_concurrent_4"
+            ]
+        },
+        "Running": {
+            "description": "Startup plus the late fd check, requested by the State Manager",
+            "transition_timeout_ms": 30000,
+            "depends_on": [
+                "console",
+                "pci_server",
+                "random",
+                "chmod_tmp",
+                "io_sock",
+                "ifconfig",
+                "sshd",
+                "state_manager",
+                "fd_check_concurrent_1",
+                "fd_check_concurrent_2",
+                "fd_check_concurrent_3",
+                "fd_check_concurrent_4",
+                "fd_check_late"
             ]
         }
     },

@@ -23,7 +23,9 @@
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/process_terminated_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/report_running_ready_condition.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/ready_condition/sequence_ready_condition.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/start_action/istart_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/start_action/process_start_action.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/start_action/state_manager_start_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/stop_action/process_stop_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include <score/assert.hpp>
@@ -144,11 +146,13 @@ ComponentFactory::ComponentFactory(
     osal::IProcess& launcher,
     SafeProcessMapInserter& process_map,
     const osal::IFileWaiter& file_waiter,
-    ISupervisionFactory& supervision_factory)
+    ISupervisionFactory& supervision_factory,
+    IControlService* control_service)
     : launcher_(launcher),
       process_map_(process_map),
       file_waiter_(file_waiter),
-      supervision_factory_(supervision_factory)
+      supervision_factory_(supervision_factory),
+      control_service_(control_service)
 {
 }
 
@@ -160,7 +164,13 @@ Result<std::unique_ptr<Component>> ComponentFactory::create(
     std::unique_ptr<const IReadyCondition> ready_condition = createReadyCondition(*config, launcher_, file_waiter_);
 
     // The actions refer to the configuration, which is kept alive by the component they belong to.
-    auto start_action = std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
+    std::unique_ptr<const IStartAction> start_action =
+        std::make_unique<const ProcessStartAction>(launcher_, process_map_, *config);
+    if (control_service_ != nullptr && config->component_properties.application_profile.application_type ==
+                                           configuration::ApplicationType::StateManager)
+    {
+        start_action = std::make_unique<const StateManagerStartAction>(std::move(start_action), *control_service_);
+    }
 
     RecoveryAction recovery_action{};
     if (config->deployment_config.recovery_action.has_value() &&

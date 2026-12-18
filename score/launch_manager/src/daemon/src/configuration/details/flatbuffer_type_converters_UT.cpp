@@ -136,10 +136,7 @@ INSTANTIATE_TEST_SUITE_P(
             fb::ApplicationType::Reporting_And_Supervised,
             ApplicationType::ReportingAndSupervised,
             "ReportingAndSupervised"},
-        ApplicationTypeTestParam{
-            fb::ApplicationType::State_Manager,
-            ApplicationType::ReportingAndSupervised,
-            "StateManager"}),
+        ApplicationTypeTestParam{fb::ApplicationType::State_Manager, ApplicationType::StateManager, "StateManager"}),
     [](const ::testing::TestParamInfo<ApplicationTypeTestParam>& param_info) {
         return param_info.param.name;
     });
