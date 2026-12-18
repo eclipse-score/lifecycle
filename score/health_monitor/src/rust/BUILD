@@ -139,9 +139,16 @@ rust_library(
     deps = COMMON_RUST_DEPS,
 )
 
-lm_rust_test(
+# Runs only the failure log tests, because they install a global logger of their own.
+# The other targets skip them, because each of them is ignored.
+rust_test(
     name = "failure_log_tests",
-    srcs = ["tests/failure_log.rs"],
+    args = [
+        "failure_log_tests::",
+        "--ignored",
+    ],
+    crate = ":health_monitoring_lib",
+    crate_features = ["stub_supervisor_api_client"],
     rustc_flags = [
         "-C",
         "link-arg=-lm",
@@ -157,11 +164,12 @@ lm_rust_test(
     target_compatible_with = [
         "@score_cpp_policies//sanitizers/constraints:no_tsan",
         "@score_cpp_policies//sanitizers/constraints:no_asan",
-    ],
-    deps = [
-        ":health_monitoring_lib_stub",
-        "@score_baselibs//score/log_rust/score_log",
-    ],
+    ] + select({
+        "//config:unit_qemu": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//config:unit_host": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["@score_baselibs//score/log_rust/stdout_logger"],
 )
 
 # Counts allocations with its own global allocator, so it is a binary of its own.

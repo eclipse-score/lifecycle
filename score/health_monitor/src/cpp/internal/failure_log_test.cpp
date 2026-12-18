@@ -152,6 +152,30 @@ TEST_F(FailureLogTest, LogsAMissedDeadline)
     ExpectLoggedFailure(*monitor, 131ms, "missed deadline monitor", "missed!");
 }
 
+TEST_F(FailureLogTest, LogsALateStop)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__failure_log, comp_req__health_monitor__dl_late_stop");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+    RecordProperty(
+        "Description",
+        "Check that a deadline that stopped too late is logged with the monitor tag and the failure type.");
+
+    const auto monitor = MakeDeadlineMonitor(MonitorTagView{"late deadline monitor"});
+    ASSERT_NE(monitor, nullptr);
+    auto deadline = monitor->GetDeadline(kDeadline);
+    ASSERT_TRUE(deadline.has_value());
+    now_ = kCreation + 10ms;
+    auto handle = deadline.value()->Start();
+    ASSERT_TRUE(handle.has_value());
+    // The maximum ends at 130 ms, so the stop is late and leaves the deadline running for the evaluation.
+    now_ = kCreation + 131ms;
+    handle.value().Stop();
+
+    ExpectLoggedFailure(*monitor, 131ms, "late deadline monitor", "missed!");
+}
+
 TEST_F(FailureLogTest, LogsAnEarlyHeartbeat)
 {
     RecordProperty(
