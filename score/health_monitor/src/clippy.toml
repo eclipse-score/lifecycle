@@ -1,0 +1,9 @@
+# Time supervision uses only the monotonic clock: comp_req__health_monitor__monotonic_time.
+# All time goes through `crate::common::Instant`, which is `std::time::Instant`.
+disallowed-types = [
+    { path = "std::time::SystemTime", reason = "use crate::common::Instant (comp_req__health_monitor__monotonic_time)" },
+]
+disallowed-methods = [
+    # `UNIX_EPOCH.elapsed()` reads the wall clock without naming `SystemTime`.
+    { path = "std::time::SystemTime::elapsed", reason = "use crate::common::Instant (comp_req__health_monitor__monotonic_time)" },
+]
