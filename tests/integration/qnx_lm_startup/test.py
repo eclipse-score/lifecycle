@@ -10,24 +10,71 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Startup of tests/utils/environments/x86_64-qnx-lm, where the Launch Manager starts the system."""
+"""Startup of tests/utils/environments/x86_64-qnx-lm, where the Launch Manager is the only process started by the
+startup script."""
+
+import time
 
 import pytest
 from attribute_plugin import add_test_properties
 
-# Daemons started by the Launch Manager.
-DAEMONS = ["devc-ser8250", "pci-server", "random", "io-sock", "sshd"]
+# Daemons started by the Launch Manager. The first four are what mw::com depends on.
+DAEMONS = [
+    "slogger2",
+    "pipe",
+    "fsevmgr",
+    "devb-ram",
+    "devc-ser8250",
+    "pci-server",
+    "random",
+    "io-sock",
+    "sshd",
+]
 
 # Expected QNX devices
-DEVICES = ["/dev/ser1", "/dev/pci", "/dev/random", "/dev/socket", "/dev/ram1"]
+DEVICES = [
+    "/dev/slog2",
+    "/dev/pipe",
+    "/dev/fsnotify",
+    "/dev/ram0",
+    "/dev/ser1",
+    "/dev/pci",
+    "/dev/random",
+    "/dev/socket",
+    "/dev/ram1",
+]
 
 # Directories that were mounted during startup and expected to be writable
 WRITABLE_DIRECTORIES = ["/tmp", "/tmp_discovery"]
+
+# Written by the State Manager of the image whenever a Run Target became active.
+ACTIVE_RUN_TARGET_FILE = "/tmp/state_manager_active_run_target"
+
+# Time for the components to start, which is slow when QEMU has no KVM.
+STARTUP_TIMEOUT_SECONDS = 30
 
 
 def run(target, command):
     exit_code, output = target.execute(command)
     return exit_code, output.decode(errors="replace")
+
+
+def wait_for_file_content(target, path, accept):
+    """Polls `path` until it exists and `accept(content)` holds, or the timeout expires.
+
+    Returns the last content read, or None if the file never existed.
+    """
+    deadline = time.monotonic() + STARTUP_TIMEOUT_SECONDS
+    content = None
+    while True:
+        exit_code, output = run(target, f"cat {path}")
+        if exit_code == 0:
+            content = output
+            if accept(content):
+                return content
+        if time.monotonic() >= deadline:
+            return content
+        time.sleep(0.5)
 
 
 def running_processes(target):
@@ -93,3 +140,20 @@ def test_directory_is_writable(target, directory):
         target, f"touch {directory}/qnx_lm_startup && rm {directory}/qnx_lm_startup"
     )
     assert exit_code == 0, f"{directory} is not writable: {output}"
+
+
+@add_test_properties(**TEST_PROPERTIES)
+def test_state_manager_activates_run_target(target):
+    """
+    Objective: Verifies that the State Manager reaches the Launch Manager, although the Launch Manager creates its
+    control service only right before it starts the State Manager.
+
+    Expected Behaviour: The State Manager connects, requests the Run Target Running and is told that it is active.
+    """
+    content = wait_for_file_content(
+        target, ACTIVE_RUN_TARGET_FILE, lambda text: text.strip() == "Running"
+    )
+    assert content is not None, f"{ACTIVE_RUN_TARGET_FILE} was never written"
+    assert content.strip() == "Running", (
+        f"The active Run Target is {content.strip()!r}, expected 'Running'"
+    )

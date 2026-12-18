@@ -30,16 +30,16 @@ cc_library(
         "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/configuration:flatbuffer_config_loader",
         "//score/launch_manager/src/daemon/src/control:control_provider",
+        "//score/launch_manager/src/daemon/src/control:lazy_control_provider",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/process_group_manager",
+        "//score/launch_manager/src/daemon/src/process_group_manager/details/process:process_launcher",
         "//score/launch_manager/src/daemon/src/recovery_client",
         "//score/launch_manager/src/daemon/src/recovery_client:irecovery_client",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
-        "//score/launch_manager/src/lm_control",
         "@score_baselibs//score/filesystem",
         "@score_baselibs//score/language/futurecpp",
-        "@score_baselibs//score/result",
-        "@score_baselibs//score/result:error",
+        "@score_communication//score/mw/com",
     ],
 )
 
@@ -48,6 +48,7 @@ lm_cc_test(
     srcs = ["src/run_UT.cpp"],
     deps = [
         ":run",
+        "//score/launch_manager/src/daemon/src/configuration:config",
         "//score/launch_manager/src/daemon/src/osal:ipc_comms",
         "//score/launch_manager/src/daemon/src/watchdog:mock_critical_error",
         "//score/launch_manager/src/daemon/src/watchdog:mock_watchdog_factory",

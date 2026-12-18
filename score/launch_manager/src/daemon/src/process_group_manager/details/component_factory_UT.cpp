@@ -17,6 +17,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_factory.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/mock_safe_process_map_inserter.hpp"
+#include "score/mw/launch_manager/process_group_manager/mock_control_service.hpp"
 #include "score/mw/lifecycle/execution_error.h"
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -839,6 +840,133 @@ TEST_F(ComponentFactoryTest, ComponentActivationFailsWhenProcessCannotBeTracked)
 
     EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
     EXPECT_FALSE(component->active());
+}
+
+/// @brief Fixture for factories which are given a control service.
+class ComponentFactoryControlServiceTest : public ComponentFactoryTest
+{
+  protected:
+    /// @brief Create a component from a factory which offers the control service.
+    std::unique_ptr<Component> createComponentWithControlService(
+        configuration::ApplicationType application_type,
+        IControlService* control_service)
+    {
+        const ComponentFactory factory{launcher_, process_map_, file_waiter_, supervision_factory_, control_service};
+        auto config = makeConfig(application_type, configuration::ProcessState::Running);
+        if (application_type == configuration::ApplicationType::StateManager)
+        {
+            // A State Manager is supervised, which is not the subject of these tests.
+            config->component_properties.application_profile.alive_supervision =
+                configuration::ComponentAliveSupervision{};
+            EXPECT_CALL(supervision_factory_, constructSupervision(_, _, _))
+                .WillRepeatedly(Invoke([](auto&&...) -> std::unique_ptr<IAliveSupervisionHandle> {
+                    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+                    ON_CALL(*handle, activateSupervision(_)).WillByDefault(Return(true));
+                    ON_CALL(*handle, deactivateSupervision(_)).WillByDefault(Return(true));
+                    return handle;
+                }));
+        }
+        Result<std::unique_ptr<Component>> result = factory.create(std::move(config));
+        EXPECT_TRUE(result.has_value());
+        return result.has_value() ? std::move(result).value() : nullptr;
+    }
+
+    StrictMock<MockControlService> control_service_;
+};
+
+TEST_F(ComponentFactoryControlServiceTest, StateManagerComponentOffersControlServiceBeforeStartingProcess)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component created from a State Manager configuration by a factory with a control service. "
+        "When the component is activated. "
+        "Then the control service is offered before its process is started.");
+
+    const auto component =
+        createComponentWithControlService(configuration::ApplicationType::StateManager, &control_service_);
+    ASSERT_NE(component, nullptr);
+
+    InSequence in_sequence;
+    EXPECT_CALL(control_service_, ensureOffered()).WillOnce(Return(score::Result<void>{}));
+    expectProcessStarted(mock_sync);
+    EXPECT_CALL(launcher_, waitForkRunning(mock_sync, std::chrono::milliseconds{kReadyTimeoutMs}))
+        .WillOnce(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+TEST_F(ComponentFactoryControlServiceTest, StateManagerComponentIsNotStartedWhenControlServiceCannotBeOffered)
+{
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "Given a State Manager component whose control service cannot be offered. "
+        "When the component is activated. "
+        "Then no process is started and activation fails.");
+
+    const auto component =
+        createComponentWithControlService(configuration::ApplicationType::StateManager, &control_service_);
+    ASSERT_NE(component, nullptr);
+
+    EXPECT_CALL(control_service_, ensureOffered()).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
+    // The strict launcher fails the test if a process is started.
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_FALSE(component->active());
+}
+
+class ComponentFactoryOtherApplicationTypeTest : public ComponentFactoryControlServiceTest,
+                                                 public WithParamInterface<configuration::ApplicationType>
+{
+};
+
+TEST_P(ComponentFactoryOtherApplicationTypeTest, ControlServiceIsNotOfferedForOtherApplicationTypes)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a component of any application type other than State Manager, created by a factory with a control "
+        "service. "
+        "When the component is activated. "
+        "Then the control service is never offered.");
+
+    const auto component = createComponentWithControlService(GetParam(), &control_service_);
+    ASSERT_NE(component, nullptr);
+
+    EXPECT_CALL(control_service_, ensureOffered()).Times(0);
+    expectProcessStarted(mock_sync);
+    EXPECT_CALL(launcher_, waitForkRunning(_, _)).WillRepeatedly(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AllOtherApplicationTypes,
+    ComponentFactoryOtherApplicationTypeTest,
+    Values(configuration::ApplicationType::Native, configuration::ApplicationType::Reporting));
+
+TEST_F(ComponentFactoryControlServiceTest, StateManagerComponentWithoutControlServiceIsStartedDirectly)
+{
+    RecordProperty("TestType", "interface-test");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    RecordProperty(
+        "Description",
+        "Given a State Manager component created by a factory without a control service. "
+        "When the component is activated. "
+        "Then its process is started without anything being offered.");
+
+    const auto component = createComponentWithControlService(configuration::ApplicationType::StateManager, nullptr);
+    ASSERT_NE(component, nullptr);
+
+    expectProcessStarted(mock_sync);
+    EXPECT_CALL(launcher_, waitForkRunning(mock_sync, std::chrono::milliseconds{kReadyTimeoutMs}))
+        .WillOnce(Return(osal::OsalReturnType::kSuccess));
+
+    EXPECT_EQ(component->activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
 }  // namespace

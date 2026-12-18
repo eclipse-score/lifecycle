@@ -54,6 +54,10 @@ Improvements
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
   ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
   See upgrade instructions below.
+- The Launch Manager offers the ``LmControlService`` over mw::com only right before it starts the first
+  State Manager, and not at all if no State Manager is configured. On qnx, the Launch Manager can
+  therefore be the first process and start ``pipe`` and ``fsevmgr`` and mount ``/tmp_discovery`` itself.
+  See upgrade instructions below.
 
 Bug Fixes
 ~~~~~~~~~
@@ -102,5 +106,9 @@ Upgrade Instructions
   move ``initial_run_target`` and ``fallback_run_target`` into ``launch_manager``, and replace
   ``alive_supervision.evaluation_cycle_ms`` (at the root level or in ``defaults``) with
   ``launch_manager.alive_evaluation_cycle_ms``.
+- Set ``application_profile.application_type`` of the State Manager component to ``State_Manager``.
+  The Launch Manager no longer offers the ``LmControlService`` to a State Manager declared as
+  ``Reporting_And_Supervised``. On qnx, the State Manager component must depend on the components
+  that start ``pipe`` and ``fsevmgr`` and mount a world-writable ``/tmp_discovery``.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
