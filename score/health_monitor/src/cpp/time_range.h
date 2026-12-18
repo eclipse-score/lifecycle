@@ -14,6 +14,10 @@
 #ifndef SCORE_HEALTH_MONITOR_TIME_RANGE_H
 #define SCORE_HEALTH_MONITOR_TIME_RANGE_H
 
+#include "score/health_monitor/error.h"
+
+#include "score/result/result.h"
+
 #include <score/assert.hpp>
 
 #include <chrono>
@@ -26,9 +30,26 @@ class TimeRange final
 {
   public:
     /// @brief Creates the interval `[min, max]`.
+    /// @return A time range on success, or `ErrorCode::kInvalidArgument` if `min` > `max` or `min.count()` is < 0.
+    static score::Result<TimeRange> Create(
+        const std::chrono::milliseconds min,
+        const std::chrono::milliseconds max) noexcept
+    {
+        if (min.count() < 0 || min > max)
+        {
+            return score::MakeUnexpected(ErrorCode::kInvalidArgument);
+        }
+        return TimeRange{Checked{}, min, max};
+    }
+
+    /// @brief Creates the interval `[min, max]`.
+    /// @deprecated Use Create() instead.
     /// @pre `0 <= min` and `min <= max`.
     /// A violation aborts through the futurecpp precondition handler.
-    TimeRange(const std::chrono::milliseconds min, const std::chrono::milliseconds max) noexcept : min_{min}, max_{max}
+    [[deprecated("Use TimeRange::Create() instead.")]] TimeRange(
+        const std::chrono::milliseconds min,
+        const std::chrono::milliseconds max) noexcept
+        : min_{min}, max_{max}
     {
         SCORE_LANGUAGE_FUTURECPP_PRECONDITION(min_.count() >= 0);
         SCORE_LANGUAGE_FUTURECPP_PRECONDITION(min_ <= max_);
@@ -47,6 +68,16 @@ class TimeRange final
     }
 
   private:
+    /// @brief Indicates that the caller has already validated the bounds.
+    struct Checked
+    {
+    };
+
+    TimeRange(Checked, const std::chrono::milliseconds min, const std::chrono::milliseconds max) noexcept
+        : min_{min}, max_{max}
+    {
+    }
+
     /// @brief Lower bound.
     std::chrono::milliseconds min_;
     /// @brief Upper bound.
