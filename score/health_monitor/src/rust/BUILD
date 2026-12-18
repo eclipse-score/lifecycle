@@ -167,6 +167,30 @@ lm_rust_test(
     ],
 )
 
+# Replaces `clock_gettime` of libc with a Linux system call, so it is a binary of its own.
+lm_rust_test(
+    name = "wall_clock_tests",
+    srcs = ["tests/wall_clock.rs"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+        "-Clink-arg=-lrt",
+        "-Clink-arg=-lstdc++",
+    ],
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+        "@platforms//os:linux",
+    ],
+    deps = [
+        ":health_monitoring_lib_stub",
+        "@score_baselibs//score/log_rust/score_log",
+        "@score_crates//:libc",
+    ],
+)
+
 rust_test(
     name = "loom_tests",
     crate = ":health_monitoring_lib",
