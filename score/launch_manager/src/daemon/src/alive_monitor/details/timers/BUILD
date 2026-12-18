@@ -74,6 +74,8 @@ cc_library(
     deps = [
         ":os_clock_interface",
         ":timers_os_clock",
+        "@score_baselibs//score/language/futurecpp",
+        "@score_baselibs//score/os:semaphore",
     ],
 )
 
@@ -94,5 +96,6 @@ lm_cc_test(
         ":cycle_timer",
         ":os_clock_interface",
         "@googletest//:gtest_main",
+        "@score_baselibs//score/os/mocklib:semaphore_mock",
     ],
 )
