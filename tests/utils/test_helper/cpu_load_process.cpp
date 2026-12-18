@@ -130,7 +130,7 @@ sigset_t stopSignals()
 /// @details The signals must be blocked in all threads, so that they are only consumed here via sigtimedwait.
 /// This avoids doing any work in an asynchronous signal handler.
 /// @return true if a signal ended the wait, false if the time elapsed (or the wait failed unexpectedly).
-bool WaitForTimeoutOrSignal(TimeType max_time, score::cpp::stop_source& stop_source)
+bool waitForTimeoutOrSignal(TimeType max_time, score::cpp::stop_source& stop_source)
 {
     const sigset_t signals = stopSignals();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(static_cast<std::int64_t>(max_time));
@@ -258,7 +258,7 @@ void load(const std::string_view stage_name, const DutyCycleType duty_cycle, con
 
 /// @brief Runs the CPU load for `max_time` seconds, or until SIGTERM/SIGINT is received.
 /// @return true if a signal ended the stage (the caller should then skip all remaining stages).
-bool run_load_until_stopped(const std::string_view stage_name, const DutyCycleType duty_cycle, TimeType max_time)
+bool runLoadUntilStopped(const std::string_view stage_name, const DutyCycleType duty_cycle, TimeType max_time)
 {
     if (max_time == 0)
     {
@@ -271,7 +271,7 @@ bool run_load_until_stopped(const std::string_view stage_name, const DutyCycleTy
     // Start a thread that waits for the timeout or a SIGTERM/SIGINT and then requests stop
     bool signalled = false;
     std::thread timeout_thread{[&stop_source, &signalled, max_time]() {
-        signalled = WaitForTimeoutOrSignal(max_time, stop_source);
+        signalled = waitForTimeoutOrSignal(max_time, stop_source);
     }};
 
     // Run the CPU load until stopped by the timeout thread
@@ -356,7 +356,7 @@ int main(int argc, char** argv)
               << (init_time + run_time) << "s, Duty Cycle = " << duty_cycle << "%)\n";
 
     // A SIGTERM/SIGINT during a stage skips all remaining stages
-    const bool signalled = run_load_until_stopped("Init", duty_cycle, init_time);
+    const bool signalled = runLoadUntilStopped("Init", duty_cycle, init_time);
 
     if (!signalled)
     {
@@ -367,7 +367,7 @@ int main(int argc, char** argv)
             score::mw::lifecycle::report_running();
         }
 
-        run_load_until_stopped("Run", duty_cycle, run_time);
+        runLoadUntilStopped("Run", duty_cycle, run_time);
     }
 
     // Signal that this process is done, at the very end
