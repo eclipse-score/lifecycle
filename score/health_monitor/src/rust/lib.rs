@@ -14,6 +14,8 @@
 //! Health monitoring library.
 
 mod common;
+#[cfg(all(test, not(loom)))]
+mod death_test;
 mod error;
 mod ffi;
 mod health_monitor;

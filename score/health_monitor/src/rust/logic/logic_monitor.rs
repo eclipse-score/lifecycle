@@ -11,7 +11,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
 
-use crate::common::{Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, PhantomUnsync};
+use crate::common::{abort_on_internal_error, Instant, Monitor, MonitorEvalHandle, MonitorEvaluator, PhantomUnsync};
 use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::logic::logic_state::LogicState;
@@ -246,21 +246,24 @@ impl LogicMonitorInner {
         }
     }
 
-    fn find_node_by_index(&self, state_index: usize) -> Result<&StateNode, LogicEvaluationError> {
+    fn find_node_by_index(&self, state_index: usize) -> &StateNode {
         match self.state_graph.get(state_index) {
-            Some(node) => Ok(node),
-            None => Err(LogicEvaluationError::InvalidState),
+            Some(node) => node,
+            // The builder checks the initial index, and a transition stores only an index that it found in the graph.
+            // Only corrupted memory leads here.
+            None => abort_on_internal_error("Logic monitor state index is outside the state graph"),
         }
     }
 
-    fn find_index_by_tag(&self, state_tag: StateTagView<'_>) -> Result<usize, LogicEvaluationError> {
+    fn find_index_by_tag(&self, state_tag: StateTagView<'_>) -> usize {
         for (index, state_node) in self.state_graph.iter().enumerate() {
             if state_node.tag == state_tag {
-                return Ok(index);
+                return index;
             }
         }
 
-        Err(LogicEvaluationError::InvalidState)
+        // The builder checks that every allowed target is a state of the graph.
+        abort_on_internal_error("Logic monitor target state is not in the state graph")
     }
 
     fn transition(&self, target_state: StateTagView<'_>) -> Result<StateTagView<'_>, LogicEvaluationError> {
@@ -278,7 +281,7 @@ impl LogicMonitorInner {
 
         // Get name and allowed targets of current state.
         let current_state_index = snapshot.current_state_index();
-        let current_state_node = self.find_node_by_index(current_state_index)?;
+        let current_state_node = self.find_node_by_index(current_state_index);
 
         // Check transition to a target state is valid.
         if !current_state_node
@@ -299,11 +302,11 @@ impl LogicMonitorInner {
         }
 
         // Find index of target state, then change current state.
-        let target_state_index = self.find_index_by_tag(target_state)?;
+        let target_state_index = self.find_index_by_tag(target_state);
         snapshot.set_current_state_index(target_state_index);
         let _ = self.logic_state.swap(snapshot);
 
-        self.find_node_by_index(target_state_index).map(|node| node.tag.view())
+        Ok(self.find_node_by_index(target_state_index).tag.view())
     }
 
     fn state(&self) -> Result<StateTagView<'_>, LogicEvaluationError> {
@@ -320,8 +323,7 @@ impl LogicMonitorInner {
         }
 
         // Find current state.
-        self.find_node_by_index(snapshot.current_state_index())
-            .map(|node| node.tag.view())
+        Ok(self.find_node_by_index(snapshot.current_state_index()).tag.view())
     }
 }
 
@@ -329,8 +331,10 @@ impl LogicMonitorInner {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use crate::common::{Instant, MonitorEvaluator};
+    use crate::death_test::assert_aborts;
     use crate::error::ErrorCode;
-    use crate::logic::LogicMonitorBuilder;
+    use crate::logic::logic_state::LogicStateSnapshot;
+    use crate::logic::{LogicMonitor, LogicMonitorBuilder};
     use crate::protected_memory::ProtectedMemoryAllocator;
     use crate::tag::{MonitorTag, StateTagView};
 
@@ -546,6 +550,44 @@ mod tests {
         // Try to check state.
         let result = monitor.state();
         assert!(result.is_err_and(|e| e == ErrorCode::InvalidState));
+    }
+
+    /// Returns a monitor with two states and a current state index of 2.
+    fn build_with_state_index_outside_the_graph() -> LogicMonitor {
+        let allocator = ProtectedMemoryAllocator {};
+        let from_state = StateTagView::new("from");
+        let to_state = StateTagView::new("to");
+        let monitor = LogicMonitorBuilder::new(from_state)
+            .add_state(from_state, &[to_state])
+            .add_state(to_state, &[])
+            .build(MonitorTag::new("logic_monitor"), &allocator)
+            .unwrap();
+        let _ = monitor.inner.logic_state.swap(LogicStateSnapshot::new(2));
+        monitor
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)] // Miri cannot start a process.
+    fn logic_monitor_transition_with_a_state_index_outside_the_graph_aborts() {
+        assert_aborts(
+            "logic::logic_monitor::tests::logic_monitor_transition_with_a_state_index_outside_the_graph_aborts",
+            || {
+                let monitor = build_with_state_index_outside_the_graph();
+                let _ = monitor.transition(StateTagView::new("to"));
+            },
+        );
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)] // Miri cannot start a process.
+    fn logic_monitor_state_with_a_state_index_outside_the_graph_aborts() {
+        assert_aborts(
+            "logic::logic_monitor::tests::logic_monitor_state_with_a_state_index_outside_the_graph_aborts",
+            || {
+                let monitor = build_with_state_index_outside_the_graph();
+                let _ = monitor.state();
+            },
+        );
     }
 
     #[test]
