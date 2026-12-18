@@ -2,7 +2,7 @@
   "static_analysis_summaries": [
     {
       "files": {
-        "total": 75,
+        "total": 76,
         "with_findings": 0
       },
       "findings": {
@@ -17,7 +17,7 @@
     },
     {
       "files": {
-        "total": 194,
+        "total": 199,
         "with_findings": 0
       },
       "findings": {
