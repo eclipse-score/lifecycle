@@ -760,29 +760,23 @@ def main():
     input_config = load_json_file(args.filename)
 
     if args.schema:
-        # User asked for validation explicitly, but the dependency is not installed, we should exit with an error
-        if args.validate and not check_validation_dependency():
+        if not check_validation_dependency():
             exit(SCHEMA_VALIDATION_DEPENDENCY_ERROR)
 
-        # User asked not explicitly for validation, but the dependency is not installed, we should print a warning and continue without validation
-        if not check_validation_dependency():
-            print(
-                'lifecycle_config.py:jsonschema library is not installed. Please install it with "pip install jsonschema" to enable schema validation.'
-            )
-            print("Schema validation will be skipped.")
-        else:
-            json_schema = load_json_file(args.schema)
-            validation_successful = schema_validation(
-                input_config,
-                json_schema,
-                config_path=args.filename,
-                schema_path=args.schema,
-            )
-            if not validation_successful:
-                exit(SCHEMA_VALIDATION_FAILURE)
+        json_schema = load_json_file(args.schema)
 
-            if args.validate:
-                exit(SUCCESS)
+        validation_successful = schema_validation(
+            input_config,
+            json_schema,
+            config_path=args.filename,
+            schema_path=args.schema,
+        )
+
+        if not validation_successful:
+            exit(SCHEMA_VALIDATION_FAILURE)
+
+        if args.validate:
+            exit(SUCCESS)
     else:
         print(
             'No schema provided, skipping validation. Provide the path to the json schema with "--schema <path>" to enable validation.'

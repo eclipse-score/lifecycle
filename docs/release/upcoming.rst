@@ -54,6 +54,8 @@ Improvements
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
   ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
   See upgrade instructions below.
+- The config mapping script (`lifecycle_config.py`) now fails if `--schema` was provided and the
+  `jsonschema` library is unavailable. Previously, validation would be skipped.
 
 Bug Fixes
 ~~~~~~~~~
