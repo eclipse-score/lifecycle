@@ -20,6 +20,7 @@
 #include "score/mw/launch_manager/process_group_manager/details/component.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/icontrol_service.hpp"
 #include "score/result/result.h"
 #include <memory>
 
@@ -40,6 +41,9 @@ namespace score::mw::lifecycle::internal
 ///          - \c Running for any other application type: ReportRunningReadyCondition.
 ///          - \c Terminated: ProcessTerminatedReadyCondition, for every application type.
 ///
+///          The start action of a \c StateManager application is wrapped in StateManagerStartAction, if a control
+///          service is given, so that the service is offered before the State Manager is started.
+///
 ///          Each returned component owns its actions and shares ownership of its configuration,
 ///          so it stays valid without the factory. It still refers to the dependencies given to
 ///          the factory, so those must outlive the component.
@@ -52,11 +56,13 @@ class ComponentFactory final
     ///                    their component.
     /// @param file_waiter Used by file-based ready conditions to wait for a file.
     /// @param supervision_factory Used to set up alive supervision for supervised components.
+    /// @param control_service Offered before a State Manager is started, or nullptr if no service is offered.
     ComponentFactory(
         osal::IProcess& launcher,
         SafeProcessMapInserter& process_map,
         const osal::IFileWaiter& file_waiter,
-        ISupervisionFactory& supervision_factory);
+        ISupervisionFactory& supervision_factory,
+        IControlService* control_service = nullptr);
 
     /// @brief Create a component from its configuration.
     /// @param config Configuration of the component; must not be null. The returned component
@@ -79,6 +85,9 @@ class ComponentFactory final
 
     /// @brief Used to set up alive supervision for supervised components.
     ISupervisionFactory& supervision_factory_;
+
+    /// @brief Offered before a State Manager is started, or nullptr if no service is offered.
+    IControlService* control_service_;
 };
 
 }  // namespace score::mw::lifecycle::internal

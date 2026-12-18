@@ -13,9 +13,14 @@
 
 # QNX x86_64 QEMU image with the Launch Manager as first process
 
-In this image, the startup script starts only the services that mw::com needs.
-After that it starts the Launch Manager. The Launch Manager starts all other
-services with [launch_manager_config.json](launch_manager_config.json).
+In this image, the startup script starts only the Launch Manager. The Launch Manager starts
+all services with [launch_manager_config.json](launch_manager_config.json), including
+`slogger2`, `pipe`, `fsevmgr` and the RAM disk mounted at `/tmp_discovery` that mw::com needs.
+
+The Launch Manager offers its control service over mw::com right before it starts the first
+State Manager, so the State Manager component depends on these services. The `state_manager`
+of this image connects to the Launch Manager and requests the Run Target `Running`. The
+`fd_check` components record which fds they inherit from the Launch Manager.
 
 ## Build and start
 
@@ -45,7 +50,8 @@ Completed the request for Run Target Startup in ... ms
 ## Automated test
 
 [tests/integration/qnx_lm_startup](../../../integration/qnx_lm_startup) boots this
-image and checks over SSH that the services of the Startup Run Target are running:
+image and checks over SSH that the services of the Startup Run Target are running, that the
+State Manager activated the Run Target `Running` and that no process inherited an fd:
 
 ```sh
 bazel test --config=x86_64-qnx //tests/integration/qnx_lm_startup

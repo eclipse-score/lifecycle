@@ -1,0 +1,136 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Native"
+            }
+        },
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/fd_inheritance",
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        }
+    },
+    "components": {
+        "state_manager": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 1000,
+                "shutdown_timeout_ms": 1000
+            }
+        },
+        "fd_check_concurrent_0": {
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/tests/fd_inheritance/fd_check_concurrent_0"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "fd_check_concurrent_1": {
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/tests/fd_inheritance/fd_check_concurrent_1"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "fd_check_concurrent_2": {
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/tests/fd_inheritance/fd_check_concurrent_2"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "fd_check_concurrent_3": {
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/tests/fd_inheritance/fd_check_concurrent_3"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        },
+        "fd_check_late": {
+            "component_properties": {
+                "binary_name": "fd_check",
+                "process_arguments": ["/tmp/tests/fd_inheritance/fd_check_late"],
+                "depends_on": ["state_manager"],
+                "application_profile": {
+                    "is_self_terminating": true
+                },
+                "ready_condition": {
+                    "process_state": "Terminated"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "state_manager",
+                "fd_check_concurrent_0",
+                "fd_check_concurrent_1",
+                "fd_check_concurrent_2",
+                "fd_check_concurrent_3"
+            ]
+        },
+        "Running": {
+            "depends_on": [
+                "state_manager",
+                "fd_check_concurrent_0",
+                "fd_check_concurrent_1",
+                "fd_check_concurrent_2",
+                "fd_check_concurrent_3",
+                "fd_check_late"
+            ]
+        },
+        "Off": {
+            "depends_on": []
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        },
+        "alive_evaluation_cycle_ms": 50
+    }
+}

@@ -11,13 +11,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
 
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files")
 load("@score_rules_imagefs//rules/qnx:ifs.bzl", "qnx_ifs")
 load("//:defs.bzl", "launch_manager_config")
 
-# QNX QEMU image in which the Launch Manager is the first process started by
-# the startup script. Everything except the dependencies of mw::com is started
-# by the Launch Manager according to launch_manager_config.json.
+# QNX QEMU image in which the Launch Manager is the only process started by
+# the startup script. Everything else, including what mw::com depends on, is
+# started by the Launch Manager according to launch_manager_config.json.
 
 exports_files(
     ["qemu_config.json"],
@@ -62,13 +63,38 @@ pkg_files(
     prefix = "/proc/boot",
 )
 
+cc_binary(
+    name = "state_manager",
+    srcs = ["state_manager.cpp"],
+    deps = [
+        "//score/launch_manager:control_cc",
+        "//score/launch_manager:lifecycle_cc",
+    ],
+)
+
+pkg_files(
+    name = "state_manager_pkg",
+    srcs = [":state_manager"],
+    attributes = pkg_attributes(mode = "0555"),
+    prefix = "/proc/boot",
+)
+
+pkg_files(
+    name = "fd_check_pkg",
+    srcs = ["//tests/utils/fd_check"],
+    attributes = pkg_attributes(mode = "0555"),
+    prefix = "/proc/boot",
+)
+
 qnx_ifs(
     name = "qemu_image",
     srcs = [
+        ":fd_check_pkg",
         ":launch_manager_pkg",
         ":lm_config_pkg",
         ":logging_config.json",
         ":mw_com_config.json",
+        ":state_manager_pkg",
     ],
     build_file = ":init.build",
     target_compatible_with = ["@platforms//os:qnx"],
