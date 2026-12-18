@@ -48,6 +48,8 @@ struct GraphConfig
     FallbackRunTargetConfig fallback_run_target_;
     /// @brief Name of the first Run Target to launch
     std::string initial_run_target_;
+    /// @brief Number of worker threads that start and stop the components of the graph in parallel
+    std::uint32_t worker_threads_{};
 };
 
 struct AliveSupervisionConfig
@@ -106,6 +108,8 @@ class ConfigBuilder
     ConfigBuilder& setFallbackRunTarget(FallbackRunTargetConfig fallback);
     /// @brief Sets the global alive supervision configuration.
     ConfigBuilder& setAliveSupervision(AliveSupervisionConfig alive_supervision);
+    /// @brief Sets the number of worker threads.
+    ConfigBuilder& setWorkerThreads(std::uint32_t worker_threads);
 
     /// @brief Builds and returns the @ref Config object.
     Config build();
@@ -116,6 +120,7 @@ class ConfigBuilder
     std::vector<RunTargetConfig> run_targets_;
     FallbackRunTargetConfig fallback_run_target_;
     AliveSupervisionConfig alive_supervision_;
+    std::uint32_t worker_threads_{};
 };
 
 }  // namespace score::mw::lifecycle::internal::configuration

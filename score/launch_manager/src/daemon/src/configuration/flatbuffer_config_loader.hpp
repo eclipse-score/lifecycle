@@ -57,6 +57,9 @@ class FlatbufferConfigLoaderImpl : public IConfigLoader
   public:
     /// @brief The configuration schema version supported by this loader.
     static constexpr int32_t kExpectedSchemaVersion = 4;
+    /// @brief Allowed range of LaunchManagerConfig::worker_threads, same as in launch_manager.schema.json.
+    static constexpr std::uint32_t kMinWorkerThreads = 4U;
+    static constexpr std::uint32_t kMaxWorkerThreads = 64U;
 
     [[nodiscard]] score::cpp::expected<Config, Error> load(const score::filesystem::Path& path) override
     {
