@@ -3,30 +3,30 @@
     {
       "branches": {
         "percent": 86,
-        "total": 588
+        "total": 594
       },
       "files": {
-        "measured": 61,
-        "total": 75
+        "measured": 63,
+        "total": 77
       },
       "lines": {
         "percent": 92,
-        "total": 4015
+        "total": 4275
       },
       "primary_need_id": "comp__health_monitor"
     },
     {
       "branches": {
-        "percent": 80,
-        "total": 2146
+        "percent": 83,
+        "total": 2136
       },
       "files": {
-        "measured": 144,
-        "total": 194
+        "measured": 149,
+        "total": 199
       },
       "lines": {
-        "percent": 89,
-        "total": 7215
+        "percent": 90,
+        "total": 7352
       },
       "primary_need_id": "comp__lifecycle_launch_manager"
     }
