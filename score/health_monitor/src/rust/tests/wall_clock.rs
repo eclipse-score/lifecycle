@@ -23,7 +23,7 @@ use core::time::Duration;
 use health_monitoring_lib::deadline::DeadlineMonitorBuilder;
 use health_monitoring_lib::{HealthMonitorBuilder, TimeRange};
 use score_log::{Level, LevelFilter, Log, Metadata, Record};
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 /// Offset of the wall clock in seconds.
 static WALL_CLOCK_OFFSET: AtomicI64 = AtomicI64::new(0);
@@ -82,6 +82,12 @@ fn wait_for_notifications(count: usize) -> bool {
     NOTIFICATIONS.load(Ordering::Relaxed) >= target
 }
 
+/// Reads the wall clock through std, to check the replacement of `clock_gettime`.
+#[expect(clippy::disallowed_types, reason = "the test reads the wall clock on purpose")]
+fn wall_clock_now() -> std::time::SystemTime {
+    std::time::SystemTime::now()
+}
+
 #[test]
 fn wall_clock_jumps_do_not_affect_the_supervision() {
     assert!(score_log::set_global_logger(Box::new(NotificationCounter)).is_ok());
@@ -102,10 +108,10 @@ fn wall_clock_jumps_do_not_affect_the_supervision() {
     let _handle = deadline.start().unwrap();
     assert!(wait_for_notifications(1));
 
-    let before_jump = SystemTime::now();
+    let before_jump = wall_clock_now();
     WALL_CLOCK_OFFSET.store(3600, Ordering::Relaxed);
     // The jump is visible to std, so the replacement of `clock_gettime` works.
-    assert!(SystemTime::now().duration_since(before_jump).unwrap() >= Duration::from_secs(3500));
+    assert!(wall_clock_now().duration_since(before_jump).unwrap() >= Duration::from_secs(3500));
     // On the wall clock, the deadline is one hour old and its maximum is 60 s.
     assert!(wait_for_notifications(20));
 
