@@ -112,6 +112,21 @@ TEST(HealthMonitorBuilderTest, AcceptsSupervisorCycleTwiceTheInternalCycle)
     EXPECT_TRUE(WithCycles(100ms, 200ms).Build().has_value());
 }
 
+TEST(HealthMonitorBuilderTest, CyclesHaveAGranularityOfOneMillisecond)
+{
+    RecordProperty(
+        "PartiallyVerifies",
+        "comp_req__health_monitor__time_granularity, comp_req__health_monitor__cfg_cycle_multiple");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that cycles of 1 ms and 3 ms are accepted, and that 3 ms is no multiple of 2 ms.");
+
+    EXPECT_TRUE(WithCycles(1ms, 1ms).Build().has_value());
+    EXPECT_TRUE(WithCycles(1ms, 3ms).Build().has_value());
+    ExpectError(WithCycles(2ms, 3ms).Build(), ErrorCode::kInvalidArgument);
+}
+
 TEST(HealthMonitorBuilderTest, RejectsSupervisorCycleThatIsNoMultipleOfInternalCycle)
 {
     RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple");

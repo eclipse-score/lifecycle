@@ -704,6 +704,13 @@ mod tests {
     }
 
     #[test]
+    fn build_cycles_have_a_granularity_of_one_millisecond() {
+        assert!(with_cycles(ms(1), ms(1)).build().is_ok());
+        assert!(with_cycles(ms(1), ms(3)).build().is_ok());
+        expect_invalid_argument(with_cycles(ms(2), ms(3)));
+    }
+
+    #[test]
     fn build_supervisor_cycle_shorter_than_internal() {
         expect_invalid_argument(with_cycles(ms(100), ms(50)));
     }

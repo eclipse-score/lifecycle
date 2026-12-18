@@ -597,6 +597,19 @@ mod tests {
     }
 
     #[test]
+    fn next_cycle_end_has_a_granularity_of_one_millisecond() {
+        let previous_end = Instant::now();
+
+        for cycle_ms in 1..=3 {
+            let cycle = Duration::from_millis(cycle_ms);
+            assert_eq!(
+                next_cycle_end(previous_end, previous_end, cycle),
+                Some(previous_end + cycle)
+            );
+        }
+    }
+
+    #[test]
     fn next_cycle_end_beyond_the_clock_range_is_none() {
         let previous_end = Instant::now() + GRID_CYCLE;
 
@@ -635,5 +648,25 @@ mod tests {
         assert_eq!(alive_mock.get_notify_count(), 2);
         logic.notify_alive_if_due(base + Duration::from_millis(162));
         assert_eq!(alive_mock.get_notify_count(), 3);
+    }
+
+    /// Returns the milliseconds at which a logic with `supervisor_api_cycle` notifies alive in seven runs, one per ms.
+    fn notification_times_ms(supervisor_api_cycle: Duration) -> Vec<u64> {
+        let alive_mock = MockSupervisorClient::new();
+        let base = Instant::now();
+        let mut logic = MonitoringLogic::new(FixedCapacityVec::new(1), supervisor_api_cycle, alive_mock.clone());
+        (1..=7)
+            .filter(|&time_ms| {
+                let count = alive_mock.get_notify_count();
+                logic.notify_alive_if_due(base + Duration::from_millis(time_ms));
+                alive_mock.get_notify_count() > count
+            })
+            .collect()
+    }
+
+    #[test]
+    fn supervisor_cycle_has_a_granularity_of_one_millisecond() {
+        assert_eq!(notification_times_ms(Duration::from_millis(2)), [3, 5, 7]);
+        assert_eq!(notification_times_ms(Duration::from_millis(3)), [4, 7]);
     }
 }
