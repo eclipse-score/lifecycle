@@ -266,7 +266,7 @@ TEST_F(DeadlineMonitorImplTest, ConfiguredDeadlineCanBeTaken)
 
 TEST_F(DeadlineMonitorImplTest, SecondTakeOfTheSameDeadlineFailsWithAlreadyTaken)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__deadline_exclusive");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__deadline_exclusive");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "Check that taking a deadline twice fails with kAlreadyTaken.");
@@ -604,7 +604,7 @@ TEST_F(DeadlineMonitorImplTest, EarlyStopAfterAnEvaluationInsideTheRangeFails)
 
 TEST_F(DeadlineMonitorImplTest, StopOneMillisecondAfterTheMaximumFails)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__dl_late_stop");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__dl_late_stop");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty("Description", "Check that a stop 1 ms after the range maximum makes Evaluate return false.");
@@ -733,7 +733,7 @@ TEST_F(DeadlineMonitorImplTest, RunningDeadlineAtExactlyTheMaximumPasses)
 
 TEST_F(DeadlineMonitorImplTest, RunningDeadlineOneMillisecondPastTheMaximumFails)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__dl_no_stop");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__dl_no_stop");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that Evaluate 1 ms after start plus range maximum returns false.");
