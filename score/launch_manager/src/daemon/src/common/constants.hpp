@@ -65,7 +65,9 @@ inline const std::size_t kWorkerThreadStackSize{
 
 /// @brief Maximum number of checkpoints in the shared memory ring buffer, which a supervised process reports its alive
 /// indications to
-constexpr std::uint16_t kMaxCheckpointsInSharedMemory{512U};
+/// @details Chosen such that the shared memory ring buffer fits into a single 4 KiB memory page. Must be a power of
+/// two.
+constexpr std::uint16_t kMaxCheckpointsInSharedMemory{256U};
 
 /// @brief Size of the time sorting buffer of an alive supervision, which receives the checkpoints, the sync event and
 /// the supervision events of one alive monitor cycle

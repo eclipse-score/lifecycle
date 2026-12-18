@@ -138,18 +138,23 @@ TEST_F(RingBufferTest, FullRejectsNewestKeepsOldestAndSetsOverflow)
     EXPECT_FALSE(rb_->getOverflowFlag());
 }
 
-TEST_F(RingBufferTest, TypeMismatchIsRejected)
+TEST_F(RingBufferTest, LayoutPublishedByInitialize)
 {
-    RecordProperty("Description", "Dequeue with a type whose size differs from the stored element fails.");
+    RecordProperty(
+        "Description", "A new buffer reports no matching layout until initialize() writes capacity and element size.");
     RecordProperty("DerivationTechnique", "equivalence-classes");
-    ASSERT_TRUE(rb_->tryEnqueue(Item{1U, ~std::uint64_t{1U}}));
-    std::uint32_t small{};
-    EXPECT_FALSE(rb_->tryDequeue(small));
-    std::uint32_t* peeked{};
-    EXPECT_FALSE(rb_->tryPeek(peeked));
-    EXPECT_EQ(peeked, nullptr);
-    Item out{};
-    EXPECT_TRUE(rb_->tryDequeue(out));
+    auto fresh = std::make_unique<Rb>();
+    EXPECT_FALSE(fresh->hasLayout());
+    fresh->initialize();
+    EXPECT_TRUE(fresh->hasLayout());
+}
+
+TEST(RingBufferLayout, SlotsCarryNoMetadata)
+{
+    RecordProperty("Description", "The buffer size grows by exactly the element size per slot.");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    EXPECT_EQ(sizeof(RingBuffer<16U, 8U>) - sizeof(RingBuffer<8U, 8U>), 8U * 8U);
+    EXPECT_EQ(sizeof(RingBuffer<16U, sizeof(Item)>) - sizeof(RingBuffer<8U, sizeof(Item)>), 8U * sizeof(Item));
 }
 
 TEST_F(RingBufferTest, RepeatedInitializeKeepsExistingContent)
@@ -283,6 +288,32 @@ TEST(RingBufferSocket, CreateConnectTransfersAcrossMappings)
     EXPECT_EQ(server.tryReceive(out), ReturnCode::kOk);
     EXPECT_EQ(out.seq, 5U);
     EXPECT_EQ(server.tryReceive(out), ReturnCode::kQueueEmpty);
+    client.close();
+    server.close();
+}
+
+TEST(RingBufferSocket, ConnectRejectsDifferentCapacity)
+{
+    RecordProperty("Description", "Connecting with a capacity that differs from the creator's capacity fails.");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    const std::string name = "/rb_ut_cap_" + std::to_string(::getpid());
+    Socket<sizeof(Item), kCap> server;
+    Socket<sizeof(Item), kCap / 2U> client;
+    ASSERT_EQ(server.create(name.c_str(), 0600), ReturnCode::kOk);
+    EXPECT_EQ(client.connect(name.c_str()), ReturnCode::kError);
+    client.close();
+    server.close();
+}
+
+TEST(RingBufferSocket, ConnectRejectsDifferentElementSize)
+{
+    RecordProperty("Description", "Connecting with an element size that differs from the creator's one fails.");
+    RecordProperty("DerivationTechnique", "equivalence-classes");
+    const std::string name = "/rb_ut_size_" + std::to_string(::getpid());
+    Socket<sizeof(Item), kCap> server;
+    Socket<sizeof(std::uint64_t), kCap> client;
+    ASSERT_EQ(server.create(name.c_str(), 0600), ReturnCode::kOk);
+    EXPECT_EQ(client.connect(name.c_str()), ReturnCode::kError);
     client.close();
     server.close();
 }
