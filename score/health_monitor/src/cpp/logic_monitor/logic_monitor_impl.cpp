@@ -188,12 +188,10 @@ score::Result<StateTagView> LogicMonitorImpl::Transition(const StateTagView stat
 
     // Get name and allowed targets of current state.
     const std::size_t current_state_index{snapshot.CurrentStateIndex()};
-    if (current_state_index >= states_.size())
-    {
-        // Create() checks the initial index, and Transition() stores only an index that it found in the graph.
-        // Only corrupted memory leads here.
-        SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("Logic monitor state index is outside the state graph");
-    }
+    // Create() checks the initial index, and Transition() stores only an index that it found in the graph.
+    // Only corrupted memory fails this check.
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
+        current_state_index < states_.size(), "Logic monitor state index is outside the state graph");
     const StateNode& current_state_node{states_[current_state_index]};
 
     // Check transition to a target state is valid.
@@ -211,11 +209,9 @@ score::Result<StateTagView> LogicMonitorImpl::Transition(const StateTagView stat
 
     // Find index of target state, then change current state.
     const std::optional<std::size_t> target_state_index{FindIndexByTag(states_, state)};
-    if (!target_state_index.has_value())
-    {
-        // Create() checks that every allowed target is a state of the graph.
-        SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("Logic monitor target state is not in the state graph");
-    }
+    // Create() checks that every allowed target is a state of the graph.
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
+        target_state_index.has_value(), "Logic monitor target state is not in the state graph");
     snapshot.SetCurrentStateIndex(*target_state_index);
     score::cpp::ignore = current_state_.Swap(snapshot);
 
@@ -237,12 +233,10 @@ score::Result<StateTagView> LogicMonitorImpl::State() const noexcept
 
     // Find current state.
     const std::size_t current_state_index{snapshot.CurrentStateIndex()};
-    if (current_state_index >= states_.size())
-    {
-        // Create() checks the initial index, and Transition() stores only an index that it found in the graph.
-        // Only corrupted memory leads here.
-        SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("Logic monitor state index is outside the state graph");
-    }
+    // Create() checks the initial index, and Transition() stores only an index that it found in the graph.
+    // Only corrupted memory fails this check.
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
+        current_state_index < states_.size(), "Logic monitor state index is outside the state graph");
 
     return states_[current_state_index].state.View();
 }
