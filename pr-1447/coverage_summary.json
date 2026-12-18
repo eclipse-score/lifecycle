@@ -1,0 +1,35 @@
+{
+  "coverage_summaries": [
+    {
+      "branches": {
+        "percent": 86,
+        "total": 592
+      },
+      "files": {
+        "measured": 62,
+        "total": 76
+      },
+      "lines": {
+        "percent": 92,
+        "total": 4085
+      },
+      "primary_need_id": "comp__health_monitor"
+    },
+    {
+      "branches": {
+        "percent": 83,
+        "total": 2136
+      },
+      "files": {
+        "measured": 149,
+        "total": 199
+      },
+      "lines": {
+        "percent": 90,
+        "total": 7347
+      },
+      "primary_need_id": "comp__lifecycle_launch_manager"
+    }
+  ],
+  "version": 1
+}
