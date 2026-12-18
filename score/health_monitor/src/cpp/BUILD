@@ -261,6 +261,7 @@ cc_gtest_unit_test(
         ":health_monitor_base",
         ":stub_supervisor_client",
         "@score_baselibs//score/mw/log:frontend",
+        "@score_baselibs//score/mw/log:recorder_mock",
         "@score_baselibs//score/os:time",
     ],
 )

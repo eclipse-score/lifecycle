@@ -18,6 +18,7 @@
 #include "score/health_monitor/heartbeat_monitor.h"
 #include "score/health_monitor/logic_monitor.h"
 #include "score/health_monitor/src/cpp/internal/test_helpers.h"
+#include "score/mw/log/recorder_mock.h"
 #include "score/os/time.h"
 
 #include <gtest/gtest.h>
@@ -28,6 +29,7 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -206,6 +208,32 @@ class CountingSupervisorClient final : public SupervisorClient
 
   private:
     std::atomic<std::size_t>& notifications_;
+};
+
+/// @brief Log recorder that counts the warnings of every thread except its creator and allocates nothing.
+/// It returns no slot, so `mw::log` discards the content of each record.
+class WorkerWarningCounter final : public score::mw::log::RecorderMock
+{
+  public:
+    score::cpp::optional<score::mw::log::SlotHandle> StartRecord(
+        const std::string_view,
+        const score::mw::log::LogLevel log_level) noexcept override
+    {
+        if ((log_level == score::mw::log::LogLevel::kWarn) && (std::this_thread::get_id() != creator_))
+        {
+            warnings_.fetch_add(1U);
+        }
+        return {};
+    }
+
+    std::size_t Warnings() const noexcept
+    {
+        return warnings_.load();
+    }
+
+  private:
+    const std::thread::id creator_{std::this_thread::get_id()};
+    std::atomic<std::size_t> warnings_{0U};
 };
 
 /// @brief Stops counting allocations when destroyed, so a failed assertion does not leave counting on.
@@ -399,6 +427,66 @@ TEST_F(StaticMemoryTest, WorkerEvaluationDoesNotAllocate)
 
     ExpectNoAllocationAfterStart([](const std::size_t) {
     });
+}
+
+TEST_F(StaticMemoryTest, FailedEvaluationDoesNotAllocate)
+{
+    RecordProperty(
+        "PartiallyVerifies", "comp_req__health_monitor__static_memory, comp_req__health_monitor__nonblocking_api");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "requirements-analysis");
+    RecordProperty(
+        "Description",
+        "Check that no thread allocates through operator new after Start returns, while the application makes a failed "
+        "report to a monitor of every kind and the worker reports each failure to the log recorder and stops.");
+
+    // The ranges start after the test, so a stop and a heartbeat are too early.
+    const TimeRange range{60s, 120s};
+    auto config = Config();
+    config.internal_processing_cycle = 200ms;
+    config.supervisor_api_cycle = 200ms;
+    config.deadline_monitors.push_back(DeadlineMonitorConfig{MonitorTag{kDeadlineMonitor.View()}, {}});
+    config.deadline_monitors.back().deadlines.push_back(DeadlineConfig{DeadlineTag{kDeadline.View()}, range});
+    config.heartbeat_monitors.push_back(HeartbeatMonitorConfig{MonitorTag{kHeartbeatMonitor.View()}, range});
+    config.logic_monitors.push_back(TwoStateLogicConfig(kLogicMonitor, kStateA, kStateB));
+    Create(std::move(config));
+    auto deadline_monitor = health_monitor_->GetDeadlineMonitor(kDeadlineMonitor);
+    auto heartbeat_monitor = health_monitor_->GetHeartbeatMonitor(kHeartbeatMonitor);
+    auto logic_monitor = health_monitor_->GetLogicMonitor(kLogicMonitor);
+    ASSERT_TRUE(deadline_monitor.has_value());
+    ASSERT_TRUE(heartbeat_monitor.has_value());
+    ASSERT_TRUE(logic_monitor.has_value());
+    auto deadline = deadline_monitor.value()->GetDeadline(kDeadline);
+    ASSERT_TRUE(deadline.has_value());
+    WorkerWarningCounter recorder;
+    const ScopedLogRecorder scoped_recorder{recorder};
+    ASSERT_TRUE(health_monitor_->Start().has_value());
+
+    // One warning per monitor kind and the warning that the cycle failed.
+    constexpr std::size_t kExpectedWarnings{4U};
+    std::size_t allocations{0U};
+    {
+        ScopedAllocationCount count;
+        // A full cycle follows the notification, so one evaluation sees all three reports.
+        EXPECT_TRUE(WaitFor([this] {
+            return notifications_.load() > 0U;
+        }));
+        {
+            auto handle = deadline.value()->Start();
+            EXPECT_TRUE(handle.has_value());
+        }
+        heartbeat_monitor.value()->Heartbeat();
+        EXPECT_FALSE(logic_monitor.value()->Transition(kStateA).has_value());
+        EXPECT_TRUE(WaitFor([&recorder] {
+            return recorder.Warnings() >= kExpectedWarnings;
+        }));
+        // The destructor joins the worker, so the count covers the worker until its end.
+        health_monitor_.reset();
+        allocations = count.Stop();
+    }
+
+    EXPECT_EQ(recorder.Warnings(), kExpectedWarnings);
+    EXPECT_EQ(allocations, 0U);
 }
 
 }  // namespace

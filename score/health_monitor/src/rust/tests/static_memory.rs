@@ -80,10 +80,12 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 static NOTIFICATIONS: AtomicUsize = AtomicUsize::new(0);
 static WARNINGS: AtomicUsize = AtomicUsize::new(0);
+static FAILED_CYCLES: AtomicUsize = AtomicUsize::new(0);
 
 /// Logger that counts records and formats nothing, so it allocates nothing.
 ///
 /// A warning of the stub supervisor client is an alive notification.
+/// A warning of the worker is a cycle with at least one failed monitor.
 /// Any other warning or error is a failure.
 struct CountingLogger;
 
@@ -102,6 +104,8 @@ impl Log for CountingLogger {
         }
         if record.file().ends_with("stub_supervisor_api_client.rs") {
             NOTIFICATIONS.fetch_add(1, Ordering::Relaxed);
+        } else if record.file().ends_with("worker.rs") {
+            FAILED_CYCLES.fetch_add(1, Ordering::Relaxed);
         } else {
             WARNINGS.fetch_add(1, Ordering::Relaxed);
         }
@@ -162,6 +166,7 @@ fn setup() {
     });
     NOTIFICATIONS.store(0, Ordering::Relaxed);
     WARNINGS.store(0, Ordering::Relaxed);
+    FAILED_CYCLES.store(0, Ordering::Relaxed);
     // The harness allocates when it first waits for a test result.
     // The sleep lets that wait start before the test counts.
     std::thread::sleep(ms(100));
@@ -177,6 +182,15 @@ fn wait_for_notification_after(notifications: usize) -> bool {
         std::thread::sleep(ms(1));
     }
     NOTIFICATIONS.load(Ordering::Relaxed) > notifications
+}
+
+/// Waits up to 1 s for the first cycle with a failed monitor.
+fn wait_for_failed_cycle() -> bool {
+    let wait_end = Instant::now() + ms(1000);
+    while FAILED_CYCLES.load(Ordering::Relaxed) == 0 && Instant::now() < wait_end {
+        std::thread::sleep(ms(1));
+    }
+    FAILED_CYCLES.load(Ordering::Relaxed) > 0
 }
 
 /// Starts the health monitor and checks that no thread allocates until the alive notification after the last report.
@@ -206,6 +220,7 @@ fn assert_no_allocation_after_start(mut health_monitor: HealthMonitor, mut repor
     assert!(notified_after_last_round);
     assert!(notifications_before_last_round > 10);
     assert_eq!(WARNINGS.load(Ordering::Relaxed), 0);
+    assert_eq!(FAILED_CYCLES.load(Ordering::Relaxed), 0);
     assert_eq!(allocations, 0);
 }
 
@@ -320,4 +335,60 @@ fn worker_evaluation_does_not_allocate() {
     let _logic_monitor = health_monitor.get_logic_monitor(&logic_monitor_tag).unwrap();
 
     assert_no_allocation_after_start(health_monitor, |_| {});
+}
+
+#[test]
+fn failed_evaluation_does_not_allocate() {
+    setup();
+    let deadline_monitor_tag = MonitorTag::new("deadline monitor with a long tag");
+    let heartbeat_monitor_tag = MonitorTag::new("heartbeat monitor with a long tag");
+    let logic_monitor_tag = MonitorTag::new("logic monitor with a long tag");
+    let deadline_tag = DeadlineTag::new("deadline with a long tag");
+    let state_a = StateTag::new("first state with a long tag");
+    let state_b = StateTag::new("second state with a long tag");
+    // The ranges start after the test, so a stop and a heartbeat are too early.
+    let range = TimeRange::new(ms(60_000), ms(120_000));
+
+    let mut health_monitor = HealthMonitorBuilder::new()
+        .with_internal_processing_cycle(ms(200))
+        .with_supervisor_api_cycle(ms(200))
+        .add_deadline_monitor(
+            &deadline_monitor_tag,
+            DeadlineMonitorBuilder::new().add_deadline(&deadline_tag, range),
+        )
+        .add_heartbeat_monitor(&heartbeat_monitor_tag, HeartbeatMonitorBuilder::new(range))
+        .add_logic_monitor(
+            &logic_monitor_tag,
+            LogicMonitorBuilder::new(&state_a)
+                .add_state(&state_a, &[state_b.view()])
+                .add_state(&state_b, &[state_a.view()]),
+        )
+        .build()
+        .unwrap();
+    let deadline_monitor = health_monitor.get_deadline_monitor(&deadline_monitor_tag).unwrap();
+    let mut deadline = deadline_monitor.get_deadline(&deadline_tag).unwrap();
+    let heartbeat_monitor = health_monitor.get_heartbeat_monitor(&heartbeat_monitor_tag).unwrap();
+    let logic_monitor = health_monitor.get_logic_monitor(&logic_monitor_tag).unwrap();
+    health_monitor.start().unwrap();
+
+    let count = ScopedAllocationCount::start();
+    // A full cycle follows the notification, so one evaluation sees all three reports.
+    let notified = wait_for_notification_after(0);
+    let stopped = deadline.start().map(|handle| handle.stop());
+    heartbeat_monitor.heartbeat();
+    let transition = logic_monitor.transition(&state_a);
+    // The reports can log too, so only later warnings belong to the evaluation.
+    let warnings_of_reports = WARNINGS.load(Ordering::Relaxed);
+    let failed = wait_for_failed_cycle();
+    // The worker thread ends after the failed cycle.
+    std::thread::sleep(ms(100));
+    let allocations = count.stop();
+
+    assert!(notified);
+    assert!(stopped.is_ok());
+    assert!(transition.is_err());
+    assert!(failed);
+    // One warning per monitor kind shows that the cycle found all three failures.
+    assert_eq!(WARNINGS.load(Ordering::Relaxed) - warnings_of_reports, 3);
+    assert_eq!(allocations, 0);
 }
