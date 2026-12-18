@@ -24,34 +24,6 @@
 [+script] startup-script = {
     display_msg Welcome to QNX OS 8.0 on x86_64 tweaked for S-CORE, started by the Launch Manager!
 
-    # Only the dependencies of mw::com are started here before the launch manager
-    # as currently mw::com runtime is initialized on startup
-    # In the future, this limitation will be resolved so that launch manager
-    # can be started as the first process.
-
-    # fsevmgr and devb-ram require slogger2
-    echo "---> Starting slogger2"
-    slogger2 -m -s 253952 -G 7 -V -g 486
-    waitfor /dev/slog2
-
-    # mw::com's inotify reader uses POSIX pipes, which require the pipe manager
-    echo "---> Starting Pipe"
-    pipe
-    # mw::com Service discovery depends on inotify, which requires fsevmgr
-    echo "---> Starting fsevmgr"
-    fsevmgr
-    # mw::com Service discovery requires /tmp_discovery
-    echo "---> Starting devb-ram"
-    devb-ram ram capacity=1 blk ramdisk=10m,cache=512k,vnode=256 2>/dev/null
-
-    waitfor /dev/fsnotify
-    waitfor /dev/ram0
-    echo "---> Mounting discovery RAM disk"
-    mkqnx6fs -q /dev/ram0
-    mount /dev/ram0 /tmp_discovery
-    chmod 777 /tmp_discovery
-    waitfor /dev/pipe
-
     # Start Launch Manager
     [pri=30r +critical] /proc/boot/launch_manager -c /proc/boot/launch_manager_config.bin
 }

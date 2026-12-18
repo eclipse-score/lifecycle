@@ -74,6 +74,7 @@ cc_library(
         ":safe_process_map",
         "//score/launch_manager/src/daemon/src/alive_monitor:isupervision_factory",
         "//score/launch_manager/src/daemon/src/osal:ifile_waiter",
+        "//score/launch_manager/src/daemon/src/process_group_manager:icontrol_service",
     ],
 )
 

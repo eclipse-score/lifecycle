@@ -118,8 +118,9 @@ ApplicationType convertApplicationType(fb::ApplicationType fb_type)
         case fb::ApplicationType::Reporting_And_Supervised:
             return ApplicationType::ReportingAndSupervised;
         case fb::ApplicationType::State_Manager:
-            // These are now equivalent as access control is done via mw::com
-            return ApplicationType::ReportingAndSupervised;
+            // Behaves like Reporting_And_Supervised, but stays distinguishable, because only a State Manager needs
+            // the control service.
+            return ApplicationType::StateManager;
         case fb::ApplicationType::Native:
         default:
             return ApplicationType::Native;

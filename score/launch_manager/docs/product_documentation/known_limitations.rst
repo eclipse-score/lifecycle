@@ -18,8 +18,9 @@ Known Limitations
 General
 -------
 
-* The Launch Manager initializes mw::com on startup. Therefore on qnx the Launch Manager can currently only be started after fsevmgr is running and /tmp_discovery has been mounted.
-  In the future we plan to overcome this limitation, so that Launch Manager can be the first process started on qnx.
+* The Launch Manager offers its ``LmControlService`` over mw::com right before it starts the first State Manager.
+  On qnx, a world-writable ``/tmp_discovery`` must be mounted by then, and must not be unmounted while the Launch Manager is running.
+* The ``LmControlService`` stays offered after the last State Manager stopped. It is not withdrawn when ``/tmp_discovery`` is unmounted.
 
 Component
 ---------

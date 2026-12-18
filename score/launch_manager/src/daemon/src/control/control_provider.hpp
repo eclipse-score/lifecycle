@@ -50,6 +50,8 @@ class BasicControlProvider
 {
   public:
     /// @brief Named constructor for BasicControlProvider.
+    /// @details Offers the service. Does not register for activation results; the owner forwards them to
+    ///          publishActivationResult().
     static Result<std::unique_ptr<BasicControlProvider>> Create(IRunTargetControl* graph) noexcept
     {
         const Result<com::InstanceSpecifier> instance_specifier_result = SpecifierFactory::Create();
@@ -84,8 +86,6 @@ class BasicControlProvider
             return MakeUnexpected(static_cast<ExecErrc>(*setup_get_active_run_target_result.error()));
         }
 
-        control_provider->setupActivationResult();
-
         const Result<void> offer_service_result = control_provider->offerService();
         if (!offer_service_result.has_value())
         {
@@ -102,6 +102,32 @@ class BasicControlProvider
     BasicControlProvider(BasicControlProvider&&) = delete;
     BasicControlProvider& operator=(const BasicControlProvider&) = delete;
     BasicControlProvider operator=(BasicControlProvider&&) = delete;
+
+    /// @brief Send an activation_result event to the clients.
+    /// @details The caller decides when this is invoked; Create() does not register it with the graph.
+    void publishActivationResult(IdentifierHash state, RunTargetActivationSource source) noexcept
+    {
+        auto allocate_result = skeleton_.activation_result.Allocate();
+        if (!allocate_result.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to allocate space to send the activation result to the state manager:"
+                              "check that the mw::com configuration is correct";
+            return;
+        }
+
+        ActivationResult* event = allocate_result.value().Get();
+        event->activated_run_target = RunTargetName(state.get_name());
+        event->activation_source = source;
+
+        const auto send_result = skeleton_.activation_result.Send(std::move(allocate_result.value()));
+        if (!send_result.has_value())
+        {
+            LM_LOG_ERROR() << "Failed to send the activation result to the state manager";
+            return;
+        }
+
+        LM_LOG_DEBUG() << "Sent the activation result to the state manager";
+    }
 
   private:
     explicit BasicControlProvider(SkeletonT skeleton, IRunTargetControl* graph) noexcept
@@ -189,39 +215,6 @@ class BasicControlProvider
         response = GetActiveRunTargetResponse{QueryStatus::kAvailable, run_target};
     }
 
-    /// @brief Register the handler for activation_result.
-    void setupActivationResult() noexcept
-    {
-        graph_->registerActiveRunTargetCallback([this](IdentifierHash state, RunTargetActivationSource source) {
-            this->handleActivationResult(state, source);
-        });
-    }
-
-    /// @brief Handle an activation_result event.
-    void handleActivationResult(IdentifierHash state, RunTargetActivationSource source) noexcept
-    {
-        auto allocate_result = skeleton_.activation_result.Allocate();
-        if (!allocate_result.has_value())
-        {
-            LM_LOG_ERROR() << "Failed to allocate space to send the activation result to the state manager:"
-                              "check that the mw::com configuration is correct";
-            return;
-        }
-
-        ActivationResult* event = allocate_result.value().Get();
-        event->activated_run_target = RunTargetName(state.get_name());
-        event->activation_source = source;
-
-        const auto send_result = skeleton_.activation_result.Send(std::move(allocate_result.value()));
-        if (!send_result.has_value())
-        {
-            LM_LOG_ERROR() << "Failed to send the activation result to the state manager";
-            return;
-        }
-
-        LM_LOG_DEBUG() << "Sent the activation result to the state manager";
-    }
-
     /// @brief Make the service available to clients.
     Result<void> offerService() noexcept
     {
@@ -230,31 +223,6 @@ class BasicControlProvider
         {
             LM_LOG_ERROR() << "Failed to offer mw::com service:" << result.error().Message();
             return MakeUnexpected(ExecErrc::kCommunicationError);
-        }
-
-        // Workaround for https://github.com/eclipse-score/communication/issues/1064.
-        // This should be removed once the above issue is solved.
-        for (int fd = 0; fd < 16; fd++)
-        {
-            switch (fd)
-            {
-                case STDIN_FILENO:
-                case STDOUT_FILENO:
-                case STDERR_FILENO:
-                    break;
-                default:
-                    int flags = fcntl(fd, F_GETFD);
-                    if (flags != -1)
-                    {
-                        flags |= FD_CLOEXEC;
-                        const auto fcntl_result = fcntl(fd, F_SETFD, flags);
-                        if (fcntl_result == -1)
-                        {
-                            LM_LOG_ERROR() << "fcntl F_SETFD failed for fd number:" << fd;
-                        }
-                    }
-                    break;
-            }
         }
 
         return {};

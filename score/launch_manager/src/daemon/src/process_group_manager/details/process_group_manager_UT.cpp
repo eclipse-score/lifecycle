@@ -30,9 +30,9 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <future>
 #include <memory>
 #include <thread>
 #include <utility>
@@ -108,6 +108,11 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
 {
     ComponentConfig component = makeComponentConfig("comp_a");
     component.component_properties.application_profile.application_type = application_type;
+    if (application_type == ApplicationType::StateManager)
+    {
+        // A State Manager is supervised, which is not the subject of these tests.
+        component.component_properties.application_profile.alive_supervision = ComponentAliveSupervision{};
+    }
 
     std::vector<ComponentConfig> components;
     components.push_back(std::move(component));
@@ -129,6 +134,12 @@ class ProcessGroupManagerTest : public Test
     virtual ApplicationType applicationType() const
     {
         return ApplicationType::Native;
+    }
+
+    /// @brief Control service handed to the ProcessGroupManager; can be overriden by inherited test classes.
+    virtual IControlService* controlService()
+    {
+        return nullptr;
     }
 
     virtual std::unique_ptr<MockWatchdog> makeWatchdog()
@@ -186,7 +197,8 @@ class ProcessGroupManagerTest : public Test
             std::move(alive_monitor),
             std::move(recovery_client),
             std::move(watchdog),
-            std::move(process_interface));
+            std::move(process_interface),
+            controlService());
     }
 
     void TearDown() override
