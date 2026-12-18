@@ -13,9 +13,12 @@
 #ifndef TESTS_UTILS_TEST_HELPER_ARG_PARSER_HPP
 #define TESTS_UTILS_TEST_HELPER_ARG_PARSER_HPP
 
+#include <charconv>
 #include <cstdint>
 #include <cstdlib>
+#include <iostream>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <type_traits>
 
@@ -88,6 +91,27 @@ template <>
 inline std::uint32_t ConvertArg<std::uint32_t>(const char* raw_value)
 {
     return static_cast<std::uint32_t>(std::strtoul(raw_value, nullptr, 10));
+}
+
+template <>
+inline std::int64_t ConvertArg<std::int64_t>(const char* raw_value)
+{
+    std::string_view sv(raw_value);
+    std::int64_t i = -1;
+    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), i);
+
+    // For error cases, i will not not be modified,
+    // so we return -1
+    if (ec == std::errc::result_out_of_range)
+    {
+        std::cerr << "Number out of range\n";
+    }
+    else if (ec != std::errc() || ptr != (sv.data() + sv.size()))
+    {
+        std::cerr << "Invalid number format\n";
+    }
+
+    return i;
 }
 
 /// @brief Parses all given arguments, supporting both valued arguments and boolean flags.
