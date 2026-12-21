@@ -38,9 +38,11 @@
 #include "score/mw/launch_manager/process_group_manager/details/component_of.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/component_task.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/dependency_graph.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/global_recovery_action/iglobal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/graph.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/local_recovery_action/ilocal_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/process_handling.hpp"
+#include "score/mw/launch_manager/process_group_manager/details/switch_run_target_recovery_action/switch_run_target_recovery_action.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/transition.hpp"
 #include "score/mw/launch_manager/process_group_manager/icomponent.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
@@ -113,7 +115,9 @@ void CreateDependencyGraph(
             IdentifierHash{run_target.name},
             std::in_place_type<RunTarget>,
             IdentifierHash{run_target.name},
-            std::chrono::milliseconds{run_target.transition_timeout_ms});
+            std::chrono::milliseconds{run_target.transition_timeout_ms},
+            RecoveryAction{std::make_shared<const SwitchRunTargetRecoveryAction>(
+                IdentifierHash{run_target.recovery_action.run_target})});
         LM_LOG_DEBUG() << "Creating Run Target node:" << run_target.name << "at index" << index;
 
         if (run_target.name == Graph::off_state_name)
@@ -186,6 +190,56 @@ bool Graph::isValidRunTarget(IdentifierHash pg_state)
 {
     auto it = nodes_.find(pg_state);
     return it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second);
+}
+
+IComponent::RequestResult Graph::runTargetRecovery()
+{
+    const GraphState state = getState();
+    if (!dispatchesJobs(state) && state != GraphState::kSuccess)
+    {
+        // Already aborting or aborted: the escalation to the fallback Run Target is under way.
+        return IComponent::RequestResult::kFailure;
+    }
+
+    const IdentifierHash requested = getRequestedRunTarget();
+    RecoveryAction action{};
+    {
+        auto it = nodes_.find(requested);
+        if (it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second))
+        {
+            action = std::get<RunTarget>((*it).second).getRecoveryAction();
+        }
+    }
+
+    // The recovery is a single step: a failing recovery transition or fallback activation escalates to the fallback.
+    bool recovery_transition_failed = false;
+    {
+        std::lock_guard<std::mutex> lock(requested_state_mutex_);
+        recovery_transition_failed =
+            (state == GraphState::kInTransition) && (transition_source_ == RunTargetActivationSource::kRecoveryAction);
+    }
+
+    const auto* const global_action = std::get_if<std::shared_ptr<const IGlobalRecoveryAction>>(&action);
+    if (recovery_transition_failed || requested == fallback_run_target_id || global_action == nullptr ||
+        *global_action == nullptr)
+    {
+        LM_LOG_WARN() << "No Run Target recovery action applicable for" << requested << ", escalating to"
+                      << recovery_state_name;
+        cancel();
+        return IComponent::RequestResult::kFailure;
+    }
+
+    // req-id: comp_req__launch_man__ra_log
+    LM_LOG_WARN() << "Executing Run Target recovery action of" << requested;
+    const IComponent::RequestResult result = (*global_action)->recover(stop_source_.get_token(), *this);
+    if (result != IComponent::RequestResult::kSuccess)
+    {
+        // req-id: comp_req__launch_man__ra_rt_failed_esc
+        LM_LOG_ERROR() << "Run Target recovery action of" << requested << "failed, escalating to"
+                       << recovery_state_name;
+        cancel();
+    }
+    return result;
 }
 
 bool Graph::switchTo(IdentifierHash target)
@@ -467,6 +521,7 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
             else if constexpr (std::is_same_v<T, ComponentRecoveryFailed>)
             {
                 LM_LOG_ERROR() << "Recovery of component" << data.node_identifier << "failed";
+                // req-id: comp_req__launch_man__ra_comp_failed_esc
                 nodeExecuted(data.node_identifier, data.reason);
             }
             else if constexpr (std::is_same_v<T, UnexpectedTermination>)
@@ -506,9 +561,11 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                             using Action = std::decay_t<decltype(action)>;
                             if constexpr (std::is_same_v<Action, std::monostate>)
                             {
-                                LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                              << "terminated unexpectedly with no configured recovery action, aborting";
-                                cancel();
+                                LM_LOG_WARN()
+                                    << "Component" << failingComponent.getIdentifier()
+                                    << "terminated unexpectedly with no configured recovery action, escalating";
+                                // req-id: comp_req__launch_man__ra_comp_failed_esc
+                                static_cast<void>(runTargetRecovery());
                             }
                             else if constexpr (std::is_same_v<Action, std::shared_ptr<const ILocalRecoveryAction>>)
                             {
@@ -524,15 +581,16 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                                 {
                                     LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
                                                   << "terminated unexpectedly during" << toString(state)
-                                                  << "its recovery action is not executed, aborting";
-                                    cancel();
+                                                  << "its recovery action is not executed, escalating";
+                                    // req-id: comp_req__launch_man__ra_comp_failure_switch
+                                    static_cast<void>(runTargetRecovery());
                                 }
                             }
                             else
                             {
                                 LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                              << "terminated unexpectedly, switching to fallback Run Target";
-                                cancel();
+                                              << "terminated unexpectedly, escalating";
+                                static_cast<void>(runTargetRecovery());
                             }
                         },
                         failingComponent.getRecoveryAction());
@@ -595,7 +653,15 @@ void Graph::nodeExecuted(IdentifierHash node, IComponent::RequestResult result)
 
     if (result != IComponent::RequestResult::kSuccess)
     {
-        cancel();
+        // Failures reported by jobs of an already cancelled transition or recovery must not trigger a new recovery.
+        if (dispatchesJobs(getState()))
+        {
+            static_cast<void>(runTargetRecovery());
+        }
+        else
+        {
+            cancel();
+        }
         return;
     }
 
@@ -762,7 +828,8 @@ bool Graph::cancelTransitionIfTimedOut(const std::chrono::time_point<std::chrono
         watchdog::onCriticalError(
             watchdog::CriticalErrorType::kFallbackRunTarget, "Transition to fallback_run_target timed out");
     }
-    cancel();
+    // req-id: comp_req__launch_man__rt_activate_tout
+    static_cast<void>(runTargetRecovery());
     return true;
 }
 
