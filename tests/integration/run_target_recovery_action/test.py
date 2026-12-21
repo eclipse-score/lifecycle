@@ -50,6 +50,12 @@ def test_run_target_recovery_action(
         of rt_broken_recovery (rt_recovery) must not be run for this failed recovery transition.
 
 
+    Negative cases, in which no Run Target recovery action must be performed:
+      - rt_restart_succeeds: a component with a restart recovery action is killed outside of a transition and
+        restarts successfully. Only the component is restarted and the Run Target stays active.
+      - rt_within_timeout: the transition completes within its transition_timeout_ms.
+      - After the recovery to rt_recovery, the fallback Run Target is not activated.
+
     Expected Behaviour: In the other cases rt_recovery is activated with the source kRecoveryAction and becomes the
     active Run Target; the fallback Run Target is not activated.
     For rt_failing_recovery, the fallback Run Target is activated with the source kRecoveryAction.
@@ -62,4 +68,6 @@ def test_run_target_recovery_action(
         cwd=str(remote_test_dir),
     )
 
-    assert_test_results({"control_client_test_driver.xml"})
+    assert_test_results(
+        {"control_client_test_driver.xml", "crashing_restart_succeeds.xml"}
+    )
