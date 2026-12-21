@@ -29,17 +29,9 @@ Component
 * Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
   These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
 
-Run Target
-----------
-
-* The ``recovery_action`` only supports ``switch_run_target`` with the
-  ``run_target`` set to ``fallback_run_target``.
-
 Recovery Actions
 ----------------
 
-* The ``recovery_action`` ``switch_run_target`` only supports the ``run_target``
-  set to ``fallback_run_target``. The proper recovery action to switch to a different run target is not yet implemented.
 * There is no limit on the number of ``restart`` recovery actions over time. Each
   unexpected termination outside of a Run Target activation triggers a new recovery with
   the full ``activation_retry_attempts`` budget, so a component that reliably reaches
