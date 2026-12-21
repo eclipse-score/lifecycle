@@ -197,5 +197,10 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
+  },
+  {
+    "version": "pr-1453",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1453/",
+    "name": "pr-1453 (ae4c0fe)"
   }
 ]
