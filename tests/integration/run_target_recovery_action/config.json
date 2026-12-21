@@ -1,0 +1,110 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/run_target_recovery_action",
+            "ready_timeout_ms": 5000,
+            "shutdown_timeout_ms": 5000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Reporting",
+                "is_self_terminating": false
+            },
+            "ready_condition": {
+                "process_state": "Running"
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "application_profile": {
+                    "application_type": "State_Manager",
+                    "is_self_terminating": true,
+                    "alive_supervision": {
+                        "min_indications": 0
+                    }
+                }
+            }
+        },
+        "crashing_no_action": {
+            "component_properties": {
+                "binary_name": "process_crashing_after_ready",
+                "process_arguments": ["crashing_no_action", "0"]
+            },
+            "deployment_config": {
+                "activation_attempts": 1
+            }
+        },
+        "crashing_restart_fails": {
+            "component_properties": {
+                "binary_name": "process_crashing_after_ready",
+                "process_arguments": ["crashing_restart_fails", "1"]
+            },
+            "deployment_config": {
+                "activation_attempts": 1,
+                "recovery_action": {
+                    "restart": {}
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        },
+        "rt_no_component_action": {
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_no_action"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "rt_recovery"
+                }
+            }
+        },
+        "rt_restart_exhausted": {
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_restart_fails"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "rt_recovery"
+                }
+            }
+        },
+        "rt_recovery": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        }
+    }
+}
