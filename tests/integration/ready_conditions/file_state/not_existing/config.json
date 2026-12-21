@@ -56,7 +56,10 @@
                 },
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/tmp/tests/ready_condition_file_not_exists/vanishing_file",
+                        "file_paths": [
+                            "/tmp/tests/ready_condition_file_not_exists/vanishing_file_marker",
+                            "/tmp/tests/ready_condition_file_not_exists/vanishing_file"
+                        ],
                         "state": "NotExisting",
                         "polling_interval_ms": 100
                     }
@@ -95,7 +98,10 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/tmp/tests/ready_condition_file_not_exists/vanishing_file_2",
+                        "file_paths": [
+                            "/tmp/tests/ready_condition_file_not_exists/vanishing_file_marker",
+                            "/tmp/tests/ready_condition_file_not_exists/vanishing_file_2"
+                        ],
                         "state": "NotExisting",
                         "polling_interval_ms": 100
                     }

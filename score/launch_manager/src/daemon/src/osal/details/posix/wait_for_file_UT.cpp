@@ -55,7 +55,7 @@ TEST_F(WaitForFileTest, FileExists)
     EXPECT_CALL(mock, stat(_, _, true)).WillOnce(testing::Return(score::cpp::expected_blank<score::os::Error>{}));
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kSuccess);
 }
 
@@ -70,7 +70,7 @@ TEST_F(WaitForFileTest, FileNotExisting)
         .WillOnce(testing::Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOTDIR))));
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kSuccess);
 }
 
@@ -83,7 +83,7 @@ TEST_F(WaitForFileTest, Timeout)
         .WillRepeatedly(testing::Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EINTR))));
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kTimeout);
 }
 
@@ -96,7 +96,7 @@ TEST_F(WaitForFileTest, Error)
         .WillRepeatedly(testing::Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(EBADF))));
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kFail);
 }
 
@@ -112,7 +112,7 @@ TEST_F(WaitForFileTest, NonNullTermindPathFails)
 
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::Exists, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kSuccess);
 }
 
@@ -127,7 +127,7 @@ TEST_F(WaitForFileTest, StopRequested)
     EXPECT_CALL(mock, stat(_, _, true)).Times(0);
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::Exists, kWaitTimeout, kPollInterval, stop_source.get_token()),
+            {"/some/path"}, FileExistenceState::Exists, kWaitTimeout, kPollInterval, stop_source.get_token()),
         OsalReturnType::kFail);
 }
 
@@ -141,7 +141,7 @@ TEST_F(WaitForFileTest, FileNotExistingViaEnoent)
         .WillOnce(testing::Return(score::cpp::make_unexpected(score::os::Error::createFromErrno(ENOENT))));
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kSuccess);
 }
 
@@ -159,7 +159,7 @@ TEST_F(WaitForFileTest, FileExistsWhileWaitingForNotExisting)
 
     EXPECT_EQ(
         FileWaiter{mock}.waitForFile(
-            "/some/path", FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
+            {"/some/path"}, FileExistenceState::NotExisting, kWaitTimeout, kPollInterval, score::cpp::stop_token{}),
         OsalReturnType::kSuccess);
 }
 

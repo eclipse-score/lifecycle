@@ -291,8 +291,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
 
     auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
     auto bin_name = fbb.CreateString("my_binary");
-    auto file_state =
-        fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto file_state = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
     auto ready_cond = fb::CreateReadyCondition(fbb, std::nullopt, file_state);
     auto comp_props = fb::CreateComponentProperties(
         fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
@@ -324,8 +324,10 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
     const auto& comp = result->graph().components_[0];
     EXPECT_THAT(
         comp.component_properties.ready_condition,
-        VariantWith<FileState>(
-            FieldsAre(Eq("/tmp/ready"), Eq(FileExistenceState::Exists), Eq(std::chrono::milliseconds{10}))));
+        VariantWith<FileState>(FieldsAre(
+            ::testing::ElementsAre("/tmp/ready", "/tmp/second"),
+            Eq(FileExistenceState::Exists),
+            Eq(std::chrono::milliseconds{10}))));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadRunTargets)

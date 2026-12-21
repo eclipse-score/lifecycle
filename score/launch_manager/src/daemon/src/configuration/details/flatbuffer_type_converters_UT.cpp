@@ -531,14 +531,18 @@ TEST_F(ConverterTest, ConvertReadyConditionWithFileState)
 {
     RecordProperty("Description", "convertReadyCondition maps file_state correctly.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
     auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(*result, ::testing::VariantWith<FileState>(::testing::Field(&FileState::file_path, Eq("/tmp/ready"))));
+    EXPECT_THAT(
+        *result,
+        ::testing::VariantWith<FileState>(
+            ::testing::Field(&FileState::file_paths, ::testing::ElementsAre("/tmp/ready", "/tmp/second"))));
 }
 
 TEST_F(ConverterTest, ConvertReadyConditionWithBothStatesReturnsError)
@@ -546,7 +550,8 @@ TEST_F(ConverterTest, ConvertReadyConditionWithBothStatesReturnsError)
     RecordProperty(
         "Description", "convertReadyCondition with both process_state and file_state returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists);
     auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Running, fs);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
@@ -575,7 +580,8 @@ TEST_F(ConverterTest, ConvertReadyConditionWithMissingPollingIntervalReturnsErro
     RecordProperty(
         "Description", "convertReadyCondition propagates a missing FileState::polling_interval_ms as InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists);
     auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
@@ -629,7 +635,8 @@ TEST_F(ConverterTest, ConvertReadyConditionWithDelayAndFileStateReturnsError)
 {
     RecordProperty("Description", "convertReadyCondition with both file_state and delay_ms returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
     auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs, 500);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
@@ -658,16 +665,16 @@ TEST_F(ConverterTest, ConvertFileExistenceStateMapsBothValues)
 TEST_F(ConverterTest, ConvertFileStateValid)
 {
     RecordProperty(
-        "Description", "convertFileState maps file_path, an explicit state and polling_interval_ms correctly.");
+        "Description", "convertFileState maps file_paths, an explicit state and polling_interval_ms correctly.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs =
-        fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::NotExisting, 300 /*polling_interval_ms*/);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::NotExisting, 300 /*polling_interval_ms*/);
     fbb.Finish(fs);
     const auto* ptr = ::flatbuffers::GetRoot<fb::FileState>(fbb.GetBufferPointer());
 
     auto result = convertFileState(*ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->file_path, Eq("/tmp/ready"));
+    EXPECT_THAT(result->file_paths, ::testing::ElementsAre("/tmp/ready", "/tmp/second"));
     EXPECT_THAT(result->state, Eq(FileExistenceState::NotExisting));
     EXPECT_THAT(result->polling_interval, Eq(std::chrono::milliseconds{300}));
 }
@@ -677,7 +684,8 @@ TEST_F(ConverterTest, ConvertFileStateDefaultsToExists)
     RecordProperty("Description", "convertFileState defaults state to Exists if it is not set.");
     ::flatbuffers::FlatBufferBuilder fbb;
     // state is omitted from the buffer since it matches the schema default
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths, fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
     fbb.Finish(fs);
     const auto* ptr = ::flatbuffers::GetRoot<fb::FileState>(fbb.GetBufferPointer());
 
@@ -694,7 +702,8 @@ TEST_F(ConverterTest, ConvertFileStateWithoutPollingIntervalReturnsError)
         "convertFileState returns InvalidFormat if polling_interval_ms is not configured, as the configuration "
         "script always defaults it.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready");
+    const auto paths = fbb.CreateVectorOfStrings(std::vector<std::string>{"/tmp/ready", "/tmp/second"});
+    auto fs = fb::CreateFileState(fbb, paths);
     fbb.Finish(fs);
     const auto* ptr = ::flatbuffers::GetRoot<fb::FileState>(fbb.GetBufferPointer());
 

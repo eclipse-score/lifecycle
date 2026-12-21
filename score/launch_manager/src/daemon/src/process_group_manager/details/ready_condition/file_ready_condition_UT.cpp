@@ -28,7 +28,7 @@ namespace
 using namespace ::testing;
 using namespace std::chrono_literals;
 
-constexpr score::safecpp::zstring_view kFilePath = "/some/path";
+const std::vector<std::string> kFilePaths{"/some/path"};
 
 /// @brief Configures a ready condition whose every termination ends the wait.
 constexpr bool kNotSelfTerminating = false;
@@ -40,10 +40,10 @@ TEST(FileReadyConditionTest, WaitCallsWaitForFile)
 {
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     EXPECT_CALL(
-        file_waiter, waitForFile(Eq(kFilePath), Eq(configuration::FileExistenceState::Exists), Eq(10ms), Eq(5ms), _))
+        file_waiter, waitForFile(Eq(kFilePaths), Eq(configuration::FileExistenceState::Exists), Eq(10ms), Eq(5ms), _))
         .WillOnce(Return(osal::OsalReturnType::kSuccess));
 
     static_cast<void>(file_ready_condition.wait(cpp::stop_token{}, EmptyHandle{}, 10ms));
@@ -53,7 +53,7 @@ TEST(FileReadyConditionTest, WaitSucceedsReturnsSuccess)
 {
     NiceMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     ON_CALL(file_waiter, waitForFile(_, _, _, _, _)).WillByDefault(Return(osal::OsalReturnType::kSuccess));
 
@@ -66,7 +66,7 @@ TEST(FileReadyConditionTest, WaitFailsReturnsError)
 {
     NiceMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     ON_CALL(file_waiter, waitForFile(_, _, _, _, _)).WillByDefault(Return(osal::OsalReturnType::kFail));
 
@@ -80,7 +80,7 @@ TEST(FileReadyConditionTest, WaitTimesOutReturnsTimeout)
 {
     NiceMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     ON_CALL(file_waiter, waitForFile(_, _, _, _, _)).WillByDefault(Return(osal::OsalReturnType::kTimeout));
 
@@ -94,7 +94,7 @@ TEST(FileReadyConditionTest, WaitAcceptsVariousHandles)
 {
     NiceMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     ON_CALL(file_waiter, waitForFile(_, _, _, _, _)).WillByDefault(Return(osal::OsalReturnType::kSuccess));
 
@@ -112,7 +112,7 @@ constexpr std::chrono::milliseconds kNeverExpires{std::chrono::hours{1}};
 /// @brief Simulates FileWaiter::waitForFile() for a file which never reaches its state: blocks until a
 ///        stop is requested on the token, then fails like the real implementation.
 osal::OsalReturnType blockUntilStopped(
-    score::safecpp::zstring_view,
+    const std::vector<std::string>&,
     configuration::FileExistenceState,
     std::chrono::milliseconds,
     std::chrono::milliseconds,
@@ -142,14 +142,14 @@ TEST(FileReadyConditionTest, TerminationBeforeWaitSucceedsIfFileReachedState)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 0);
 
     InSequence sequence;
     EXPECT_CALL(file_waiter, waitForFile(_, _, Eq(kNeverExpires), _, _)).WillOnce(Invoke(blockUntilStopped));
-    EXPECT_CALL(file_waiter, waitForFile(Eq(kFilePath), Eq(configuration::FileExistenceState::Exists), Eq(0ms), _, _))
+    EXPECT_CALL(file_waiter, waitForFile(Eq(kFilePaths), Eq(configuration::FileExistenceState::Exists), Eq(0ms), _, _))
         .WillOnce(Return(osal::OsalReturnType::kSuccess));
 
     EXPECT_TRUE(file_ready_condition.wait(cpp::stop_token{}, ProcessHandle{42, nullptr}, kNeverExpires).has_value());
@@ -165,7 +165,7 @@ TEST(FileReadyConditionTest, TerminationFailsWaitIfFileDidNotReachState)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 0);
@@ -190,7 +190,7 @@ TEST(FileReadyConditionTest, TerminationDuringWaitEndsWait)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
     std::promise<void> waiting;
 
     InSequence sequence;
@@ -224,7 +224,7 @@ TEST(FileReadyConditionTest, StopRequestedBeforeWaitSucceedsIfFileReachedState)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
     cpp::stop_source stop_source;
     static_cast<void>(stop_source.request_stop());
 
@@ -232,7 +232,7 @@ TEST(FileReadyConditionTest, StopRequestedBeforeWaitSucceedsIfFileReachedState)
         const InSequence in_sequence;
         EXPECT_CALL(file_waiter, waitForFile(_, _, Eq(kNeverExpires), _, _)).WillOnce(Invoke(blockUntilStopped));
         EXPECT_CALL(
-            file_waiter, waitForFile(Eq(kFilePath), Eq(configuration::FileExistenceState::Exists), Eq(0ms), _, _))
+            file_waiter, waitForFile(Eq(kFilePaths), Eq(configuration::FileExistenceState::Exists), Eq(0ms), _, _))
             .WillOnce(Invoke([](auto, auto, auto, auto, const cpp::stop_token& token) {
                 EXPECT_FALSE(token.stop_possible());
                 return osal::OsalReturnType::kSuccess;
@@ -256,7 +256,7 @@ TEST(FileReadyConditionTest, StopRequestedBeforeWaitFailsIfFileDidNotReachState)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
     cpp::stop_source stop_source;
     static_cast<void>(stop_source.request_stop());
 
@@ -284,7 +284,7 @@ TEST(FileReadyConditionTest, StopRequestedDuringWaitSucceedsIfFileReachedState)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
     cpp::stop_source stop_source;
 
     {
@@ -316,7 +316,7 @@ TEST(FileReadyConditionTest, PrepareDiscardsTerminationOfPreviousActivation)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kNotSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 0);
@@ -345,7 +345,7 @@ TEST(FileReadyConditionTest, SelfTerminatingExitZeroBeforeWaitDoesNotEndWait)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 0);
@@ -366,7 +366,7 @@ TEST(FileReadyConditionTest, SelfTerminatingExitZeroDuringWaitDoesNotEndWait)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
 
     EXPECT_CALL(file_waiter, waitForFile(_, _, Eq(kNeverExpires), _, _))
         .WillOnce(Invoke([&file_ready_condition](auto, auto, auto, auto, const cpp::stop_token& token) {
@@ -389,7 +389,7 @@ TEST(FileReadyConditionTest, SelfTerminatingExitZeroTimesOutIfFileDidNotReachSta
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 0);
@@ -413,7 +413,7 @@ TEST(FileReadyConditionTest, SelfTerminatingNonZeroExitEndsWait)
 
     StrictMock<osal::MockIFileWaiter> file_waiter;
     const FileReadyCondition file_ready_condition(
-        file_waiter, kFilePath, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
+        file_waiter, kFilePaths, configuration::FileExistenceState::Exists, 5ms, kSelfTerminating);
 
     file_ready_condition.prepare();
     file_ready_condition.handleTermination(ProcessHandle{42, nullptr}, 1);

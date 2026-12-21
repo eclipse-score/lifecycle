@@ -16,9 +16,10 @@
 
 #include <score/stop_token.hpp>
 
-#include "score/language/safecpp/string_view/zstring_view.h"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include <chrono>
+#include <string>
+#include <vector>
 
 #include "score/mw/launch_manager/osal/return_types.hpp"
 
@@ -33,7 +34,7 @@ class IFileWaiter
 
     /// @see wait_for_file() for more info.
     virtual OsalReturnType waitForFile(
-        score::safecpp::zstring_view path,
+        const std::vector<std::string>& paths,
         configuration::FileExistenceState condition,
         std::chrono::milliseconds timeout,
         std::chrono::milliseconds poll_interval,
