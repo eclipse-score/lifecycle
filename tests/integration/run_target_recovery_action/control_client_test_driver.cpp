@@ -14,6 +14,7 @@
 
 #include "tests/integration/component_restart/component_restart_files.hpp"
 #include "tests/utils/fixtures/activation.hpp"
+#include "tests/utils/test_helper/gated_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
@@ -32,17 +33,23 @@ using namespace score::mw::lifecycle;
 //   - A Run Target "rt_no_component_action" containing "crashing_no_action", which has no component recovery action
 //   - A Run Target "rt_restart_exhausted" containing "crashing_restart_fails", whose restart recovery action fails
 //   - Both of these Run Targets have the Run Target recovery action "switch to rt_recovery"
+//   - A Run Target "rt_gated_switch" containing "crashing_during_switch" (restart recovery action) and "gated", which
+//     keeps the transition in progress. Its Run Target recovery action is also "switch to rt_recovery"
 //   - The Run Target "rt_recovery" and a fallback Run Target which both only contain the driver
 //
 // Verifies (comp_req__launch_man__ra_comp_failed_esc) that the Run Target recovery action is performed, instead of
 // activating the fallback Run Target, if a component recovery action
 //   1. is not configured, or
 //   2. has failed.
+// Verifies (comp_req__launch_man__ra_comp_failure_switch) that the Run Target recovery action is performed if a
+// component fails during a Run Target transition, even though the component has a recovery action.
 
 namespace
 {
 constexpr std::string_view kNoAction = "crashing_no_action";
 constexpr std::string_view kRestartFails = "crashing_restart_fails";
+constexpr std::string_view kDuringSwitch = "crashing_during_switch";
+constexpr std::string_view kGated = "gated";
 
 /// @return The number stored in `file_path`, or -1 if it could not be read.
 long read_value(const std::string& file_path)
@@ -122,6 +129,26 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
         verify_recovery_run_target_active();
         // The initial start and the single, failed, restart attempt.
         EXPECT_EQ(read_value(startCountPath(kRestartFails)), 2);
+    }
+
+    TEST_STEP("Start a transition that is kept in progress by the gated component")
+    {
+        ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "rt_gated_switch", kGated));
+    }
+
+    TEST_STEP("Component with a restart recovery action crashes during the transition")
+    {
+        const auto pid = static_cast<pid_t>(read_value(pidPath(kDuringSwitch)));
+        ASSERT_GT(pid, 0) << "Could not read pid of " << kDuringSwitch;
+        ASSERT_EQ(kill(pid, SIGKILL), 0);
+    }
+
+    TEST_STEP("Run Target recovery action activates rt_recovery")
+    {
+        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGated));
+        EXPECT_EQ(read_value(startCountPath(kDuringSwitch)), 1)
+            << "The component recovery action must not be executed during a transition";
     }
 }
 

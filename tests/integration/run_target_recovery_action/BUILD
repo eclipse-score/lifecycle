@@ -22,6 +22,7 @@ cc_binary(
         "//tests/integration/component_restart:component_restart_files",
         "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
+        "//tests/utils/test_helper:gated_process",
         "@googletest//:gtest_main",
     ],
 )
@@ -33,6 +34,7 @@ integration_test(
         ":control_client_test_driver",
         "//score/launch_manager",
         "//tests/integration/component_restart:process_crashing_after_ready",
+        "//tests/utils/test_helper:gated_process",
     ],
     config = ":config.json",
 )

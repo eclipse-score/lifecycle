@@ -18,6 +18,7 @@ from attribute_plugin import add_test_properties
 @add_test_properties(
     fully_verifies=[
         "comp_req__launch_man__ra_comp_failed_esc",
+        "comp_req__launch_man__ra_comp_failure_switch",
     ],
     partially_verifies=[
         "feat_req__lifecycle__recovery_action_support",
@@ -30,15 +31,17 @@ def test_run_target_recovery_action(
 ):
     """
     Objective: Verifies that the Launch Manager performs the Run Target recovery action if a component recovery action
-    is not configured or has failed.
+    is not configured or has failed, or if a component fails during a Run Target transition.
 
-    Both Run Targets used have the Run Target recovery action "switch to rt_recovery", which differs from the
+    All Run Targets used have the Run Target recovery action "switch to rt_recovery", which differs from the
     fallback Run Target:
       - rt_no_component_action: contains a component without recovery action, which is killed.
       - rt_restart_exhausted: contains a component with a restart recovery action, which is killed, and
         whose single restart attempt fails.
+      - rt_gated_switch: the transition is kept in progress by a gated component. A component with a restart recovery
+        action, which is already active, is killed during the transition.
 
-    Expected Behaviour: In both cases rt_recovery is activated with the source kRecoveryAction and becomes the
+    Expected Behaviour: In all cases rt_recovery is activated with the source kRecoveryAction and becomes the
     active Run Target; the fallback Run Target is never activated.
     """
 

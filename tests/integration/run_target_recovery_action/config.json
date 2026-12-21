@@ -63,6 +63,32 @@
                     "restart": {}
                 }
             }
+        },
+        "crashing_during_switch": {
+            "component_properties": {
+                "binary_name": "process_crashing_after_ready",
+                "process_arguments": ["crashing_during_switch", "0"]
+            },
+            "deployment_config": {
+                "activation_attempts": 1,
+                "recovery_action": {
+                    "restart": {}
+                }
+            }
+        },
+        "gated": {
+            "component_properties": {
+                "binary_name": "gated_process",
+                "depends_on": [
+                    "crashing_during_switch"
+                ]
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 30000,
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "gated"
+                }
+            }
         }
     },
     "run_targets": {
@@ -86,6 +112,19 @@
             "depends_on": [
                 "control_client_test_driver",
                 "crashing_restart_fails"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "rt_recovery"
+                }
+            }
+        },
+        "rt_gated_switch": {
+            "transition_timeout_ms": 30000,
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_during_switch",
+                "gated"
             ],
             "recovery_action": {
                 "switch_run_target": {
