@@ -20,6 +20,7 @@ from attribute_plugin import add_test_properties
         "comp_req__launch_man__ra_comp_failed_esc",
         "comp_req__launch_man__ra_comp_failure_switch",
         "comp_req__launch_man__rt_activate_tout",
+        "comp_req__launch_man__ra_rt_failed_esc",
     ],
     partially_verifies=[
         "feat_req__lifecycle__recovery_action_support",
@@ -32,10 +33,11 @@ def test_run_target_recovery_action(
 ):
     """
     Objective: Verifies that the Launch Manager performs the Run Target recovery action if a component recovery action
-    is not configured or has failed, if a component fails during a Run Target transition, or if a Run Target transition exceeds its timeout.
+    is not configured or has failed, if a component fails during a Run Target transition, or if a Run Target
+    transition exceeds its timeout. Verifies that it escalates to the fallback Run Target if the Run Target recovery
+    action fails.
 
-    All Run Targets used have the Run Target recovery action "switch to rt_recovery", which differs from the
-    fallback Run Target:
+    The Run Targets used have a Run Target recovery action that differs from the fallback Run Target:
       - rt_no_component_action: contains a component without recovery action, which is killed.
       - rt_restart_exhausted: contains a component with a restart recovery action, which is killed, and
         whose single restart attempt fails.
@@ -43,9 +45,14 @@ def test_run_target_recovery_action(
         action, which is already active, is killed during the transition.
       - rt_activation_timeout: the transition_timeout_ms of 1000 ms elapses while a gated component, whose
         ready_timeout_ms is 30 s, never reports running.
+      - rt_failing_recovery: its component is killed, so the recovery switches to rt_broken_recovery. The activation
+        of rt_broken_recovery fails, because the binary of its component does not exist. The recovery action
+        of rt_broken_recovery (rt_recovery) must not be run for this failed recovery transition.
 
-    Expected Behaviour: In all cases rt_recovery is activated with the source kRecoveryAction and becomes the
-    active Run Target; the fallback Run Target is never activated.
+
+    Expected Behaviour: In the other cases rt_recovery is activated with the source kRecoveryAction and becomes the
+    active Run Target; the fallback Run Target is not activated.
+    For rt_failing_recovery, the fallback Run Target is activated with the source kRecoveryAction.
     """
 
     run_test(

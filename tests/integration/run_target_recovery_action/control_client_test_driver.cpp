@@ -37,6 +37,9 @@ using namespace score::mw::lifecycle;
 //     keeps the transition in progress. Its Run Target recovery action is also "switch to rt_recovery"
 //   - A Run Target "rt_activation_timeout" with a transition_timeout_ms of 1000 ms, containing "gated_timeout", which
 //     never reports running. Its Run Target recovery action is also "switch to rt_recovery"
+//   - A Run Target "rt_failing_recovery" containing "crashing_failing_recovery". Its Run Target recovery action
+//     switches to "rt_broken_recovery", which contains "missing_binary", whose activation always fails. The Run Target
+//     recovery action of "rt_broken_recovery" is "switch to rt_recovery"
 //   - The Run Target "rt_recovery" and a fallback Run Target which both only contain the driver
 //
 // Verifies (comp_req__launch_man__ra_comp_failed_esc) that the Run Target recovery action is performed, instead of
@@ -45,6 +48,8 @@ using namespace score::mw::lifecycle;
 //   2. has failed.
 // Verifies (comp_req__launch_man__ra_comp_failure_switch) that the Run Target recovery action is performed if a
 // component fails during a Run Target transition, even though the component has a recovery action.
+// Verifies (comp_req__launch_man__ra_rt_failed_esc) that the fallback Run Target is activated, and not the Run Target
+// recovery action of the failed recovery transition, if the transition of a Run Target recovery action fails.
 // Verifies (comp_req__launch_man__rt_activate_tout) that a Run Target activation exceeding its
 // transition_timeout_ms is considered failed and triggers the Run Target recovery action. The ready_timeout_ms of the
 // component is much longer than the transition timeout, so only the latter can cause the recovery.
@@ -55,6 +60,7 @@ constexpr std::string_view kNoAction = "crashing_no_action";
 constexpr std::string_view kRestartFails = "crashing_restart_fails";
 constexpr std::string_view kDuringSwitch = "crashing_during_switch";
 constexpr std::string_view kGated = "gated";
+constexpr std::string_view kFailingRecovery = "crashing_failing_recovery";
 constexpr std::string_view kGatedTimeout = "gated_timeout";
 
 /// @return The number stored in `file_path`, or -1 if it could not be read.
@@ -166,6 +172,19 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     {
         verify_recovery_run_target_active();
         ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGatedTimeout));
+    }
+
+    TEST_STEP("Component crashes, and the Run Target recovery transition to rt_broken_recovery fails")
+    {
+        crash_in_run_target("rt_failing_recovery", kFailingRecovery);
+    }
+
+    TEST_STEP("Fallback Run Target is activated, not the recovery action of rt_broken_recovery")
+    {
+        WaitForActivation(RunTargetActivationSource::kRecoveryAction, "fallback_run_target");
+        const auto result = client->get_active_run_target();
+        ASSERT_TRUE(result.has_value()) << result.error().Message();
+        EXPECT_EQ(result.value(), "fallback_run_target");
     }
 }
 
