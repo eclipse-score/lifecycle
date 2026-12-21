@@ -226,6 +226,11 @@ class Graph final : public IGraph
     /// @param pg_state The process group state to check.
     bool isValidRunTarget(IdentifierHash pg_state);
 
+    /// @brief Switch to @p target as a recovery action (see IGraph::switchTo()). Unlike startTransition(), this can be
+    /// called in any graph state: the target is set pending and the ongoing transition or recovery is cancelled.
+    /// @return False if @p target is not a Run Target of this graph; nothing is changed in that case.
+    bool switchTo(IdentifierHash target) override;
+
     /// @brief Begin the initial machine group startup transition.
     /// Behaves like startTransition but also reports the initial state transition result
     /// to the ProcessGroupManager on failure.

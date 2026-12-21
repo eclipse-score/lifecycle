@@ -188,6 +188,19 @@ bool Graph::isValidRunTarget(IdentifierHash pg_state)
     return it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second);
 }
 
+bool Graph::switchTo(IdentifierHash target)
+{
+    if (!isValidRunTarget(target))
+    {
+        LM_LOG_ERROR() << "Cannot switch to invalid Run Target" << target;
+        return false;
+    }
+    setPendingState(target, RunTargetActivationSource::kRecoveryAction);
+    setRequestStartTime();
+    cancel();
+    return true;
+}
+
 bool Graph::setState(const GraphState new_state)
 {
     GraphState old_state = getState();
