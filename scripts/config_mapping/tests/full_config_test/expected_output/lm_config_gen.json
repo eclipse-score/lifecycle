@@ -142,7 +142,8 @@
                             "hard": 80
                         }
                     ],
-                    "affinity_mask": 3
+                    "affinity_mask": 3,
+                    "terminal": "/dev/ttyS0"
                 },
                 "environmental_variables": [
                     {

@@ -1359,6 +1359,46 @@ def test_gen_config_umask_default(tmp_path):
     assert sandbox["umask"] == 0o077
 
 
+def test_gen_config_terminal(tmp_path):
+    """A configured terminal is passed through unchanged."""
+    sandbox = _gen_config_with_sandbox(tmp_path, {"terminal": "/dev/ser1"})
+    assert sandbox["terminal"] == "/dev/ser1"
+
+
+def test_gen_config_without_terminal(tmp_path):
+    """terminal is absent from the output when not configured, as it has no default."""
+    sandbox = _gen_config_with_sandbox(tmp_path, {})
+    assert "terminal" not in sandbox
+
+
+def _config_with_terminal(terminal):
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["components"] = {
+        "app1": {
+            "component_properties": {
+                "binary_name": "app1",
+                "application_profile": {"application_type": "Native"},
+            },
+            "deployment_config": {
+                "sandbox": {"uid": 0, "gid": 0, "terminal": terminal}
+            },
+        }
+    }
+    return config
+
+
+def test_schema_accepts_absolute_terminal_path(schema_file):
+    schema = load_json_file(schema_file)
+    assert schema_validation(_config_with_terminal("/dev/ser1"), schema) is True
+
+
+@pytest.mark.parametrize("terminal", ["", "dev/ser1", "./tty"])
+def test_schema_rejects_terminal_without_absolute_path(schema_file, terminal):
+    """The terminal must be an absolute path, so an empty or relative path is rejected."""
+    schema = load_json_file(schema_file)
+    assert schema_validation(_config_with_terminal(terminal), schema) is False
+
+
 @pytest.mark.parametrize(
     "value,expected",
     [

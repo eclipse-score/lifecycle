@@ -376,6 +376,11 @@
               "type": "string",
               "pattern": "^0?[0-7]{1,3}$",
               "description": "Specifies the file mode creation mask (umask) applied to the component's process, as an octal string in the range \"0\" to \"0777\"."
+            },
+            "terminal": {
+              "type": "string",
+              "pattern": "^/",
+              "description": "Specifies the absolute path of a file, typically a terminal device such as /dev/ser1 or /dev/tty1, that is opened and used as the component's stdin, stdout and stderr. If set, the component is started as a session leader, and if the file is a terminal it becomes the controlling terminal of the new session. If not set, the component inherits stdin, stdout and stderr from the Launch Manager and stays in its own process group within the Launch Manager's session. The file must exist; it is not created."
             }
           },
           "additionalProperties": false

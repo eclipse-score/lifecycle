@@ -1,0 +1,117 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/terminal",
+            "ready_timeout_ms": 2000,
+            "shutdown_timeout_ms": 1000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Native",
+                "is_self_terminating": true,
+                "alive_supervision": {
+                    "min_indications": 0
+                }
+            },
+            "ready_condition": {
+                "process_state": "Terminated"
+            }
+        }
+    },
+    "components": {
+        "pty_provider": {
+            "component_properties": {
+                "binary_name": "pty_provider",
+                "application_profile": {
+                    "application_type": "Reporting",
+                    "is_self_terminating": false
+                },
+                "ready_condition": {
+                    "process_state": "Running"
+                }
+            }
+        },
+        "terminal_process_pty": {
+            "component_properties": {
+                "binary_name": "terminal_process_pty",
+                "depends_on": [
+                    "pty_provider"
+                ],
+                "process_arguments": [
+                    "--expect-tty"
+                ]
+            },
+            "deployment_config": {
+                "sandbox": {
+                    "terminal": "/tmp/tests/terminal/pty"
+                }
+            }
+        },
+        "terminal_process_file": {
+            "component_properties": {
+                "binary_name": "terminal_process_file",
+                "depends_on": [
+                    "pty_provider"
+                ]
+            },
+            "deployment_config": {
+                "sandbox": {
+                    "terminal": "/tmp/tests/terminal/file_terminal"
+                }
+            }
+        },
+        "fail_test_component": {
+            "component_properties": {
+                "binary_name": "fail_test"
+            }
+        },
+        "verification_component": {
+            "component_properties": {
+                "binary_name": "verification_process",
+                "depends_on": [
+                    "terminal_process_pty",
+                    "terminal_process_file"
+                ],
+                "process_arguments": [
+                    "test_end"
+                ]
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "verification_component"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            }
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "fail_test_component"
+            ]
+        },
+        "alive_evaluation_cycle_ms": 50
+    }
+}
