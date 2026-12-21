@@ -504,6 +504,34 @@ TEST_F(GraphActivationSourceTest, recoveryTransitionIsRecoveryAction)
     EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kRecoveryAction);
 }
 
+TEST_F(GraphActivationSourceTest, switchToSetsPendingRecoveryTargetAndCancels)
+{
+    RecordProperty("Description", "Test that switchTo() makes the target pending as a recovery action and aborts");
+
+    graph_->startTransition(IdentifierHash{startup_.name});
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+
+    EXPECT_TRUE(graph_->switchTo(IdentifierHash{Graph::recovery_state_name}));
+
+    const PendingTransition pending = graph_->getPendingTransition();
+    EXPECT_EQ(pending.run_target, IdentifierHash{Graph::recovery_state_name});
+    EXPECT_EQ(pending.source, RunTargetActivationSource::kRecoveryAction);
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+}
+
+TEST_F(GraphActivationSourceTest, switchToInvalidTargetChangesNothing)
+{
+    RecordProperty("Description", "Test that switchTo() rejects an unknown Run Target without side effects");
+
+    graph_->startTransition(IdentifierHash{startup_.name});
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+
+    EXPECT_FALSE(graph_->switchTo(IdentifierHash{"does_not_exist"}));
+
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_NE(graph_->getPendingTransition().run_target, IdentifierHash{"does_not_exist"});
+}
+
 TEST_F(GraphActivationSourceTest, recoverySourceDoesNotLeakIntoNextTransition)
 {
     RecordProperty(
