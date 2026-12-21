@@ -16,13 +16,19 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 cc_library(
     name = "component_restart_files",
     hdrs = ["component_restart_files.hpp"],
-    visibility = ["//tests/integration/component_restart:__subpackages__"],
+    visibility = [
+        "//tests/integration/component_restart:__subpackages__",
+        "//tests/integration/run_target_recovery_action:__pkg__",
+    ],
 )
 
 cc_binary(
     name = "process_crashing_after_ready",
     srcs = ["process_crashing_after_ready.cpp"],
-    visibility = ["//tests/integration/component_restart:__subpackages__"],
+    visibility = [
+        "//tests/integration/component_restart:__subpackages__",
+        "//tests/integration/run_target_recovery_action:__pkg__",
+    ],
     deps = [
         ":component_restart_files",
         "//score/launch_manager:lifecycle_cc",
@@ -34,7 +40,10 @@ cc_binary(
 cc_binary(
     name = "dependent_process",
     srcs = ["dependent_process.cpp"],
-    visibility = ["//tests/integration/component_restart:__subpackages__"],
+    visibility = [
+        "//tests/integration/component_restart:__subpackages__",
+        "//tests/integration/run_target_recovery_action:__pkg__",
+    ],
     deps = [
         ":component_restart_files",
         "//score/launch_manager:lifecycle_cc",
