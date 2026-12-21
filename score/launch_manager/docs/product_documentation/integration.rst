@@ -63,6 +63,8 @@ Example: ``launch_manager -c /opt/launch_manager/etc/lm_config.bin``
 If ``-c`` is not specified, the **Launch Manager** will attempt to load the
 configuration from the default path ``etc/launch_manager_config.bin``.
 
+.. _lm_integration_watchdog:
+
 Watchdog
 --------
 
@@ -163,6 +165,8 @@ Service types
       "methodId": 3
     }
 
+.. _lm_integration_service_instances:
+
 Service instances
 """""""""""""""""
 
@@ -207,6 +211,10 @@ Two instances of ``LmControlService`` are required, one used by the
   Number of sample slots allocated for the event.
   **This is only configured on the server instance** i.e.
   ``LaunchManager/StateManager/Instance``.
+  Configure at least 4 slots per ``ILmControl`` instance plus one: each ``ILmControl`` instance can hold up to 4
+  ``ActivationResult`` samples, and the **Launch Manager** needs a free slot to send the next one
+  (see the `mw::com tutorial on sample slots <https://eclipse-score.github.io/communication/v0.6.0/score/mw/com/doc/tutorial/chapter_6/README.html>`__).
+  If no slot is free, the **Launch Manager** reports a critical error, see :ref:`Watchdog <lm_integration_watchdog>`.
 
   ``.serviceInstances[].instances[].events[].maxSubscribers`` - 
   Maximum number of simultaneous subscribers.
