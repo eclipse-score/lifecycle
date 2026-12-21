@@ -76,6 +76,17 @@
                 }
             }
         },
+        "gated_timeout": {
+            "component_properties": {
+                "binary_name": "gated_process"
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 30000,
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "gated_timeout"
+                }
+            }
+        },
         "gated": {
             "component_properties": {
                 "binary_name": "gated_process",
@@ -125,6 +136,18 @@
                 "control_client_test_driver",
                 "crashing_during_switch",
                 "gated"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "rt_recovery"
+                }
+            }
+        },
+        "rt_activation_timeout": {
+            "transition_timeout_ms": 1000,
+            "depends_on": [
+                "control_client_test_driver",
+                "gated_timeout"
             ],
             "recovery_action": {
                 "switch_run_target": {

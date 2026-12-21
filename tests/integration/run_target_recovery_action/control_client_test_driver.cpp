@@ -35,6 +35,8 @@ using namespace score::mw::lifecycle;
 //   - Both of these Run Targets have the Run Target recovery action "switch to rt_recovery"
 //   - A Run Target "rt_gated_switch" containing "crashing_during_switch" (restart recovery action) and "gated", which
 //     keeps the transition in progress. Its Run Target recovery action is also "switch to rt_recovery"
+//   - A Run Target "rt_activation_timeout" with a transition_timeout_ms of 1000 ms, containing "gated_timeout", which
+//     never reports running. Its Run Target recovery action is also "switch to rt_recovery"
 //   - The Run Target "rt_recovery" and a fallback Run Target which both only contain the driver
 //
 // Verifies (comp_req__launch_man__ra_comp_failed_esc) that the Run Target recovery action is performed, instead of
@@ -43,6 +45,9 @@ using namespace score::mw::lifecycle;
 //   2. has failed.
 // Verifies (comp_req__launch_man__ra_comp_failure_switch) that the Run Target recovery action is performed if a
 // component fails during a Run Target transition, even though the component has a recovery action.
+// Verifies (comp_req__launch_man__rt_activate_tout) that a Run Target activation exceeding its
+// transition_timeout_ms is considered failed and triggers the Run Target recovery action. The ready_timeout_ms of the
+// component is much longer than the transition timeout, so only the latter can cause the recovery.
 
 namespace
 {
@@ -50,6 +55,7 @@ constexpr std::string_view kNoAction = "crashing_no_action";
 constexpr std::string_view kRestartFails = "crashing_restart_fails";
 constexpr std::string_view kDuringSwitch = "crashing_during_switch";
 constexpr std::string_view kGated = "gated";
+constexpr std::string_view kGatedTimeout = "gated_timeout";
 
 /// @return The number stored in `file_path`, or -1 if it could not be read.
 long read_value(const std::string& file_path)
@@ -149,6 +155,17 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
         ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGated));
         EXPECT_EQ(read_value(startCountPath(kDuringSwitch)), 1)
             << "The component recovery action must not be executed during a transition";
+    }
+
+    TEST_STEP("Start a transition that never completes")
+    {
+        ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "rt_activation_timeout", kGatedTimeout));
+    }
+
+    TEST_STEP("Run Target recovery action activates rt_recovery after the transition timeout")
+    {
+        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGatedTimeout));
     }
 }
 
