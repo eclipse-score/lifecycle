@@ -17,6 +17,13 @@ path = "rust/tests/static_memory.rs"
 test = false
 required-features = ["stub_supervisor_api_client"]
 
+[[test]]
+name = "reporting_time"
+path = "rust/tests/reporting_time.rs"
+# cargo test runs it only by name, because it needs --test-threads=1.
+test = false
+required-features = ["stub_supervisor_api_client"]
+
 [lints]
 workspace = true
 

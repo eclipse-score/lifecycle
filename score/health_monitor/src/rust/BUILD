@@ -167,6 +167,37 @@ lm_rust_test(
     ],
 )
 
+# Measures execution times.
+lm_rust_test(
+    name = "reporting_time_tests",
+    srcs = ["tests/reporting_time.rs"],
+    args = ["--test-threads=1"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ],
+    deps = [
+        ":health_monitoring_lib_stub",
+        "@score_baselibs//score/log_rust/score_log",
+    ],
+)
+
 rust_test(
     name = "loom_tests",
     crate = ":health_monitoring_lib",

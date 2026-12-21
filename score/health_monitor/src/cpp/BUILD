@@ -265,3 +265,31 @@ cc_gtest_unit_test(
         "@score_baselibs//score/os:time",
     ],
 )
+
+# Separate from :tests, because it measures execution times.
+cc_gtest_unit_test(
+    name = "reporting_time_tests",
+    srcs = [
+        "internal/reporting_time_test.cpp",
+        "internal/test_helpers.h",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ] + select({
+        "//config:unit_qemu": [],
+        "//config:unit_host": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = [
+        ":health_monitor_base",
+        ":stub_supervisor_client",
+        "@score_baselibs//score/mw/log:frontend",
+        "@score_baselibs//score/mw/log:recorder_mock",
+        "@score_baselibs//score/os:time",
+    ],
+)
