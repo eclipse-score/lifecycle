@@ -46,6 +46,13 @@ New Features
 
 - The number of worker threads of the Launch Manager, which start and stop components in parallel, is
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
+- The ``switch_run_target`` Run Target recovery action can switch to any configured Run Target.
+  Previously it was only possible to switch to ``fallback_run_target``.
+  When a component fails unexpectedly during the activation of a Run Target
+  or while it is active and has no applicable component recovery action, the Launch Manager executes the
+  recovery action of the requested Run Target. If the recovery fails, or if the recovery Run Target itself
+  fails to activate, the Launch Manager escalates to the ``fallback_run_target``.
+  (See issues https://github.com/eclipse-score/lifecycle/issues/1456 and https://github.com/eclipse-score/lifecycle/issues/1457)
 
 Improvements
 ~~~~~~~~~~~~
@@ -54,6 +61,9 @@ Improvements
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
   ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
   See upgrade instructions below.
+- The config mapping script (``lifecycle_config.py``) now accepts any existing Run Target for a
+  ``switch_run_target`` Run Target recovery action, and reports an error for an unknown one. Component
+  recovery actions can still only switch to ``fallback_run_target``.
 
 Bug Fixes
 ~~~~~~~~~
