@@ -31,24 +31,44 @@ class MockGraph : public IGraph
     MOCK_METHOD(bool, switchTo, (IdentifierHash), (override));
 };
 
-TEST(SwitchRunTargetRecoveryActionTest, SwitchesToConfiguredTarget)
+TEST(SwitchRunTargetRecoveryActionTest, GivenValidRunTarget_WhenRecovering_ThenSwitchesToConfiguredTarget)
 {
+    RecordProperty(
+        "Description",
+        "Given a switch Run Target recovery action for a valid Run Target. "
+        "When the action recovers. "
+        "Then the graph is asked to switch to the configured Run Target and the action succeeds.");
+
+    // Given
     StrictMock<MockGraph> graph;
     EXPECT_CALL(graph, switchTo(IdentifierHash{"fallback"})).WillOnce(Return(true));
+    const SwitchRunTargetRecoveryAction action{IdentifierHash{"fallback"}};
 
-    EXPECT_EQ(
-        SwitchRunTargetRecoveryAction{IdentifierHash{"fallback"}}.recover(cpp::stop_token{}, graph),
-        IComponent::RequestResult::kSuccess);
+    // When
+    const IComponent::RequestResult result = action.recover(cpp::stop_token{}, graph);
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kSuccess);
 }
 
-TEST(SwitchRunTargetRecoveryActionTest, ReportsFailureForInvalidRunTarget)
+TEST(SwitchRunTargetRecoveryActionTest, GivenInvalidRunTarget_WhenRecovering_ThenReportsFailure)
 {
+    RecordProperty(
+        "Description",
+        "Given a switch Run Target recovery action for an invalid Run Target. "
+        "When the action recovers. "
+        "Then the graph rejects the switch and the action reports failure.");
+
+    // Given
     StrictMock<MockGraph> graph;
     EXPECT_CALL(graph, switchTo(IdentifierHash{"invalid"})).WillOnce(Return(false));
+    const SwitchRunTargetRecoveryAction action{IdentifierHash{"invalid"}};
 
-    EXPECT_EQ(
-        SwitchRunTargetRecoveryAction{IdentifierHash{"invalid"}}.recover(cpp::stop_token{}, graph),
-        IComponent::RequestResult::kFailure);
+    // When
+    const IComponent::RequestResult result = action.recover(cpp::stop_token{}, graph);
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
 }
 
 }  // namespace
