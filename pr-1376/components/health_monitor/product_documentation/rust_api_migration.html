@@ -933,7 +933,7 @@ The Rust API never returns <code class="docutils literal notranslate"><span clas
 <h2>C interface<a class="headerlink" href="#c-interface" title="Link to this heading">#</a></h2>
 <p>The C interface of <code class="docutils literal notranslate"><span class="pre">health_monitoring_lib_ffi</span></code> keeps its functions.
 Its <code class="docutils literal notranslate"><span class="pre">FFICode</span></code> values are now the values of the C++ <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code>.
-<code class="docutils literal notranslate"><span class="pre">Success</span></code> is 0 and <code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> is 12.</p>
+<code class="docutils literal notranslate"><span class="pre">Success</span></code> is 0 and <code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> is 1.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Old</p></th>
@@ -964,85 +964,80 @@ The return codes change as follows.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Every function</p></td>
-<td><p>A pointer parameter is null</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (1)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NullParameter</span></code> (12)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
 <td><p>No monitor of this kind has the tag</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
-<td><p>The monitor was already taken</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (2)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
+<td><p>The monitor was already taken</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (3)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_get_*_monitor()</span></code></p></td>
 <td><p>The health monitor was started</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
-<td><p>No deadline has the tag</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (1)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (5)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
+<td><p>No deadline has the tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotFound</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">UnknownTag</span></code> (2)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_monitor_get_deadline()</span></code></p></td>
 <td><p>A deadline for the tag exists</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AlreadyExists</span></code> (3)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (2)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyTaken</span></code> (3)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">heartbeat_monitor_builder_create()</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_monitor_builder_add_deadline()</span></code>, <code class="docutils literal notranslate"><span class="pre">thread_parameters_scheduler_parameters()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">heartbeat_monitor_builder_create()</span></code>, <code class="docutils literal notranslate"><span class="pre">deadline_monitor_builder_add_deadline()</span></code>, <code class="docutils literal notranslate"><span class="pre">thread_parameters_scheduler_parameters()</span></code></p></td>
 <td><p>An argument is invalid</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
-<td><p>The configuration is invalid</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (7)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
-<td><p>No monitor was added</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NoMonitors</span></code> (5)</p></td>
+<td><p>The configuration is invalid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (7)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
+<td><p>No monitor was added</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NoMonitors</span></code> (6)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_builder_build()</span></code></p></td>
 <td><p>A logic monitor has no states</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (6)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
-<td><p>A monitor was not taken</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">NotTaken</span></code> (3)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidArgument</span></code> (7)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
-<td><p>The health monitor was already started</p></td>
+<td><p>A monitor was not taken</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (4)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NotTaken</span></code> (4)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
+<td><p>The health monitor was already started</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WrongState</span></code> (5)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AlreadyStarted</span></code> (5)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">health_monitor_start()</span></code></p></td>
 <td><p>The supervisor cannot be reached</p></td>
 <td><p>Panic</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code> (11)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SupervisorUnavailable</span></code> (12)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_start()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deadline_start()</span></code></p></td>
 <td><p>The deadline runs or missed its range earlier</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code> (8)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DeadlineFailed</span></code> (9)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code></p></td>
 <td><p>The current state does not allow the target</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code> (9)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidTransition</span></code> (10)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">logic_monitor_state()</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">logic_monitor_transition()</span></code>, <code class="docutils literal notranslate"><span class="pre">logic_monitor_state()</span></code></p></td>
 <td><p>An earlier transition failed</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Failed</span></code> (6)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code> (10)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">InvalidState</span></code> (11)</p></td>
 </tr>
 </tbody>
 </table>

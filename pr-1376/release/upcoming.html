@@ -499,7 +499,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-148194f6">
+  <div class="need_container docutils container" id="SNCB-7898921c">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -561,7 +561,8 @@ being a non-profit and open source organization, can not take over any liability
 <section id="new-features">
 <h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The number of worker threads of the Launch Manager, which start and stop components in parallel, is
+configurable with <code class="docutils literal notranslate"><span class="pre">launch_manager.worker_threads</span></code> (4 to 64, default 16).</p></li>
 </ul>
 </section>
 <section id="improvements">
@@ -632,6 +633,9 @@ configurations with any other <code class="docutils literal notranslate"><span c
 move <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code> and <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> into <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code>, and replace
 <code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code> (at the root level or in <code class="docutils literal notranslate"><span class="pre">defaults</span></code>) with
 <code class="docutils literal notranslate"><span class="pre">launch_manager.alive_evaluation_cycle_ms</span></code>.</p></li>
+<li><p>The integer values of the health monitor <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code> in C++ and Rust are one higher than in v0.12.1.
+Code that uses the enumerators needs only a rebuild.
+Code that uses the integer values needs a change.</p></li>
 <li><p>Breaking change: Rust <code class="docutils literal notranslate"><span class="pre">TimeRange::from_interval()</span></code> returns <code class="docutils literal notranslate"><span class="pre">Result&lt;TimeRange,</span> <span class="pre">ErrorCode&gt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">TimeRange</span></code>.
 Code that uses the old return type does not compile until it handles the error.</p></li>
 <li><p>Replace the deprecated C++ constructor <code class="docutils literal notranslate"><span class="pre">TimeRange(min,</span> <span class="pre">max)</span></code> with <code class="docutils literal notranslate"><span class="pre">TimeRange::Create()</span></code>, and the deprecated Rust
