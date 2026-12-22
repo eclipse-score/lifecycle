@@ -5,20 +5,16 @@
             "name": "max_values",
             "component_properties": {
                 "binary_name": "max_values",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 100,
-                        "failed_cycles_tolerance": 4294967295,
-                        "min_indications": 4294967295,
-                        "max_indications": 4294967295
-                    }
-                },
                 "depends_on": [],
                 "process_arguments": [],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 100,
+                    "failed_cycles_tolerance": 4294967295,
+                    "min_indications": 4294967295,
+                    "max_indications": 4294967295
                 }
             },
             "deployment_config": {
@@ -50,20 +46,16 @@
             "name": "min_values",
             "component_properties": {
                 "binary_name": "min_values",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
                 "depends_on": [],
                 "process_arguments": [],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
                 }
             },
             "deployment_config": {

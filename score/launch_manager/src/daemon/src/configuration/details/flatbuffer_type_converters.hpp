@@ -66,9 +66,8 @@ score::cpp::expected<TargetT, IConfigLoader::Error> validateRange(int64_t value,
 
 // --- Scalar and enum helpers ---
 
-/// @brief Returns the role of a component with the given (legacy) FlatBuffer application type.
-/// @return Role::StateManager for State_Manager, std::nullopt otherwise.
-[[nodiscard]] std::optional<Role> convertRole(fb::ApplicationType fb_type);
+/// @brief Converts a FlatBuffer Role enum to the config Role.
+[[nodiscard]] Role convertRole(fb::Role fb_role);
 /// @brief Converts a FlatBuffer FileState table to the config equivalent, or nullopt if absent.
 [[nodiscard]] score::cpp::expected<FileState, IConfigLoader::Error> convertFileState(const fb::FileState& fb_fs);
 /// @brief Converts a FlatBuffer FileExistenceState enum to the config equivalent.
@@ -114,21 +113,12 @@ score::cpp::expected<TargetT, IConfigLoader::Error> validateRange(int64_t value,
 [[nodiscard]] score::cpp::expected<ComponentAliveSupervision, IConfigLoader::Error> convertComponentAliveSupervision(
     const fb::ComponentAliveSupervision* fb_cas);
 /// @brief Converts a FlatBuffer ReadyCondition to the config equivalent.
-/// @details The FlatBuffer still has the legacy settings, which are mapped to exactly one ready condition:
-///          - process_state Running: ProcessStarted for a Native application, RunningReported otherwise.
-///          - process_state Terminated: ProcessExited, for every application type.
-///          - file_state: FileState, for every application type.
-///          - delay_ms: Delay, for every application type.
-///          A reporting application with process_state Terminated, file_state or delay_ms no longer waits for
-///          kRunning first.
 /// @param fb_rc The ready condition; must not be null.
-/// @param application_type The legacy application type, which decides the meaning of process_state Running.
+/// @return The ready condition, or InvalidFormat if not exactly one ready condition is set.
 [[nodiscard]] score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition(
-    const fb::ReadyCondition* fb_rc,
-    fb::ApplicationType application_type);
+    const fb::ReadyCondition* fb_rc);
 /// @brief Converts the settings of a FlatBuffer ComponentProperties which apply to every kind of component.
-/// @details A missing ready condition is treated like process_state Running, see convertReadyCondition().
-///          is_self_terminating is ignored: a termination is only expected with process_state Terminated.
+/// @details A missing ready condition means that the component has no ready condition.
 [[nodiscard]] score::cpp::expected<ComponentProperties, IConfigLoader::Error> convertComponentProperties(
     const fb::ComponentProperties* fb_cp);
 /// @brief Range of the scheduling priorities that the OS supports for a scheduling policy.
@@ -149,16 +139,19 @@ using SchedulingPriorityRanges = std::map<std::int32_t, SchedulingPriorityRange>
 [[nodiscard]] score::cpp::expected<DeploymentConfig, IConfigLoader::Error> convertDeploymentConfig(
     const fb::DeploymentConfig* fb_dc);
 /// @brief Collects the process-specific settings from both FlatBuffer sections.
-/// @details Alive supervision is only kept for the legacy application types Reporting_And_Supervised and
-///          State_Manager, which then require it. The internal model uses "absent means not supervised".
-/// @param fb_cp The component properties; must not be null.
+/// @details The process is supervised if and only if alive_supervision is set.
+/// @param fb_cp The component properties; must not be null and must have a binary_name.
 /// @param fb_dc The deployment config; must not be null.
 /// @param priority_ranges Scheduling priority ranges known so far, see convertSandbox().
+/// @return The process settings, or InvalidFormat if a setting required for a process is missing or invalid.
 [[nodiscard]] score::cpp::expected<ProcessConfig, IConfigLoader::Error> convertProcessConfig(
     const fb::ComponentProperties* fb_cp,
     const fb::DeploymentConfig* fb_dc,
     SchedulingPriorityRanges& priority_ranges);
 /// @brief Converts a single FlatBuffer Component to a ComponentConfig.
+/// @details The component runs a process if and only if binary_name is set. A component without a process must not
+///          set a ready condition which requires a process, process_arguments, alive_supervision or a role. The
+///          process-specific deployment settings are ignored for it.
 /// @param priority_ranges Scheduling priority ranges known so far, see convertSandbox().
 [[nodiscard]] score::cpp::expected<ComponentConfig, IConfigLoader::Error> convertComponent(
     const fb::Component* fb_comp,

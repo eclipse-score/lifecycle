@@ -5,17 +5,13 @@
             "name": "setup_filesystem_sh",
             "component_properties": {
                 "binary_name": "bin/setup_filesystem.sh",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "depends_on": [],
                 "process_arguments": [
                     "-a",
                     "-b"
                 ],
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             },
             "deployment_config": {
@@ -75,10 +71,6 @@
             "name": "dlt-daemon",
             "component_properties": {
                 "binary_name": "dltd",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": false
-                },
                 "depends_on": [
                     "setup_filesystem_sh"
                 ],
@@ -88,7 +80,7 @@
                     "--xyz"
                 ],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "process_started": {}
                 }
             },
             "deployment_config": {
@@ -148,16 +140,6 @@
             "name": "someip-daemon",
             "component_properties": {
                 "binary_name": "someipd",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
                 "depends_on": [],
                 "process_arguments": [
                     "-a",
@@ -165,7 +147,13 @@
                     "--xyz"
                 ],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
                 }
             },
             "deployment_config": {
@@ -225,16 +213,6 @@
             "name": "test_app1",
             "component_properties": {
                 "binary_name": "test_app1",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
                 "depends_on": [
                     "dlt-daemon",
                     "someip-daemon"
@@ -245,7 +223,13 @@
                     "--xyz"
                 ],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
                 }
             },
             "deployment_config": {
@@ -305,16 +289,6 @@
             "name": "state_manager",
             "component_properties": {
                 "binary_name": "sm",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
                 "depends_on": [
                     "setup_filesystem_sh"
                 ],
@@ -324,8 +298,15 @@
                     "--xyz"
                 ],
                 "ready_condition": {
-                    "process_state": "Running"
-                }
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 500,

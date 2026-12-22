@@ -109,13 +109,14 @@ rlim_t resolveRlimitBound(const std::uint64_t bound) noexcept
 
 }  // anonymous namespace
 
-std::optional<Role> convertRole(fb::ApplicationType fb_type)
+Role convertRole(fb::Role fb_role)
 {
-    if (fb_type == fb::ApplicationType::State_Manager)
+    switch (fb_role)
     {
-        return Role::StateManager;
+        case fb::Role::StateManager:
+            return Role::StateManager;
     }
-    return std::nullopt;
+    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE_MESSAGE("Unknown Role enum value");
 }
 
 FileExistenceState convertFileExistenceState(fb::FileExistenceState fb_state)
@@ -368,44 +369,34 @@ score::cpp::expected<FileState, IConfigLoader::Error> convertFileState(const fb:
         std::chrono::milliseconds{*polling_interval_ms}};
 }
 
-score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition(
-    const fb::ReadyCondition* fb_rc,
-    fb::ApplicationType application_type)
+score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition(const fb::ReadyCondition* fb_rc)
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_rc != nullptr, "No ReadyCondition is configured, this should have been defaulted with the script.");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(fb_rc != nullptr, "ReadyCondition must not be nullptr");
 
-    const bool has_process_state = fb_rc->process_state().has_value();
-    const bool has_file_state = fb_rc->file_state() != nullptr;
-    const bool has_delay = fb_rc->delay_ms().has_value();
-
-    if ((has_process_state && has_file_state) || (has_process_state && has_delay) || (has_file_state && has_delay))
+    const int configured =
+        static_cast<int>(fb_rc->process_started() != nullptr) + static_cast<int>(fb_rc->running_reported() != nullptr) +
+        static_cast<int>(fb_rc->process_exited() != nullptr) + static_cast<int>(fb_rc->file_state() != nullptr) +
+        static_cast<int>(fb_rc->delay() != nullptr);
+    if (configured != 1)
     {
-        LM_LOG_ERROR() << "ReadyCondition can only have one of process_state, file_state and delay_ms set";
+        LM_LOG_ERROR() << "ReadyCondition must have exactly one of process_started, running_reported, "
+                          "process_exited, file_state and delay set";
         return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
     }
 
-    const bool reporting = application_type != fb::ApplicationType::Native;
-
-    if (has_process_state)
+    if (fb_rc->process_started() != nullptr)
     {
-        if (*fb_rc->process_state() == fb::ProcessState::Terminated)
-        {
-            if (reporting)
-            {
-                LM_LOG_WARN() << "ReadyCondition process_state Terminated no longer waits for kRunning first, "
-                                 "the component is Ready once the process exits with status 0";
-            }
-            return ReadyCondition{ProcessExited{}};
-        }
-        if (reporting)
-        {
-            return ReadyCondition{RunningReported{}};
-        }
         return ReadyCondition{ProcessStarted{}};
     }
-
-    if (has_file_state)
+    if (fb_rc->running_reported() != nullptr)
+    {
+        return ReadyCondition{RunningReported{}};
+    }
+    if (fb_rc->process_exited() != nullptr)
+    {
+        return ReadyCondition{ProcessExited{}};
+    }
+    if (fb_rc->file_state() != nullptr)
     {
         auto file_state = convertFileState(*(fb_rc->file_state()));
         if (!file_state.has_value())
@@ -413,30 +404,20 @@ score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition
             LM_LOG_ERROR() << "Invalid value for ReadyCondition::file_state";
             return score::cpp::make_unexpected(file_state.error());
         }
-        if (reporting)
-        {
-            LM_LOG_WARN() << "ReadyCondition file_state no longer waits for kRunning first, the component is Ready "
-                             "once the file reaches its state";
-        }
         return ReadyCondition{*file_state};
-    };
-
-    if (has_delay)
-    {
-        if (*fb_rc->delay_ms() == 0U)
-        {
-            LM_LOG_ERROR() << "ReadyCondition::delay_ms must be greater than 0";
-            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
-        }
-        if (reporting)
-        {
-            LM_LOG_WARN() << "ReadyCondition delay_ms no longer waits for kRunning first, the component is Ready "
-                             "once the delay has expired after the process was started";
-        }
-        return ReadyCondition{Delay{std::chrono::milliseconds{*fb_rc->delay_ms()}}};
     }
 
-    SCORE_LANGUAGE_FUTURECPP_UNREACHABLE();
+    auto delay_ms = requireScalarValue(fb_rc->delay()->delay_ms(), "Delay::delay_ms");
+    if (!delay_ms.has_value())
+    {
+        return score::cpp::make_unexpected(delay_ms.error());
+    }
+    if (*delay_ms == 0U)
+    {
+        LM_LOG_ERROR() << "Delay::delay_ms must be greater than 0";
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
+    return ReadyCondition{Delay{std::chrono::milliseconds{*delay_ms}}};
 }
 
 score::cpp::expected<ComponentProperties, IConfigLoader::Error> convertComponentProperties(
@@ -445,47 +426,21 @@ score::cpp::expected<ComponentProperties, IConfigLoader::Error> convertComponent
     ComponentProperties result{};
     if (fb_cp != nullptr)
     {
-        SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-            fb_cp->application_profile(),
-            "ComponentProperties::application_profile must never be nullptr as it is required in the schema");
-        const fb::ApplicationProfile* const fb_ap = fb_cp->application_profile();
-        auto application_type = requireScalarValue(fb_ap->application_type(), "ApplicationProfile::application_type");
-        if (!application_type.has_value())
-        {
-            return score::cpp::make_unexpected(application_type.error());
-        }
-        auto is_self_terminating =
-            requireScalarValue(fb_ap->is_self_terminating(), "ApplicationProfile::is_self_terminating");
-        if (!is_self_terminating.has_value())
-        {
-            return score::cpp::make_unexpected(is_self_terminating.error());
-        }
-        if (*is_self_terminating)
-        {
-            LM_LOG_WARN() << "ApplicationProfile::is_self_terminating is ignored, a termination of the process is only "
-                             "expected with ready condition process_state Terminated";
-        }
-
         result.depends_on = convertStringVector(fb_cp->depends_on());
         if (fb_cp->ready_condition() != nullptr)
         {
-            auto ready_condition = convertReadyCondition(fb_cp->ready_condition(), *application_type);
+            auto ready_condition = convertReadyCondition(fb_cp->ready_condition());
             if (!ready_condition.has_value())
             {
                 return score::cpp::make_unexpected(ready_condition.error());
             }
             result.ready_condition = std::move(ready_condition.value());
         }
-        else if (*application_type == fb::ApplicationType::Native)
+        const std::optional<fb::Role> role = optionalScalarValue(fb_cp->role());
+        if (role.has_value())
         {
-            // Without a ready condition, the legacy configuration meant process_state Running.
-            result.ready_condition = ProcessStarted{};
+            result.role = convertRole(*role);
         }
-        else
-        {
-            result.ready_condition = RunningReported{};
-        }
-        result.role = convertRole(*application_type);
     }
     return result;
 }
@@ -597,18 +552,14 @@ score::cpp::expected<ProcessConfig, IConfigLoader::Error> convertProcessConfig(
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(fb_cp, "ComponentProperties must not be nullptr");
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(fb_dc, "DeploymentConfig must not be nullptr");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_cp->binary_name(), "ComponentProperties::binary_name must never be nullptr as it is required in the schema");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_cp->application_profile(),
-        "ComponentProperties::application_profile must never be nullptr as it is required in the schema");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_dc->bin_dir(), "DeploymentConfig::bin_dir must never be nullptr as it is required in the schema");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_dc->working_dir(), "DeploymentConfig::working_dir must never be nullptr as it is required in the schema");
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_dc->sandbox(), "DeploymentConfig::sandbox must never be nullptr as it is required in the schema");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(fb_cp->binary_name(), "Only a component with a process has one");
 
+    // These settings are only required for a component with a process, so the schema cannot enforce them.
+    if ((fb_dc->bin_dir() == nullptr) || (fb_dc->working_dir() == nullptr) || (fb_dc->sandbox() == nullptr))
+    {
+        LM_LOG_ERROR() << "DeploymentConfig::bin_dir, working_dir and sandbox are required for a process";
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
     auto shutdown_timeout = requireScalarValue(fb_dc->shutdown_timeout_ms(), "DeploymentConfig::shutdown_timeout_ms");
     if (!shutdown_timeout.has_value())
     {
@@ -628,20 +579,10 @@ score::cpp::expected<ProcessConfig, IConfigLoader::Error> convertProcessConfig(
     }
     result.sandbox = std::move(*sandbox);
 
-    // The legacy application type decides whether the process is supervised. Absent means not supervised.
-    const fb::ApplicationProfile* const fb_ap = fb_cp->application_profile();
-    const std::optional<fb::ApplicationType> application_type = optionalScalarValue(fb_ap->application_type());
-    const bool supervised =
-        application_type.has_value() && ((*application_type == fb::ApplicationType::Reporting_And_Supervised) ||
-                                         (*application_type == fb::ApplicationType::State_Manager));
-    if (supervised)
+    // Absent means not supervised.
+    if (fb_cp->alive_supervision() != nullptr)
     {
-        if (fb_ap->alive_supervision() == nullptr)
-        {
-            LM_LOG_ERROR() << "ApplicationProfile::alive_supervision is required for a supervised application type";
-            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
-        }
-        auto alive_sup = convertComponentAliveSupervision(fb_ap->alive_supervision());
+        auto alive_sup = convertComponentAliveSupervision(fb_cp->alive_supervision());
         if (!alive_sup.has_value())
         {
             return score::cpp::make_unexpected(alive_sup.error());
@@ -650,6 +591,30 @@ score::cpp::expected<ProcessConfig, IConfigLoader::Error> convertProcessConfig(
     }
     return result;
 }
+
+namespace
+{
+
+/// @brief Check that a component without a process sets none of the settings which only make sense for a process.
+bool isValidWithoutProcess(const fb::ComponentProperties& fb_cp, const ComponentProperties& properties)
+{
+    const ReadyCondition& ready_condition = properties.ready_condition;
+    if (std::holds_alternative<ProcessStarted>(ready_condition) ||
+        std::holds_alternative<RunningReported>(ready_condition) ||
+        std::holds_alternative<ProcessExited>(ready_condition))
+    {
+        LM_LOG_ERROR() << "ReadyCondition process_started, running_reported and process_exited require binary_name";
+        return false;
+    }
+    if ((fb_cp.process_arguments() != nullptr) || (fb_cp.alive_supervision() != nullptr) || properties.role.has_value())
+    {
+        LM_LOG_ERROR() << "ComponentProperties::process_arguments, alive_supervision and role require binary_name";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 score::cpp::expected<ComponentConfig, IConfigLoader::Error> convertComponent(
     const fb::Component* fb_comp,
@@ -667,7 +632,8 @@ score::cpp::expected<ComponentConfig, IConfigLoader::Error> convertComponent(
             fb_comp->deployment_config(),
             "Component::deployment_config must never be nullptr as it is required in the schema");
         result.name = fb_comp->name()->str();
-        auto component_properties = convertComponentProperties(fb_comp->component_properties());
+        const fb::ComponentProperties* const fb_cp = fb_comp->component_properties();
+        auto component_properties = convertComponentProperties(fb_cp);
         if (!component_properties.has_value())
         {
             LM_LOG_ERROR() << "Invalid component_properties for Component '" << result.name << "'";
@@ -687,13 +653,23 @@ score::cpp::expected<ComponentConfig, IConfigLoader::Error> convertComponent(
         if ((delay != nullptr) &&
             (delay->delay >= std::chrono::milliseconds{result.deployment_config.ready_timeout_ms}))
         {
-            LM_LOG_ERROR() << "ReadyCondition::delay_ms of Component '" << result.name
+            LM_LOG_ERROR() << "Delay::delay_ms of Component '" << result.name
                            << "' must be less than DeploymentConfig::ready_timeout_ms";
             return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
         }
-        // The FlatBuffer still requires binary_name, so every component runs a process.
-        auto process =
-            convertProcessConfig(fb_comp->component_properties(), fb_comp->deployment_config(), priority_ranges);
+
+        // A component runs a process if and only if binary_name is set.
+        if (fb_cp->binary_name() == nullptr)
+        {
+            if (!isValidWithoutProcess(*fb_cp, result.component_properties))
+            {
+                LM_LOG_ERROR() << "Invalid settings for Component '" << result.name << "' without a process";
+                return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+            }
+            return result;
+        }
+
+        auto process = convertProcessConfig(fb_cp, fb_comp->deployment_config(), priority_ranges);
         if (!process.has_value())
         {
             LM_LOG_ERROR() << "Invalid process settings for Component '" << result.name << "'";

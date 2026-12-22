@@ -12,18 +12,9 @@
 
 namespace score.mw.lifecycle.internal.configuration.fb;
 
-// Specifies the level of integration between the component and the Launch Manager.
-enum ApplicationType : byte {
-  Native = 0,
-  Reporting = 1,
-  Reporting_And_Supervised = 2,
-  State_Manager = 3
-}
-
-// Specifies the required state of the component's POSIX process.
-enum ProcessState : byte {
-  Running = 0,
-  Terminated = 1
+// Marks a component which needs special treatment from the Launch Manager.
+enum Role : byte {
+  StateManager = 0
 }
 
 // Specifies the required existence state of a watched file.
@@ -51,14 +42,6 @@ table ComponentAliveSupervision {
   max_indications:uint32 = null; // optional
 }
 
-// Defines the application profile that specifies the runtime behavior and capabilities of a component.
-table ApplicationProfile {
-  application_type:ApplicationType = null; // required
-  // Whether the component terminates automatically once its tasks are completed.
-  is_self_terminating:bool = null; // required
-  alive_supervision:ComponentAliveSupervision; // optional
-}
-
 // Defines a ready condition based on the existence state of a file at a given path.
 table FileState {
   // Absolute path to the file being watched.
@@ -69,27 +52,50 @@ table FileState {
   polling_interval_ms:uint32 = null; // required
 }
 
-// Defines the conditions that determine when the component enters the ready state.
-// Exactly one of process_state, file_state or delay_ms should be set.
+// Ready condition: the process was spawned successfully.
+table ProcessStarted {
+}
+
+// Ready condition: the process reported kRunning via the lifecycle API.
+table RunningReported {
+}
+
+// Ready condition: the process exited with status 0. Only with this ready condition is a termination of the
+// process expected.
+table ProcessExited {
+}
+
+// Ready condition: a fixed delay has expired after the process was started, or after the component was activated
+// for a component without a process.
+table Delay {
+  // Time in milliseconds until the component is considered ready. Must be less than ready_timeout_ms.
+  delay_ms:uint32 = null; // required
+}
+
+// Defines when the component enters the ready state. Exactly one of the fields must be set.
 table ReadyCondition {
-  // Required state of the component's POSIX process.
-  process_state:ProcessState = null; // optional
-  // File existence state condition.
+  process_started:ProcessStarted; // optional
+  running_reported:RunningReported; // optional
+  process_exited:ProcessExited; // optional
   file_state:FileState; // optional
-  // Time in milliseconds after process start until the component is considered ready.
-  delay_ms:uint32 = null; // optional
+  delay:Delay; // optional
 }
 
 // Defines essential characteristics of a software component.
 table ComponentProperties {
-  // Relative path of the executable inside bin_dir.
-  binary_name:string (required); // required
-  application_profile:ApplicationProfile (required); // required
+  // Relative path of the executable inside bin_dir. Set: the component runs a process. Not set: the component has
+  // no process.
+  binary_name:string; // optional
   // Names of components that must reach ready state before this component starts.
   depends_on:[string]; // optional
-  // Ordered list of command-line arguments passed to the component at startup.
+  // Ordered list of command-line arguments passed to the component at startup. Only with binary_name.
   process_arguments:[string]; // optional
+  // Not set: the component is Ready as soon as its dependencies are Ready. Only without binary_name.
   ready_condition:ReadyCondition; // optional
+  // Set: the process is alive-supervised. Not set: it is not supervised. Only with binary_name.
+  alive_supervision:ComponentAliveSupervision; // optional
+  // Marks a component which needs special treatment from the Launch Manager. Only with binary_name.
+  role:Role = null; // optional
 }
 
 // Recovery action that switches to a specified Run Target.
@@ -166,13 +172,13 @@ table DeploymentConfig {
   // Maximum time in milliseconds for the component to reach its ready state.
   ready_timeout_ms:uint32 = null; // required
   // Maximum time in milliseconds for the component to terminate after SIGTERM.
-  shutdown_timeout_ms:uint32 = null; // required
+  shutdown_timeout_ms:uint32 = null; // required with binary_name, ignored without
   // Environment variables passed to the component at startup.
-  environmental_variables:[EnvironmentalVariable]; // optional
+  environmental_variables:[EnvironmentalVariable]; // optional, ignored without binary_name
   // Absolute path to the directory where the component is installed.
-  bin_dir:string (required); // required
+  bin_dir:string; // required with binary_name, ignored without
   // Working directory for the component during execution.
-  working_dir:string (required); // required
+  working_dir:string; // required with binary_name, ignored without
   // Total number of attempts to activate the component, including the first one, when it
   // fails to reach its Ready State. Must be at least 1; 1 means a single attempt.
   activation_attempts:uint8 = null; // required
@@ -180,7 +186,7 @@ table DeploymentConfig {
   activation_retry_delay_ms:uint32 = null; // required
   // Recovery action when the component malfunctions after reaching ready state.
   recovery_action:RecoveryAction; // optional
-  sandbox:Sandbox (required); // required
+  sandbox:Sandbox; // required with binary_name, ignored without
 }
 
 // Configuration for a Run Target representing an operational mode of the system.

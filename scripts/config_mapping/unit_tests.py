@@ -979,7 +979,7 @@ def test_gen_config_minimal(tmp_path):
 
 
 def test_gen_config_delay_ready_condition(tmp_path):
-    """gen_config should pass a delay ready condition through to the output."""
+    """gen_config should map delay_ms to a delay ready condition."""
     config = {
         "schema_version": 4,
         "components": {
@@ -1008,8 +1008,156 @@ def test_gen_config_delay_ready_condition(tmp_path):
         output = json.load(f)
 
     assert output["components"][0]["component_properties"]["ready_condition"] == {
-        "delay_ms": 500
+        "delay": {"delay_ms": 500}
     }
+
+
+def _gen_component_properties(tmp_path, component_properties):
+    """Helper: run gen_config for a single component with the given component_properties, and
+    return the generated component_properties."""
+    config = {
+        "schema_version": 4,
+        "components": {
+            "app1": {
+                "component_properties": component_properties,
+                "deployment_config": {
+                    "ready_timeout_ms": 1000,
+                    "shutdown_timeout_ms": 2000,
+                    "bin_dir": "/opt",
+                    "sandbox": {"uid": 1000, "gid": 1000},
+                },
+            }
+        },
+        "run_targets": {"Startup": {}},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+        },
+    }
+    gen_config(str(tmp_path), config, "test_input.json")
+    with open(tmp_path / "test_input_gen.json") as f:
+        return json.load(f)["components"][0]["component_properties"]
+
+
+_FILE_STATE = {"file_path": "/tmp/ready", "state": "Exists", "polling_interval_ms": 10}
+
+
+@pytest.mark.parametrize(
+    "application_type, ready_condition, expected, warns",
+    [
+        ("Native", None, {"process_started": {}}, False),
+        ("Native", {"process_state": "Running"}, {"process_started": {}}, False),
+        ("Reporting", None, {"running_reported": {}}, False),
+        ("Reporting", {"process_state": "Running"}, {"running_reported": {}}, False),
+        (
+            "Reporting_And_Supervised",
+            {"process_state": "Running"},
+            {"running_reported": {}},
+            False,
+        ),
+        (
+            "State_Manager",
+            {"process_state": "Running"},
+            {"running_reported": {}},
+            False,
+        ),
+        ("Native", {"process_state": "Terminated"}, {"process_exited": {}}, False),
+        ("Reporting", {"process_state": "Terminated"}, {"process_exited": {}}, True),
+        ("Native", {"file_state": _FILE_STATE}, {"file_state": _FILE_STATE}, False),
+        ("Reporting", {"file_state": _FILE_STATE}, {"file_state": _FILE_STATE}, True),
+        ("Native", {"delay_ms": 500}, {"delay": {"delay_ms": 500}}, False),
+        ("Reporting", {"delay_ms": 500}, {"delay": {"delay_ms": 500}}, True),
+    ],
+)
+def test_gen_config_maps_ready_condition(
+    tmp_path, capsys, application_type, ready_condition, expected, warns
+):
+    """
+    gen_config maps the legacy ready condition to exactly one ready condition, depending on the
+    application type. A reporting application no longer waits for kRunning first before
+    Terminated, file_state or delay_ms, which is reported as a warning.
+    """
+    component_properties = {
+        "application_profile": {
+            "application_type": application_type,
+            "alive_supervision": {
+                "reporting_cycle_ms": 1000,
+                "failed_cycles_tolerance": 3,
+                "min_indications": 1,
+                "max_indications": 5,
+            },
+        }
+    }
+    if ready_condition is not None:
+        component_properties["ready_condition"] = ready_condition
+
+    props = _gen_component_properties(tmp_path, component_properties)
+
+    assert props["ready_condition"] == expected
+    assert ("no longer waits for kRunning" in capsys.readouterr().err) == warns
+
+
+def test_gen_config_drops_application_profile(tmp_path):
+    """The generated config has no application_profile."""
+    props = _gen_component_properties(
+        tmp_path, {"application_profile": {"application_type": "Native"}}
+    )
+    assert "application_profile" not in props
+
+
+def test_gen_config_state_manager_has_role(tmp_path):
+    """Only the application type State_Manager is mapped to the role StateManager."""
+    alive_supervision = {
+        "reporting_cycle_ms": 1000,
+        "failed_cycles_tolerance": 3,
+        "min_indications": 1,
+        "max_indications": 5,
+    }
+    props = _gen_component_properties(
+        tmp_path,
+        {
+            "application_profile": {
+                "application_type": "State_Manager",
+                "alive_supervision": alive_supervision,
+            }
+        },
+    )
+    assert props["role"] == "StateManager"
+
+    props = _gen_component_properties(
+        tmp_path,
+        {
+            "application_profile": {
+                "application_type": "Reporting_And_Supervised",
+                "alive_supervision": alive_supervision,
+            }
+        },
+    )
+    assert "role" not in props
+
+
+@pytest.mark.parametrize(
+    "ready_condition, warns",
+    [
+        ({"process_state": "Running"}, True),
+        ({"process_state": "Terminated"}, False),
+    ],
+)
+def test_gen_config_warns_about_ignored_self_terminating(
+    tmp_path, capsys, ready_condition, warns
+):
+    """is_self_terminating is ignored, which is reported unless the ready condition is Terminated."""
+    _gen_component_properties(
+        tmp_path,
+        {
+            "application_profile": {
+                "application_type": "Native",
+                "is_self_terminating": True,
+            },
+            "ready_condition": ready_condition,
+        },
+    )
+    assert ("'is_self_terminating' is ignored" in capsys.readouterr().err) == warns
 
 
 def test_gen_config_maps_launch_manager_section(tmp_path):
@@ -1081,12 +1229,13 @@ def test_gen_config_with_alive_supervision(tmp_path):
 
     assert output["schema_version"] == 4
 
-    app_profile = output["components"][0]["component_properties"]["application_profile"]
-    assert "alive_supervision" in app_profile
-    assert app_profile["alive_supervision"]["reporting_cycle_ms"] == 1000
-    assert app_profile["alive_supervision"]["failed_cycles_tolerance"] == 3
-    assert app_profile["alive_supervision"]["min_indications"] == 1
-    assert app_profile["alive_supervision"]["max_indications"] == 5
+    props = output["components"][0]["component_properties"]
+    assert props["alive_supervision"] == {
+        "reporting_cycle_ms": 1000,
+        "failed_cycles_tolerance": 3,
+        "min_indications": 1,
+        "max_indications": 5,
+    }
 
 
 def test_gen_config_without_alive_supervision(tmp_path):
@@ -1121,8 +1270,7 @@ def test_gen_config_without_alive_supervision(tmp_path):
 
     assert output["schema_version"] == 4
 
-    app_profile = output["components"][0]["component_properties"]["application_profile"]
-    assert "alive_supervision" not in app_profile
+    assert "alive_supervision" not in output["components"][0]["component_properties"]
 
 
 def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"):
