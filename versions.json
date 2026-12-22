@@ -1,7 +1,8 @@
 [
   {
     "version": "main",
-    "url": "https://eclipse-score.github.io/lifecycle/main/"
+    "url": "https://eclipse-score.github.io/lifecycle/main/",
+    "name": "main (55a531b)"
   },
   {
     "version": "pr-1119",
