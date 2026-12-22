@@ -14,12 +14,12 @@
 #ifndef CYCLETIMER_HPP_INCLUDED
 #define CYCLETIMER_HPP_INCLUDED
 
+#include <semaphore.h>
 #include <time.h>
-#include <cerrno>
 #include <chrono>
-#include <cstdint>
 
 #include "score/mw/launch_manager/alive_monitor/details/timers/OsClockInterface.hpp"
+#include "score/stop_token.hpp"
 
 namespace score::mw::lifecycle::internal::saf::timers
 {
@@ -40,10 +40,25 @@ class CycleTimer
     /// @brief init() return value if the given sleep interval is invalid (zero or negative)
     static constexpr std::chrono::nanoseconds kInitInvalidInterval{-3};
 
+    /// @brief init() return value if the semaphore that ends the sleep early could not be initialized
+    static constexpr std::chrono::nanoseconds kInitSemaphoreFailed{-4};
+
     /// @brief Sets the interface for performing the OS clock system calls.
-    /// @param[in] f_osInterface OS clock interface to access clock_nanosleep() and clock_gettime() via
+    /// @param[in] f_osInterface OS clock interface to access clock_gettime() via
     /// OsClockInterface. The pointer allows the interface exchange to enhance testability.
     explicit CycleTimer(const score::mw::lifecycle::internal::saf::timers::OsClockInterface* f_osInterface) noexcept;
+
+    /// @brief Destroys the semaphore that ends the sleep early
+    ~CycleTimer() noexcept;
+
+    /// @brief No Copy Constructor
+    CycleTimer(const CycleTimer&) = delete;
+    /// @brief No Copy Assignment
+    CycleTimer& operator=(const CycleTimer&) = delete;
+    /// @brief No Move Constructor
+    CycleTimer(CycleTimer&&) = delete;
+    /// @brief No Move Assignment
+    CycleTimer& operator=(CycleTimer&&) = delete;
 
     /// @brief Initialize the time interval object and check for internal errors, which prevent from incorrect
     /// execution.
@@ -53,7 +68,8 @@ class CycleTimer
     /// @return the configured interval in nanoseconds on successful initialization,
     /// - -1 if receiving the clock failed,
     /// - -2 if the given system clock interface is a nullptr / invalid ptr,
-    /// - -3 if the given parameter f_sleepIntervalNs is invalid
+    /// - -3 if the given parameter f_sleepIntervalNs is invalid,
+    /// - -4 if the semaphore that ends the sleep early could not be initialized
     ///
     /// @details Method shall be called after an object creation of type CycleTimer and before entering the cyclic
     /// execution. The method returns immediately right on the first error occurrence. The implementation will set
@@ -68,54 +84,16 @@ class CycleTimer
     /// @pre init() has been invoked with success
     /// @post calcNextShot() will be invoked
     /// @brief Sleep until a given deadline / absolute time has been reached
-    /// @details If the sleep is interrupted by a signal, it is checked if the given exitRequested flag is true.
-    /// In this case, sleep is aborted early. Otherwise, sleep is resumed.
-    /// @tparam TerminationSignalPredType Termination Signal type (i.e. std::atomic or mocked type for tests)
-    /// @param[in] f_exitRequested_r    Termination flag
+    /// @details The sleep is measured against CLOCK_MONOTONIC and ends early as soon as a stop is requested on the
+    /// given token, so that a shutdown does not wait for the end of the cycle.
+    /// @param[in] f_stopToken          Token on which the stop of the cyclic execution is requested
     /// @param[out] f_nsOverDeadline_r  Number of ns that current time is already past the deadline
-    /// @return clock_nanosleep() return value or kDeadlineAlreadyOver if deadline was already over
+    /// @return 0 if the deadline was reached, EINTR if a stop was requested, kDeadlineAlreadyOver if the deadline was
+    /// already over, or the error number of a failed wait
     ///
     /// @details On initial entry of the cyclic loop, this method will return immediately,
     /// if no initial time interval has been added.
-    template <typename TerminationSignalPredType>
-    int sleep(const TerminationSignalPredType& f_exitRequested_r, std::chrono::nanoseconds& f_nsOverDeadline_r)
-        const noexcept
-    {
-        struct timespec now = {};
-        f_nsOverDeadline_r = std::chrono::nanoseconds{0U};
-        // If clockGetTime fails, we do not calculate the time (possibly) passed the deadline
-        // and will not use the returned timestamp.
-        // In case of such clock error, the clockNanosleep below will fail as well and the error is handled there.
-        if (0 == os_interface_->clockGetTime(&now))
-        {
-            if ((now.tv_sec > deadline_.tv_sec) ||
-                ((now.tv_sec == deadline_.tv_sec) && (now.tv_nsec > deadline_.tv_nsec)))
-            {
-                const std::chrono::seconds secDiff{now.tv_sec - deadline_.tv_sec};
-                const std::chrono::nanoseconds nsDiff{now.tv_nsec - deadline_.tv_nsec};
-                // Arithmetic overflow unlikely (deadline would have to be missed by hundreds of years)
-                const std::chrono::nanoseconds nsOverDeadlineSigned{nsDiff + secDiff};
-                f_nsOverDeadline_r = nsOverDeadlineSigned;
-                return kDeadlineAlreadyOver;
-            }
-        }
-
-        int result{EINTR};  // means that the sleep was interrupted by a signal
-
-        // QNX defines TIMER_ABSTIME as 0x80000000U, which is negative in signed form,
-        // so we need an explicit cast
-#if defined(__QNX__)
-        constexpr std::int32_t NANOSLEEP_FLAGS = static_cast<std::int32_t>(TIMER_ABSTIME);
-#else
-        constexpr std::int32_t NANOSLEEP_FLAGS = TIMER_ABSTIME;
-#endif
-
-        while ((EINTR == result) && (!f_exitRequested_r.load()))
-        {
-            result = os_interface_->clockNanosleep(NANOSLEEP_FLAGS, &deadline_, NULL);
-        }
-        return result;
-    }
+    int sleep(const score::cpp::stop_token& f_stopToken, std::chrono::nanoseconds& f_nsOverDeadline_r) noexcept;
 
     /// @pre sleep() has been invoked for one cycle step
     /// @brief Update the time structure handled in 'sleep()'
@@ -134,7 +112,7 @@ class CycleTimer
     /// element, if the nanoseconds element is greater than one second.
     void handleNanoSecOverflow() noexcept;
 
-    /// @brief Interface to perform system calls such as clock_nanosleep()
+    /// @brief Interface to perform system calls such as clock_gettime()
     const score::mw::lifecycle::internal::saf::timers::OsClockInterface* os_interface_;
 
     /// @brief Cycle time interval value in nanoseconds
@@ -144,6 +122,12 @@ class CycleTimer
     ///
     /// @details is updated and normalized in every cyclic step
     struct timespec deadline_;
+
+    /// @brief Posted when a stop is requested, to end the sleep early
+    sem_t wake_up_{};
+
+    /// @brief True once wake_up_ has been initialized
+    bool wake_up_initialized_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal::saf::timers
