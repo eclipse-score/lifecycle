@@ -14,6 +14,7 @@
 #ifndef DATASTRUCTURES_HPP_INCLUDED
 #define DATASTRUCTURES_HPP_INCLUDED
 
+#include <cstddef>
 #include <cstdint>
 
 #include "score/mw/launch_manager/alive_monitor/details/ipc/IpcServer.hpp"
@@ -43,6 +44,13 @@ struct CheckpointBufferElement final
 
 /// @brief IPC server type instantiation with maximum checkpoint buffer size
 using CheckpointIpcServer = ipc::IpcServer<CheckpointBufferElement, kMaxCheckpointsInSharedMemory>;
+
+/// @brief Size of a memory page, which the checkpoint shared memory shall fit into
+constexpr std::size_t kSharedMemoryPageSize{4096U};
+
+static_assert(
+    sizeof(ipc::RingBuffer<kMaxCheckpointsInSharedMemory, sizeof(CheckpointBufferElement)>) <= kSharedMemoryPageSize,
+    "Checkpoint shared memory must fit into a single memory page");
 
 }  // namespace score::mw::lifecycle::internal::saf::ifappl
 
