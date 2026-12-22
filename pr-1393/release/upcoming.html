@@ -36,13 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../_static/css/score_design.css?v=f381fa98" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-data-viewer/jsonview.bundle.css?v=f6ef2277" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/libs/html/datatables.min.css?v=4b4fd840" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/needstable.css?v=5e1b6797" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/needstable.css?v=7b67799e" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/need_core.css?v=f5b60a78" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/need_style.css?v=92936fa5" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/need_toggle.css?v=5c6620df" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/common_css/need_links.css?v=2150a916" />
-    <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/modern.css?v=803738c0" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-needs/modern.css?v=c1bc121d" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
@@ -58,8 +57,6 @@
     <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
     <script src="../_static/sphinx-data-viewer/jsonview.bundle.js?v=18cd53c5"></script>
     <script src="../_static/sphinx-data-viewer/jsonview_loader.js?v=f7ff7e7d"></script>
-    <script src="../_static/sphinx-needs/libs/html/datatables.min.js?v=8a4aee21"></script>
-    <script src="../_static/sphinx-needs/libs/html/datatables_loader.js?v=a2cae175"></script>
     <script src="../_static/sphinx-needs/libs/html/sphinx_needs_collapse.js?v=dca66431"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'release/upcoming';</script>
     <script>
@@ -502,7 +499,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-82f3b952">
+  <div class="need_container docutils container" id="SNCB-77d29772">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -564,19 +561,24 @@ being a non-profit and open source organization, can not take over any liability
 <section id="new-features">
 <h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The number of worker threads of the Launch Manager, which start and stop components in parallel, is
+configurable with <code class="docutils literal notranslate"><span class="pre">launch_manager.worker_threads</span></code> (4 to 64, default 16).</p></li>
 </ul>
 </section>
 <section id="improvements">
 <h3>Improvements<a class="headerlink" href="#improvements" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The settings of the Launch Manager itself are grouped in the new <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code> section of the
+Launch Manager configuration: <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code>, <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> and
+<code class="docutils literal notranslate"><span class="pre">alive_evaluation_cycle_ms</span></code>, which replaces <code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code>.
+See upgrade instructions below.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
 <h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The config mapping script (<cite>lifecycle_config.py</cite>) no longer crashes when given a <cite>component</cite> without <cite>component_properies</cite>
+(see <a class="reference external" href="https://github.com/eclipse-score/lifecycle/pull/1397">PR #1397</a>).</p></li>
 </ul>
 </section>
 <section id="other-changes-by-label">
@@ -620,7 +622,16 @@ being a non-profit and open source organization, can not take over any liability
 <section id="upgrade-instructions">
 <h3>Upgrade Instructions<a class="headerlink" href="#upgrade-instructions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p>None</p></li>
+<li><p>The Launch Manager configuration <code class="docutils literal notranslate"><span class="pre">schema_version</span></code> is increased from <code class="docutils literal notranslate"><span class="pre">3</span></code> to <code class="docutils literal notranslate"><span class="pre">4</span></code>. Set
+<code class="docutils literal notranslate"><span class="pre">&quot;schema_version&quot;:</span> <span class="pre">4</span></code> in all Launch Manager configuration files. The Launch Manager rejects
+configurations with any other <code class="docutils literal notranslate"><span class="pre">schema_version</span></code>.</p></li>
+<li><p>The settings of the Launch Manager itself move into the new <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code> section:
+move <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code> and <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> into <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code>, and replace
+<code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code> (at the root level or in <code class="docutils literal notranslate"><span class="pre">defaults</span></code>) with
+<code class="docutils literal notranslate"><span class="pre">launch_manager.alive_evaluation_cycle_ms</span></code>.</p></li>
+<li><p>The integer values of the health monitor <code class="docutils literal notranslate"><span class="pre">ErrorCode</span></code> in C++ and Rust are one higher than in v0.12.1.
+Code that uses the enumerators needs only a rebuild.
+Code that uses the integer values needs a change.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
