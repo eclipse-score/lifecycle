@@ -134,7 +134,7 @@ TEST(HealthMonitorBuilderTest, CyclesHaveAGranularityOfOneMillisecond)
 
 TEST(HealthMonitorBuilderTest, RejectsSupervisorCycleThatIsNoMultipleOfInternalCycle)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_cycle_multiple");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__cfg_cycle_multiple");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty(
@@ -294,7 +294,7 @@ TEST(HealthMonitorBuilderTest, AcceptsCyclesAtTheClockLimit)
 
 TEST(HealthMonitorBuilderTest, RejectsBuildWithoutMonitors)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__cfg_no_monitor");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__cfg_no_monitor");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty("Description", "Check that a builder without any monitor fails with kNoMonitors.");
@@ -379,7 +379,7 @@ TEST(HealthMonitorBuilderTest, BuildsWithOneLogicMonitor)
 
 TEST(HealthMonitorBuilderTest, LogicGraphErrorPropagates)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_undef_target");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__lg_cfg_undef_target");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
