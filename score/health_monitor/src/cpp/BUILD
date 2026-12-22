@@ -49,6 +49,9 @@ cc_library(
 cc_library(
     name = "health_monitor_base",
     srcs = [
+        "configuration/configuration_loader.h",
+        "configuration/json_configuration_loader.cpp",
+        "configuration/json_configuration_loader.h",
         "deadline.cpp",
         "deadline_monitor/deadline_impl.cpp",
         "deadline_monitor/deadline_impl.h",
@@ -102,14 +105,19 @@ cc_library(
         ":supervisor_client_interface",
         "@score_baselibs//score/concurrency:interruptible_wait",
         "@score_baselibs//score/containers:non_relocatable_vector",
+        "@score_baselibs//score/filesystem",
+        "@score_baselibs//score/json:json_parser",
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/mw/log",
         "@score_baselibs//score/mw/log:frontend",
         "@score_baselibs//score/mw/log:log_stream",
         "@score_baselibs//score/mw/log:shared_types",
+        "@score_baselibs//score/os:errno",
         "@score_baselibs//score/os:time",
+        "@score_baselibs//score/os:unistd",
         "@score_baselibs//score/result",
         "@score_baselibs//score/result:error",
+        "@score_baselibs//score/string_manipulation:string_comparison_adaptor",
     ],
 )
 
@@ -190,6 +198,8 @@ cc_library(
 cc_gtest_unit_test(
     name = "tests",
     srcs = [
+        "configuration/configuration_schema_test.cpp",
+        "configuration/json_configuration_loader_test.cpp",
         "deadline_monitor/deadline_monitor_impl_test.cpp",
         "deadline_monitor/deadline_state_test.cpp",
         "deadline_test.cpp",
@@ -215,6 +225,17 @@ cc_gtest_unit_test(
         "thread_parameters_test.cpp",
         "time_range_test.cpp",
     ],
+    # The tests open these files by workspace-relative path, because they run in the main repository of the runfiles.
+    data = [
+        "//score/health_monitor/configuration:example/health_monitor_config.json",
+        "//score/health_monitor/configuration:health_monitor_config_schema.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/missing_max_ms.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/missing_min_ms.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/missing_monitor_tag.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/missing_schema_version.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/unknown_key.json",
+        "//scripts/config_mapping/tests/health_monitor:invalid/unsupported_schema_version.json",
+    ],
     target_compatible_with = select({
         "//config:unit_qemu": [],
         "//config:unit_host": [],
@@ -224,6 +245,8 @@ cc_gtest_unit_test(
         ":health_monitor_base",
         ":mock",
         ":stub_supervisor_client",
+        "@score_baselibs//score/filesystem:mock",
+        "@score_baselibs//score/json:json_parser",
         "@score_baselibs//score/mw/log:frontend",
         "@score_baselibs//score/mw/log:recorder_mock",
         "@score_baselibs//score/os/mocklib:time_mock",

@@ -36,6 +36,8 @@
 #include <score/health_monitor/time_range.h>
 #include <score/mw/lifecycle/report_running.h>
 #include <array>
+#include <memory>
+#include <string>
 #include <thread>
 
 /// @brief CLI configuration options for the demo_application process
@@ -43,16 +45,22 @@ struct Config
 {
     std::uint32_t delayInMs{50};
     std::uint32_t deadlineMaxInMs{150};
+    bool deadlineMaxSet{false};
+    std::string configFile{};
 };
 
 std::optional<Config> parseOptions(int argc, char* const* argv) noexcept
 {
     Config config{};
     int c;
-    while ((c = getopt(argc, argv, "d:m:s:h")) != -1)
+    while ((c = getopt(argc, argv, "c:d:m:s:h")) != -1)
     {
         switch (static_cast<char>(c))
         {
+            case 'c':
+                config.configFile = optarg;
+                break;
+
             case 'd':
                 // std::cout << "Delay between reporting all checkpoints is: " << optarg << "ms" << std::endl;
                 config.delayInMs = static_cast<std::uint32_t>(std::stoi(optarg));
@@ -60,10 +68,12 @@ std::optional<Config> parseOptions(int argc, char* const* argv) noexcept
 
             case 'm':
                 config.deadlineMaxInMs = static_cast<std::uint32_t>(std::stoi(optarg));
+                config.deadlineMaxSet = true;
                 break;
 
             case 'h':
                 std::cout << "Usage: \n\
+                            -c <JSON configuration file of the health monitor. Without it, the app builds the monitors in code> \n\
                             -d <The app measures a deadline between 50ms and the maximum set with -m. You configure the delay inside this deadline measurement> \n\
                             -m <Upper bound of the deadline in ms, default 150. Raise it on targets with unpredictable CPU availability> \n";
                 return std::nullopt;
@@ -77,7 +87,58 @@ std::optional<Config> parseOptions(int argc, char* const* argv) noexcept
         std::cerr << "-m must be at least 50 (the lower bound of the deadline)" << std::endl;
         return std::nullopt;
     }
+
+    if (config.deadlineMaxSet && !config.configFile.empty())
+    {
+        std::cerr << "-m has no effect with -c: the file sets the ranges" << std::endl;
+        return std::nullopt;
+    }
+
     return config;
+}
+
+/// @brief Builds the health monitor in code.
+/// With the default `-m`, the monitors equal those in hmon_config.json.
+score::Result<std::unique_ptr<score::health_monitor::HealthMonitor>> BuildInCode(const Config& config) noexcept
+{
+    using namespace score::health_monitor;
+
+    // Each loop iteration measures deadline_1 around the configured delay, sends one heartbeat, and moves the logic
+    // monitor from "idle" to "measuring" and back.
+    auto deadline_builder =
+        DeadlineMonitorBuilder{}
+            .AddDeadline(
+                DeadlineTagView{"deadline_1"},
+                TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config.deadlineMaxInMs)})
+            .AddDeadline(
+                DeadlineTagView{"deadline_2"},
+                TimeRange{
+                    std::chrono::milliseconds(2),
+                    std::chrono::milliseconds(20)});  // Not used, only shows
+                                                      // that multiple deadlines can be added
+
+    // The time between two heartbeats is one loop iteration, about the delay of the deadline measurement.
+    HeartbeatMonitorBuilder heartbeat_builder{
+        TimeRange{std::chrono::milliseconds(10), std::chrono::milliseconds(config.deadlineMaxInMs + 100U)}};
+
+    const StateTag kIdle{"idle"};
+    const StateTag kMeasuring{"measuring"};
+    const std::array<StateTagView, 1> from_idle{{kMeasuring}};
+    const std::array<StateTagView, 1> from_measuring{{kIdle}};
+    auto logic_builder = LogicMonitorBuilder{kIdle}.AddState(kIdle, from_idle).AddState(kMeasuring, from_measuring);
+
+    const MonitorTag kDeadlineMonitor{"deadline_monitor"};
+    const MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
+    const MonitorTag kLogicMonitor{"logic_monitor"};
+
+    // The internal processing cycle is well below the heartbeat period, so no cycle sees two heartbeats.
+    return HealthMonitorBuilder{}
+        .AddDeadlineMonitor(kDeadlineMonitor, std::move(deadline_builder))
+        .AddHeartbeatMonitor(kHeartbeatMonitor, std::move(heartbeat_builder))
+        .AddLogicMonitor(kLogicMonitor, std::move(logic_builder))
+        .WithInternalProcessingCycle(std::chrono::milliseconds(10))
+        .WithSupervisorApiCycle(std::chrono::milliseconds(50))
+        .Build();
 }
 
 std::atomic<bool> exitRequested{false};
@@ -130,46 +191,27 @@ int main(int argc, char** argv)
 
     using namespace score::health_monitor;
 
-    // Each loop iteration measures deadline_1 around the configured delay, sends one heartbeat, and moves the logic
-    // monitor from "idle" to "measuring" and back.
-    auto deadline_builder =
-        DeadlineMonitorBuilder{}
-            .AddDeadline(
-                DeadlineTagView{"deadline_1"},
-                TimeRange{std::chrono::milliseconds(50), std::chrono::milliseconds(config->deadlineMaxInMs)})
-            .AddDeadline(
-                DeadlineTagView{"deadline_2"},
-                TimeRange{
-                    std::chrono::milliseconds(2),
-                    std::chrono::milliseconds(20)});  // Not used, only shows
-                                                      // that multiple deadlines can be added
-
-    // The time between two heartbeats is one loop iteration, about the delay of the deadline measurement.
-    HeartbeatMonitorBuilder heartbeat_builder{
-        TimeRange{std::chrono::milliseconds(10), std::chrono::milliseconds(config->deadlineMaxInMs + 100U)}};
-
-    const StateTag kIdle{"idle"};
-    const StateTag kMeasuring{"measuring"};
-    const std::array<StateTagView, 1> from_idle{{kMeasuring}};
-    const std::array<StateTagView, 1> from_measuring{{kIdle}};
-    auto logic_builder = LogicMonitorBuilder{kIdle}.AddState(kIdle, from_idle).AddState(kMeasuring, from_measuring);
-
+    // The tags match those in BuildInCode() and hmon_config.json.
     const MonitorTag kDeadlineMonitor{"deadline_monitor"};
     const MonitorTag kHeartbeatMonitor{"heartbeat_monitor"};
     const MonitorTag kLogicMonitor{"logic_monitor"};
+    const StateTag kIdle{"idle"};
+    const StateTag kMeasuring{"measuring"};
 
     {
-        // The internal processing cycle is well below the heartbeat period, so no cycle sees two heartbeats.
-        auto hm_res = HealthMonitorBuilder{}
-                          .AddDeadlineMonitor(kDeadlineMonitor, std::move(deadline_builder))
-                          .AddHeartbeatMonitor(kHeartbeatMonitor, std::move(heartbeat_builder))
-                          .AddLogicMonitor(kLogicMonitor, std::move(logic_builder))
-                          .WithInternalProcessingCycle(std::chrono::milliseconds(10))
-                          .WithSupervisorApiCycle(std::chrono::milliseconds(50))
-                          .Build();
+        auto hm_res =
+            config->configFile.empty() ? BuildInCode(*config) : HealthMonitorBuilder::Load(config->configFile);
         if (!hm_res.has_value())
         {
-            std::cerr << "Failed to build health monitor" << std::endl;
+            if (config->configFile.empty())
+            {
+                std::cerr << "Failed to build health monitor" << std::endl;
+            }
+            else
+            {
+                std::cerr << "Failed to load health monitor from " << config->configFile << std::endl;
+            }
+
             return EXIT_FAILURE;
         }
         const auto hm = std::move(hm_res).value();

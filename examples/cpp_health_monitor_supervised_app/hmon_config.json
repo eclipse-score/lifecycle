@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "supervisor_api_cycle_ms": 50,
+  "internal_processing_cycle_ms": 10,
+  "deadline_monitors": [
+    {
+      "tag": "deadline_monitor",
+      "deadlines": [
+        {
+          "tag": "deadline_1",
+          "range": {
+            "min_ms": 50,
+            "max_ms": 150
+          }
+        },
+        {
+          "tag": "deadline_2",
+          "range": {
+            "min_ms": 2,
+            "max_ms": 20
+          }
+        }
+      ]
+    }
+  ],
+  "heartbeat_monitors": [
+    {
+      "tag": "heartbeat_monitor",
+      "range": {
+        "min_ms": 10,
+        "max_ms": 250
+      }
+    }
+  ],
+  "logic_monitors": [
+    {
+      "tag": "logic_monitor",
+      "initial_state": "idle",
+      "states": [
+        {
+          "tag": "idle",
+          "allowed_states": [
+            "measuring"
+          ]
+        },
+        {
+          "tag": "measuring",
+          "allowed_states": [
+            "idle"
+          ]
+        }
+      ]
+    }
+  ]
+}
