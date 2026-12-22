@@ -22,18 +22,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -41,12 +37,11 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -58,11 +53,7 @@
         },
         "component_crashing_once": {
             "component_properties": {
-                "binary_name": "process_crashing_once",
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": true
-                }
+                "binary_name": "process_crashing_once"
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -79,8 +70,8 @@
                     "--pidfile",
                     "supervised_app.pid"
                 ],
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised"
+                "alive_supervision": {
+                    "enabled": true
                 }
             }
         }

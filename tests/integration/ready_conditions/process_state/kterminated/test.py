@@ -28,7 +28,7 @@ def test_ready_condition_process_state(
     target, setup_test, assert_test_results, remote_test_dir
 ):
     """
-    Objective: Verifies that a component with a kTerminated process_state ready condition only
+    Objective: Verifies that a component with the process_exited ready condition only
     reaches its ready state once the process has terminated.
 
     The initial run target contains a component that terminates after a delay.

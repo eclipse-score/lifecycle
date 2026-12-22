@@ -25,20 +25,16 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting_And_Supervised",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 500,
-                    "failed_cycles_tolerance": 2,
-                    "min_indications": 1,
-                    "max_indications": 3
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 500,
+                "failed_cycles_tolerance": 2,
+                "min_indications": 1,
+                "max_indications": 3
             },
             "depends_on": [],
             "process_arguments": [],
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         },
         "run_target": {
@@ -51,16 +47,12 @@
             "description": "Script to mount partitions at the right directories",
             "component_properties": {
                 "binary_name": "bin/setup_filesystem.sh",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "process_arguments": [
                     "-a",
                     "-b"
                 ],
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             },
             "deployment_config": {
@@ -71,12 +63,12 @@
             "description": "Logging application",
             "component_properties": {
                 "binary_name": "dltd",
-                "application_profile": {
-                    "application_type": "Native"
-                },
                 "depends_on": [
                     "setup_filesystem_sh"
-                ]
+                ],
+                "ready_condition": {
+                    "process_started": {}
+                }
             },
             "deployment_config": {
                 "bin_dir": "/opt/apps/dlt-daemon"
@@ -85,7 +77,10 @@
         "someip-daemon": {
             "description": "SOME/IP application",
             "component_properties": {
-                "binary_name": "someipd"
+                "binary_name": "someipd",
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "bin_dir": "/opt/apps/someip"
@@ -98,7 +93,10 @@
                 "depends_on": [
                     "dlt-daemon",
                     "someip-daemon"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "bin_dir": "/opt/apps/test_app1"
@@ -108,12 +106,13 @@
             "description": "Application that manages life cycle of the ECU",
             "component_properties": {
                 "binary_name": "sm",
-                "application_profile": {
-                    "application_type": "State_Manager"
-                },
                 "depends_on": [
                     "setup_filesystem_sh"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "bin_dir": "/opt/apps/state_manager"

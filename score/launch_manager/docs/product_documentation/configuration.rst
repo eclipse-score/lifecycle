@@ -136,40 +136,8 @@ component_properties (object)
 
 binary_name (string, optional)
     Description: Specifies the relative path of the executable file within the directory defined by ``deployment_config.bin_dir``. The final executable path is resolved as ``{deployment_config.bin_dir}/{binary_name}``. Example values include simple filenames (e.g., ``test_app1``) or paths to executables within subdirectories (e.g., ``bin/test_app1``).
-
-application_profile (object, optional)
-    Description: Defines the application profile that specifies the runtime behavior and capabilities of this component, particularly concerning its interaction with the **Launch Manager**.
-
-application_profile.application_type (string, optional)
-    Description: Specifies the level of integration between the component and the **Launch Manager**.
-    Allowed values:
-
-    * ``"Native"``: Indicates no integration with the **Launch Manager**.
-    * ``"Reporting"``: Implies the component uses **Launch Manager** lifecycle APIs for basic reporting.
-    * ``"Reporting_And_Supervised"``: Implies the component uses lifecycle APIs and sends alive notifications to the **Launch Manager**.
-    * ``"State_Manager"``: Implies the component uses lifecycle APIs, sends alive notifications, and has permission to change the active **Run Target**.
-
-application_profile.is_self_terminating (boolean, optional)
-    Description: Indicates whether the component is designed to terminate automatically once its planned tasks are completed (``true``), or if it is expected to remain running until explicitly requested to terminate by the **Launch Manager** (``false``).
-
-application_profile.alive_supervision (object, optional)
-    Description: Defines the configuration parameters used for monitoring the "aliveness" of the component.
-
-application_profile.alive_supervision.reporting_cycle_ms (integer, optional)
-    Description: Specifies the duration, in milliseconds, of the time interval used to verify that the component sends alive notifications within the expected time frame.
-    Constraint: Must be greater than 0.
-
-application_profile.alive_supervision.failed_cycles_tolerance (integer, optional)
-    Description: Specifies the maximum number of consecutive reporting cycle failures. Once the number of failed cycles exceeds this maximum, the **Launch Manager** triggers the configured recovery action.
-    Constraint: Must be 0 or greater.
-
-application_profile.alive_supervision.min_indications (integer, optional)
-    Description: Specifies the minimum number of checkpoints that must be reported within each configured ``reporting_cycle_ms``.
-    Constraint: Must be 0 or greater.
-
-application_profile.alive_supervision.max_indications (integer, optional)
-    Description: Specifies the maximum number of checkpoints that may be reported within each configured ``reporting_cycle_ms``.
-    Constraint: Must be 0 or greater.
+    A component runs a process if and only if it sets ``binary_name``. A component without ``binary_name`` starts no process, see :ref:`lm_conf_components_without_a_process`.
+    Constraint: Must not be empty. Not allowed in ``defaults``.
 
 depends_on (array of strings, optional)
     Description: Specifies the names of components that this component depends on. Each specified dependency must be initialized and reach its **Ready State** before the **Launch Manager** starts this component. This ensures proper startup order.
@@ -178,21 +146,28 @@ depends_on (array of strings, optional)
 process_arguments (array of strings, optional)
     Description: Specifies an ordered list of command-line arguments to be passed to the component at startup.
     Items: Each item is a string specifying a single command-line argument token as a UTF-8 string; the order of arguments is preserved.
+    Constraint: Only allowed with ``binary_name``.
 
 ready_condition (object, optional)
-    Description: Defines the set of conditions that determine when the component completes its initializing state and enters the **Ready State**.
+    Description: Defines the single condition under which the component completes its initializing state and enters the **Ready State**. Exactly one of the conditions below must be configured. The ready condition is replaced as a whole and never merged with the one from ``defaults``.
+    Default: ``running_reported`` for a component with a process. A component without a process and without a ready condition is ready once all its dependencies are ready.
 
-ready_condition.process_state (string, optional)
-    Description: Specifies the required state of the component's POSIX process for it to be considered ready.
-    Allowed values:
+    A process that terminates on its own is a failure with every ready condition except ``process_exited``, before and after the component is ready and whatever the exit status. The configured recovery action applies. A termination requested by the **Launch Manager** (deactivation, shutdown) is never a failure.
 
-    * ``"Running"``: The process has started and reached its running state.
-    * ``"Terminated"``: The process has started, reached its running state, and then terminated successfully.
+ready_condition.process_started (object, optional)
+    Description: The component is ready once its process has been spawned successfully. Use this for a process that does not use the lifecycle API.
+    Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
+
+ready_condition.running_reported (object, optional)
+    Description: The component is ready once its process reports ``kRunning`` via the lifecycle API. Only with this ready condition the **Launch Manager** creates the channel the process reports through.
+    Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
+
+ready_condition.process_exited (object, optional)
+    Description: The component is ready once its process exits with status 0. Use this for a process that runs to completion, for example a setup script. This is the only ready condition with which a termination of the process is expected.
+    Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
 
 ready_condition.file_state (object, optional)
-    Description: Specifies a ready condition based on the existence of a file at a given path.
-    If the component's process terminates before the file has reached the required state, the file state is checked once more and the component fails to become ready if it is not met.
-    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps checking the file state until it is met or the ``ready_timeout_ms`` expires.
+    Description: The component is ready once a file reaches the required state. For a component without a process, the **Launch Manager** starts checking once all dependencies are ready.
 
 ready_condition.file_state.file_path (string, required)
     Description: Specifies the absolute path to the file being watched.
@@ -211,12 +186,79 @@ ready_condition.file_state.polling_interval_ms (integer, optional)
     Constraint: Must be greater than 0.
     Default: ``10``
 
-ready_condition.delay_ms (integer, optional)
-    Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
-    For a component whose process reports via the lifecycle API, the delay starts once the process has reported ``kRunning``.
-    If the component's process terminates before the delay has expired, the component fails to become ready.
-    Exception: if ``application_profile.is_self_terminating`` is ``true`` and the process exits with status 0, the **Launch Manager** keeps waiting until the delay has expired.
+ready_condition.delay (object, optional)
+    Description: The component is ready a fixed time after its process was created, or after its dependencies became ready for a component without a process. Intended for components without an observable ready state.
+
+ready_condition.delay.delay_ms (integer, required)
+    Description: Specifies the time, in milliseconds, after which the component is considered ready.
     Constraint: Must be greater than 0 and less than ``deployment_config.ready_timeout_ms``.
+
+alive_supervision (object, optional)
+    Description: Defines the alive supervision of the component. Like any other block, it is merged field by field from ``defaults``. Only ``enabled`` decides whether the component is supervised, the other fields are only the parameters of the supervision.
+    Constraint: Only allowed with ``binary_name``. Ignored from ``defaults`` for a component without a process.
+    If a component configures parameters, but the supervision ends up disabled, the configuration script prints a warning.
+
+alive_supervision.enabled (boolean, optional)
+    Description: Specifies whether the component is alive supervised.
+    Constraint: ``true`` is only allowed with the ready condition ``running_reported``. If ``defaults`` enable the supervision, every component with a process has to use ``running_reported`` or disable it.
+    Default: ``false``
+
+alive_supervision.reporting_cycle_ms (integer, optional)
+    Description: Specifies the duration, in milliseconds, of the time interval used to verify that the component sends alive notifications within the expected time frame.
+    Constraint: Must be greater than 0.
+
+alive_supervision.failed_cycles_tolerance (integer, optional)
+    Description: Specifies the maximum number of consecutive reporting cycle failures. Once the number of failed cycles exceeds this maximum, the **Launch Manager** triggers the configured recovery action.
+    Constraint: Must be 0 or greater.
+
+alive_supervision.min_indications (integer, optional)
+    Description: Specifies the minimum number of checkpoints that must be reported within each configured ``reporting_cycle_ms``.
+    Constraint: Must be 0 or greater.
+
+alive_supervision.max_indications (integer, optional)
+    Description: Specifies the maximum number of checkpoints that may be reported within each configured ``reporting_cycle_ms``.
+    Constraint: Must be 0 or greater.
+
+role (string, optional)
+    Description: Marks a component that needs special treatment from the **Launch Manager**.
+    Allowed values:
+
+    * ``"StateManager"``: The component is the **State Manager**. The **Launch Manager** passes it the IPC connection it uses to request **Run Target** changes.
+
+    Constraint: Only allowed with ``binary_name``. Not allowed in ``defaults``.
+
+.. _lm_conf_components_without_a_process:
+
+Components without a process
+""""""""""""""""""""""""""""
+
+A component without ``binary_name`` starts no process. It is used to group dependencies, or to wait for a
+resource which is provided outside of the **Launch Manager**. It is ready:
+
+* as soon as all its dependencies are ready, if it configures no ``ready_condition``;
+* once its ``file_state`` or ``delay`` ready condition is met, after its dependencies are ready.
+
+Settings from ``defaults`` which only apply to a process are ignored for such a component: the default
+``ready_condition``, ``alive_supervision``, ``process_arguments``, and the process specific ``deployment_config``
+settings ``bin_dir``, ``working_dir``, ``environmental_variables``, ``sandbox`` and ``shutdown_timeout_ms``. The
+component must not configure these settings itself. ``ready_timeout_ms``, ``activation_attempts``,
+``activation_retry_delay_ms`` and ``recovery_action`` apply as for every component.
+
+.. code-block:: json
+
+    "components": {
+        "network_up": {
+            "component_properties": {
+                "depends_on": ["eth_driver", "dhcp_client"]
+            }
+        },
+        "gpu_device": {
+            "component_properties": {
+                "depends_on": ["gpu_driver"],
+                "ready_condition": { "file_state": { "file_path": "/dev/gpu0" } }
+            }
+        }
+    }
 
 .. _lm_conf_deployment_config_object_:
 
@@ -229,21 +271,25 @@ deployment_config (object)
 **Properties:**
 
 ready_timeout_ms (integer, optional)
-    Description: Specifies the maximum time, in milliseconds, allowed for the component to reach its **Ready State**. The timeout is measured from when the component's process is created until the ready conditions specified in ``component_properties.ready_condition`` are met.
+    Description: Specifies the maximum time, in milliseconds, allowed for the component to reach its **Ready State**. The timeout is measured from when the component's process is created, or from when the dependencies of a component without a process are ready, until the ready condition specified in ``component_properties.ready_condition`` is met.
     Constraint: Must be greater than 0.
 
 shutdown_timeout_ms (integer, optional)
     Description: Specifies the maximum time, in milliseconds, allowed for the component to terminate after it receives a SIGTERM signal from the **Launch Manager**. The timeout is measured from when the **Launch Manager** sends the SIGTERM signal until the operating system notifies the **Launch Manager** that the child process has terminated. **Please note** that if ``deployment_config.shutdown_timeout_ms`` is configured to zero, the Launch Manager sends SIGKILL instead of SIGTERM, terminating the component immediately.
+    Constraint: Only allowed for a component with ``binary_name``. Ignored from ``defaults`` for a component without a process.
 
 environmental_variables (object, optional)
     Description: Defines the set of environment variables passed to the component at startup.
+    Constraint: Only allowed for a component with ``binary_name``. Ignored from ``defaults`` for a component without a process.
     Additional properties: Each key represents an environment variable name, and its value (a string) specifies the environment variable's value. An empty string is allowed and represents an intentionally empty environment variable.
 
 bin_dir (string, optional)
     Description: Specifies the absolute filesystem path to the directory where the component's executable is installed.
+    Constraint: Only allowed for a component with ``binary_name``. Ignored from ``defaults`` for a component without a process.
 
 working_dir (string, optional)
     Description: Specifies the directory to be used as the working directory for the component during execution. If not defined, the binary's directory (``bin_dir``) is used as the working directory by default.
+    Constraint: Only allowed for a component with ``binary_name``. Ignored from ``defaults`` for a component without a process.
 
 activation_attempts (integer, optional)
     Description: Specifies the total number of attempts, including the first one, the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 1 means the component is started once and not retried. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
@@ -261,6 +307,7 @@ recovery_action (object, optional)
 
 sandbox (object, optional)
     Description: Defines the sandbox configuration parameters that isolate and constrain the component's runtime execution, enhancing system security and stability.
+    Constraint: Only allowed for a component with ``binary_name``. Ignored from ``defaults`` for a component without a process.
 
 sandbox.uid (integer, optional)
     Description: Specifies the POSIX user ID (UID) under which this component executes.
@@ -522,3 +569,12 @@ Given that the **Launch Manager** supports multiple levels of default values, sp
 
 1. If a configuration value is not explicitly specified at a specific location (e.g., within an individual component's definition or a **Run Target's** definition), the **Launch Manager** will first attempt to use the corresponding value from the user-defined ``defaults`` section. Settings in the ``launch_manager`` section skip this step, except ``fallback_run_target.transition_timeout_ms``, which uses ``defaults.run_target.transition_timeout_ms``.
 2. If the value is also not specified within the user-defined ``defaults`` section, then the **Launch Manager** will apply the S-CORE standard default value for that option.
+
+Blocks are merged field by field, so a component inherits every field it does not configure itself. The following
+exceptions apply:
+
+* ``binary_name`` and ``role`` are never set by defaults. ``binary_name`` decides whether a component has a process, and
+  ``role`` identifies one specific component.
+* ``ready_condition`` and ``recovery_action`` are replaced as a whole, never merged.
+* Defaults which only apply to a process are ignored for a component without ``binary_name``, see
+  :ref:`lm_conf_components_without_a_process`.

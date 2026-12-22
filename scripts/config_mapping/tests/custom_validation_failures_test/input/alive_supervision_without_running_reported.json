@@ -2,15 +2,14 @@
     "schema_version": 4,
     "defaults": {},
     "components": {
-        "reporting_and_kterminated": {
+        "supervised_native": {
             "component_properties": {
                 "binary_name": "/bin/true",
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_started": {}
                 },
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": true
+                "alive_supervision": {
+                    "enabled": true
                 }
             }
         }
@@ -18,7 +17,7 @@
     "run_targets": {
         "Startup": {
             "depends_on": [
-                "reporting_and_kterminated"
+                "supervised_native"
             ]
         }
     },

@@ -25,12 +25,11 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -41,9 +40,6 @@
         "slow_starting_process": {
             "component_properties": {
                 "binary_name": "slow_starting_process",
-                "application_profile": {
-                    "application_type": "Reporting"
-                },
                 "process_arguments": [
                     "5000"
                 ]
@@ -61,12 +57,8 @@
                 "process_arguments": [
                     "fallback_run_target"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         }

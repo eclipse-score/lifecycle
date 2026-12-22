@@ -47,61 +47,8 @@
       "properties": {
         "binary_name": {
           "type": "string",
-          "description": "Specifies the relative path of the executable file inside the directory defined by 'deployment_config.bin_dir'. The final executable path will be resolved as '{deployment_config.bin_dir}/{binary_name}'. Example values include simple filenames (e.g., 'test_app1') or subdirectory paths (e.g., 'bin/test_app1')."
-        },
-        "application_profile": {
-          "type": "object",
-          "description": "Defines the application profile that specifies the runtime behavior and capabilities of this component.",
-          "properties": {
-            "application_type": {
-              "type": "string",
-              "enum": [
-                "Native",
-                "Reporting",
-                "Reporting_And_Supervised",
-                "State_Manager"
-              ],
-              "description": "Specifies the level of integration between the component and the Launch Manager. 'Native': no integration with Launch Manager. 'Reporting': uses Launch Manager lifecycle APIs. 'Reporting_And_Supervised': uses lifecycle APIs and sends alive notifications. 'State_Manager': uses lifecycle APIs, sends alive notifications, and has permission to change the active Run Target."
-            },
-            "is_self_terminating": {
-              "type": "boolean",
-              "description": "Indicates whether the component is designed to terminate automatically once its planned tasks are completed (true), or remain running until explicitly requested to terminate by the Launch Manager (false)."
-            },
-            "alive_supervision": {
-              "type": "object",
-              "description": "Defines the configuration parameters used for alive monitoring of the component.",
-              "properties": {
-                "reporting_cycle_ms": {
-                  "type": "integer",
-                  "exclusiveMinimum": 0,
-                  "maximum": 4294967295,
-                  "description": "Specifies the duration, in milliseconds, of the time interval used to verify that the component sends alive notifications within the expected time frame."
-                },
-                "failed_cycles_tolerance": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 4294967295,
-                  "description": "Specifies the maximum number of consecutive reporting cycle failures (see 'reporting_cycle_ms'). Once the number of failed cycles exceeds this maximum, the Launch Manager will trigger the configured recovery action."
-                },
-                "min_indications": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 4294967295,
-                  "description": "Specifies the minimum number of checkpoints that must be reported within each configured 'reporting_cycle_ms'."
-                },
-                "max_indications": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 4294967295,
-                  "description": "Specifies the maximum number of checkpoints that may be reported within each configured 'reporting_cycle_ms'."
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          },
-          "required": [],
-          "additionalProperties": false
+          "description": "Specifies the relative path of the executable file inside the directory defined by 'deployment_config.bin_dir'. The final executable path will be resolved as '{deployment_config.bin_dir}/{binary_name}'. Example values include simple filenames (e.g., 'test_app1') or subdirectory paths (e.g., 'bin/test_app1'). If set, the component runs a process; if not set, the component has no process. Not allowed in 'defaults'.",
+          "minLength": 1
         },
         "depends_on": {
           "type": "array",
@@ -114,7 +61,7 @@
         },
         "process_arguments": {
           "type": "array",
-          "description": "Specifies an ordered list of command-line arguments passed to the component at startup.",
+          "description": "Specifies an ordered list of command-line arguments passed to the component at startup. Only allowed with 'binary_name'.",
           "items": {
             "type": "string",
             "description": "Specifies a single command-line argument token as a UTF-8 string; order is preserved."
@@ -122,19 +69,29 @@
         },
         "ready_condition": {
           "type": "object",
-          "description": "Defines the set of conditions that determine when the component completes its initializing state and enters the ready state.",
+          "description": "Defines the single condition under which the component completes its initializing state and enters the ready state. Exactly one ready condition must be configured. It is replaced as a whole and never merged with 'defaults'. If not configured, a component with a process uses 'running_reported', and a component without a process is ready once all its dependencies are ready.",
           "properties": {
-            "process_state": {
-              "type": "string",
-              "enum": [
-                "Running",
-                "Terminated"
-              ],
-              "description": "Specifies the required state of the component's POSIX process. 'Running': the process has started and reached its running state. 'Terminated': the process has started, reached its running state, and then terminated successfully."
+            "process_started": {
+              "type": "object",
+              "description": "The component is ready once its process has been spawned successfully. A termination of the process is a failure. Requires 'binary_name'.",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "running_reported": {
+              "type": "object",
+              "description": "The component is ready once its process reports kRunning via the lifecycle API. A termination of the process is a failure. Requires 'binary_name'.",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "process_exited": {
+              "type": "object",
+              "description": "The component is ready once its process exits with status 0. This is the only ready condition with which a termination of the process is expected. Requires 'binary_name'.",
+              "properties": {},
+              "additionalProperties": false
             },
             "file_state": {
               "type": "object",
-              "description": "Specifies a ready condition based on the existence of a file at a given path.",
+              "description": "The component is ready once a file reaches the required state. A termination of the process is a failure.",
               "properties": {
                 "file_path": {
                   "type": "string",
@@ -161,17 +118,37 @@
               ],
               "additionalProperties": false
             },
-            "delay_ms": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 4294967295,
-              "description": "Specifies a fixed time, in milliseconds, after the component process is created until the component is considered ready. Intended for components without an observable ready state. Must be less than 'deployment_config.ready_timeout_ms'."
+            "delay": {
+              "type": "object",
+              "description": "The component is ready a fixed time after its process was created, or after its dependencies became ready for a component without a process. Intended for components without an observable ready state. A termination of the process is a failure.",
+              "properties": {
+                "delay_ms": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 4294967295,
+                  "description": "Specifies the time, in milliseconds, after which the component is considered ready. Must be less than 'deployment_config.ready_timeout_ms'."
+                }
+              },
+              "required": [
+                "delay_ms"
+              ],
+              "additionalProperties": false
             }
           },
           "oneOf": [
             {
               "required": [
-                "process_state"
+                "process_started"
+              ]
+            },
+            {
+              "required": [
+                "running_reported"
+              ]
+            },
+            {
+              "required": [
+                "process_exited"
               ]
             },
             {
@@ -181,11 +158,54 @@
             },
             {
               "required": [
-                "delay_ms"
+                "delay"
               ]
             }
           ],
           "additionalProperties": false
+        },
+        "alive_supervision": {
+          "type": "object",
+          "description": "Defines the alive supervision of the component. Like any other block it is merged field by field from 'defaults.component_properties.alive_supervision'; only 'enabled' decides whether the component is supervised. Ignored from 'defaults' for a component without a process.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Specifies whether the component is alive-supervised. Only allowed with the ready condition 'running_reported'. The other fields are only the parameters of the supervision and do not switch it on. Defaults to false."
+            },
+            "reporting_cycle_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies the duration, in milliseconds, of the time interval used to verify that the component sends alive notifications within the expected time frame."
+            },
+            "failed_cycles_tolerance": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies the maximum number of consecutive reporting cycle failures (see 'reporting_cycle_ms'). Once the number of failed cycles exceeds this maximum, the Launch Manager will trigger the configured recovery action."
+            },
+            "min_indications": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies the minimum number of checkpoints that must be reported within each configured 'reporting_cycle_ms'."
+            },
+            "max_indications": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies the maximum number of checkpoints that may be reported within each configured 'reporting_cycle_ms'."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "StateManager"
+          ],
+          "description": "Marks a component that needs special treatment from the Launch Manager. 'StateManager': the component is the State Manager, which gets the IPC connection to change the active Run Target. Only allowed with 'binary_name'. Not allowed in 'defaults'."
         }
       },
       "required": [],
@@ -244,11 +264,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295,
-          "description": "Specifies the maximum time, in milliseconds, allowed for the component to terminate after it receives a SIGTERM signal. The timeout is measured from when the Launch Manager sends the SIGTERM signal until the Operating System notifies the Launch Manager that the child process has terminated. If set to 0, the Launch Manager sends SIGKILL instead of SIGTERM, terminating the component immediately."
+          "description": "Specifies the maximum time, in milliseconds, allowed for the component to terminate after it receives a SIGTERM signal. The timeout is measured from when the Launch Manager sends the SIGTERM signal until the Operating System notifies the Launch Manager that the child process has terminated. If set to 0, the Launch Manager sends SIGKILL instead of SIGTERM, terminating the component immediately. Only allowed for a component with 'binary_name'."
         },
         "environmental_variables": {
           "type": "object",
-          "description": "Defines the set of environment variables passed to the component at startup.",
+          "description": "Defines the set of environment variables passed to the component at startup. Only allowed for a component with 'binary_name'.",
           "additionalProperties": {
             "type": "string",
             "description": "Specifies the environment variable's value as a string. An empty string is allowed and represents an intentionally empty environment variable."
@@ -257,11 +277,11 @@
         "bin_dir": {
           "type": "string",
           "pattern": "^/",
-          "description": "Specifies the absolute filesystem path to the directory where the component is installed."
+          "description": "Specifies the absolute filesystem path to the directory where the component is installed. Only allowed for a component with 'binary_name'."
         },
         "working_dir": {
           "type": "string",
-          "description": "Specifies the directory used as the working directory for the component during execution."
+          "description": "Specifies the directory used as the working directory for the component during execution. Only allowed for a component with 'binary_name'."
         },
         "activation_attempts": {
           "type": "integer",
@@ -281,7 +301,7 @@
         },
         "sandbox": {
           "type": "object",
-          "description": "Defines the sandbox configuration parameters that isolate and constrain the component's runtime execution.",
+          "description": "Defines the sandbox configuration parameters that isolate and constrain the component's runtime execution. Only allowed for a component with 'binary_name'.",
           "properties": {
             "uid": {
               "type": "integer",
@@ -446,11 +466,15 @@
       "description": "Defines default configuration values that components and Run Targets inherit unless they provide their own overriding values.",
       "properties": {
         "component_properties": {
-          "description": "Defines default component property values applied to all components unless overridden in individual component definitions.",
-          "$ref": "#/$defs/component_properties"
+          "description": "Defines default component property values applied to all components unless overridden in individual component definitions. 'binary_name' and 'role' are never set by defaults. Defaults which only apply to a process are ignored for a component without 'binary_name'.",
+          "$ref": "#/$defs/component_properties",
+          "properties": {
+            "binary_name": false,
+            "role": false
+          }
         },
         "deployment_config": {
-          "description": "Defines default deployment configuration values applied to all components unless overridden in individual component definitions.",
+          "description": "Defines default deployment configuration values applied to all components unless overridden in individual component definitions. The process specific settings ('bin_dir', 'working_dir', 'environmental_variables', 'sandbox', 'shutdown_timeout_ms') are ignored for a component without 'binary_name'.",
           "$ref": "#/$defs/deployment_config"
         },
         "run_target": {

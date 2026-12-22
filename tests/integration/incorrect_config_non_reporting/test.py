@@ -30,7 +30,7 @@ def test_incorrect_config_non_reporting(
 ):
     """
     Objective: Test robustness of report_running() API
-    Input: Component wrongly configured as `native` application type, acquires a file descriptor ordinarily used by LM communication, and reports the Running state to LaunchManager.
+    Input: Component wrongly configured with the ready condition `process_started`, acquires a file descriptor ordinarily used by LM communication, and reports the Running state to LaunchManager.
     Expected Outcome: Process does not crash.
     """
 

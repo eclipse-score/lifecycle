@@ -284,16 +284,22 @@ Manager terminates the process and registers an error.
 Stopping a process
 ------------------
 
-A process can be configured to terminate in 2 ways:
+The ready condition of a component decides whether its process may terminate
+on its own:
 
--  **Self-terminating** - The process terminates whenever it wants.
--  **Non-self-terminating** - The process remains alive until LCM requests the process to end using a ``SIGTERM`` signal.
+-  With the ready condition ``process_exited``, the process is expected to
+   terminate on its own. The component is ready once the process has exited
+   with status 0.
+-  With every other ready condition, the process remains alive until LCM
+   requests the process to end using a ``SIGTERM`` signal. If it terminates on
+   its own, before or after it is ready and whatever its exit status, this is
+   a failure and the configured recovery action applies.
 
 For a process to support being terminated by LCM, it needs to respond to
 a ``SIGTERM`` signal by ending ongoing tasks, freeing resources and
 exiting.
-Note that a **Self-terminating** process also receives the ``SIGTERM`` signal when LCM
-decides to deactivate it.
+Note that a process with the ready condition ``process_exited`` also receives
+the ``SIGTERM`` signal if LCM decides to deactivate it while it is still running.
 
 If a process does not terminate after receiving a ``SIGTERM``, and a
 ``shutdown_timeout_ms`` is configured, then after the timeout is fired a
@@ -344,8 +350,18 @@ Launch Manager via any of the **Lifecycle Interfaces**.
 Otherwise, the Launch Manager does not consider the State
 Manager ready, which can lead to errors.
 
-Additionally, the State Manager component must have
-``application_profile.application_type`` set to ``State_Manager``.
+Additionally, the State Manager component must have ``role`` set to
+``StateManager``, and use the ready condition ``running_reported``:
+
+.. code-block:: json
+
+    "state_manager": {
+        "component_properties": {
+            "binary_name": "bin/state_manager",
+            "ready_condition": { "running_reported": {} },
+            "role": "StateManager"
+        }
+    }
 
 Example
 ^^^^^^^

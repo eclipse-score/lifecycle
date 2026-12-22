@@ -21,12 +21,8 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false
-            },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -34,12 +30,11 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -50,14 +45,12 @@
         "component_complex_monitoring": {
             "component_properties": {
                 "binary_name": "component_complex_monitoring",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 100,
-                        "min_indications": 1,
-                        "max_indications": 3,
-                        "failed_cycles_tolerance": 0
-                    }
+                "alive_supervision": {
+                    "enabled": true,
+                    "reporting_cycle_ms": 100,
+                    "min_indications": 1,
+                    "max_indications": 3,
+                    "failed_cycles_tolerance": 0
                 }
             },
             "deployment_config": {
@@ -73,12 +66,8 @@
                 "process_arguments": [
                     "fallback_run_target"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         }

@@ -1,0 +1,27 @@
+{
+    "schema_version": 4,
+    "defaults": {},
+    "components": {
+        "tuned_but_not_supervised": {
+            "component_properties": {
+                "binary_name": "/bin/true",
+                "alive_supervision": {
+                    "reporting_cycle_ms": 50
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "tuned_but_not_supervised"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

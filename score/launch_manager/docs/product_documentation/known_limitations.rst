@@ -27,7 +27,12 @@ Component
 * The case where a process does not terminate in response to SIGKILL is not yet fully handled. See https://github.com/eclipse-score/lifecycle/issues/1079
   The intended behavior is subject to discussion.
 * Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
-  These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
+  These components have to use the ready condition ``process_exited``. The Launch Manager considers the component
+  ready once the parent process has exited, and does not monitor or stop the daemonized process.
+* A process that becomes ready and later terminates cleanly cannot be configured. With every ready condition except
+  ``process_exited``, a termination of the process is a failure, even with exit status 0.
+* ``file_state`` waits for a single path only. A process that creates several paths needs one component without a
+  process per additional path.
 
 Run Target
 ----------

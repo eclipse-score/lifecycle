@@ -50,17 +50,13 @@ def gen_lifecycle_config(
                 },
             },
             "component_properties": {
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": False,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 100,
-                        "min_indications": 1,
-                        "max_indications": 3,
-                        "failed_cycles_tolerance": 1,
-                    },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 100,
+                    "min_indications": 1,
+                    "max_indications": 3,
+                    "failed_cycles_tolerance": 1,
                 },
-                "ready_condition": {"process_state": "Running"},
+                "ready_condition": {"running_reported": {}},
             },
         },
         "components": {},
@@ -77,11 +73,9 @@ def gen_lifecycle_config(
     config["components"]["control_daemon"] = {
         "component_properties": {
             "binary_name": "control_app/control_daemon",
-            "application_profile": {
-                "application_type": "Reporting_And_Supervised",
-                "alive_supervision": {
-                    "min_indications": 0,
-                },
+            "alive_supervision": {
+                "enabled": True,
+                "min_indications": 0,
             },
         },
         "deployment_config": {
@@ -103,9 +97,7 @@ def gen_lifecycle_config(
         config["components"][comp_name] = {
             "component_properties": {
                 "binary_name": binary,
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                },
+                "alive_supervision": {"enabled": True},
                 "process_arguments": ["-d50"],
             },
             "deployment_config": {

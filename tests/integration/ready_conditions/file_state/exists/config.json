@@ -18,12 +18,8 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Native",
-                "is_self_terminating": false
-            },
             "ready_condition": {
-                "process_state": "Running"
+                "process_started": {}
             }
         }
     },
@@ -32,15 +28,13 @@
             "component_properties": {
                 "binary_name": "control_client_test_driver",
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
                 },
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 5000
@@ -73,9 +67,6 @@
                     "0",
                     "report"
                 ],
-                "application_profile": {
-                    "application_type": "Reporting"
-                },
                 "ready_condition": {
                     "file_state": {
                         "file_path": "/tmp/tests/ready_condition_file/ready_file_reporting",

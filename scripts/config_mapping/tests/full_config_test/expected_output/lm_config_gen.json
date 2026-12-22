@@ -295,6 +295,50 @@
                     }
                 }
             }
+        },
+        {
+            "name": "all_services",
+            "component_properties": {
+                "depends_on": [
+                    "component_a",
+                    "component_b"
+                ]
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 1000,
+                "activation_attempts": 4,
+                "activation_retry_delay_ms": 100,
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
+                }
+            }
+        },
+        {
+            "name": "gpu_device",
+            "component_properties": {
+                "depends_on": [
+                    "component_c"
+                ],
+                "ready_condition": {
+                    "file_state": {
+                        "state": "Exists",
+                        "polling_interval_ms": 10,
+                        "file_path": "/dev/gpu0"
+                    }
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 3000,
+                "activation_attempts": 4,
+                "activation_retry_delay_ms": 100,
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
+                }
+            }
         }
     ],
     "run_targets": [
@@ -318,7 +362,9 @@
                 "component_a",
                 "component_b",
                 "component_c",
-                "Startup"
+                "Startup",
+                "all_services",
+                "gpu_device"
             ]
         },
         {

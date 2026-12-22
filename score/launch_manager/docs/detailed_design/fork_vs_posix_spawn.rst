@@ -33,10 +33,10 @@ Detailed comparison of fork()+execve() vs posix_spawn (QNX-only)
      - ``envp`` passed to ``execve()``
      - ``envp`` passed to ``posix_spawn()``
      - None
-   * - **Comms fd** (``application_type`` ≠ Native)
+   * - **Comms fd** (ready condition ``running_reported``)
      - Child: ``dup2(fd, 111)`` + ``fcntl(F_SETFD, 0)`` to clear ``FD_CLOEXEC``
      - File action ``posix_spawn_file_actions_adddup2(fd, 111)``. The dup'ed fd is not ``FD_CLOEXEC``
-     - Same result. Native processes get no comms fd in either case
+     - Same result. Processes with another ready condition get no comms fd in either case
    * - **Process group** (implicit)
      - Child: ``setpgid(0, getpid())``
      - ``posix_spawnattr_setpgroup(0)`` + ``POSIX_SPAWN_SETPGROUP``

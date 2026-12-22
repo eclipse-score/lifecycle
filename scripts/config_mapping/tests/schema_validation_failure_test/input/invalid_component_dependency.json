@@ -6,11 +6,7 @@
             "component_properties": {
                 "binary_name": "/bin/true",
                 "ready_condition": {
-                    "process_state": "Terminated"
-                },
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": true
+                    "process_exited": {}
                 },
                 "depends_on": [
                     "bad name"
