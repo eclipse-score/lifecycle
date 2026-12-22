@@ -701,3 +701,79 @@ mod tests {
         assert!(!monitor.inner.evaluate(Instant::now()));
     }
 }
+
+#[cfg(all(test, loom))]
+mod loom_tests {
+    use super::*;
+    use crate::mock_time::MockClock;
+    use loom::thread::spawn;
+
+    // The spawned thread evaluates and the main thread reports, because loom compares a write only with the last access.
+    // A report loads the state before it writes.
+    // On the spawned thread, that load would hide the earlier load of the evaluation, and loom would run one order only.
+
+    fn create_monitor(min_ms: u64, max_ms: u64) -> DeadlineMonitor {
+        let range = TimeRange::new(Duration::from_millis(min_ms), Duration::from_millis(max_ms));
+        DeadlineMonitorBuilder::new()
+            .add_deadline("deadline", range)
+            .build(MonitorTag::new("deadline_monitor"), &ProtectedMemoryAllocator {})
+            .unwrap()
+    }
+
+    #[test]
+    fn deadline_monitor_start_stop_evaluate_in_range() {
+        loom::model(|| {
+            let monitor = create_monitor(0, 70);
+            let mut deadline = monitor.get_deadline("deadline").unwrap();
+            let hmon_starting_point = Instant::now();
+            // At 0 ms, a running state without its timestamp would pass the evaluation.
+            MockClock::advance(Duration::from_millis(10));
+
+            let eval_handle = monitor.get_eval_handle();
+            let evaluation = spawn(move || eval_handle.evaluate(hmon_starting_point));
+
+            drop(deadline.start().unwrap());
+
+            assert!(evaluation.join().unwrap());
+            assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
+        });
+    }
+
+    #[test]
+    fn deadline_monitor_start_stop_evaluate_too_early() {
+        loom::model(|| {
+            let monitor = create_monitor(30, 70);
+            let mut deadline = monitor.get_deadline("deadline").unwrap();
+            let hmon_starting_point = Instant::now();
+
+            let eval_handle = monitor.get_eval_handle();
+            let evaluation = spawn(move || eval_handle.evaluate(hmon_starting_point));
+
+            drop(deadline.start().unwrap());
+
+            // The early stop can come after this evaluation.
+            let _ = evaluation.join().unwrap();
+            assert!(!monitor.get_eval_handle().evaluate(hmon_starting_point));
+        });
+    }
+
+    #[test]
+    fn deadline_monitor_start_stop_evaluate_too_late() {
+        loom::model(|| {
+            let monitor = create_monitor(30, 70);
+            let mut deadline = monitor.get_deadline("deadline").unwrap();
+            let hmon_starting_point = Instant::now();
+
+            let eval_handle = monitor.get_eval_handle();
+            let evaluation = spawn(move || eval_handle.evaluate(hmon_starting_point));
+
+            let handle = deadline.start().unwrap();
+            MockClock::advance(Duration::from_millis(100));
+            drop(handle); // stop the deadline too late
+
+            // The late stop can come after this evaluation.
+            let _ = evaluation.join().unwrap();
+            assert!(!monitor.get_eval_handle().evaluate(hmon_starting_point));
+        });
+    }
+}

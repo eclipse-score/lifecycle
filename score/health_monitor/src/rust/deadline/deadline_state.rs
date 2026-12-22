@@ -10,10 +10,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-use core::{
-    fmt::Debug,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use crate::common::{AtomicU64, Ordering};
+use core::fmt::Debug;
 
 #[derive(Clone, Copy)]
 pub(super) struct DeadlineStateSnapshot(u64);

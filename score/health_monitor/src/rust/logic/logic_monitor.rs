@@ -652,3 +652,62 @@ mod tests {
         assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 }
+
+#[cfg(all(test, loom))]
+mod loom_tests {
+    use crate::common::{Instant, Monitor, MonitorEvaluator};
+    use crate::error::ErrorCode;
+    use crate::logic::{LogicMonitor, LogicMonitorBuilder};
+    use crate::protected_memory::ProtectedMemoryAllocator;
+    use crate::tag::{MonitorTag, StateTagView};
+    use loom::thread::spawn;
+
+    // The spawned thread evaluates and the main thread reports, because loom compares a write only with the last access.
+    // A report loads the state before it writes.
+    // On the spawned thread, that load would hide the earlier load of the evaluation, and loom would run one order only.
+
+    /// Creates a monitor in "state1", which can move to "state2" and back.
+    fn create_monitor() -> LogicMonitor {
+        let state1 = StateTagView::new("state1");
+        let state2 = StateTagView::new("state2");
+        LogicMonitorBuilder::new(state1)
+            .add_state(state1, &[state2])
+            .add_state(state2, &[state1])
+            .build(MonitorTag::new("logic_monitor"), &ProtectedMemoryAllocator {})
+            .unwrap()
+    }
+
+    #[test]
+    fn logic_monitor_transition_evaluate_valid() {
+        loom::model(|| {
+            let monitor = create_monitor();
+            let eval_handle = monitor.get_eval_handle();
+            let hmon_starting_point = Instant::now();
+
+            let evaluation = spawn(move || eval_handle.evaluate(hmon_starting_point));
+
+            assert!(monitor.transition("state2").is_ok());
+
+            assert!(evaluation.join().unwrap());
+            assert!(monitor.get_eval_handle().evaluate(hmon_starting_point));
+        });
+    }
+
+    #[test]
+    fn logic_monitor_transition_evaluate_invalid() {
+        loom::model(|| {
+            let monitor = create_monitor();
+            let eval_handle = monitor.get_eval_handle();
+            let hmon_starting_point = Instant::now();
+
+            let evaluation = spawn(move || eval_handle.evaluate(hmon_starting_point));
+
+            let result = monitor.transition("unknown").map(|_| ());
+            assert_eq!(result, Err(ErrorCode::InvalidTransition));
+
+            // The transition can come after this evaluation.
+            let _ = evaluation.join().unwrap();
+            assert!(!monitor.get_eval_handle().evaluate(hmon_starting_point));
+        });
+    }
+}
