@@ -32,12 +32,14 @@ class AliveImpl;
 /// it executes the configured recovery action.
 ///
 /// Each process may only use a single Alive instance.
+/// This is enforced by an instance counter, so the construction fails for the second instance.
 class Alive final
 {
   public:
     /// @brief Creation of an Alive.
     /// @param [in] instance  Instance specifier (currently unused)
     /// @throws std::runtime_error if the configured IPC channel to connect to launch manager is not existing
+    /// @throws std::runtime_error if another Alive instance already exists within this process
     /// @throws std::bad_alloc in case of insufficient memory
     explicit Alive(const std::string_view& instance) noexcept(false);
 
