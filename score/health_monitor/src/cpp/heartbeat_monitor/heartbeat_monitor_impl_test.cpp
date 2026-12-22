@@ -309,7 +309,7 @@ TEST_F(HeartbeatMonitorImplTest, MissingHeartbeatAfterRangeMaxIsTooLate)
 
 TEST_F(HeartbeatMonitorImplTest, TwoHeartbeatsInRangeInOneEvaluationAreMultiple)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__hb_multiple");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__hb_multiple");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that two in-range heartbeats in one cycle fail.");
