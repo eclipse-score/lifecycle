@@ -18,9 +18,10 @@ EXIT_FAILURE = 1
 
 
 @add_test_properties(
-    partially_verifies=[
+    fully_verifies=[
         "comp_req__launch_man__comp_dep_ver_run_time",
     ],
+    partially_verifies=["feat_req__lifecycle__config_file_verification"],
     test_type="requirements-based",
     derivation_technique="error-guessing",
 )
