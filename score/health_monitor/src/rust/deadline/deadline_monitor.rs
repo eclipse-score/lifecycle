@@ -646,6 +646,66 @@ mod tests {
         assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
+    /// Starts a deadline with a range of 80 ms to 120 ms, stops it after `stop_ms` and evaluates the monitor.
+    /// Returns `false` if the monitor failed.
+    fn stop_eval_test(stop_ms: u64) -> bool {
+        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+        let mut deadline = monitor.get_deadline("a").unwrap();
+        MockClock::advance(Duration::from_millis(10));
+        let handle = deadline.start().unwrap();
+
+        MockClock::advance(Duration::from_millis(stop_ms));
+        drop(handle); // stop the deadline
+
+        let passed = monitor.get_eval_handle().evaluate(Instant::now());
+        // Only a deadline that did not fail starts again.
+        assert_eq!(deadline.start().is_ok(), passed);
+        passed
+    }
+
+    #[test]
+    fn stop_at_exactly_the_minimum_passes() {
+        assert!(stop_eval_test(80));
+    }
+
+    #[test]
+    fn stop_at_exactly_the_maximum_passes() {
+        assert!(stop_eval_test(120));
+    }
+
+    #[test]
+    fn stop_one_millisecond_before_the_minimum_fails() {
+        assert!(!stop_eval_test(79));
+    }
+
+    #[test]
+    fn stop_one_millisecond_after_the_maximum_fails() {
+        assert!(!stop_eval_test(121));
+    }
+
+    /// Starts a deadline with a range of 80 ms to 120 ms and evaluates the monitor after `running_ms`.
+    /// Returns `false` if the monitor failed.
+    fn running_eval_test(running_ms: u64) -> bool {
+        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+        let mut deadline = monitor.get_deadline("a").unwrap();
+        MockClock::advance(Duration::from_millis(10));
+        let _handle = deadline.start().unwrap();
+
+        MockClock::advance(Duration::from_millis(running_ms));
+
+        monitor.get_eval_handle().evaluate(Instant::now())
+    }
+
+    #[test]
+    fn running_deadline_at_exactly_the_maximum_passes() {
+        assert!(running_eval_test(120));
+    }
+
+    #[test]
+    fn running_deadline_one_millisecond_past_the_maximum_fails() {
+        assert!(!running_eval_test(121));
+    }
+
     #[test]
     fn monitor_with_multiple_running_deadlines() {
         let monitor = create_monitor_with_multiple_running_deadlines();
