@@ -17,90 +17,11 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <fcntl.h>
-#include <unistd.h>
-#include <cerrno>
-#include <cstdarg>
-
 #include <functional>
 #include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
-
-// ============================================================================
-// fcntl() linker wrapper — offerService FD_CLOEXEC workaround test support
-//
-// These declarations must live at file scope: extern "C" gives functions
-// external C linkage, which is incompatible with an anonymous namespace.
-//
-// Activated via --wrap=fcntl in the BUILD target's linkopts. The linker
-// replaces every call to fcntl() with __wrap_fcntl(), and makes the original
-// implementation available as __real_fcntl().
-//
-// Only calls that match the currently injected (fd, cmd) pair are intercepted;
-// all other calls are forwarded to __real_fcntl() transparently.
-//
-// ============================================================================
-//
-// Why would we like to have a mixed setup where sometimes we use a real
-// implementation and sometimes we use wrapper?
-//
-// The OfferService_OpenFd_SetsCloexec test checks that code correctly set the
-// FD_CLOEXEC on a real file descriptor created by OS.
-//
-// The OfferService_FSetfdFails_LogsAndContinues tests a corner case where
-// fcntl(fd, F_GETFD) succeed, but fcntl(fd, F_SETFD, flags) fails.
-// To inject this type of the failure without a wrapper, we would need to
-// close an fd after fcntl(fd, F_GETFD), but before fcntl(fd, F_SETFD, flags).
-//
-// This can be done with a bit of multi threading, but it would be flaky...
-// Wrapper is more stable.
-//
-// And yes, the OfferService_OpenFd_SetsCloexec could also go through wrapper,
-// but current implementation is much more close to the real life scenario.
-// ============================================================================
-
-/// @brief Controls whether and how a single fcntl() call is intercepted.
-struct FcntlInjection
-{
-    bool active{false};
-    int target_fd{-1};
-    int target_cmd{-1};
-    int errno_value{EINVAL};
-};
-
-/// @brief Global injection state — written by ScopedFcntlError, read by __wrap_fcntl.
-static FcntlInjection g_fcntl_injection{};
-
-/// @brief The original fcntl() implementation, renamed by the linker.
-extern "C" int __real_fcntl(int fd, int cmd, ...);
-
-/// @brief Intercepts every fcntl() call in the test binary.
-///        Injects a configurable error for the targeted (fd, cmd) pair;
-///        forwards everything else to the real implementation unchanged.
-extern "C" int __wrap_fcntl(int fd, int cmd, ...)
-{
-    // Extract the optional third argument. fcntl() accepts either an int
-    // (F_SETFD, F_SETFL, …) or a pointer (F_GETLK, …). Extracting as int
-    // and forwarding is safe for the integer commands used in offerService();
-    // non-integer commands are never intercepted so the forwarded value is
-    // ignored by __real_fcntl's own va_arg handling.
-    va_list args;
-    va_start(args, cmd);
-    const int third_arg = va_arg(args, int);
-    va_end(args);
-
-    if (g_fcntl_injection.active && fd == g_fcntl_injection.target_fd && cmd == g_fcntl_injection.target_cmd)
-    {
-        // error injections through the wrapper
-        errno = g_fcntl_injection.errno_value;
-        return -1;
-    }
-
-    // forwarding to the real implementation
-    return __real_fcntl(fd, cmd, third_arg);
-}
 
 namespace score::mw::lifecycle::internal
 {
@@ -109,7 +30,6 @@ namespace
 
 using ::testing::_;
 using ::testing::DoAll;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::SaveArg;
@@ -270,9 +190,6 @@ class ControlProviderUT : public ::testing::Test
         ON_CALL(skeleton_mock_, Allocate()).WillByDefault(Return(score::Result<FakeAllocateePtr>{FakeAllocateePtr{}}));
         ON_CALL(skeleton_mock_, Send(_)).WillByDefault(Return(score::Result<void>{}));
 
-        ON_CALL(graph_, registerActiveRunTargetCallback(_)).WillByDefault(Invoke([this](ActivationCallbackT cb) {
-            activation_callback_ = std::move(cb);
-        }));
         ON_CALL(graph_, getActiveRunTarget()).WillByDefault(Return(score::Result<IdentifierHash>{default_run_target_}));
         ON_CALL(graph_, setRequestedRunTarget(_, _)).WillByDefault(Return(score::Result<void>{}));
     }
@@ -290,14 +207,6 @@ class ControlProviderUT : public ::testing::Test
         return std::move(result).value();
     }
 
-    /// @brief Fire the activation callback captured during Create(), as if the graph just
-    ///        completed a Run Target transition.
-    void TriggerActivation(IdentifierHash state, RunTargetActivationSource source)
-    {
-        ASSERT_TRUE(activation_callback_) << "registerActiveRunTargetCallback was never called";
-        activation_callback_(state, source);
-    }
-
     // Registered by IdentifierHash constructor — stays in the global registry for the
     // process lifetime. Use unique names per translation unit to avoid cross-test collisions.
     const IdentifierHash default_run_target_{"cp_ut_default"};
@@ -308,7 +217,6 @@ class ControlProviderUT : public ::testing::Test
     // Handlers captured via SaveArg during Create() / MakeProvider():
     std::function<void(ActivateRunTargetResponse&, const ActivateRunTargetRequest&)> on_activate_;
     std::function<void(GetActiveRunTargetResponse&)> on_get_active_;
-    ActivationCallbackT activation_callback_;
 };
 
 // ============================================================================
@@ -412,13 +320,13 @@ TEST_F(ControlProviderUT, Create_Success_RegistersHandlersAndOffersService)
 {
     RecordProperty(
         "Description",
-        "On the happy path Create() registers both method handlers, registers the "
-        "activation callback with the graph, offers the service, and returns a "
-        "non-null provider.");
+        "On the happy path Create() registers both method handlers, offers the "
+        "service, returns a non-null provider and leaves the activation callback "
+        "registration to the owner.");
 
     EXPECT_CALL(skeleton_mock_, ActivateRunTargetRegisterHandler(_)).Times(1);
     EXPECT_CALL(skeleton_mock_, GetActiveRunTargetRegisterHandler(_)).Times(1);
-    EXPECT_CALL(graph_, registerActiveRunTargetCallback(_)).Times(1);
+    EXPECT_CALL(graph_, registerActiveRunTargetCallback(_)).Times(0);
     EXPECT_CALL(skeleton_mock_, OfferService()).Times(1);
 
     const auto result = TestControlProvider::Create(&graph_);
@@ -622,7 +530,7 @@ TEST_F(ControlProviderUT, GetActiveRunTarget_UnexpectedError_Aborts)
 }
 
 // ============================================================================
-// handleActivationResult
+// publishActivationResult
 // ============================================================================
 
 TEST_F(ControlProviderUT, ActivationResult_AllocateFails_SendNotAttempted)
@@ -635,7 +543,7 @@ TEST_F(ControlProviderUT, ActivationResult_AllocateFails_SendNotAttempted)
     EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
     EXPECT_CALL(skeleton_mock_, Send(_)).Times(0);
 
-    TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+    provider->publishActivationResult(known, RunTargetActivationSource::kStateManagerRequest);
 }
 
 TEST_F(ControlProviderUT, ActivationResult_SendFails_NocrashAfterAllocate)
@@ -651,7 +559,7 @@ TEST_F(ControlProviderUT, ActivationResult_SendFails_NocrashAfterAllocate)
     EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(score::Result<FakeAllocateePtr>{FakeAllocateePtr{}}));
     EXPECT_CALL(skeleton_mock_, Send(_)).WillOnce(Return(MakeUnexpected(ExecErrc::kCommunicationError)));
 
-    TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+    provider->publishActivationResult(known, RunTargetActivationSource::kStateManagerRequest);
 }
 
 TEST_F(ControlProviderUT, ActivationResult_Success_EventPopulatedAndSent)
@@ -669,89 +577,10 @@ TEST_F(ControlProviderUT, ActivationResult_Success_EventPopulatedAndSent)
     EXPECT_CALL(skeleton_mock_, Allocate()).WillOnce(Return(score::Result<FakeAllocateePtr>{FakeAllocateePtr{}}));
     EXPECT_CALL(skeleton_mock_, Send(_)).WillOnce(DoAll(SaveArg<0>(&sent), Return(score::Result<void>{})));
 
-    TriggerActivation(known, RunTargetActivationSource::kStateManagerRequest);
+    provider->publishActivationResult(known, RunTargetActivationSource::kStateManagerRequest);
 
     EXPECT_EQ(sent.data.activated_run_target, RunTargetName{"cp_ut_success_target"});
     EXPECT_EQ(sent.data.activation_source, RunTargetActivationSource::kStateManagerRequest);
-}
-
-// ============================================================================
-// offerService — FD_CLOEXEC workaround
-// Testing workaround for https://github.com/eclipse-score/communication/issues/1064
-//
-// Uses the __wrap_fcntl linker wrapper defined at file scope above.
-// ScopedFcntlError activates error injection for a specific (fd, cmd) pair
-// and restores clean state on destruction.
-// ============================================================================
-
-/// @brief RAII guard that activates fcntl() error injection for one (fd, cmd) pair
-///        and clears the injection state when it goes out of scope.
-struct ScopedFcntlError
-{
-    ScopedFcntlError(int fd, int cmd, int errno_val = EINVAL)
-    {
-        g_fcntl_injection = {true, fd, cmd, errno_val};
-    }
-    ~ScopedFcntlError()
-    {
-        g_fcntl_injection = {};
-    }
-};
-
-TEST_F(ControlProviderUT, OfferService_OpenFd_SetsCloexec)
-{
-    RecordProperty(
-        "Description",
-        "offerService() sets FD_CLOEXEC on open file descriptors in [0, 16) "
-        "except stdin, stdout and stderr, which are explicitly skipped. "
-        "A pipe opened before Create() must have the flag set afterwards; "
-        "the standard streams must be left completely unchanged.");
-
-    const int stdin_flags_before = fcntl(STDIN_FILENO, F_GETFD);
-    const int stdout_flags_before = fcntl(STDOUT_FILENO, F_GETFD);
-    const int stderr_flags_before = fcntl(STDERR_FILENO, F_GETFD);
-    ASSERT_NE(stdin_flags_before, -1) << "fcntl F_GETFD failed for stdin";
-    ASSERT_NE(stdout_flags_before, -1) << "fcntl F_GETFD failed for stdout";
-    ASSERT_NE(stderr_flags_before, -1) << "fcntl F_GETFD failed for stderr";
-
-    int fds[2]{-1, -1};
-    ASSERT_EQ(pipe(fds), 0) << "pipe() failed";
-    ASSERT_LT(fds[0], 16) << "read end of pipe is outside the fd range covered by offerService()";
-    ASSERT_LT(fds[1], 16) << "write end of pipe is outside the fd range covered by offerService()";
-
-    auto provider = MakeProvider();
-
-    EXPECT_TRUE(fcntl(fds[0], F_GETFD) & FD_CLOEXEC) << "read end of pipe (fd " << fds[0] << ") did not get FD_CLOEXEC";
-    EXPECT_TRUE(fcntl(fds[1], F_GETFD) & FD_CLOEXEC)
-        << "write end of pipe (fd " << fds[1] << ") did not get FD_CLOEXEC";
-
-    EXPECT_EQ(fcntl(STDIN_FILENO, F_GETFD), stdin_flags_before) << "offerService() modified stdin flags";
-    EXPECT_EQ(fcntl(STDOUT_FILENO, F_GETFD), stdout_flags_before) << "offerService() modified stdout flags";
-    EXPECT_EQ(fcntl(STDERR_FILENO, F_GETFD), stderr_flags_before) << "offerService() modified stderr flags";
-
-    close(fds[0]);
-    close(fds[1]);
-}
-
-TEST_F(ControlProviderUT, OfferService_FSetfdFails_LogsAndContinues)
-{
-    RecordProperty(
-        "Description",
-        "When F_SETFD fails for an open file descriptor, offerService() logs a "
-        "warning and continues rather than terminating. The failure is injected "
-        "via the __wrap_fcntl linker wrapper for the read end of a pipe.");
-
-    int fds[2]{-1, -1};
-    ASSERT_EQ(pipe(fds), 0) << "pipe() failed";
-    ASSERT_LT(fds[0], 16) << "read end of pipe is outside the fd range covered by offerService()";
-
-    {
-        const ScopedFcntlError inject{fds[0], F_SETFD};
-        auto provider = MakeProvider();
-    }
-
-    close(fds[0]);
-    close(fds[1]);
 }
 
 // ============================================================================

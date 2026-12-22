@@ -18,6 +18,7 @@
 #include "score/mw/launch_manager/osal/ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/iprocess.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
+#include "score/mw/launch_manager/process_group_manager/icontrol_service.hpp"
 #include <memory>
 
 namespace score::mw::lifecycle::internal
@@ -37,6 +38,9 @@ struct ProcessHandling
 
     /// @brief Factory to construct component supervisions with.
     ISupervisionFactory& supervision_factory;
+
+    /// @brief Service to offer before a State Manager is started. Nullptr if none is to be offered.
+    IControlService* control_service{nullptr};
 };
 
 }  // namespace score::mw::lifecycle::internal

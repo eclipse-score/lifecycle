@@ -75,8 +75,10 @@ ProcessGroupManager::ProcessGroupManager(
     std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
     std::shared_ptr<IRecoveryClient> recovery_client,
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
-    std::unique_ptr<osal::IProcess> process_interface)
+    std::unique_ptr<osal::IProcess> process_interface,
+    IControlService* control_service)
     : configuration_(std::move(config)),
+      control_service_(control_service),
       process_interface_(std::move(process_interface)),
       file_waiter_(),
       process_map_(nullptr),
@@ -187,7 +189,11 @@ void ProcessGroupManager::initializeProcessGroups()
         configuration_,
         worker_jobs_,
         ProcessHandling{
-            process_interface_.get(), process_map_, &file_waiter_, alive_monitor_->getSupervisionFactory()});
+            process_interface_.get(),
+            process_map_,
+            &file_waiter_,
+            alive_monitor_->getSupervisionFactory(),
+            control_service_});
     tracePoint("lm:create_graph_end");
 
     LM_LOG_DEBUG() << "Graph initialized successfully";
