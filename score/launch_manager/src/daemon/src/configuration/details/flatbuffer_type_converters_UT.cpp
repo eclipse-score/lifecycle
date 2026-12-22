@@ -22,7 +22,9 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -54,27 +56,115 @@ using ::testing::IsTrue;
 }
 
 // ============================================================================
-// Helper: build a Component flatbuffer with a delay ready condition
+// Helper: build a complete Component flatbuffer
 // ============================================================================
 
-::flatbuffers::Offset<fb::Component> buildDelayComponent(
-    ::flatbuffers::FlatBufferBuilder& fbb,
-    const std::uint32_t delay_ms,
-    const std::uint32_t ready_timeout_ms)
+/// @brief Kind of ready condition to put into the component properties.
+enum class ReadyConditionKind
 {
-    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
-    auto bin_name = fbb.CreateString("my_binary");
-    auto ready_cond =
-        fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, delay_ms);
+    kNone,
+    kProcessStarted,
+    kRunningReported,
+    kProcessExited,
+    kFileState,
+    kDelay,
+};
+
+/// @brief Settings of a component built by buildComponentOffset().
+struct ComponentParams
+{
+    std::optional<std::string> binary_name{"my_binary"};
+    ReadyConditionKind ready_condition{ReadyConditionKind::kProcessStarted};
+    std::uint32_t delay_ms{500U};
+    bool with_process_arguments{true};
+    bool with_alive_supervision{false};
+    ::flatbuffers::Optional<fb::Role> role{::flatbuffers::nullopt};
+    std::string name{"TestComp"};
+    std::uint32_t ready_timeout_ms{1500U};
+    ::flatbuffers::Optional<uint32_t> shutdown_timeout_ms{2500U};
+    bool with_bin_dir{true};
+    bool with_working_dir{true};
+    bool with_sandbox{true};
+};
+
+::flatbuffers::Offset<fb::ReadyCondition>
+buildReadyCondition(::flatbuffers::FlatBufferBuilder& fbb, const ReadyConditionKind kind, const std::uint32_t delay_ms)
+{
+    switch (kind)
+    {
+        case ReadyConditionKind::kNone:
+            return 0;
+        case ReadyConditionKind::kProcessStarted:
+            return fb::CreateReadyCondition(fbb, fb::CreateProcessStarted(fbb));
+        case ReadyConditionKind::kRunningReported:
+            return fb::CreateReadyCondition(fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb));
+        case ReadyConditionKind::kProcessExited:
+            return fb::CreateReadyCondition(
+                fbb, 0 /*process_started*/, 0 /*running_reported*/, fb::CreateProcessExited(fbb));
+        case ReadyConditionKind::kFileState:
+            return fb::CreateReadyCondition(
+                fbb,
+                0 /*process_started*/,
+                0 /*running_reported*/,
+                0 /*process_exited*/,
+                fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10));
+        case ReadyConditionKind::kDelay:
+            return fb::CreateReadyCondition(
+                fbb,
+                0 /*process_started*/,
+                0 /*running_reported*/,
+                0 /*process_exited*/,
+                0 /*file_state*/,
+                fb::CreateDelay(fbb, delay_ms));
+    }
+    return 0;
+}
+
+/// @brief Builds a Component flatbuffer in @p fbb without finishing the buffer.
+::flatbuffers::Offset<fb::Component> buildComponentOffset(
+    ::flatbuffers::FlatBufferBuilder& fbb,
+    const ComponentParams& params)
+{
+    ::flatbuffers::Offset<::flatbuffers::String> bin_name{};
+    if (params.binary_name.has_value())
+    {
+        bin_name = fbb.CreateString(*params.binary_name);
+    }
+    auto depends_on = fbb.CreateVectorOfStrings(std::vector<std::string>{"other"});
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<::flatbuffers::String>>> process_args{};
+    if (params.with_process_arguments)
+    {
+        process_args = fbb.CreateVectorOfStrings(std::vector<std::string>{"--flag"});
+    }
+    auto ready_cond = buildReadyCondition(fbb, params.ready_condition, params.delay_ms);
+    ::flatbuffers::Offset<fb::ComponentAliveSupervision> alive_supervision{};
+    if (params.with_alive_supervision)
+    {
+        alive_supervision = fb::CreateComponentAliveSupervision(
+            fbb, 500 /*reporting_cycle_ms*/, 2 /*failed_cycles_tolerance*/, 1 /*min_indications*/);
+    }
     auto comp_props = fb::CreateComponentProperties(
-        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
-    auto bin_dir = fbb.CreateString("/opt");
-    auto work_dir = fbb.CreateString("/tmp");
-    auto sandbox = buildDefaultSandbox(fbb);
+        fbb, bin_name, depends_on, process_args, ready_cond, alive_supervision, params.role);
+
+    ::flatbuffers::Offset<::flatbuffers::String> bin_dir{};
+    if (params.with_bin_dir)
+    {
+        bin_dir = fbb.CreateString("/opt/bin");
+    }
+    ::flatbuffers::Offset<::flatbuffers::String> work_dir{};
+    if (params.with_working_dir)
+    {
+        work_dir = fbb.CreateString("/tmp");
+    }
+    ::flatbuffers::Offset<fb::Sandbox> sandbox{};
+    if (params.with_sandbox)
+    {
+        sandbox = buildDefaultSandbox(fbb);
+    }
     auto deploy = fb::CreateDeploymentConfig(
         fbb,
-        ready_timeout_ms,
-        1000 /*shutdown_timeout_ms*/,
+        params.ready_timeout_ms,
+        params.shutdown_timeout_ms,
         0 /*environmental_variables*/,
         bin_dir,
         work_dir,
@@ -82,8 +172,25 @@ using ::testing::IsTrue;
         0 /*activation_retry_delay_ms*/,
         0 /*recovery_action*/,
         sandbox);
-    auto comp_name = fbb.CreateString("DelayComp");
+    auto comp_name = fbb.CreateString(params.name);
     return fb::CreateComponent(fbb, comp_name, comp_props, deploy);
+}
+
+/// @brief Builds and finishes a Component flatbuffer in @p fbb, and returns its root.
+const fb::Component* buildComponent(::flatbuffers::FlatBufferBuilder& fbb, const ComponentParams& params)
+{
+    fbb.Finish(buildComponentOffset(fbb, params));
+    return ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+}
+
+/// @brief Builds and finishes a ReadyCondition flatbuffer in @p fbb, and returns its root.
+const fb::ReadyCondition* buildRootReadyCondition(
+    ::flatbuffers::FlatBufferBuilder& fbb,
+    const ReadyConditionKind kind,
+    const std::uint32_t delay_ms = 500U)
+{
+    fbb.Finish(buildReadyCondition(fbb, kind, delay_ms));
+    return ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 }
 
 // ============================================================================
@@ -108,69 +215,18 @@ class EnumConversionTest : public TypeConverterTestBase
 {
 };
 
-struct ApplicationTypeTestParam
+TEST_F(EnumConversionTest, ConvertRoleStateManager)
 {
-    fb::ApplicationType fb_type;
-    ApplicationType expected;
-    const char* name;
-};
+    RecordProperty("Description", "convertRole maps StateManager.");
 
-class ApplicationTypeTest : public TypeConverterTestBase, public ::testing::WithParamInterface<ApplicationTypeTestParam>
-{
-};
-
-TEST_P(ApplicationTypeTest, ConvertsToExpectedValue)
-{
-    RecordProperty("Description", "ApplicationType enum maps to correct config value.");
-
-    EXPECT_THAT(convertApplicationType(GetParam().fb_type), Eq(GetParam().expected));
+    EXPECT_THAT(convertRole(fb::Role::StateManager), Eq(Role::StateManager));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ApplicationTypes,
-    ApplicationTypeTest,
-    ::testing::Values(
-        ApplicationTypeTestParam{fb::ApplicationType::Native, ApplicationType::Native, "Native"},
-        ApplicationTypeTestParam{fb::ApplicationType::Reporting, ApplicationType::Reporting, "Reporting"},
-        ApplicationTypeTestParam{
-            fb::ApplicationType::Reporting_And_Supervised,
-            ApplicationType::ReportingAndSupervised,
-            "ReportingAndSupervised"},
-        ApplicationTypeTestParam{
-            fb::ApplicationType::State_Manager,
-            ApplicationType::ReportingAndSupervised,
-            "StateManager"}),
-    [](const ::testing::TestParamInfo<ApplicationTypeTestParam>& param_info) {
-        return param_info.param.name;
-    });
-
-struct ProcessStateTestParam
+TEST_F(EnumConversionTest, ConvertRoleUnknownDies)
 {
-    fb::ProcessState fb_state;
-    ProcessState expected;
-    const char* name;
-};
-
-class ProcessStateTest : public TypeConverterTestBase, public ::testing::WithParamInterface<ProcessStateTestParam>
-{
-};
-
-TEST_P(ProcessStateTest, ConvertsToExpectedValue)
-{
-    RecordProperty("Description", "ProcessState enum maps to correct config value.");
-
-    EXPECT_THAT(convertProcessState(GetParam().fb_state), Eq(GetParam().expected));
+    RecordProperty("Description", "convertRole fires an assertion if an undefined enum is given.");
+    EXPECT_DEATH(static_cast<void>(convertRole(static_cast<fb::Role>(static_cast<int>(fb::Role::MAX) + 1))), ".*");
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    ProcessStates,
-    ProcessStateTest,
-    ::testing::Values(
-        ProcessStateTestParam{fb::ProcessState::Running, ProcessState::Running, "Running"},
-        ProcessStateTestParam{fb::ProcessState::Terminated, ProcessState::Terminated, "Terminated"}),
-    [](const ::testing::TestParamInfo<ProcessStateTestParam>& param_info) {
-        return param_info.param.name;
-    });
 
 struct SchedulingPolicyTestParam
 {
@@ -465,45 +521,56 @@ TEST_F(ConverterTest, ConvertComponentAliveSupervisionOnlyMaxIndicationsPresent)
     EXPECT_THAT(*result->max_indications, Eq(5U));
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileValid)
+TEST_F(ConverterTest, ConvertComponentPropertiesValid)
 {
-    RecordProperty("Description", "convertApplicationProfile maps all fields correctly.");
+    RecordProperty("Description", "convertComponentProperties maps depends_on, the ready condition and the role.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, fb::ApplicationType::Reporting_And_Supervised, true /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    ComponentParams params{};
+    params.ready_condition = ReadyConditionKind::kRunningReported;
+    params.role = fb::Role::StateManager;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertApplicationProfile(ptr);
+    auto result = convertComponentProperties(ptr->component_properties());
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->application_type, Eq(ApplicationType::ReportingAndSupervised));
-    EXPECT_THAT(result->is_self_terminating, IsTrue());
+    EXPECT_THAT(result->depends_on, Eq(std::vector<std::string>{"other"}));
+    EXPECT_THAT(result->ready_condition, ::testing::VariantWith<RunningReported>(::testing::_));
+    EXPECT_THAT(result->role, Eq(std::optional<Role>{Role::StateManager}));
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileMissingTypeReturnsError)
+TEST_F(ConverterTest, ConvertComponentPropertiesWithoutRole)
 {
-    RecordProperty("Description", "Missing application_type returns InvalidFormat.");
+    RecordProperty("Description", "convertComponentProperties sets no role if none is configured.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, ::flatbuffers::nullopt /*application_type*/, false /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    const auto* ptr = buildComponent(fbb, ComponentParams{});
 
-    auto result = convertApplicationProfile(ptr);
-    ASSERT_THAT(result.has_value(), IsFalse());
-    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+    auto result = convertComponentProperties(ptr->component_properties());
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->role.has_value(), IsFalse());
 }
 
-TEST_F(ConverterTest, ConvertApplicationProfileMissingSelfTerminatingReturnsError)
+TEST_F(ConverterTest, ConvertComponentPropertiesMissingReadyConditionHasNoReadyCondition)
 {
-    RecordProperty("Description", "Missing is_self_terminating returns InvalidFormat.");
+    RecordProperty("Description", "A missing ready condition is converted to no ready condition.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto ap =
-        fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, ::flatbuffers::nullopt /*is_self_terminating*/);
-    fbb.Finish(ap);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ApplicationProfile>(fbb.GetBufferPointer());
+    ComponentParams params{};
+    params.ready_condition = ReadyConditionKind::kNone;
+    const auto* ptr = buildComponent(fbb, params);
 
-    auto result = convertApplicationProfile(ptr);
+    auto result = convertComponentProperties(ptr->component_properties());
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->ready_condition, ::testing::VariantWith<std::monostate>(::testing::_));
+}
+
+TEST_F(ConverterTest, ConvertComponentPropertiesInvalidReadyConditionReturnsError)
+{
+    RecordProperty("Description", "convertComponentProperties propagates an invalid ready condition.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params{};
+    params.ready_condition = ReadyConditionKind::kDelay;
+    params.delay_ms = 0U;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponentProperties(ptr->component_properties());
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -514,40 +581,82 @@ TEST_F(ConverterTest, ConvertReadyConditionNullDeath)
     EXPECT_DEATH(static_cast<void>(convertReadyCondition(nullptr)), ".*");
 }
 
-TEST_F(ConverterTest, ConvertReadyConditionWithProcessState)
+struct ReadyConditionKindParam
 {
-    RecordProperty("Description", "convertReadyCondition maps process_state correctly.");
+    ReadyConditionKind kind;
+    std::size_t expected_index;
+    const char* name;
+};
+
+class ReadyConditionKindTest : public ConverterTest, public ::testing::WithParamInterface<ReadyConditionKindParam>
+{
+};
+
+TEST_P(ReadyConditionKindTest, ConvertsToMatchingReadyCondition)
+{
+    RecordProperty("Description", "convertReadyCondition maps each kind of ready condition to its alternative.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Terminated);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+    const auto* ptr = buildRootReadyCondition(fbb, GetParam().kind);
 
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(*result, ::testing::VariantWith<ProcessState>(ProcessState::Terminated));
+    EXPECT_THAT(result->index(), Eq(GetParam().expected_index));
 }
+
+constexpr std::size_t kProcessStartedIndex = 1U;
+constexpr std::size_t kRunningReportedIndex = 2U;
+constexpr std::size_t kProcessExitedIndex = 3U;
+constexpr std::size_t kFileStateIndex = 4U;
+constexpr std::size_t kDelayIndex = 5U;
+static_assert(std::is_same_v<std::variant_alternative_t<kProcessStartedIndex, ReadyCondition>, ProcessStarted>);
+static_assert(std::is_same_v<std::variant_alternative_t<kRunningReportedIndex, ReadyCondition>, RunningReported>);
+static_assert(std::is_same_v<std::variant_alternative_t<kProcessExitedIndex, ReadyCondition>, ProcessExited>);
+static_assert(std::is_same_v<std::variant_alternative_t<kFileStateIndex, ReadyCondition>, FileState>);
+static_assert(std::is_same_v<std::variant_alternative_t<kDelayIndex, ReadyCondition>, Delay>);
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditionKinds,
+    ReadyConditionKindTest,
+    ::testing::Values(
+        ReadyConditionKindParam{ReadyConditionKind::kProcessStarted, kProcessStartedIndex, "ProcessStarted"},
+        ReadyConditionKindParam{ReadyConditionKind::kRunningReported, kRunningReportedIndex, "RunningReported"},
+        ReadyConditionKindParam{ReadyConditionKind::kProcessExited, kProcessExitedIndex, "ProcessExited"},
+        ReadyConditionKindParam{ReadyConditionKind::kFileState, kFileStateIndex, "FileState"},
+        ReadyConditionKindParam{ReadyConditionKind::kDelay, kDelayIndex, "Delay"}),
+    [](const ::testing::TestParamInfo<ReadyConditionKindParam>& param_info) {
+        return param_info.param.name;
+    });
 
 TEST_F(ConverterTest, ConvertReadyConditionWithFileState)
 {
     RecordProperty("Description", "convertReadyCondition maps file_state correctly.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
-    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+    const auto* ptr = buildRootReadyCondition(fbb, ReadyConditionKind::kFileState);
 
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(*result, ::testing::VariantWith<FileState>(::testing::Field(&FileState::file_path, Eq("/tmp/ready"))));
 }
 
-TEST_F(ConverterTest, ConvertReadyConditionWithBothStatesReturnsError)
+TEST_F(ConverterTest, ConvertReadyConditionWithNoneSetReturnsError)
 {
-    RecordProperty(
-        "Description", "convertReadyCondition with both process_state and file_state returns InvalidFormat.");
+    RecordProperty("Description", "convertReadyCondition returns InvalidFormat if no ready condition is set.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists);
-    auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Running, fs);
+    fbb.Finish(fb::CreateReadyCondition(fbb));
+    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(ConverterTest, ConvertReadyConditionWithTwoSetReturnsError)
+{
+    RecordProperty("Description", "convertReadyCondition returns InvalidFormat if more than one is set.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    auto rc =
+        fb::CreateReadyCondition(fbb, fb::CreateProcessStarted(fbb), 0 /*running_reported*/, 0 /*process_exited*/, fs);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
@@ -556,27 +665,13 @@ TEST_F(ConverterTest, ConvertReadyConditionWithBothStatesReturnsError)
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
-TEST_F(ConverterTest, ConvertReadyConditionWithNeitherStateDeath)
-{
-    RecordProperty(
-        "Description",
-        "convertReadyCondition fires an assertion if neither process_state nor file_state is configured, as the "
-        "configuration script always defaults one of them.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
-
-    EXPECT_DEATH(static_cast<void>(convertReadyCondition(ptr)), ".*");
-}
-
 TEST_F(ConverterTest, ConvertReadyConditionWithMissingPollingIntervalReturnsError)
 {
     RecordProperty(
         "Description", "convertReadyCondition propagates a missing FileState::polling_interval_ms as InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
     auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists);
-    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs);
+    auto rc = fb::CreateReadyCondition(fbb, 0 /*process_started*/, 0 /*running_reported*/, 0 /*process_exited*/, fs);
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
@@ -589,9 +684,7 @@ TEST_F(ConverterTest, ConvertReadyConditionWithDelay)
 {
     RecordProperty("Description", "convertReadyCondition maps delay_ms correctly.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, 500);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+    const auto* ptr = buildRootReadyCondition(fbb, ReadyConditionKind::kDelay, 500U);
 
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
@@ -603,34 +696,24 @@ TEST_F(ConverterTest, ConvertReadyConditionWithZeroDelayReturnsError)
 {
     RecordProperty("Description", "convertReadyCondition with delay_ms of 0 returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, 0 /*file_state*/, 0);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
+    const auto* ptr = buildRootReadyCondition(fbb, ReadyConditionKind::kDelay, 0U);
 
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
-TEST_F(ConverterTest, ConvertReadyConditionWithDelayAndProcessStateReturnsError)
+TEST_F(ConverterTest, ConvertReadyConditionWithMissingDelayReturnsError)
 {
-    RecordProperty("Description", "convertReadyCondition with both process_state and delay_ms returns InvalidFormat.");
+    RecordProperty("Description", "convertReadyCondition with a delay without delay_ms returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto rc = fb::CreateReadyCondition(fbb, fb::ProcessState::Running, 0 /*file_state*/, 500);
-    fbb.Finish(rc);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
-
-    auto result = convertReadyCondition(ptr);
-    ASSERT_THAT(result.has_value(), IsFalse());
-    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
-}
-
-TEST_F(ConverterTest, ConvertReadyConditionWithDelayAndFileStateReturnsError)
-{
-    RecordProperty("Description", "convertReadyCondition with both file_state and delay_ms returns InvalidFormat.");
-    ::flatbuffers::FlatBufferBuilder fbb;
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
-    auto rc = fb::CreateReadyCondition(fbb, ::flatbuffers::nullopt /*process_state*/, fs, 500);
+    auto rc = fb::CreateReadyCondition(
+        fbb,
+        0 /*process_started*/,
+        0 /*running_reported*/,
+        0 /*process_exited*/,
+        0 /*file_state*/,
+        fb::CreateDelay(fbb));
     fbb.Finish(rc);
     const auto* ptr = ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 
@@ -1214,7 +1297,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigRestartRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<RestartAction>(*result->recovery_action), IsTrue());
@@ -1246,7 +1329,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     ASSERT_THAT(result->recovery_action.has_value(), IsTrue());
     ASSERT_THAT(std::holds_alternative<SwitchRunTargetAction>(*result->recovery_action), IsTrue());
@@ -1255,7 +1338,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigSwitchRunTargetRecoveryAction)
 
 TEST_F(ConverterTest, ConvertDeploymentConfigValid)
 {
-    RecordProperty("Description", "convertDeploymentConfig maps all fields correctly.");
+    RecordProperty("Description", "convertDeploymentConfig maps the settings which apply to every component.");
     ::flatbuffers::FlatBufferBuilder fbb;
     auto bin_dir = fbb.CreateString("/opt/bin");
     auto work_dir = fbb.CreateString("/tmp");
@@ -1274,13 +1357,9 @@ TEST_F(ConverterTest, ConvertDeploymentConfigValid)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {"--flag"}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->ready_timeout_ms, Eq(1500U));
-    EXPECT_THAT(result->shutdown_timeout_ms, Eq(2500U));
-    EXPECT_THAT(result->process_command.executablePath(), Eq("/opt/bin/my_binary"));
-    EXPECT_THAT(result->process_command.arguments(), Eq(std::vector<std::string>{"--flag"}));
-    EXPECT_THAT(result->working_dir, Eq("/tmp"));
     EXPECT_THAT(result->activation_attempts, Eq(1U));
     EXPECT_THAT(result->recovery_action.has_value(), IsFalse());
 }
@@ -1306,7 +1385,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationAttemptsCarriedThrough)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_attempts, Eq(3U));
 }
@@ -1333,7 +1412,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigZeroActivationAttemptsReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1359,7 +1438,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationAttemptsReturnsErr
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1385,7 +1464,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigActivationRetryDelayCarriedThrough)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->activation_retry_delay_ms, Eq(250U));
 }
@@ -1411,7 +1490,7 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingActivationRetryDelayReturnsE
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
@@ -1437,89 +1516,252 @@ TEST_F(ConverterTest, ConvertDeploymentConfigMissingReadyTimeoutReturnsError)
     fbb.Finish(deploy);
     const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertDeploymentConfig(ptr);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
-TEST_F(ConverterTest, ConvertDeploymentConfigMissingShutdownTimeoutReturnsError)
+TEST_F(ConverterTest, ConvertProcessConfigValid)
 {
-    RecordProperty("Description", "Missing shutdown_timeout_ms returns InvalidFormat.");
+    RecordProperty("Description", "convertProcessConfig collects the process settings from both sections.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto bin_dir = fbb.CreateString("/opt");
-    auto work_dir = fbb.CreateString("/tmp");
-    auto sandbox = buildDefaultSandbox(fbb);
-    auto deploy = fb::CreateDeploymentConfig(
-        fbb,
-        1000 /*ready_timeout_ms*/,
-        ::flatbuffers::nullopt /*shutdown_timeout_ms*/,
-        0 /*environmental_variables*/,
-        bin_dir,
-        work_dir,
-        1 /*activation_attempts*/,
-        0 /*activation_retry_delay_ms*/,
-        0 /*recovery_action*/,
-        sandbox);
-    fbb.Finish(deploy);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::DeploymentConfig>(fbb.GetBufferPointer());
+    const auto* ptr = buildComponent(fbb, ComponentParams{});
 
-    auto result = convertDeploymentConfig(ptr, "my_binary", {}, priority_ranges_);
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->process_command.executablePath(), Eq("/opt/bin/my_binary"));
+    EXPECT_THAT(result->process_command.arguments(), Eq(std::vector<std::string>{"--flag"}));
+    EXPECT_THAT(result->working_dir, Eq("/tmp"));
+    EXPECT_THAT(result->shutdown_timeout_ms, Eq(2500U));
+    EXPECT_THAT(result->alive_supervision.has_value(), IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertProcessConfigWithAliveSupervisionIsSupervised)
+{
+    RecordProperty("Description", "A process is supervised if and only if alive_supervision is configured.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params{};
+    params.with_alive_supervision = true;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    ASSERT_THAT(result->alive_supervision.has_value(), IsTrue());
+    EXPECT_THAT(result->alive_supervision->reporting_cycle_ms, Eq(500U));
+}
+
+struct MissingProcessSettingParam
+{
+    ::flatbuffers::Optional<uint32_t> shutdown_timeout_ms;
+    bool with_bin_dir;
+    bool with_working_dir;
+    bool with_sandbox;
+    const char* name;
+};
+
+class MissingProcessSettingTest : public ConverterTest, public ::testing::WithParamInterface<MissingProcessSettingParam>
+{
+};
+
+TEST_P(MissingProcessSettingTest, ReturnsError)
+{
+    RecordProperty("Description", "convertProcessConfig returns InvalidFormat if a setting of the process is missing.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params{};
+    params.shutdown_timeout_ms = GetParam().shutdown_timeout_ms;
+    params.with_bin_dir = GetParam().with_bin_dir;
+    params.with_working_dir = GetParam().with_working_dir;
+    params.with_sandbox = GetParam().with_sandbox;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertProcessConfig(ptr->component_properties(), ptr->deployment_config(), priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
     EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    ProcessSettings,
+    MissingProcessSettingTest,
+    ::testing::Values(
+        MissingProcessSettingParam{::flatbuffers::nullopt, true, true, true, "ShutdownTimeout"},
+        MissingProcessSettingParam{2500U, false, true, true, "BinDir"},
+        MissingProcessSettingParam{2500U, true, false, true, "WorkingDir"},
+        MissingProcessSettingParam{2500U, true, true, false, "Sandbox"}),
+    [](const ::testing::TestParamInfo<MissingProcessSettingParam>& param_info) {
+        return param_info.param.name;
+    });
 
 TEST_F(ConverterTest, ConvertComponentValid)
 {
     RecordProperty("Description", "convertComponent maps name and nested structs.");
     ::flatbuffers::FlatBufferBuilder fbb;
-
-    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
-    auto bin_name = fbb.CreateString("my_binary");
-    auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
-    auto process_args = fbb.CreateVectorOfStrings(std::vector<std::string>{"-v", "--config=x"});
-    auto comp_props =
-        fb::CreateComponentProperties(fbb, bin_name, app_profile, 0 /*depends_on*/, process_args, ready_cond);
-
-    auto bin_dir = fbb.CreateString("/opt");
-    auto work_dir = fbb.CreateString("/tmp");
-    auto sandbox = buildDefaultSandbox(fbb);
-    auto deploy = fb::CreateDeploymentConfig(
-        fbb,
-        1000 /*ready_timeout_ms*/,
-        1000 /*shutdown_timeout_ms*/,
-        0 /*environmental_variables*/,
-        bin_dir,
-        work_dir,
-        1 /*activation_attempts*/,
-        0 /*activation_retry_delay_ms*/,
-        0 /*recovery_action*/,
-        sandbox);
-
-    auto comp_name = fbb.CreateString("TestComp");
-    auto component = fb::CreateComponent(fbb, comp_name, comp_props, deploy);
-    fbb.Finish(component);
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+    ComponentParams params{};
+    params.ready_timeout_ms = 1000U;
+    const auto* ptr = buildComponent(fbb, params);
 
     auto result = convertComponent(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->name, Eq("TestComp"));
-    EXPECT_THAT(result->deployment_config.process_command.executablePath(), Eq("/opt/my_binary"));
     EXPECT_THAT(result->deployment_config.ready_timeout_ms, Eq(1000U));
-    EXPECT_THAT(
-        result->deployment_config.process_command.arguments(), Eq(std::vector<std::string>{"-v", "--config=x"}));
-    char* const* argv = result->deployment_config.process_command.argv();
-    EXPECT_STREQ(argv[0], "/opt/my_binary");
-    EXPECT_STREQ(argv[1], "-v");
-    EXPECT_STREQ(argv[2], "--config=x");
-    EXPECT_EQ(argv[3], nullptr);
+    EXPECT_THAT(result->component_properties.ready_condition, ::testing::VariantWith<ProcessStarted>(::testing::_));
+    ASSERT_THAT(std::holds_alternative<ProcessConfig>(result->process), IsTrue());
+    const ProcessConfig& process = std::get<ProcessConfig>(result->process);
+    EXPECT_THAT(process.process_command.executablePath(), Eq("/opt/bin/my_binary"));
+    char* const* argv = process.process_command.argv();
+    EXPECT_STREQ(argv[0], "/opt/bin/my_binary");
+    EXPECT_STREQ(argv[1], "--flag");
+    EXPECT_EQ(argv[2], nullptr);
 }
+
+TEST_F(ConverterTest, ConvertComponentWithInvalidProcessReturnsError)
+{
+    RecordProperty("Description", "convertComponent propagates invalid process settings.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params{};
+    params.with_sandbox = false;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+/// @brief Settings of a component without binary_name and without the settings which require a process.
+ComponentParams componentWithoutProcess(const ReadyConditionKind ready_condition)
+{
+    ComponentParams params{};
+    params.binary_name = std::nullopt;
+    params.ready_condition = ready_condition;
+    params.with_process_arguments = false;
+    params.shutdown_timeout_ms = ::flatbuffers::nullopt;
+    params.with_bin_dir = false;
+    params.with_working_dir = false;
+    params.with_sandbox = false;
+    return params;
+}
+
+struct ComponentWithoutProcessParam
+{
+    ReadyConditionKind ready_condition;
+    const char* name;
+};
+
+class ComponentWithoutProcessTest : public ConverterTest,
+                                    public ::testing::WithParamInterface<ComponentWithoutProcessParam>
+{
+};
+
+TEST_P(ComponentWithoutProcessTest, HasNoProcess)
+{
+    RecordProperty(
+        "Description",
+        "A component without binary_name has no process. It may have a ready condition which needs no process, and "
+        "needs no process specific deployment settings.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    const auto* ptr = buildComponent(fbb, componentWithoutProcess(GetParam().ready_condition));
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(std::holds_alternative<std::monostate>(result->process), IsTrue());
+    EXPECT_THAT(result->component_properties.depends_on, Eq(std::vector<std::string>{"other"}));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditions,
+    ComponentWithoutProcessTest,
+    ::testing::Values(
+        ComponentWithoutProcessParam{ReadyConditionKind::kNone, "None"},
+        ComponentWithoutProcessParam{ReadyConditionKind::kFileState, "FileState"},
+        ComponentWithoutProcessParam{ReadyConditionKind::kDelay, "Delay"}),
+    [](const ::testing::TestParamInfo<ComponentWithoutProcessParam>& param_info) {
+        return param_info.param.name;
+    });
+
+TEST_F(ConverterTest, ConvertComponentWithoutProcessIgnoresProcessSettings)
+{
+    RecordProperty(
+        "Description", "The process specific deployment settings of a component without binary_name are ignored.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params{};
+    params.binary_name = std::nullopt;
+    params.ready_condition = ReadyConditionKind::kNone;
+    params.with_process_arguments = false;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(std::holds_alternative<std::monostate>(result->process), IsTrue());
+}
+
+struct InvalidWithoutProcessParam
+{
+    ReadyConditionKind ready_condition;
+    bool with_process_arguments;
+    bool with_alive_supervision;
+    ::flatbuffers::Optional<fb::Role> role;
+    const char* name;
+};
+
+class InvalidWithoutProcessTest : public ConverterTest, public ::testing::WithParamInterface<InvalidWithoutProcessParam>
+{
+};
+
+TEST_P(InvalidWithoutProcessTest, ReturnsError)
+{
+    RecordProperty(
+        "Description",
+        "A component without binary_name must not set a ready condition which needs a process, process_arguments, "
+        "alive_supervision or a role.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params = componentWithoutProcess(GetParam().ready_condition);
+    params.with_process_arguments = GetParam().with_process_arguments;
+    params.with_alive_supervision = GetParam().with_alive_supervision;
+    params.role = GetParam().role;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ProcessOnlySettings,
+    InvalidWithoutProcessTest,
+    ::testing::Values(
+        InvalidWithoutProcessParam{
+            ReadyConditionKind::kProcessStarted,
+            false,
+            false,
+            ::flatbuffers::nullopt,
+            "ProcessStarted"},
+        InvalidWithoutProcessParam{
+            ReadyConditionKind::kRunningReported,
+            false,
+            false,
+            ::flatbuffers::nullopt,
+            "RunningReported"},
+        InvalidWithoutProcessParam{
+            ReadyConditionKind::kProcessExited,
+            false,
+            false,
+            ::flatbuffers::nullopt,
+            "ProcessExited"},
+        InvalidWithoutProcessParam{ReadyConditionKind::kNone, true, false, ::flatbuffers::nullopt, "ProcessArguments"},
+        InvalidWithoutProcessParam{ReadyConditionKind::kNone, false, true, ::flatbuffers::nullopt, "AliveSupervision"},
+        InvalidWithoutProcessParam{ReadyConditionKind::kNone, false, false, fb::Role::StateManager, "Role"}),
+    [](const ::testing::TestParamInfo<InvalidWithoutProcessParam>& param_info) {
+        return param_info.param.name;
+    });
 
 TEST_F(ConverterTest, ConvertComponentWithDelayLessThanReadyTimeout)
 {
     RecordProperty("Description", "convertComponent accepts a delay_ms which is less than ready_timeout_ms.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    fbb.Finish(buildDelayComponent(fbb, 999 /*delay_ms*/, 1000 /*ready_timeout_ms*/));
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+    ComponentParams params{};
+    params.ready_condition = ReadyConditionKind::kDelay;
+    params.delay_ms = 999U;
+    params.ready_timeout_ms = 1000U;
+    const auto* ptr = buildComponent(fbb, params);
 
     auto result = convertComponent(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsTrue());
@@ -1533,8 +1775,11 @@ TEST_F(ConverterTest, ConvertComponentWithDelayNotLessThanReadyTimeoutReturnsErr
     RecordProperty(
         "Description", "convertComponent returns InvalidFormat if delay_ms is not less than ready_timeout_ms.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    fbb.Finish(buildDelayComponent(fbb, 1000 /*delay_ms*/, 1000 /*ready_timeout_ms*/));
-    const auto* ptr = ::flatbuffers::GetRoot<fb::Component>(fbb.GetBufferPointer());
+    ComponentParams params{};
+    params.ready_condition = ReadyConditionKind::kDelay;
+    params.delay_ms = 1000U;
+    params.ready_timeout_ms = 1000U;
+    const auto* ptr = buildComponent(fbb, params);
 
     auto result = convertComponent(ptr, priority_ranges_);
     ASSERT_THAT(result.has_value(), IsFalse());
@@ -1547,28 +1792,9 @@ TEST_F(ConverterTest, ConvertComponentsValid)
     ::flatbuffers::FlatBufferBuilder fbb;
 
     auto build_comp = [&](const char* name) {
-        auto app_profile =
-            fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
-        auto bin_name = fbb.CreateString(name);
-        auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
-        auto comp_props = fb::CreateComponentProperties(
-            fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
-        auto bin_dir = fbb.CreateString("/opt");
-        auto work_dir = fbb.CreateString("/tmp");
-        auto sandbox = buildDefaultSandbox(fbb);
-        auto deploy = fb::CreateDeploymentConfig(
-            fbb,
-            1000 /*ready_timeout_ms*/,
-            1000 /*shutdown_timeout_ms*/,
-            0 /*environmental_variables*/,
-            bin_dir,
-            work_dir,
-            1 /*activation_attempts*/,
-            0 /*activation_retry_delay_ms*/,
-            0 /*recovery_action*/,
-            sandbox);
-        auto comp_name = fbb.CreateString(name);
-        return fb::CreateComponent(fbb, comp_name, comp_props, deploy);
+        ComponentParams params{};
+        params.name = name;
+        return buildComponentOffset(fbb, params);
     };
 
     auto comp_a = build_comp("CompA");
@@ -1592,28 +1818,11 @@ TEST_F(ConverterTest, ConvertComponentsWithInvalidComponentReturnsError)
     RecordProperty("Description", "convertComponents returns error when a component has invalid fields.");
     ::flatbuffers::FlatBufferBuilder fbb;
 
-    auto app_profile =
-        fb::CreateApplicationProfile(fbb, ::flatbuffers::nullopt /*application_type*/, false /*is_self_terminating*/);
-    auto bin_name = fbb.CreateString("bad_bin");
-    auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
-    auto comp_props = fb::CreateComponentProperties(
-        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
-    auto bin_dir = fbb.CreateString("/opt");
-    auto work_dir = fbb.CreateString("/tmp");
-    auto sandbox = buildDefaultSandbox(fbb);
-    auto deploy = fb::CreateDeploymentConfig(
-        fbb,
-        1000 /*ready_timeout_ms*/,
-        1000 /*shutdown_timeout_ms*/,
-        0 /*environmental_variables*/,
-        bin_dir,
-        work_dir,
-        1 /*activation_attempts*/,
-        0 /*activation_retry_delay_ms*/,
-        0 /*recovery_action*/,
-        sandbox);
-    auto comp_name = fbb.CreateString("BadComp");
-    auto comp = fb::CreateComponent(fbb, comp_name, comp_props, deploy);
+    ComponentParams params{};
+    params.name = "BadComp";
+    params.ready_condition = ReadyConditionKind::kDelay;
+    params.delay_ms = 0U;
+    auto comp = buildComponentOffset(fbb, params);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
     fbb.Finish(comps);
     const auto* ptr =

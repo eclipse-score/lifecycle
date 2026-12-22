@@ -56,8 +56,8 @@ class IProcess
     /// communication channel. If NULL
     ///                is passed in this parameter, no communication channel will be set up (the case for non-reporting
     ///                processes)
-    ///@param[in] config Pointer to the process start-up configuration. This has to be a valid pointer to a structure of
-    /// this type.
+    ///@param[in] config Configuration of the component to start. The component must have a process. The communication
+    /// channel for kRunning is only set up if the ready condition is RunningReported.
     ///@return Upon successfull child processes creation, startProcess function will return the process ID of the child
     /// process in
     /// the out parameter pointed by a valid pointer pid, and shall return KSuccess as the function return value. If the

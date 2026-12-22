@@ -32,7 +32,7 @@ namespace score::mw::lifecycle::internal::osal
 /// @return kSuccess if a process was created, kFail otherwise. A process that was created but fails to apply its
 /// configuration terminates with EXIT_FAILURE or SIGKILL, which is reported via the normal termination path.
 OsalReturnType
-startProcess(ProcessID& pid, const configuration::ComponentConfig& config, int comms_fd, const IpcCommsP& comms);
+startProcess(ProcessID& pid, const configuration::ProcessConfig& config, int comms_fd, const IpcCommsP& comms);
 
 }  // namespace score::mw::lifecycle::internal::osal
 

@@ -331,6 +331,38 @@ def output_filename(input_filename):
     return f"{stem}_gen.json"
 
 
+def gen_ready_condition(component_name, application_type, ready_condition):
+    """
+    Maps the ready condition of the user configuration to exactly one ready condition of the
+    flatbuffer configuration.
+
+    process_state "Running" waits for the process start of a "Native" application and for the
+    reported kRunning of all other application types. A reporting application no longer waits for
+    kRunning before a "Terminated", "file_state" or "delay_ms" ready condition, which is reported
+    as a warning.
+    """
+    reporting = application_type != "Native"
+    no_longer_waits = (
+        f"Component '{component_name}': ready_condition {{}} no longer waits for kRunning first "
+        f"of the application_type '{application_type}'."
+    )
+    if "file_state" in ready_condition:
+        if reporting:
+            report_warning(no_longer_waits.format("'file_state'"))
+        return {"file_state": ready_condition["file_state"]}
+    if "delay_ms" in ready_condition:
+        if reporting:
+            report_warning(no_longer_waits.format("'delay_ms'"))
+        return {"delay": {"delay_ms": ready_condition["delay_ms"]}}
+    if ready_condition.get("process_state") == "Terminated":
+        if reporting:
+            report_warning(no_longer_waits.format("process_state 'Terminated'"))
+        return {"process_exited": {}}
+    if reporting:
+        return {"running_reported": {}}
+    return {"process_started": {}}
+
+
 def gen_config(output_dir, config, input_filename):
     """
     This function generates the launch manger flatbuffer json configuration file based on the input configuration.
@@ -356,30 +388,38 @@ def gen_config(output_dir, config, input_filename):
 
         component = {"name": component_name}
 
-        app_profile = {
-            "application_type": comp_props["application_profile"]["application_type"]
-        }
-        app_profile["is_self_terminating"] = comp_props["application_profile"].get(
-            "is_self_terminating", False
+        app_profile = comp_props["application_profile"]
+        app_type = app_profile["application_type"]
+        ready_condition = comp_props.get(
+            "ready_condition", {"process_state": "Running"}
         )
-        if is_supervised(comp_props["application_profile"]["application_type"]):
-            alive_sup = comp_props["application_profile"].get("alive_supervision", {})
-            app_profile["alive_supervision"] = {
+        if (
+            app_profile.get("is_self_terminating", False)
+            and ready_condition.get("process_state") != "Terminated"
+        ):
+            report_warning(
+                f"Component '{component_name}': 'is_self_terminating' is ignored. A termination of the "
+                "process is only expected with the ready condition process_state 'Terminated'."
+            )
+
+        props = {
+            "binary_name": comp_props.get("binary_name", ""),
+            "depends_on": comp_props.get("depends_on", []),
+            "process_arguments": comp_props.get("process_arguments", []),
+            "ready_condition": gen_ready_condition(
+                component_name, app_type, ready_condition
+            ),
+        }
+        if is_supervised(app_type):
+            alive_sup = app_profile.get("alive_supervision", {})
+            props["alive_supervision"] = {
                 "reporting_cycle_ms": alive_sup["reporting_cycle_ms"],
                 "failed_cycles_tolerance": alive_sup["failed_cycles_tolerance"],
                 "min_indications": alive_sup["min_indications"],
                 "max_indications": alive_sup["max_indications"],
             }
-
-        props = {
-            "binary_name": comp_props.get("binary_name", ""),
-            "application_profile": app_profile,
-            "depends_on": comp_props.get("depends_on", []),
-            "process_arguments": comp_props.get("process_arguments", []),
-            "ready_condition": comp_props.get(
-                "ready_condition", {"process_state": "Running"}
-            ),
-        }
+        if app_type == "State_Manager":
+            props["role"] = "StateManager"
         component["component_properties"] = props
 
         sched_policy = SCHED_POLICY_MAP.get(

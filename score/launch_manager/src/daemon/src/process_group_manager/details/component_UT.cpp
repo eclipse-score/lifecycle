@@ -36,6 +36,7 @@
 #include <future>
 #include <optional>
 #include <thread>
+#include <variant>
 
 namespace score::mw::lifecycle::internal
 {
@@ -81,20 +82,36 @@ terminateFromOtherThread(Component& component, const int32_t status, const Handl
     return result;
 }
 
-/// @brief Configuration with the given shutdown timeout, and a ready timeout which never expires.
+/// @brief Return the process settings of @p config, adding them if the component has no process yet.
+configuration::ProcessConfig& processOf(configuration::ComponentConfig& config)
+{
+    if (!std::holds_alternative<configuration::ProcessConfig>(config.process))
+    {
+        config.process = configuration::ProcessConfig{};
+    }
+    return std::get<configuration::ProcessConfig>(config.process);
+}
+
+/// @brief Return the process settings of @p config, which must have a process.
+const configuration::ProcessConfig& processOf(const configuration::ComponentConfig& config)
+{
+    return std::get<configuration::ProcessConfig>(config.process);
+}
+
+/// @brief Configuration of a process with the given shutdown timeout, and a ready timeout which never expires.
 std::shared_ptr<configuration::ComponentConfig> configWithShutdownTimeout(std::chrono::milliseconds timeout)
 {
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->deployment_config.ready_timeout_ms = static_cast<uint32_t>(kNeverExpires.count());
-    config->deployment_config.shutdown_timeout_ms = static_cast<uint32_t>(timeout.count());
+    processOf(*config).shutdown_timeout_ms = static_cast<uint32_t>(timeout.count());
     return config;
 }
 
-/// @brief Configuration of a self-terminating component.
-std::shared_ptr<configuration::ComponentConfig> selfTerminatingConfig()
+/// @brief Configuration of a process whose ready condition is ProcessExited, so its successful exit is expected.
+std::shared_ptr<configuration::ComponentConfig> processExitedConfig()
 {
     auto config = configWithShutdownTimeout(kNeverExpires);
-    config->component_properties.application_profile.is_self_terminating = true;
+    config->component_properties.ready_condition = configuration::ProcessExited{};
     return config;
 }
 
@@ -102,9 +119,7 @@ std::shared_ptr<configuration::ComponentConfig> selfTerminatingConfig()
 std::shared_ptr<configuration::ComponentConfig> supervisedConfig()
 {
     auto config = configWithShutdownTimeout(kNeverExpires);
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
     return config;
 }
 
@@ -370,7 +385,7 @@ TEST(ComponentTest, TerminationWhileStartingIsReportedToReadyCondition)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     EXPECT_CALL(*ready_condition_ptr, prepare());
     EXPECT_CALL(*ready_condition_ptr, handleTermination(_, 3)).WillOnce(Invoke([](const Handle& handle, int32_t) {
@@ -409,7 +424,7 @@ TEST(ComponentTest, TerminationWhileReadyIsNotReportedToReadyCondition)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(terminateFromOtherThread(component, 1), IComponent::TerminationResult::kFailure);
@@ -419,7 +434,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupFailsActivation)
 {
     RecordProperty(
         "Description",
-        "Given a component which is not self-terminating and waits for its ready condition. "
+        "Given a component whose ready condition is not ProcessExited and waits for its ready condition. "
         "When the resource terminates and the ready condition is met anyway. "
         "Then the termination is ignored, the stop token is not stopped and activation fails, "
         "so that only one event is reported for the activation.");
@@ -530,13 +545,14 @@ TEST(ComponentTest, AlreadyTerminatedResourceFailsActivation)
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
+TEST(ComponentTest, ProcessExitedAlreadyExitedWithZeroIsIgnored)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty(
         "Description",
-        "Given an inactive self-terminating component whose resource exits with status 0 before it is tracked. "
+        "Given an inactive component with ready condition ProcessExited whose resource exits with status 0 before it "
+        "is tracked. "
         "When the component is activated and the start action reports the termination. "
         "Then the termination is ignored, the ready condition is waited for and activation succeeds.");
 
@@ -557,7 +573,7 @@ TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
     }
 
     auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.is_self_terminating = true;
+    config->component_properties.ready_condition = configuration::ProcessExited{};
 
     Component component(
         std::move(start_action),
@@ -723,13 +739,14 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrackingAndWasDeactivated)
+TEST(ComponentTest, CanActivateAgainAfterProcessExitedBeforeTrackingAndWasDeactivated)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty(
         "Description",
-        "Given an active self-terminating component whose process exited with status 0 before it was tracked. "
+        "Given an active component with ready condition ProcessExited whose process exited with status 0 before it was "
+        "tracked. "
         "When the component is deactivated and activated again. "
         "Then deactivation makes the component inactive immediately, since the termination was already handled, and "
         "the second activation succeeds.");
@@ -745,7 +762,7 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
 
     auto config = configWithShutdownTimeout(kNeverExpires);
-    config->component_properties.application_profile.is_self_terminating = true;
+    config->component_properties.ready_condition = configuration::ProcessExited{};
 
     Component component(
         std::move(start_action),
@@ -1182,11 +1199,11 @@ TEST(ComponentTest, DeactivateAfterUnexpectedTerminationSucceeds)
     EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
+TEST(ComponentTest, ProcessExitedExitZeroInReadyStateIsIgnored)
 {
     RecordProperty(
         "Description",
-        "Given an active self-terminating component. "
+        "Given an active component with ready condition ProcessExited. "
         "When its process exits with status 0. "
         "Then the termination is ignored and the component stays active.");
 
@@ -1202,7 +1219,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
         std::make_unique<NiceMock<MockReadyCondition>>(),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 
@@ -1210,11 +1227,11 @@ TEST(ComponentTest, SelfTerminatingExitZeroInReadyStateIsIgnored)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
+TEST(ComponentTest, ProcessExitedExitNonZeroInReadyStateIsFailure)
 {
     RecordProperty(
         "Description",
-        "Given an active self-terminating component. "
+        "Given an active component with ready condition ProcessExited. "
         "When its process exits with a non-zero status. "
         "Then the termination is reported as a failure and the component is not active.");
 
@@ -1230,7 +1247,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
         std::make_unique<NiceMock<MockReadyCondition>>(),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 
@@ -1238,11 +1255,11 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInReadyStateIsFailure)
     EXPECT_FALSE(component.active());
 }
 
-TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
+TEST(ComponentTest, ProcessExitedExitZeroInStartingStateIsIgnored)
 {
     RecordProperty(
         "Description",
-        "Given a self-terminating component waiting for its ready condition. "
+        "Given a component with ready condition ProcessExited waiting for its ready condition. "
         "When its process exits with status 0 and the ready condition is met. "
         "Then the termination is ignored, activation succeeds and the component is active.");
 
@@ -1261,7 +1278,7 @@ TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     std::optional<IComponent::TerminationResult> termination_result;
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -1275,11 +1292,11 @@ TEST(ComponentTest, SelfTerminatingExitZeroInStartingStateIsIgnored)
     EXPECT_TRUE(component.active());
 }
 
-TEST(ComponentTest, SelfTerminatingExitNonZeroInStartingStateFailsActivation)
+TEST(ComponentTest, ProcessExitedExitNonZeroInStartingStateFailsActivation)
 {
     RecordProperty(
         "Description",
-        "Given a self-terminating component waiting for its ready condition. "
+        "Given a component with ready condition ProcessExited waiting for its ready condition. "
         "When its process exits with a non-zero status. "
         "Then the termination is ignored, the activation fails and the component is not active.");
 
@@ -1301,7 +1318,7 @@ TEST(ComponentTest, SelfTerminatingExitNonZeroInStartingStateFailsActivation)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     std::optional<IComponent::TerminationResult> termination_result;
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
@@ -2005,11 +2022,9 @@ TEST(ComponentTest, SupervisionConstructedFromConfig)
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->name = "comp";
-    config->deployment_config.sandbox.uid = 1000U;
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
-    config->component_properties.application_profile.alive_supervision->reporting_cycle_ms = 50U;
+    processOf(*config).sandbox.uid = 1000U;
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision->reporting_cycle_ms = 50U;
 
     EXPECT_CALL(
         factory,
@@ -2039,7 +2054,7 @@ TEST(ComponentTest, NoSupervisionConstructedWhenUnsupervised)
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type = configuration::ApplicationType::Reporting;
+    processOf(*config);
 
     EXPECT_CALL(factory, constructSupervision(_, _, _)).Times(0);
 
@@ -2052,7 +2067,7 @@ TEST(ComponentTest, NoSupervisionConstructedWhenUnsupervised)
         factory,
         std::move(config));
 
-    EXPECT_EQ(config_ptr->deployment_config.environmental_variables.size(), 0U);
+    EXPECT_EQ(processOf(*config_ptr).environmental_variables.size(), 0U);
 }
 
 TEST(ComponentTest, AliveInterfacePathAddedToEnvironment)
@@ -2067,9 +2082,7 @@ TEST(ComponentTest, AliveInterfacePathAddedToEnvironment)
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     ON_CALL(*handle, getConnectionId()).WillByDefault(Return(std::string_view{"/test_path"}));
@@ -2085,8 +2098,8 @@ TEST(ComponentTest, AliveInterfacePathAddedToEnvironment)
         factory,
         std::move(config));
 
-    ASSERT_EQ(config_ptr->deployment_config.environmental_variables.size(), 1U);
-    const auto& variable = *config_ptr->deployment_config.environmental_variables.begin();
+    ASSERT_EQ(processOf(*config_ptr).environmental_variables.size(), 1U);
+    const auto& variable = *processOf(*config_ptr).environmental_variables.begin();
     EXPECT_EQ(variable.key(), "LCM_ALIVE_INTERFACE_PATH");
     EXPECT_EQ(variable.value(), "/test_path");
 }
@@ -2103,9 +2116,7 @@ TEST(ComponentTest, FailedSupervisionConstructionFailsActivation)
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     const auto* const config_ptr = config.get();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
 
     ON_CALL(factory, constructSupervision(_, _, _))
         .WillByDefault(Return(ByMove(std::unique_ptr<IAliveSupervisionHandle>{})));
@@ -2122,7 +2133,7 @@ TEST(ComponentTest, FailedSupervisionConstructionFailsActivation)
     const auto result = component.activate(cpp::stop_token{});
 
     EXPECT_EQ(result, IComponent::RequestResult::kFailure);
-    EXPECT_EQ(config_ptr->deployment_config.environmental_variables.size(), 0U);
+    EXPECT_EQ(processOf(*config_ptr).environmental_variables.size(), 0U);
 }
 
 TEST(ComponentTest, SupervisionActivatedWhenReady)
@@ -2139,9 +2150,7 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
@@ -2163,11 +2172,11 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
     static_cast<void>(component.activate(cpp::stop_token{}));
 }
 
-/// @brief Configuration of a supervised, self-terminating component.
-std::shared_ptr<configuration::ComponentConfig> supervisedSelfTerminatingConfig()
+/// @brief Configuration of a supervised component whose ready condition is ProcessExited.
+std::shared_ptr<configuration::ComponentConfig> supervisedProcessExitedConfig()
 {
     auto config = supervisedConfig();
-    config->component_properties.application_profile.is_self_terminating = true;
+    config->component_properties.ready_condition = configuration::ProcessExited{};
     return config;
 }
 
@@ -2175,7 +2184,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedWhileWaitingForR
 {
     RecordProperty(
         "Description",
-        "Given a supervised, self-terminating component waiting for its ready condition. "
+        "Given a supervised component with ready condition ProcessExited waiting for its ready condition. "
         "When its process exits with status 0 and the ready condition is met. "
         "Then activation succeeds without activating supervision for the terminated process.");
 
@@ -2197,7 +2206,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedWhileWaitingForR
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        supervisedSelfTerminatingConfig());
+        supervisedProcessExitedConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
@@ -2214,7 +2223,8 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
 {
     RecordProperty(
         "Description",
-        "Given a supervised, self-terminating component whose process exits with status 0 before it is tracked. "
+        "Given a supervised component with ready condition ProcessExited whose process exits with status 0 before it "
+        "is tracked. "
         "When the component is activated and its ready condition is met. "
         "Then activation succeeds without activating supervision for the terminated process.");
 
@@ -2233,7 +2243,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
         std::make_unique<NiceMock<MockReadyCondition>>(),
         RecoveryAction{},
         factory,
-        supervisedSelfTerminatingConfig());
+        supervisedProcessExitedConfig());
 
     EXPECT_CALL(*supervision, activateSupervision(_)).Times(0);
 
@@ -2295,9 +2305,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenStartFails)
         .WillOnce(Return(Result<StartedResource>{MakeUnexpected(ExecErrc::kGeneralError)}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
@@ -2333,9 +2341,7 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
-    config->component_properties.application_profile.application_type =
-        configuration::ApplicationType::ReportingAndSupervised;
-    config->component_properties.application_profile.alive_supervision = configuration::ComponentAliveSupervision{};
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
 
     auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
     auto* supervision = handle.get();
@@ -2366,7 +2372,7 @@ TEST(ComponentTest, SupervisionDeactivatedOnSuccessfulSelfTermination)
 {
     RecordProperty(
         "Description",
-        "Given an active supervised, self-terminating component. "
+        "Given an active supervised component with ready condition ProcessExited. "
         "When its process terminates without failure. "
         "Then supervision is deactivated right away, while the component remains active.");
 
@@ -2386,7 +2392,7 @@ TEST(ComponentTest, SupervisionDeactivatedOnSuccessfulSelfTermination)
         std::make_unique<NiceMock<MockReadyCondition>>(),
         RecoveryAction{},
         factory,
-        supervisedSelfTerminatingConfig());
+        supervisedProcessExitedConfig());
 
     InSequence sequence;
     EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
@@ -2779,7 +2785,7 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
 {
     RecordProperty(
         "Description",
-        "Given an active supervised self-terminating component whose process exited with 0. "
+        "Given an active supervised component with ready condition ProcessExited whose process exited with 0. "
         "When a supervision failure is reported. "
         "Then it is ignored, since there is no process left to stop.");
 
@@ -2794,7 +2800,7 @@ TEST(ComponentTest, SupervisionFailureAfterTerminationIsIgnored)
     provideSupervision(factory, std::move(handle));
 
     auto config = supervisedConfig();
-    config->component_properties.application_profile.is_self_terminating = true;
+    config->component_properties.ready_condition = configuration::ProcessExited{};
 
     Component component(
         std::move(start_action),
@@ -2912,7 +2918,7 @@ struct ProcessTerminatedCase
 {
     /// @brief Name of the test case.
     const char* name;
-    bool is_self_terminating;
+    bool process_exited;
     int32_t exit_status;
     IComponent::RequestResult expected_activation;
 };
@@ -2930,7 +2936,8 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
         "Given a component with a ProcessTerminatedReadyCondition. "
         "When its process exits during activation. "
         "Then the termination is ignored, so that only the activation reports the outcome, and activation only "
-        "succeeds for a self-terminating component exiting with status 0. A failed activation returns kFailure "
+        "succeeds for a component with ready condition ProcessExited exiting with status 0. A failed activation "
+        "returns kFailure "
         "rather than kTimeout, which shows that the wait ended because of the termination.");
 
     const ProcessTerminatedCase& param = GetParam();
@@ -2947,7 +2954,10 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
     }));
 
     auto config = configWithShutdownTimeout(kNeverExpires);
-    config->component_properties.application_profile.is_self_terminating = param.is_self_terminating;
+    if (param.process_exited)
+    {
+        config->component_properties.ready_condition = configuration::ProcessExited{};
+    }
 
     // Only a failed activation stops the process, which has already terminated then.
     Component component(
@@ -2976,16 +2986,16 @@ INSTANTIATE_TEST_SUITE_P(
     Values(
         ProcessTerminatedCase{"SucceedsOnExitZero", true, 0, IComponent::RequestResult::kSuccess},
         ProcessTerminatedCase{"FailsOnNonZeroExit", true, 1, IComponent::RequestResult::kFailure},
-        ProcessTerminatedCase{"FailsWhenNotSelfTerminating", false, 0, IComponent::RequestResult::kFailure}),
+        ProcessTerminatedCase{"FailsWithoutProcessExited", false, 0, IComponent::RequestResult::kFailure}),
     [](const TestParamInfo<ProcessTerminatedCase>& param_info) {
         return std::string{param_info.param.name};
     });
 
-TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
+TEST(ComponentTest, ProcessExitedExitWhileStartingDoesNotBlockReactivation)
 {
     RecordProperty(
         "Description",
-        "Given a self-terminating component whose process exits with 0 while starting. "
+        "Given a component with ready condition ProcessExited whose process exits with 0 while starting. "
         "When the component is deactivated. "
         "Then the component is terminated immediately and can be activated again.");
 
@@ -3009,7 +3019,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&component](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
@@ -3025,11 +3035,11 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
 }
 
-TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
+TEST(ComponentTest, ProcessExitedExitWhileReadyDoesNotBlockReactivation)
 {
     RecordProperty(
         "Description",
-        "Given a self-terminating component whose process exits with 0 after it became ready. "
+        "Given a component with ready condition ProcessExited whose process exits with 0 after it became ready. "
         "When the component is deactivated. "
         "Then the component is terminated immediately and can be activated again.");
 
@@ -3053,7 +3063,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
         std::move(ready_condition),
         RecoveryAction{},
         factory,
-        selfTerminatingConfig());
+        processExitedConfig());
 
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
     EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
