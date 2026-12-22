@@ -8794,7 +8794,7 @@
   {
     "name": "ProcessGroupManagerWatchdogDeathTest__GivenMinimalConfig_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "289",
+    "line": "277",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8808,7 +8808,7 @@
   {
     "name": "WatchdogUseTest__GivenMinimalConfig_ExpectWatchdogMethodsCalledInSequence_WhenInitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "237",
+    "line": "225",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8822,7 +8822,7 @@
   {
     "name": "WatchdogUseTest__GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRunCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "256",
+    "line": "244",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8836,7 +8836,7 @@
   {
     "name": "WatchdogUseTest__GivenWatchdogInitFails_ExpectInitializeFails",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "329",
+    "line": "317",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8850,7 +8850,7 @@
   {
     "name": "WatchdogUseTest__GivenMinimalConfig_ExpectWatchdogDeinitialized_WhenDeinitializeCalled",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "346",
+    "line": "334",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8864,7 +8864,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__GetActiveRunTargetAndSetRequestedRunTargetDuringRun",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "369",
+    "line": "357",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8878,7 +8878,7 @@
   {
     "name": "ProcessGroupManagerReportingTest__RequestsAfterRunExitedReturnShuttingDown",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "419",
+    "line": "407",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8892,7 +8892,7 @@
   {
     "name": "ProcessGroupManagerTest__GetActiveRunTargetWhenStoppedReturnsShuttingDownErrorPromptly",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "398",
+    "line": "386",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8906,7 +8906,7 @@
   {
     "name": "ProcessGroupManagerTest__TooManyProcessesFailsStartup",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "443",
+    "line": "431",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8920,7 +8920,7 @@
   {
     "name": "ProcessGroupManagerTest__AliveMonitorErrorFailsStartup",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "478",
+    "line": "466",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8934,7 +8934,7 @@
   {
     "name": "NoWatchdogConfigurationTest__InitSucceedsWithoutWatchdog",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "513",
+    "line": "501",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8948,7 +8948,7 @@
   {
     "name": "AllProcessGroupsOffTest__DrainsAllGraphEvents",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "573",
+    "line": "561",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8962,7 +8962,7 @@
   {
     "name": "AllProcessGroupsOffTest__GraphAlreadyTransitioningToOff",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "604",
+    "line": "592",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8976,7 +8976,7 @@
   {
     "name": "AllProcessGroupsOffTest__TransitionToOffTimesOut",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "620",
+    "line": "608",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -8990,7 +8990,7 @@
   {
     "name": "ProcessGroupHandlerTest__StartTransitionFromStateManager",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "681",
+    "line": "669",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9004,7 +9004,7 @@
   {
     "name": "ProcessGroupHandlerTest__TransitionsAreQueued",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "707",
+    "line": "695",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9018,7 +9018,7 @@
   {
     "name": "ProcessGroupHandlerTest__QueuedTransitionToTheSameTargetIsIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "746",
+    "line": "734",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9032,7 +9032,7 @@
   {
     "name": "ProcessGroupHandlerTest__TransitionToTheSameTargetIsIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "783",
+    "line": "771",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9046,7 +9046,7 @@
   {
     "name": "ProcessGroupHandlerTest__TransitionToTheSameTargetIsNotIgnored",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "807",
+    "line": "795",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9060,7 +9060,7 @@
   {
     "name": "ProcessGroupHandlerTest__UndefinedStateCausesTransitionToFallback",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "837",
+    "line": "825",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -9074,7 +9074,7 @@
   {
     "name": "ProcessGroupHandlerTest__TransitionOutOfUndefinedState",
     "file": "score/launch_manager/src/daemon/src/process_group_manager/details/process_group_manager_UT.cpp",
-    "line": "861",
+    "line": "849",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",

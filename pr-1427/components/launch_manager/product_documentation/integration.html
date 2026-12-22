@@ -1088,13 +1088,14 @@ Otherwise, the Launch Manager does not consider the State
 Manager ready, which can lead to errors.</p>
 <p>Additionally, the State Manager component must have
 <code class="docutils literal notranslate"><span class="pre">application_profile.application_type</span></code> set to <code class="docutils literal notranslate"><span class="pre">State_Manager</span></code>.
-Components of any other application type never get the <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code>.
-Configurations that declare the State Manager as <code class="docutils literal notranslate"><span class="pre">Reporting_And_Supervised</span></code>
-must change it to <code class="docutils literal notranslate"><span class="pre">State_Manager</span></code>, otherwise the State Manager cannot connect.</p>
+The Launch Manager offers the <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> only if at least one component
+has this application type. Configurations that declare the State Manager as
+<code class="docutils literal notranslate"><span class="pre">Reporting_And_Supervised</span></code> must change it to <code class="docutils literal notranslate"><span class="pre">State_Manager</span></code>, otherwise the
+State Manager cannot connect.</p>
 <p>The Launch Manager offers the <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> right before it starts the
 first State Manager. It stays offered across State Manager restarts. If it cannot
 be offered, the activation of the State Manager fails like the start of any
-other component, and is retried according to <code class="docutils literal notranslate"><span class="pre">activation_retry_attempts</span></code>.
+other component, and is retried according to <code class="docutils literal notranslate"><span class="pre">activation_attempts</span></code>.
 If no State Manager is configured, the Launch Manager never uses <code class="docutils literal notranslate"><span class="pre">mw::com</span></code>.</p>
 <p>When a State Manager is configured, the Launch Manager parses and validates the
 <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> configuration at startup. A missing or invalid configuration

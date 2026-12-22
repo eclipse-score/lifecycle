@@ -519,7 +519,7 @@
 On qnx, <code class="docutils literal notranslate"><span class="pre">pipe</span></code> and <code class="docutils literal notranslate"><span class="pre">fsevmgr</span></code> must be running and a world-writable <code class="docutils literal notranslate"><span class="pre">/tmp_discovery</span></code> must be mounted by then.
 Afterwards, <code class="docutils literal notranslate"><span class="pre">pipe</span></code> and <code class="docutils literal notranslate"><span class="pre">fsevmgr</span></code> must not be stopped and <code class="docutils literal notranslate"><span class="pre">/tmp_discovery</span></code> must not be unmounted while the Launch Manager is running,
 because the <code class="docutils literal notranslate"><span class="pre">mw::com</span></code> runtime cannot be torn down and keeps its fds open.</p></li>
-<li><p>The <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> stays offered after the last State Manager stopped. It is not withdrawn when <code class="docutils literal notranslate"><span class="pre">/tmp_discovery</span></code> is unmounted.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> stays offered after the last State Manager stopped.</p></li>
 </ul>
 </section>
 <section id="component">

@@ -499,7 +499,7 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <div class="need_container docutils container" id="SNCB-9da45fe5">
+  <div class="need_container docutils container" id="SNCB-c28848ab">
 <div class="pst-scrollable-table-container"><table class="need needs_grid_complex needs_layout_score needs_style_none needs_type_document table" id="doc__lifecycle_release_note_v0_0_0">
 <tbody>
 <tr class="head row-odd"><td class="head_left" colspan="2"><div class="needs_head_left line-block">
@@ -572,6 +572,10 @@ configurable with <code class="docutils literal notranslate"><span class="pre">l
 Launch Manager configuration: <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code>, <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> and
 <code class="docutils literal notranslate"><span class="pre">alive_evaluation_cycle_ms</span></code>, which replaces <code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code>.
 See upgrade instructions below.</p></li>
+<li><p>The Launch Manager offers the <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> over mw::com only right before it starts the first
+State Manager, and not at all if no State Manager is configured. On qnx, the Launch Manager can
+therefore be the first process and start <code class="docutils literal notranslate"><span class="pre">pipe</span></code> and <code class="docutils literal notranslate"><span class="pre">fsevmgr</span></code> and mount <code class="docutils literal notranslate"><span class="pre">/tmp_discovery</span></code> itself.
+See upgrade instructions below.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
@@ -629,6 +633,10 @@ configurations with any other <code class="docutils literal notranslate"><span c
 move <code class="docutils literal notranslate"><span class="pre">initial_run_target</span></code> and <code class="docutils literal notranslate"><span class="pre">fallback_run_target</span></code> into <code class="docutils literal notranslate"><span class="pre">launch_manager</span></code>, and replace
 <code class="docutils literal notranslate"><span class="pre">alive_supervision.evaluation_cycle_ms</span></code> (at the root level or in <code class="docutils literal notranslate"><span class="pre">defaults</span></code>) with
 <code class="docutils literal notranslate"><span class="pre">launch_manager.alive_evaluation_cycle_ms</span></code>.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">application_profile.application_type</span></code> of the State Manager component to <code class="docutils literal notranslate"><span class="pre">State_Manager</span></code>.
+The Launch Manager no longer offers the <code class="docutils literal notranslate"><span class="pre">LmControlService</span></code> to a State Manager declared as
+<code class="docutils literal notranslate"><span class="pre">Reporting_And_Supervised</span></code>. On qnx, the State Manager component must depend on the components
+that start <code class="docutils literal notranslate"><span class="pre">pipe</span></code> and <code class="docutils literal notranslate"><span class="pre">fsevmgr</span></code> and mount a world-writable <code class="docutils literal notranslate"><span class="pre">/tmp_discovery</span></code>.</p></li>
 </ul>
 <p><em>For any questions or support, please contact the</em> <a class="reference external" href="https://github.com/orgs/eclipse-score/projects/33">Project Team</a> <em>or raise an issue/discussion.</em></p>
 </section>
