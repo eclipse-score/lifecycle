@@ -200,3 +200,19 @@ cc_library(
         "//score:__subpackages__",
     ],
 )
+
+cc_binary(
+    name = "cpu_load_process",
+    srcs = ["cpu_load_process.cpp"],
+    copts = ["-O2"],
+    visibility = [
+        "//tests:__subpackages__",
+        "//visibility:public",
+    ],
+    deps = [
+        ":arg_parser",
+        ":named_semaphore",
+        ":test_helper",
+        "//score/launch_manager:lifecycle_cc",
+    ],
+)
