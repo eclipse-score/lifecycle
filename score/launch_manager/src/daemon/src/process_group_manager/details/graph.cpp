@@ -205,7 +205,10 @@ IComponent::RequestResult Graph::runTargetRecovery()
     RecoveryAction action{};
     {
         auto it = nodes_.find(requested);
-        if (it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second))
+        // COV_JUSTIFIED_START requested-run-target-always-valid-defensive
+        const bool is_run_target = it != nodes_.end() && std::holds_alternative<RunTarget>((*it).second);
+        // COV_JUSTIFIED_STOP requested-run-target-always-valid-defensive
+        if (is_run_target)
         {
             action = std::get<RunTarget>((*it).second).getRecoveryAction();
         }
@@ -221,7 +224,7 @@ IComponent::RequestResult Graph::runTargetRecovery()
 
     const auto* const global_action = std::get_if<std::shared_ptr<const IGlobalRecoveryAction>>(&action);
     if (recovery_transition_failed || requested == fallback_run_target_id || global_action == nullptr ||
-        *global_action == nullptr)
+        *global_action == nullptr)  // COV_JUSTIFIED run-target-recovery-action-never-null-defensive
     {
         LM_LOG_WARN() << "No Run Target recovery action applicable for" << requested << ", escalating to"
                       << recovery_state_name;
@@ -556,44 +559,36 @@ void Graph::handleComponentEvent(const ComponentEvent& event)
                 }
                 else
                 {
-                    std::visit(
-                        [this, &failingComponent](const auto action) {
-                            using Action = std::decay_t<decltype(action)>;
-                            if constexpr (std::is_same_v<Action, std::monostate>)
-                            {
-                                LM_LOG_WARN()
-                                    << "Component" << failingComponent.getIdentifier()
-                                    << "terminated unexpectedly with no configured recovery action, escalating";
-                                // req-id: comp_req__launch_man__ra_comp_failed_esc
-                                static_cast<void>(runTargetRecovery());
-                            }
-                            else if constexpr (std::is_same_v<Action, std::shared_ptr<const ILocalRecoveryAction>>)
-                            {
-                                SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(action != nullptr);
-                                const GraphState state = getState();
-                                const bool in_recoverable_state =
-                                    state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
-                                if (in_recoverable_state)
-                                {
-                                    startComponentRecovery(failingComponent, action);
-                                }
-                                else
-                                {
-                                    LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                                  << "terminated unexpectedly during" << toString(state)
-                                                  << "its recovery action is not executed, escalating";
-                                    // req-id: comp_req__launch_man__ra_comp_failure_switch
-                                    static_cast<void>(runTargetRecovery());
-                                }
-                            }
-                            else
-                            {
-                                LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
-                                              << "terminated unexpectedly, escalating";
-                                static_cast<void>(runTargetRecovery());
-                            }
-                        },
-                        failingComponent.getRecoveryAction());
+                    const RecoveryAction recovery_action = failingComponent.getRecoveryAction();
+                    const auto* const local_action =
+                        std::get_if<std::shared_ptr<const ILocalRecoveryAction>>(&recovery_action);
+                    if (local_action != nullptr)
+                    {
+                        const auto& action = *local_action;
+                        SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(action != nullptr);
+                        const GraphState state = getState();
+                        const bool in_recoverable_state =
+                            state == GraphState::kSuccess || state == GraphState::kComponentRecovery;
+                        if (in_recoverable_state)
+                        {
+                            startComponentRecovery(failingComponent, action);
+                        }
+                        else
+                        {
+                            LM_LOG_WARN()
+                                << "Component" << failingComponent.getIdentifier() << "terminated unexpectedly during"
+                                << toString(state) << "its recovery action is not executed, escalating";
+                            // req-id: comp_req__launch_man__ra_comp_failure_switch
+                            static_cast<void>(runTargetRecovery());
+                        }
+                    }
+                    else
+                    {
+                        LM_LOG_WARN() << "Component" << failingComponent.getIdentifier()
+                                      << "terminated unexpectedly with no applicable recovery action, escalating";
+                        // req-id: comp_req__launch_man__ra_comp_failed_esc
+                        static_cast<void>(runTargetRecovery());
+                    }
                 }
             }
             else if constexpr (std::is_same_v<T, JobSkipped>)

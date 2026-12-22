@@ -1943,6 +1943,26 @@ TEST_F(GraphRunTargetRecoveryTest, GivenRunTargetWithoutValidRecoveryTarget_When
     expectFallbackEscalation();
 }
 
+TEST_F(GraphRunTargetRecoveryTest, GivenFallbackRunTargetRequested_WhenRecoveryIsRun_ThenEscalatesToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Given the fallback Run Target is the requested Run Target. "
+        "When the Run Target recovery is run. "
+        "Then no recovery action is executed and the graph escalates to the fallback Run Target.");
+
+    // Given
+    completeTransition(IdentifierHash{Graph::recovery_state_name});
+    ASSERT_EQ(graph_->getRequestedRunTarget(), Graph::fallback_run_target_id);
+
+    // When
+    const IComponent::RequestResult result = graph_->runTargetRecovery();
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
+    expectFallbackEscalation();
+}
+
 TEST_F(GraphRunTargetRecoveryTest, GivenAbortingGraph_WhenRecoveryIsRun_ThenNothingIsDone)
 {
     RecordProperty(
