@@ -28,7 +28,7 @@ class EmptyStartAction final : public IStartAction
     /// @param stop_token Token which can be used to interrupt the action.
     /// @param component The component which owns the resource.
     /// @return A resource with an empty handle, which never terminates.
-    Result<StartedResource> start(cpp::stop_token stop_token, IComponent& component) const override;
+    Result<Handle> start(cpp::stop_token stop_token, IComponent& component) const override;
 };
 
 }  // namespace score::mw::lifecycle::internal

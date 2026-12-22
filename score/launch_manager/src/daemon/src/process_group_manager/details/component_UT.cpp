@@ -135,8 +135,8 @@ auto reportTerminationLater(
     };
 }
 
-const auto kStartsProcess = Return(Result<StartedResource>{StartedResource{mock_handle}});
-const auto kRestartsProcess = Return(Result<StartedResource>{StartedResource{restarted_handle}});
+const auto kStartsProcess = Return(Result<Handle>{mock_handle});
+const auto kRestartsProcess = Return(Result<Handle>{restarted_handle});
 
 TEST(ComponentTest, StopActionCalled)
 {
@@ -239,7 +239,7 @@ TEST(ComponentTest, ReadyConditionWaitsWithConfiguredReadyTimeout)
 
     InSequence sequence;
     EXPECT_CALL(*ready_condition_ptr, prepare());
-    EXPECT_CALL(*start_action_ptr, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+    EXPECT_CALL(*start_action_ptr, start(_, _)).WillOnce(Return(Result<Handle>{mock_handle}));
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, std::chrono::milliseconds{1234})).WillOnce(Return(Result<void>{}));
 
     EXPECT_EQ(component.activate(mock_stop_token), IComponent::RequestResult::kSuccess);
@@ -272,7 +272,7 @@ TEST(ComponentTest, ReadyConditionPreparedBeforeStart)
 
     InSequence sequence;
     EXPECT_CALL(*ready_condition_ptr, prepare());
-    EXPECT_CALL(*start_action_ptr, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+    EXPECT_CALL(*start_action_ptr, start(_, _)).WillOnce(Return(Result<Handle>{mock_handle}));
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _)).WillOnce(Return(Result<void>{}));
 
     EXPECT_EQ(component.activate(mock_stop_token), IComponent::RequestResult::kSuccess);
@@ -452,7 +452,7 @@ TEST(ComponentTest, UnexpectedTerminationDuringStartupFailsActivation)
     EXPECT_FALSE(component.active());
 }
 
-TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedResource)
+TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedHandle)
 {
     RecordProperty("TestType", "interface-test");
     RecordProperty("DerivationTechnique", "design-analysis");
@@ -482,7 +482,7 @@ TEST(ComponentTest, StartActionReceivesComponentAndReadyConditionWaitsOnStartedR
     const InSequence sequence;
     EXPECT_CALL(*ready_condition_ptr, prepare());
     EXPECT_CALL(*start_action_ptr, start(_, Ref(component)))
-        .WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+        .WillOnce(Return(Result<Handle>{mock_handle}));
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([](cpp::stop_token, const Handle& handle, std::chrono::milliseconds) {
             expect_mock_handle(handle);
@@ -506,7 +506,7 @@ TEST(ComponentTest, AlreadyTerminatedResourceFailsActivation)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 1}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{ProcessHandle{mock_handle.pid, nullptr, 1}}));
 
     auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
     {
@@ -543,7 +543,7 @@ TEST(ComponentTest, SelfTerminatingAlreadyExitedWithZeroIsIgnored)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{ProcessHandle{mock_handle.pid, nullptr, 0}}));
 
     auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
     {
@@ -612,7 +612,7 @@ TEST(ComponentTest, TerminationDuringStartWaitsUntilComponentIsStarting)
 
         // The state is still locked by activate().
         EXPECT_FALSE(termination_handled.load());
-        return Result<StartedResource>{StartedResource{mock_handle}};
+        return Result<Handle>{mock_handle};
     }));
     EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
         .WillOnce(Invoke([&](cpp::stop_token token, const Handle&, std::chrono::milliseconds) {
@@ -664,7 +664,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleIsInactiveImmediately)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{EmptyHandle{}}));
 
     // Without a resource there is nothing to ask to stop.
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
@@ -702,7 +702,7 @@ TEST(ComponentTest, CanActivateAgainAfterDeactivateWithEmptyHandle)
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .Times(2)
-        .WillRepeatedly(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
+        .WillRepeatedly(Return(Result<Handle>{EmptyHandle{}}));
 
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
 
@@ -738,8 +738,8 @@ TEST(ComponentTest, CanActivateAgainAfterSelfTerminatingProcessExitedBeforeTrack
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
-        .WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}))
-        .WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+        .WillOnce(Return(Result<Handle>{ProcessHandle{mock_handle.pid, nullptr, 0}}))
+        .WillOnce(Return(Result<Handle>{mock_handle}));
 
     // The handle was invalidated by the termination, so there is nothing left to ask to stop.
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
@@ -1104,7 +1104,7 @@ TEST(ComponentTest, DeactivateWithEmptyHandleSucceedsWhenStopActionFails)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{EmptyHandle{}}));
 
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
 
@@ -1906,7 +1906,7 @@ TEST(ComponentTest, StartFailureIsRetried)
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
-        .WillOnce(Return(Result<StartedResource>{MakeUnexpected(ExecErrc::kGeneralError)}))
+        .WillOnce(Return(Result<Handle>{MakeUnexpected(ExecErrc::kGeneralError)}))
         .WillOnce(kStartsProcess);
 
     Component component(
@@ -2136,7 +2136,7 @@ TEST(ComponentTest, SupervisionActivatedWhenReady)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{mock_handle}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->component_properties.application_profile.application_type =
@@ -2224,7 +2224,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenProcessTerminatedBeforeTracking)
     provideSupervision(factory, std::move(handle));
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle, 0}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{ProcessHandle{mock_handle.pid, nullptr, 0}}));
 
     Component component(
         std::move(start_action),
@@ -2292,7 +2292,7 @@ TEST(ComponentTest, SupervisionNotActivatedWhenStartFails)
 
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
-        .WillOnce(Return(Result<StartedResource>{MakeUnexpected(ExecErrc::kGeneralError)}));
+        .WillOnce(Return(Result<Handle>{MakeUnexpected(ExecErrc::kGeneralError)}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->component_properties.application_profile.application_type =
@@ -2330,7 +2330,7 @@ TEST(ComponentTest, SupervisionDeactivatedImmediatelyOnTermination)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{mock_handle}));
 
     auto config = std::make_shared<configuration::ComponentConfig>();
     config->component_properties.application_profile.application_type =
@@ -2890,7 +2890,7 @@ TEST(ComponentTest, ForceStopDoesNothingWithoutRunningProcess)
     NiceMock<MockSupervisionFactory> factory;
 
     auto start_action = std::make_unique<MockStartAction>();
-    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<StartedResource>{StartedResource{EmptyHandle{}}}));
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(Return(Result<Handle>{EmptyHandle{}}));
 
     Component component(
         std::move(start_action),
@@ -2943,7 +2943,7 @@ TEST_P(ComponentProcessTerminatedReadyConditionTest, TerminationDuringActivation
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _)).WillOnce(Invoke([&started](cpp::stop_token, IComponent&) {
         started.set_value();
-        return Result<StartedResource>{StartedResource{mock_handle}};
+        return Result<Handle>{mock_handle};
     }));
 
     auto config = configWithShutdownTimeout(kNeverExpires);
@@ -2994,7 +2994,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileStartingDoesNotBlockReactivation)
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .Times(2)
-        .WillRepeatedly(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+        .WillRepeatedly(Return(Result<Handle>{mock_handle}));
 
     // The process has already terminated and must not be asked to stop.
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();
@@ -3038,7 +3038,7 @@ TEST(ComponentTest, SelfTerminatingExitWhileReadyDoesNotBlockReactivation)
     auto start_action = std::make_unique<MockStartAction>();
     EXPECT_CALL(*start_action, start(_, _))
         .Times(2)
-        .WillRepeatedly(Return(Result<StartedResource>{StartedResource{mock_handle}}));
+        .WillRepeatedly(Return(Result<Handle>{mock_handle}));
 
     // The process has already terminated and must not be asked to stop.
     auto stop_action = std::make_unique<StrictMock<MockStopAction>>();

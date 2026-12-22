@@ -38,8 +38,7 @@ TEST(EmptyStartActionTest, StartReturnsEmptyHandleWhichHasNotTerminated)
     const auto result = empty_start_action.start(cpp::stop_token{}, component);
 
     ASSERT_TRUE(result.has_value());
-    EXPECT_TRUE(std::holds_alternative<EmptyHandle>(result.value().handle));
-    EXPECT_FALSE(result.value().exit_status.has_value());
+    EXPECT_TRUE(std::holds_alternative<EmptyHandle>(result.value()));
 }
 
 }  // namespace
