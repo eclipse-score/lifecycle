@@ -21,6 +21,7 @@ from attribute_plugin import add_test_properties
     partially_verifies=[
         "feat_req__lifecycle__monitor_processes",
         "comp_req__launch_man__failure_detect",
+        "comp_req__launch_man__ra_comp_failed_esc",
     ],
     test_type="interface-test",
     derivation_technique="design-analysis",
