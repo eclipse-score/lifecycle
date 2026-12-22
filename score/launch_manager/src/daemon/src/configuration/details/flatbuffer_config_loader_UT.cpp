@@ -75,10 +75,8 @@ std::vector<uint8_t> finishBuffer(
 ::flatbuffers::Offset<fb::ComponentProperties> buildDefaultComponentProperties(::flatbuffers::FlatBufferBuilder& fbb)
 {
     auto bin_name = fbb.CreateString("default_bin");
-    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false);
-    auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
-    return fb::CreateComponentProperties(
-        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
+    auto ready_cond = fb::CreateReadyCondition(fbb, fb::CreateProcessStarted(fbb));
+    return fb::CreateComponentProperties(fbb, bin_name, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
 }
 
 ::flatbuffers::Offset<fb::DeploymentConfig> buildDefaultDeploymentConfig(::flatbuffers::FlatBufferBuilder& fbb)
@@ -228,15 +226,13 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponent)
 
     auto alive_sup = fb::CreateComponentAliveSupervision(
         fbb, 500 /*reporting_cycle_ms*/, 2 /*failed_cycles_tolerance*/, 1 /*min_indications*/, 3 /*max_indications*/);
-    auto app_profile = fb::CreateApplicationProfile(
-        fbb, fb::ApplicationType::Reporting_And_Supervised, true /*is_self_terminating*/, alive_sup);
     auto bin_name = fbb.CreateString("my_binary");
     auto dep = fbb.CreateString("other_comp");
     auto deps_vec = fbb.CreateVector(std::vector<::flatbuffers::Offset<::flatbuffers::String>>{dep});
     auto arg = fbb.CreateString("--verbose");
     auto args_vec = fbb.CreateVector(std::vector<::flatbuffers::Offset<::flatbuffers::String>>{arg});
-    auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
-    auto comp_props = fb::CreateComponentProperties(fbb, bin_name, app_profile, deps_vec, args_vec, ready_cond);
+    auto ready_cond = fb::CreateReadyCondition(fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb));
+    auto comp_props = fb::CreateComponentProperties(fbb, bin_name, deps_vec, args_vec, ready_cond, alive_sup);
 
     auto bin_dir = fbb.CreateString("/opt/bin");
     auto work_dir = fbb.CreateString("/tmp");
@@ -264,7 +260,6 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponent)
 
     const auto& comp = result->graph().components_[0];
     EXPECT_THAT(comp.name, Eq("TestComponent"));
-    // Reporting_And_Supervised with process_state Running: reports kRunning, is supervised, has no role.
     EXPECT_THAT(comp.component_properties.ready_condition, VariantWith<RunningReported>(::testing::_));
     EXPECT_THAT(comp.component_properties.role.has_value(), IsFalse());
     ASSERT_THAT(comp.component_properties.depends_on.size(), Eq(1U));
@@ -291,13 +286,13 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
-    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false /*is_self_terminating*/);
     auto bin_name = fbb.CreateString("my_binary");
     auto file_state =
         fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
-    auto ready_cond = fb::CreateReadyCondition(fbb, std::nullopt, file_state);
-    auto comp_props = fb::CreateComponentProperties(
-        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
+    auto ready_cond =
+        fb::CreateReadyCondition(fbb, 0 /*process_started*/, 0 /*running_reported*/, 0 /*process_exited*/, file_state);
+    auto comp_props =
+        fb::CreateComponentProperties(fbb, bin_name, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
 
     auto bin_dir = fbb.CreateString("/opt/bin");
     auto work_dir = fbb.CreateString("/tmp");
@@ -595,12 +590,10 @@ TEST_F(FlatbufferConfigLoaderTest, LoadComponentAliveSupervision)
 
     auto comp_alive_sup = fb::CreateComponentAliveSupervision(
         fbb, 1000 /*reporting_cycle_ms*/, 3 /*failed_cycles_tolerance*/, 2 /*min_indications*/, 5 /*max_indications*/);
-    auto app_profile = fb::CreateApplicationProfile(
-        fbb, fb::ApplicationType::Reporting_And_Supervised, false /*is_self_terminating*/, comp_alive_sup);
     auto bin_name = fbb.CreateString("supervised_bin");
-    auto ready_cond = fb::CreateReadyCondition(fbb, fb::ProcessState::Running);
+    auto ready_cond = fb::CreateReadyCondition(fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb));
     auto comp_props = fb::CreateComponentProperties(
-        fbb, bin_name, app_profile, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond);
+        fbb, bin_name, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond, comp_alive_sup);
 
     auto comp = buildDefaultComponent(fbb, "supervised_comp", comp_props);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
@@ -693,16 +686,12 @@ TEST_F(FlatbufferConfigLoaderTest, LoadMultipleComponents)
 
 TEST_F(FlatbufferConfigLoaderTest, OptionalReadyConditionAbsent)
 {
-    RecordProperty(
-        "Description",
-        "When no ready_condition is present on a Native component, it defaults to ProcessStarted, like the legacy "
-        "process_state Running.");
+    RecordProperty("Description", "A component without ready_condition has no ready condition.");
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
     auto bin_name = fbb.CreateString("no_rc_bin");
-    auto app_profile = fb::CreateApplicationProfile(fbb, fb::ApplicationType::Native, false);
-    auto comp_props = fb::CreateComponentProperties(fbb, bin_name, app_profile);
+    auto comp_props = fb::CreateComponentProperties(fbb, bin_name);
 
     auto comp = buildDefaultComponent(fbb, "no_rc_comp", comp_props);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
@@ -711,7 +700,40 @@ TEST_F(FlatbufferConfigLoaderTest, OptionalReadyConditionAbsent)
 
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(
-        result->graph().components_[0].component_properties.ready_condition, VariantWith<ProcessStarted>(::testing::_));
+        result->graph().components_[0].component_properties.ready_condition, VariantWith<std::monostate>(::testing::_));
+}
+
+TEST_F(FlatbufferConfigLoaderTest, LoadComponentWithoutProcess)
+{
+    RecordProperty("Description", "A component without binary_name is loaded as a component without a process.");
+
+    ::flatbuffers::FlatBufferBuilder fbb;
+
+    auto dep = fbb.CreateString("other_comp");
+    auto deps_vec = fbb.CreateVector(std::vector<::flatbuffers::Offset<::flatbuffers::String>>{dep});
+    auto comp_props = fb::CreateComponentProperties(fbb, 0 /*binary_name*/, deps_vec);
+    auto deploy = fb::CreateDeploymentConfig(
+        fbb,
+        1000 /*ready_timeout_ms*/,
+        ::flatbuffers::nullopt /*shutdown_timeout_ms*/,
+        0 /*environmental_variables*/,
+        0 /*bin_dir*/,
+        0 /*working_dir*/,
+        1 /*activation_attempts*/,
+        0 /*activation_retry_delay_ms*/,
+        0 /*recovery_action*/,
+        0 /*sandbox*/);
+    auto comp_name = fbb.CreateString("group_comp");
+    auto comp = fb::CreateComponent(fbb, comp_name, comp_props, deploy);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
+
+    auto result = loadBuffer(buildConfigWithComponents(fbb, comps));
+
+    ASSERT_THAT(result.has_value(), IsTrue());
+    const auto& loaded = result->graph().components_[0];
+    EXPECT_THAT(loaded.name, Eq("group_comp"));
+    EXPECT_THAT(std::holds_alternative<std::monostate>(loaded.process), IsTrue());
+    EXPECT_THAT(loaded.component_properties.depends_on, Eq(std::vector<std::string>{"other_comp"}));
 }
 
 // ============================================================================
