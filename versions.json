@@ -90,6 +90,11 @@
     "url": "https://eclipse-score.github.io/lifecycle/pr-1422/"
   },
   {
+    "version": "pr-1427",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1427/",
+    "name": "pr-1427 (c2cdc38)"
+  },
+  {
     "version": "pr-1428",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1428/",
     "name": "pr-1428 (ed69531)"
@@ -139,9 +144,19 @@
     "name": "pr-1450 (c554c61)"
   },
   {
+    "version": "pr-1451",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1451/",
+    "name": "pr-1451 (3a0da95)"
+  },
+  {
     "version": "pr-1452",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1452/",
     "name": "pr-1452 (c94b850)"
+  },
+  {
+    "version": "pr-1453",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1453/",
+    "name": "pr-1453 (ae4c0fe)"
   },
   {
     "version": "pr-902",
@@ -198,25 +213,5 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
-  },
-  {
-    "version": "pr-1453",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1453/",
-    "name": "pr-1453 (ae4c0fe)"
-  },
-  {
-    "version": "pr-1451",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1451/",
-    "name": "pr-1451 (3a0da95)"
-  },
-  {
-    "version": "pr-1455",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1455/",
-    "name": "pr-1455 (b562938)"
-  },
-  {
-    "version": "pr-1427",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1427/",
-    "name": "pr-1427 (c2cdc38)"
   }
 ]
