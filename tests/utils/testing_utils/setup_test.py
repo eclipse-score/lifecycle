@@ -14,6 +14,8 @@ import pytest
 from pathlib import Path
 import logging
 
+from tests.utils.testing_utils.run_test import RunAs
+
 
 logger = logging.getLogger(__name__)
 
@@ -42,5 +44,10 @@ def setup_test(request, target):
     """Sets up the test by uploading and extracting the test binaries tar"""
 
     deploy_test_binaries(request.config, target)
+    run_as = RunAs()
+    if run_as.system == "qnx" and run_as.uid is not None:
+        remote_dir = Path(request.config.getoption("--score-test-remote-directory"))
+        res, output = target.execute(f"chown -R {run_as.uid}:{run_as.gid} {remote_dir}")
+        assert res == 0, f"Couldn't hand over {remote_dir} to uid {run_as.uid}: {output}"
 
     logger.info("Test case setup finished")
