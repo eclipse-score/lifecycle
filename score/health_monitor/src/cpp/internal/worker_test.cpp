@@ -25,10 +25,17 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <score/utility.hpp>
+
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <climits>
+#include <csignal>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <ctime>
 #include <memory>
 #include <string_view>
 #include <thread>
@@ -92,7 +99,8 @@ class WorkerTest : public ::testing::Test
   protected:
     std::unique_ptr<Worker> Start(
         const std::chrono::milliseconds supervisor_cycle,
-        const std::chrono::milliseconds internal_cycle)
+        const std::chrono::milliseconds internal_cycle,
+        const score::os::Time& time = score::os::Time::instance())
     {
         pointers_ = {&evaluator_};
         return std::make_unique<Worker>(
@@ -101,7 +109,7 @@ class WorkerTest : public ::testing::Test
             client_,
             internal_cycle,
             parameters_,
-            score::os::Time::instance());
+            time);
     }
 
     FakeEvaluator evaluator_;
@@ -110,6 +118,9 @@ class WorkerTest : public ::testing::Test
     // Outlives the worker, which keeps a reference.
     ThreadParameters parameters_{};
 };
+
+// gtest runs "DeathTest" suites first, so the test forks before other tests start threads.
+using WorkerDeathTest = WorkerTest;
 
 }  // namespace
 
@@ -214,6 +225,41 @@ TEST_F(WorkerTest, FailureAfterHealthyCyclesLatches)
     std::this_thread::sleep_for(100ms);
     EXPECT_EQ(evaluator_.calls.load(), 4);
     EXPECT_EQ(client_.notifications.load(), notifications);
+}
+
+TEST_F(WorkerDeathTest, FailedClockReadOnTheWorkerThreadAborts)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__fail_silent");
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description",
+        "Check that a clock read that fails on the worker thread after a healthy cycle aborts the process.");
+
+    // Only the worker evaluates, so the first failed read comes after the second evaluation on its thread.
+    ::testing::StrictMock<score::os::TimeMock> time;
+    EXPECT_CALL(time, clock_gettime(CLOCK_MONOTONIC, ::testing::_))
+        .WillRepeatedly(
+            [this](const clockid_t, timespec* const tp) -> score::cpp::expected<std::int32_t, score::os::Error> {
+                if (evaluator_.calls.load() >= 2)
+                {
+                    std::fputs("injected clock failure", stderr);
+                    return score::cpp::make_unexpected(score::os::Error::createFromErrno(EINVAL));
+                }
+                *tp = ToTimespec(std::chrono::steady_clock::now());
+                return 0;
+            });
+
+    // The wait ends only if the process survives, and then the test fails.
+    EXPECT_EXIT(
+        {
+            const auto worker = Start(5ms, 5ms, time);
+            score::cpp::ignore = WaitFor([] {
+                return false;
+            });
+        },
+        ::testing::KilledBySignal(SIGABRT),
+        "injected clock failure");
 }
 
 TEST_F(WorkerTest, EvaluatorSlowerThanTheCycleKeepsTheWorkerRunning)
