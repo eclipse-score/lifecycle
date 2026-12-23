@@ -11,13 +11,12 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include <gtest/gtest.h>
-#include <sys/types.h>
 #include <chrono>
-#include <csignal>
 #include <memory>
 
 #include "tests/integration/component_failure_during_switch/component_failure_files.hpp"
 #include "tests/utils/fixtures/activation.hpp"
+#include "tests/utils/test_helper/crash_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
@@ -59,13 +58,6 @@ TEST_F(ComponentFailureDuringSwitch, ControlClientTestDriver)
         WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
     }
 
-    pid_t pid{-1};
-    TEST_STEP("Read the pid of the crashing component")
-    {
-        pid = static_cast<pid_t>(readNumber(kPidFile));
-        ASSERT_GT(pid, 0) << "Could not read " << kPidFile;
-    }
-
     TEST_STEP("Start the transition to the switch target, kept in progress by the gated component")
     {
         ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "switch_target", kGatedComponent));
@@ -73,7 +65,7 @@ TEST_F(ComponentFailureDuringSwitch, ControlClientTestDriver)
 
     TEST_STEP("Kill the crashing component during the transition")
     {
-        ASSERT_EQ(kill(pid, SIGKILL), 0) << "Failed to kill pid " << pid;
+        ASSERT_TRUE(CrashInComponent(kPidFile));
     }
 
     TEST_STEP("Callback for Run Target fallback")

@@ -21,6 +21,7 @@ cc_binary(
         "//score/launch_manager:lifecycle_cc",
         "//tests/integration/component_restart:component_restart_files",
         "//tests/utils/test_helper",
+        "//tests/utils/test_helper:crash_process",
         "@googletest//:gtest_main",
     ],
 )

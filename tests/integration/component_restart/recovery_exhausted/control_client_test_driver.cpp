@@ -21,6 +21,7 @@
 #include <thread>
 
 #include "tests/integration/component_restart/component_restart_files.hpp"
+#include "tests/utils/test_helper/crash_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
@@ -108,9 +109,7 @@ TEST(ComponentRestartRecoveryExhausted, ControlClientTestDriver)
 
     TEST_STEP("Kill crashing_hanging and wait until its restart is in progress")
     {
-        const auto pid = static_cast<pid_t>(read_value(pidPath(kHanging)));
-        ASSERT_GT(pid, 0) << "Could not read pid of " << kHanging;
-        ASSERT_EQ(kill(pid, SIGKILL), 0);
+        ASSERT_TRUE(CrashInComponent(pidPath(kHanging)));
         ASSERT_TRUE(wait_for_file(hangingPath(kHanging), std::chrono::seconds(5)));
     }
 
@@ -125,9 +124,7 @@ TEST(ComponentRestartRecoveryExhausted, ControlClientTestDriver)
 
     TEST_STEP("Kill crashing_exhausted while the restart of crashing_hanging is in progress")
     {
-        const auto pid = static_cast<pid_t>(read_value(pidPath(kExhausted)));
-        ASSERT_GT(pid, 0) << "Could not read pid of " << kExhausted;
-        ASSERT_EQ(kill(pid, SIGKILL), 0);
+        ASSERT_TRUE(CrashInComponent(pidPath(kExhausted)));
     }
 
     wait_for_activation(

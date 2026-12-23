@@ -22,6 +22,7 @@ cc_binary(
         "//tests/integration/component_restart:component_restart_files",
         "//tests/utils/fixtures:activation",
         "//tests/utils/test_helper",
+        "//tests/utils/test_helper:crash_process",
         "//tests/utils/test_helper:gated_process",
         "@googletest//:gtest_main",
     ],

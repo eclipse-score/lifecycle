@@ -16,13 +16,13 @@
 #include <cerrno>
 #include <chrono>
 #include <csignal>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
 
 #include "tests/integration/fallback_run_target_failures/component_crash/crash_files.hpp"
 #include "tests/utils/fixtures/activation.hpp"
+#include "tests/utils/test_helper/crash_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
@@ -34,18 +34,6 @@ using FallbackComponentCrash = ActivationFixture;
 
 namespace
 {
-/// @return The pid stored in `path`, or -1 if it could not be read.
-long read_pid(const std::string& path)
-{
-    std::ifstream file{path};
-    long pid = -1;
-    if (!(file >> pid))
-    {
-        return -1;
-    }
-    return pid;
-}
-
 /// @return True if the process `original_ppid` (our original parent) has terminated.
 bool parent_terminated(const pid_t original_ppid)
 {
@@ -109,9 +97,7 @@ TEST_F(FallbackComponentCrash, ControlClientTestDriver)
 
     TEST_STEP("Crash a component of the active fallback Run Target")
     {
-        const long pid = read_pid(std::string{crashing_component_pid_file});
-        ASSERT_GT(pid, 0) << "Could not read the crashing component's pid";
-        ASSERT_EQ(kill(static_cast<pid_t>(pid), SIGKILL), 0) << "Failed to kill the crashing component";
+        ASSERT_TRUE(CrashInComponent(crashing_component_pid_file));
     }
 
     TEST_STEP("Expect the Launch Manager to abort (watchdog reset)")

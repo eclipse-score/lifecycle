@@ -14,14 +14,13 @@
 
 #include "tests/integration/component_restart/component_restart_files.hpp"
 #include "tests/utils/fixtures/activation.hpp"
+#include "tests/utils/test_helper/crash_process.hpp"
 #include "tests/utils/test_helper/gated_process.hpp"
 #include "tests/utils/test_helper/test_helper.hpp"
 #include "tests/utils/test_helper/test_runner.hpp"
 #include <score/mw/lifecycle/ilm_control.hpp>
 #include <score/mw/lifecycle/report_running.h>
-#include <sys/types.h>
 #include <chrono>
-#include <csignal>
 #include <fstream>
 #include <memory>
 #include <string>
@@ -90,7 +89,17 @@ long read_value(const std::string& file_path)
 }
 }  // namespace
 
-using RunTargetRecoveryAction = ActivationFixture;
+class RunTargetRecoveryAction : public ActivationFixture
+{
+  protected:
+    /// @brief Forces the activation of @p run_target and waits until the State Manager is notified of it.
+    void ActivateRunTargetAndWait(score::mw::lifecycle::ILmControl& client, const RunTargetName& run_target) const
+    {
+        const auto result = client.activate_run_target(run_target, ActivationType::Forced);
+        ASSERT_TRUE(result.has_value()) << result.error().Message();
+        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, run_target);
+    }
+};
 
 TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 {
@@ -132,17 +141,6 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
         WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
     }
 
-    const auto crash_in_run_target = [this, &client](
-                                         const RunTargetName& run_target, const std::string_view component) {
-        const auto result = client->activate_run_target(run_target, ActivationType::Forced);
-        ASSERT_TRUE(result.has_value()) << result.error().Message();
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, run_target);
-
-        const auto pid = static_cast<pid_t>(read_value(pidPath(component)));
-        ASSERT_GT(pid, 0) << "Could not read pid of " << component;
-        ASSERT_EQ(kill(pid, SIGKILL), 0);
-    };
-
     const auto verify_recovery_run_target_active = [this, &client]() {
         WaitForActivation(RunTargetActivationSource::kRecoveryAction, "rt_recovery");
         const auto result = client->get_active_run_target();
@@ -164,7 +162,8 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component without recovery action crashes")
     {
-        crash_in_run_target("rt_switch_action", kSwitchAction);
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_switch_action"));
+        ASSERT_TRUE(CrashInComponent(pidPath(kSwitchAction)));
     }
 
     TEST_STEP("Run Target recovery action activates rt_recovery instead of the fallback")
@@ -181,7 +180,8 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component without any configured recovery action crashes")
     {
-        crash_in_run_target("rt_unconfigured", kUnconfigured);
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_unconfigured"));
+        ASSERT_TRUE(CrashInComponent(pidPath(kUnconfigured)));
     }
 
     TEST_STEP("Run Target recovery action activates rt_recovery for the unconfigured component")
@@ -193,7 +193,8 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component whose restart recovery action fails crashes")
     {
-        crash_in_run_target("rt_restart_exhausted", kRestartFails);
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_restart_exhausted"));
+        ASSERT_TRUE(CrashInComponent(pidPath(kRestartFails)));
     }
 
     TEST_STEP("Run Target recovery action activates rt_recovery after the failed component recovery")
@@ -210,9 +211,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component with a restart recovery action crashes during the transition")
     {
-        const auto pid = static_cast<pid_t>(read_value(pidPath(kDuringSwitch)));
-        ASSERT_GT(pid, 0) << "Could not read pid of " << kDuringSwitch;
-        ASSERT_EQ(kill(pid, SIGKILL), 0);
+        ASSERT_TRUE(CrashInComponent(pidPath(kDuringSwitch)));
     }
 
     TEST_STEP("Run Target recovery action activates rt_recovery")
@@ -250,7 +249,8 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     // Negative case of comp_req__launch_man__ra_comp_failed_esc and comp_req__launch_man__ra_comp_failure_switch
     TEST_STEP("Component with a successful restart recovery action crashes outside of a transition")
     {
-        crash_in_run_target("rt_restart_succeeds", kRestartSucceeds);
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_restart_succeeds"));
+        ASSERT_TRUE(CrashInComponent(pidPath(kRestartSucceeds)));
         ASSERT_TRUE(wait_for_file(restartedPath(kRestartSucceeds), std::chrono::seconds(10)));
     }
 
@@ -262,7 +262,8 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component crashes, and the Run Target recovery transition to rt_broken_recovery fails")
     {
-        crash_in_run_target("rt_failing_recovery", kFailingRecovery);
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_failing_recovery"));
+        ASSERT_TRUE(CrashInComponent(pidPath(kFailingRecovery)));
     }
 
     TEST_STEP("Fallback Run Target is activated, not the recovery action of rt_broken_recovery")
