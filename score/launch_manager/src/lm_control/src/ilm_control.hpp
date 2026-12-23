@@ -140,13 +140,15 @@ class ILmControl
     /// register_run_target_activation_callback().
     /// If the queue is full, kRequestQueueIsFull is returned immediately
     /// and the request is discarded.
+    /// A request for the Run Target that is already active starts and stops
+    /// no component, but its completion is still notified via the callback.
     ///
     /// @param[in] runTargetName  Name of a Run Target configured in the Launch Manager.
     /// @param[in] activation_type  ActivationType::Queued (default): the request is queued behind
     ///                             any in-progress activation and executed afterwards.
     ///                             ActivationType::Forced: the queue is cleared, and an in-progress
-    ///                             activation of a different Run Target is cancelled, so that this
-    ///                             activation starts immediately.
+    ///                             activation is cancelled, also one of the same Run Target, so that
+    ///                             this activation starts immediately.
     ///
     /// @returns void when the Launch Manager accepted the request.
     ///

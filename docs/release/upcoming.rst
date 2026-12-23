@@ -58,6 +58,9 @@ Improvements
   C++ has the new ``TimeRange::Create()``, and Rust has the new ``TimeRange::from_range()``.
   The C++ constructor ``TimeRange(min, max)`` and Rust ``TimeRange::new()`` still abort or panic, and are deprecated
   (see `PR #1376 <https://github.com/eclipse-score/lifecycle/pull/1376>`_).
+- A request for the Run Target that is already active, or that is being activated, is accepted and reported
+  with the activation callback, instead of being rejected with ``kAlreadyInState`` or
+  ``kInTransitionToSameState``.
 
 Bug Fixes
 ~~~~~~~~~
@@ -113,5 +116,7 @@ Upgrade Instructions
   Code that uses the old return type does not compile until it handles the error.
 - Replace the deprecated C++ constructor ``TimeRange(min, max)`` with ``TimeRange::Create()``, and the deprecated Rust
   ``TimeRange::new()`` with ``TimeRange::from_range()``.
+- ``activate_run_target`` no longer returns ``kAlreadyInState`` or ``kInTransitionToSameState``.
+  A State Manager that handles them receives an activation callback instead.
 
 *For any questions or support, please contact the* `Project Team <https://github.com/orgs/eclipse-score/projects/33>`_ *or raise an issue/discussion.*
