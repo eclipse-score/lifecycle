@@ -26,8 +26,8 @@ from attribute_plugin import add_test_properties
     partially_verifies=[
         "feat_req__lifecycle__recovery_action_support",
     ],
-    test_type="interface-test",
-    derivation_technique="error-guessing",
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
 )
 def test_run_target_recovery_action(
     target, setup_test, assert_test_results, remote_test_dir
