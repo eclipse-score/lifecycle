@@ -92,17 +92,7 @@ long read_value(const std::string& file_path)
 }
 }  // namespace
 
-class RunTargetRecoveryAction : public ActivationFixture
-{
-  protected:
-    /// @brief Forces the activation of @p run_target and waits until the State Manager is notified of it.
-    void ActivateRunTargetAndWait(score::mw::lifecycle::ILmControl& client, const RunTargetName& run_target) const
-    {
-        const auto result = client.activate_run_target(run_target, ActivationType::Forced);
-        ASSERT_TRUE(result.has_value()) << result.error().Message();
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, run_target);
-    }
-};
+using RunTargetRecoveryAction = ActivationFixture;
 
 TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 {

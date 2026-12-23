@@ -67,15 +67,9 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
     const auto running_processes = {a_started, b_started, d_started};
     const auto terminating_processes = {a_terminating, b_terminating, d_terminating};
 
-    TEST_STEP("Activate Run Target A")
+    TEST_STEP("Activate Run Target A and wait for the callback")
     {
-        const auto result = client->activate_run_target("run_target_a", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target A")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_a");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "run_target_a"));
     }
 
     TEST_STEP("Verify running processes")
@@ -87,15 +81,9 @@ TEST_F(SwitchRunTarget, ControlClientTestDriver)
     }
     // Processes A and B verify that they have been shut down in the correct order.
 
-    TEST_STEP("Activate Run Target Startup")
+    TEST_STEP("Activate Run Target Startup and wait for the callback")
     {
-        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target Startup")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Startup");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "Startup"));
     }
 
     TEST_STEP("Verify terminated processes")

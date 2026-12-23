@@ -48,15 +48,9 @@ TEST_F(ComponentActivationLog, ControlClientTestDriver)
 
     // When switching to switch_target, component_deactivated_by_switch is stopped and
     // component_activated_by_switch is started.
-    TEST_STEP("Activate Run Target switch_target")
+    TEST_STEP("Activate Run Target switch_target and wait for the callback")
     {
-        const auto result = client->activate_run_target("switch_target", ActivationType::Forced);
-        ASSERT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Wait for Run Target switch_target")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "switch_target");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "switch_target"));
     }
     // component_activated_by_switch is stopped when the launch manager shuts down.
 }

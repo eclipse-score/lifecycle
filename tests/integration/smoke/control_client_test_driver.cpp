@@ -60,15 +60,9 @@ TEST_F(Smoke, Daemon)
         EXPECT_EQ(result.value(), "Startup");
     }
 
-    TEST_STEP("Activate Run Target Running")
+    TEST_STEP("Activate Run Target Running and wait for the callback")
     {
-        const auto result = client->activate_run_target("Running", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target Running")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Running");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "Running"));
     }
 
     TEST_STEP("Validate active Run Target")
@@ -78,15 +72,9 @@ TEST_F(Smoke, Daemon)
         EXPECT_EQ(result.value(), "Running");
     }
 
-    TEST_STEP("Activate Run Target Startup")
+    TEST_STEP("Activate Run Target Startup and wait for the callback")
     {
-        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target Startup")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Startup");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "Startup"));
     }
 
     TEST_STEP("Validate active Run Target")

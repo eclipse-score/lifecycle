@@ -81,6 +81,18 @@ class ActivationFixture : public ControlClientFixture
         ASSERT_TRUE(wait_for_file(gatedStartedPath(ready_file)));
     }
 
+    /// @brief Force activates a run target and waits until the State Manager is notified that it is active.
+    /// @param[in] client Control client reference, used to request the activation
+    /// @param[in] run_target Name of the run target to activate
+    void ActivateRunTargetAndWait(
+        score::mw::lifecycle::ILmControl& client,
+        const score::mw::lifecycle::RunTargetName& run_target) const
+    {
+        const auto result = client.activate_run_target(run_target, score::mw::lifecycle::ActivationType::Forced);
+        ASSERT_TRUE(result.has_value()) << result.error().Message();
+        WaitForActivation(score::mw::lifecycle::RunTargetActivationSource::kStateManagerRequest, run_target);
+    }
+
     /// @brief Unblocks a gated process by creating a file
     /// @param[in] ready_file Partial name of the file that should be created.
     void UnblockRunTargetActivation(const std::string_view ready_file) const

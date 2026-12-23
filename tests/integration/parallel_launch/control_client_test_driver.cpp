@@ -56,15 +56,9 @@ TEST_F(ParallelLaunch, ControlClientTestDriver)
         WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
     }
 
-    TEST_STEP("Launch parallel Run Target")
+    TEST_STEP("Launch parallel Run Target and wait for the callback")
     {
-        const auto result = client->activate_run_target("run_target_parallel_launch", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target run_target_parallel_launch")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_parallel_launch");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "run_target_parallel_launch"));
     }
 
     // The Run Target is active as soon as every component has reported running, so a component can still be in the
@@ -87,15 +81,9 @@ TEST_F(ParallelLaunch, ControlClientTestDriver)
 
     // Activate Run Target Startup again, to be sure that the termination of all components has been finished and the
     // files and its timestamps can be evaluated in the next test step.
-    TEST_STEP("Activate Startup Run Target again")
+    TEST_STEP("Activate Startup Run Target again and wait for the callback")
     {
-        const auto result = client->activate_run_target("Startup", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target Startup")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Startup");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "Startup"));
     }
 
     TEST_STEP("Verify all components started before any reported running")

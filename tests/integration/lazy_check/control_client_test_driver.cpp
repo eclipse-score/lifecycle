@@ -51,15 +51,9 @@ TEST_F(LazyCheck, ControlClientTestDriver)
         WaitForActivation(RunTargetActivationSource::kInitialActivation, "Startup");
     }
 
-    TEST_STEP("Activate RT with binaries that exist")
+    TEST_STEP("Activate RT with binaries that exist and wait for the callback")
     {
-        const auto result = client->activate_run_target("run_target_with_available_binary", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for requested Run Target")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_with_available_binary");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "run_target_with_available_binary"));
     }
 
     TEST_STEP("Create the executable of a component at runtime")
@@ -72,16 +66,9 @@ TEST_F(LazyCheck, ControlClientTestDriver)
         ASSERT_EQ(chmod(script_path.begin(), 0755), 0);
     }
 
-    TEST_STEP("Activate RT with a binary created at runtime")
+    TEST_STEP("Activate RT with a binary created at runtime and wait for the callback")
     {
-        const auto result =
-            client->activate_run_target("run_target_with_runtime_created_binary", ActivationType::Forced);
-        EXPECT_TRUE(result.has_value()) << result.error().Message();
-    }
-
-    TEST_STEP("Callback for Run Target whose binary was created at runtime")
-    {
-        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_with_runtime_created_binary");
+        ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "run_target_with_runtime_created_binary"));
     }
 
     TEST_STEP("Activate Run Target containing a component with a missing binary")
