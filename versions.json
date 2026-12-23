@@ -239,5 +239,10 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
+  },
+  {
+    "version": "pr-1459",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1459/",
+    "name": "pr-1459 (2f94b4f)"
   }
 ]
