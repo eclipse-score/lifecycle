@@ -63,6 +63,16 @@ Example: ``launch_manager -c /opt/launch_manager/etc/lm_config.bin``
 If ``-c`` is not specified, the **Launch Manager** will attempt to load the
 configuration from the default path ``etc/launch_manager_config.bin``.
 
+The path to the mw::com configuration of the **Launch Manager** can be defined
+with a further CLI flag:
+
+``launch_manager --service_instance_manifest <mw::com config path>``
+
+Example: ``launch_manager -c /opt/launch_manager/etc/lm_config.bin --service_instance_manifest /opt/launch_manager/etc/mw_com_config.json``
+
+If ``--service_instance_manifest`` is not specified, mw::com loads its
+configuration from the default path ``./etc/mw_com_config.json``.
+
 Watchdog
 --------
 

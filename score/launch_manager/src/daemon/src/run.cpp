@@ -28,6 +28,8 @@
 #include <vector>
 
 #include "score/filesystem/path.h"
+#include "score/mw/com/runtime.h"
+#include "score/mw/com/runtime_configuration.h"
 #include "score/mw/launch_manager/alive_monitor/IAliveMonitor.hpp"
 #include "score/mw/launch_manager/alive_monitor/details/daemon/AliveMonitorImpl.hpp"
 #include "score/mw/launch_manager/common/kernel_trace.hpp"
@@ -107,20 +109,23 @@ void reserveFD(int fd)
     }
 }
 
-/// @brief Main function to start the LCM daemon.
-/// This function initializes and runs the LCM daemon by creating a ProcessGroupManager,
-/// initializing it, and then running it. It returns the appropriate exit code based on
-/// the success or failure of the LCM daemon operation.
-/// @param argc Number of command-line arguments.
-/// @param argv Array of command-line arguments.
-/// @return The exit code. 0 for success, non-zero for failure.
-int run(int argc, const char* argv[])
+/// @brief Parses the command-line arguments of the Launch Manager.
+/// @param[out] config_path Path to the flatbuffer config binary, unchanged if -c is not given.
+/// @param[out] mw_com_config_path Path to the mw::com configuration, unchanged if --service_instance_manifest is not
+///                                given.
+/// @param[out] watchdog_args Receives the arguments after "--", which are only interpreted by the watchdog
+///                           implementation.
+/// @return The exit code if the Launch Manager shall exit right away (-h or invalid arguments), otherwise no value.
+std::optional<int> parseArguments(
+    int argc,
+    const char* argv[],
+    std::string_view& config_path,
+    std::optional<std::string_view>& mw_com_config_path,
+    std::vector<const char*>& watchdog_args)
 {
-    tracePoint("lm:run_begin");
-    constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
-    std::string_view config_path{"etc/launch_manager_config.bin"};
-    // Arguments after "--" are ignored and passed to the watchdog implementation instead.
-    std::vector<const char*> watchdog_args{argv[0]};
+    constexpr const char* kUsage =
+        "Usage: launch_manager [-c <config>] [--service_instance_manifest <mw_com_config>] [-h] "
+        "[-- <watchdog options>]\n";
     for (int i = 1; i < argc; ++i)
     {
         const std::string_view arg{argv[i]};
@@ -135,6 +140,9 @@ int run(int argc, const char* argv[])
                       << "Options:\n"
                       << "  -c <config>  Path to the flatbuffer config binary.\n"
                       << "               Default: etc/launch_manager_config.bin\n"
+                      << "  --service_instance_manifest <mw_com_config>\n"
+                      << "               Path to the mw::com configuration.\n"
+                      << "               Default: ./etc/mw_com_config.json\n"
                       << "  -h           Print this help and exit.\n"
                       << "  --           End of Launch Manager options. The following arguments are only\n"
                       << "               interpreted by the watchdog implementation.\n";
@@ -149,6 +157,16 @@ int run(int argc, const char* argv[])
             }
             config_path = argv[++i];
         }
+        else if (arg == "--service_instance_manifest")
+        {
+            // "--" is not taken as the value, it starts the watchdog arguments.
+            if ((i + 1 >= argc) || (std::string_view{argv[i + 1]} == "--"))
+            {
+                std::cerr << kUsage;
+                return EXIT_FAILURE;
+            }
+            mw_com_config_path = argv[++i];
+        }
         else if (arg.substr(0, 2) == "-c")
         {
             config_path = arg.substr(2);
@@ -158,6 +176,29 @@ int run(int argc, const char* argv[])
             std::cerr << "Unknown argument: " << arg << "\n" << kUsage;
             return EXIT_FAILURE;
         }
+    }
+    return std::nullopt;
+}
+
+/// @brief Main function to start the LCM daemon.
+/// This function initializes and runs the LCM daemon by creating a ProcessGroupManager,
+/// initializing it, and then running it. It returns the appropriate exit code based on
+/// the success or failure of the LCM daemon operation.
+/// @param argc Number of command-line arguments.
+/// @param argv Array of command-line arguments.
+/// @return The exit code. 0 for success, non-zero for failure.
+int run(int argc, const char* argv[])
+{
+    tracePoint("lm:run_begin");
+    std::string_view config_path{"etc/launch_manager_config.bin"};
+    std::optional<std::string_view> mw_com_config_path;
+    // Arguments after "--" are ignored and passed to the watchdog implementation instead.
+    std::vector<const char*> watchdog_args{argv[0]};
+    const std::optional<int> exit_code_of_arguments =
+        parseArguments(argc, argv, config_path, mw_com_config_path, watchdog_args);
+    if (exit_code_of_arguments.has_value())
+    {
+        return exit_code_of_arguments.value();
     }
     const int watchdog_argc = static_cast<int>(watchdog_args.size());
     watchdog_args.push_back(nullptr);
@@ -208,6 +249,11 @@ int run(int argc, const char* argv[])
         if (process_group_manager->initialize())
         {
             tracePoint("lm:pgm_initialized");
+            if (mw_com_config_path.has_value())
+            {
+                score::mw::com::runtime::InitializeRuntime(
+                    score::mw::com::runtime::RuntimeConfiguration{score::filesystem::Path{*mw_com_config_path}});
+            }
             score::Result<std::unique_ptr<ControlProvider>> control_provider_result =
                 ControlProvider::Create(process_group_manager.get());
             tracePoint("lm:control_provider_initialized");
