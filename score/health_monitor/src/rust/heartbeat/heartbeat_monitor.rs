@@ -461,6 +461,45 @@ mod tests {
         assert!(!beat_eval_test(Duration::from_millis(150), Duration::from_millis(200)));
     }
 
+    #[test]
+    fn heartbeat_monitor_beat_at_range_min() {
+        assert!(beat_eval_test(Duration::from_millis(80), Duration::from_millis(80)));
+    }
+
+    #[test]
+    fn heartbeat_monitor_beat_at_range_max() {
+        assert!(beat_eval_test(Duration::from_millis(120), Duration::from_millis(120)));
+    }
+
+    #[test]
+    fn heartbeat_monitor_beat_one_millisecond_before_range() {
+        assert!(!beat_eval_test(Duration::from_millis(79), Duration::from_millis(79)));
+    }
+
+    #[test]
+    fn heartbeat_monitor_beat_one_millisecond_after_range() {
+        assert!(!beat_eval_test(Duration::from_millis(121), Duration::from_millis(121)));
+    }
+
+    /// Evaluates at `eval_time` without a heartbeat and returns `false` if the monitor failed.
+    fn no_beat_eval_test(eval_time: Duration) -> bool {
+        let monitor = create_monitor_single_cycle(range_from_ms(80, 120));
+        let hmon_starting_point = Instant::now();
+
+        advance_to(eval_time, hmon_starting_point);
+        monitor.get_eval_handle().evaluate(hmon_starting_point)
+    }
+
+    #[test]
+    fn heartbeat_monitor_no_beat_until_range_max() {
+        assert!(no_beat_eval_test(Duration::from_millis(120)));
+    }
+
+    #[test]
+    fn heartbeat_monitor_no_beat_one_millisecond_after_range() {
+        assert!(!no_beat_eval_test(Duration::from_millis(121)));
+    }
+
     fn multiple_beats_eval_test(beat_time: Duration, eval_time: Duration) {
         let range = range_from_ms(80, 120);
         let monitor = create_monitor_single_cycle(range);
