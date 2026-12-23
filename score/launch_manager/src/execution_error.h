@@ -51,9 +51,11 @@ enum class ExecErrc : score::result::ErrorCode
     kInvalidTransition = 9,
 
     /// @brief Transition to the requested Run Target failed because it is already active
+    /// @note No longer returned: a request for the active Run Target is accepted.
     kAlreadyInState = 10,
 
     /// @brief Transition to the requested Run Target failed because the same transition is already in progress
+    /// @note No longer returned: a forced request restarts the transition to the same Run Target.
     kInTransitionToSameState = 11,
 
     /// @brief A Run Target activation is already in progress; no single Run Target is currently active

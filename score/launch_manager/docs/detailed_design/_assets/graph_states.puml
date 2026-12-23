@@ -24,10 +24,8 @@ kComponentRecovery : At least one Component-local\nRecovery action is being exec
 
 [*] --> kSuccess : construction
 
-kSuccess --> kSuccess : RT transition request [requested RT already active]
-
 ' --- starting a transition ---------------------------------------------------
-kSuccess --> kInTransition : RT transition request [requested RT not active]
+kSuccess --> kInTransition : RT transition request\n(a transition to the active RT finishes at once)
 kUndefinedState --> kInTransition : Forced RT transition request\n(otherwise always fallback_run_target if there is no pending request)
 
 ' --- running a transition ----------------------------------------------------
@@ -48,9 +46,9 @@ kUndefinedState --> kUndefinedState : unexpected termination (no component RA ex
 
 ' --- Local Recovery Action
 kSuccess --> kComponentRecovery : unexpected termination\n[local component RA configured]
-kComponentRecovery --> kComponentRecovery : RT transition request [requested RT already active]\ncomponent RA succeeded [jobs still running]\nunexpected termination [local component RA configured]
+kComponentRecovery --> kComponentRecovery : queued RT transition request\ncomponent RA succeeded [jobs still running]\nunexpected termination [local component RA configured]
 kComponentRecovery --> kSuccess: component RA succeeded\n[last job]
-kComponentRecovery --> kAborting : Forced RT transition request\n[requested RT not active]\n\nshutdown
+kComponentRecovery --> kAborting : Forced RT transition request\n\nshutdown
 kComponentRecovery --> kAborting : unexpected termination\n[no local component RA configured]
 kComponentRecovery --> kAborting : component RA failed [not the last job]
 kComponentRecovery --> kUndefinedState : component RA failed [last job]
@@ -78,13 +76,14 @@ legend bottom
   unexpectedly and has a component-local recovery action (RA) configured (e.g. restart).
   Component RAs are only executed in kSuccess and kComponentRecovery. A failure during a
   Run Target transition always aborts the transition, even if a component RA is configured.
-  Only the failed component is recovered, its dependents keep running. The active
-  Run Target is still reported as active while in this state, and a request for the
-  active Run Target does not interrupt the recovery. Further failures with a component
-  RA are recovered in parallel. When the last component RA succeeds, the graph returns
-  to kSuccess. If a component RA fails, or a component without a local component RA fails,
-  the remaining component RAs are stopped and the graph leaves via kAborting or
-  kUndefinedState towards the pending Run Target, or the fallback Run Target otherwise.
+  Only the failed component is recovered, its dependents keep running. The active Run
+  Target is still reported as active while in this state. A queued request for the active
+  Run Target does not interrupt the recovery, a forced one cancels it. Further failures
+  with a component RA are recovered in parallel. When the last component RA succeeds, the
+  graph returns to kSuccess. If a component RA fails, or a component without a local
+  component RA fails, the remaining component RAs are stopped and the graph leaves via
+  kAborting or kUndefinedState towards the pending Run Target, or the fallback Run Target
+  otherwise.
 
   If a component RA cannot be queued for execution (only during shutdown, when the worker
   queue is stopped), the graph aborts as for a failed component RA.

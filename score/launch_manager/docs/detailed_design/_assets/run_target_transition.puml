@@ -39,10 +39,10 @@ end note
 Client -> EventQueue: request a Run Target
 EventQueue -> PGM ++: run target request
 
-alt #Pink the Run Target does not exist, or it is already active or being transitioned to
+alt #Pink the Run Target does not exist
     PGM --> Client: request rejected
 
-else #White a transition to another Run Target is running
+else #White a forced request while a transition is running, also one to the same Run Target
     PGM -> Graph ++: set new pending Run Target
     PGM -> Graph: cancel the running transition
     note over Graph
@@ -54,6 +54,10 @@ else #White a transition to another Run Target is running
 
 else #White the graph is not in a transition
     PGM -> Graph ++: set new pending Run Target
+    note over Graph
+      Also for the Run Target that is already active: its transition
+      starts and stops nothing, finishes at once and is still reported.
+    end note
     deactivate Graph
     PGM --> Client: request accepted
 end
