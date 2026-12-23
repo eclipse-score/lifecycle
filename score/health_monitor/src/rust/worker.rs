@@ -225,6 +225,7 @@ mod tests {
     use containers::fixed_capacity::FixedCapacityVec;
     use core::sync::atomic::{AtomicUsize, Ordering};
     use core::time::Duration;
+    use std::sync::mpsc::{channel, Sender};
     use std::sync::Arc;
     use thread::ThreadParameters;
 
@@ -595,6 +596,65 @@ mod tests {
         worker.join();
 
         assert_eq!(evaluator.calls.load(Ordering::Acquire), 0);
+    }
+
+    /// Evaluator that sends the time of each evaluation since the worker start.
+    /// Evaluation `n` then takes `durations[n]`, or no time past the end of the list.
+    struct TimingEvaluator {
+        calls: AtomicUsize,
+        times: Sender<Duration>,
+        durations: Vec<Duration>,
+    }
+
+    impl MonitorEvaluator for TimingEvaluator {
+        fn evaluate(&self, hmon_starting_point: Instant) -> bool {
+            self.times.send(hmon_starting_point.elapsed()).unwrap();
+            let call = self.calls.fetch_add(1, Ordering::AcqRel);
+            if let Some(duration) = self.durations.get(call) {
+                MockClock::advance(*duration);
+            }
+            true
+        }
+    }
+
+    /// Runs a worker with a cycle of 10 ms and returns the times of its first four evaluations in ms.
+    /// Evaluation `n` takes `durations_ms[n]`, or no time past the end of the slice.
+    fn first_evaluation_times_ms(durations_ms: &[u64]) -> Vec<u128> {
+        const EVALUATIONS: usize = 4;
+        const RECEIVE_TIMEOUT: Duration = Duration::from_secs(5);
+        let (times, received) = channel();
+        let evaluator = Arc::new(TimingEvaluator {
+            calls: AtomicUsize::new(0),
+            times,
+            durations: durations_ms.iter().map(|ms| Duration::from_millis(*ms)).collect(),
+        });
+        let mut monitors = FixedCapacityVec::new(1);
+        monitors.push(MonitorEvalHandle::new(evaluator)).unwrap();
+        let logic = MonitoringLogic::new(monitors, Duration::from_secs(1), MockSupervisorClient::new());
+        let mut worker = UniqueThreadRunner::new(Duration::from_millis(10), ThreadParameters::default());
+        worker.start(logic);
+
+        (0..EVALUATIONS)
+            .map(|_| received.recv_timeout(RECEIVE_TIMEOUT).unwrap().as_millis())
+            .collect()
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_evaluation_time_does_not_move_the_cycle() {
+        assert_eq!(first_evaluation_times_ms(&[4, 4, 4]), [10, 20, 30, 40]);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_less_than_one_cycle_late_keeps_the_grid() {
+        assert_eq!(first_evaluation_times_ms(&[14]), [10, 24, 30, 40]);
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_more_than_one_cycle_late_starts_a_new_grid() {
+        assert_eq!(first_evaluation_times_ms(&[23]), [10, 33, 43, 53]);
     }
 
     const GRID_CYCLE: Duration = Duration::from_secs(3600);
