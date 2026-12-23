@@ -192,42 +192,6 @@
     "url": ""
   },
   {
-    "name": "TimeRangeDeathTest__MinAboveMaxAborts",
-    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 105,
-    "need": "comp_req__health_monitor__cfg_time_range",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "TimeRangeDeathTest__NegativeMinAborts",
-    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 115,
-    "need": "comp_req__health_monitor__cfg_time_range",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "TimeRangeDeathTest__NegativeMaxAborts",
-    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 125,
-    "need": "comp_req__health_monitor__cfg_time_range",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
     "name": "JsonConfigurationLoaderTest__RejectsMinAboveMax",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
     "line": 373,
@@ -5618,7 +5582,7 @@
   {
     "name": "TimeRangeTest__ReturnsMinAndMaxInMilliseconds",
     "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 26,
+    "line": 30,
     "need": "comp_req__health_monitor__time_granularity",
     "verify_type": "partially",
     "result": "passed",
@@ -5630,19 +5594,7 @@
   {
     "name": "TimeRangeTest__MinEqualToMaxIsAllowed",
     "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 39,
-    "need": "comp_req__health_monitor__cfg_time_range",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "TimeRangeTest__ZeroRangeIsAllowed",
-    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 52,
+    "line": 44,
     "need": "comp_req__health_monitor__cfg_time_range",
     "verify_type": "partially",
     "result": "passed",
@@ -5654,7 +5606,7 @@
   {
     "name": "TimeRangeTest__ValuesAbove32BitAreKept",
     "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 65,
+    "line": 71,
     "need": "comp_req__health_monitor__time_granularity",
     "verify_type": "partially",
     "result": "passed",
@@ -5666,8 +5618,32 @@
   {
     "name": "TimeRangeTest__SubMillisecondValuesDoNotCompile",
     "file": "score/health_monitor/src/cpp/time_range_test.cpp",
-    "line": 79,
+    "line": 99,
     "need": "comp_req__health_monitor__cfg_sub_ms",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "TimeRangeTest__CreateIsNoexcept",
+    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
+    "line": 125,
+    "need": "comp_req__health_monitor__cfg_time_range",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "TimeRangeTest__MinAboveMaxIsRejected",
+    "file": "score/health_monitor/src/cpp/time_range_test.cpp",
+    "line": 137,
+    "need": "comp_req__health_monitor__cfg_time_range",
     "verify_type": "partially",
     "result": "passed",
     "result_text": "",
