@@ -20,7 +20,8 @@ from attribute_plugin import add_test_properties
 
 
 @add_test_properties(
-    partially_verifies=["comp_req__launch_man__ra_log"],
+    fully_verifies=["comp_req__launch_man__ra_log"],
+    partially_verifies=["feat_req__lifecycle__logging_support"],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )

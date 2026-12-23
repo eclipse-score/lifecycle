@@ -63,7 +63,8 @@ def assert_activated_and_stopped(logs, component):
 
 
 @add_test_properties(
-    partially_verifies=["comp_req__launch_man__process_log"],
+    fully_verifies=["comp_req__launch_man__process_log"],
+    partially_verifies=["feat_req__lifecycle__logging_support"],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )
