@@ -250,5 +250,10 @@
     "version": "pr-1469",
     "url": "https://eclipse-score.github.io/lifecycle/pr-1469/",
     "name": "pr-1469 (16c2171)"
+  },
+  {
+    "version": "pr-1470",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1470/",
+    "name": "pr-1470 (1ce0aec)"
   }
 ]
