@@ -247,15 +247,15 @@ TimeRange
    * - Old
      - New
      - Notes
-   * - ``TimeRange::new(Duration, Duration)``
-     - ``TimeRange::new(Duration, Duration)``
-     - Unchanged. Both panic if ``min > max``.
+   * - ``TimeRange::new(Duration, Duration) -> TimeRange``
+     - ``TimeRange::from_range(Duration, Duration) -> Result<TimeRange, ErrorCode>``
+     - ``new`` panics if ``min > max``. It is still available, but deprecated. ``from_range`` returns ``ErrorCode::InvalidArgument`` instead.
    * - ``pub min: Duration``, ``pub max: Duration``
      - ``min(&self) -> Duration``, ``max(&self) -> Duration``
      - The fields are private. The getters match C++ ``Min()`` and ``Max()``.
-   * - ``TimeRange::from_interval(Duration, TimeRange)``
-     - ``TimeRange::from_interval(Duration, TimeRange)``
-     - Unchanged. C++ has no counterpart.
+   * - ``TimeRange::from_interval(Duration, TimeRange) -> TimeRange``
+     - ``TimeRange::from_interval(Duration, TimeRange) -> Result<TimeRange, ErrorCode>``
+     - The old function panics if the interval is smaller than the tolerance minimum. The new function returns ``ErrorCode::InvalidArgument``, also if the upper bound overflows. C++ has no counterpart.
 
 Error mapping
 =============
@@ -483,7 +483,8 @@ New code, shortened from the same file:
    let mut builder = deadline::DeadlineMonitorBuilder::new();
    builder = builder.add_deadline(
        "deadline1",
-       TimeRange::new(Duration::from_millis(50), Duration::from_millis(args.deadline_max)),
+       TimeRange::from_range(Duration::from_millis(50), Duration::from_millis(args.deadline_max))
+           .expect("Invalid deadline range"),
    );
 
    let mut hm = HealthMonitorBuilder::new()

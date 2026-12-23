@@ -17,6 +17,7 @@
 #include "score/health_monitor/error.h"
 #include "score/health_monitor/src/cpp/internal/health_monitor_config.h"
 #include "score/health_monitor/tag.h"
+#include "score/health_monitor/time_range.h"
 #include "score/mw/log/logging.h"
 #include "score/mw/log/recorder.h"
 #include "score/result/result.h"
@@ -55,6 +56,13 @@ void ExpectError(const score::Result<T>& result, const ErrorCode code)
 {
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), MakeError(code));
+}
+
+/// @brief Returns the range `[min, max]`.
+/// @note Aborts if the range is not valid, so use it only for ranges that the test expects to be valid.
+inline TimeRange MakeRange(const std::chrono::milliseconds min, const std::chrono::milliseconds max)
+{
+    return TimeRange::Create(min, max).value();
 }
 
 /// @brief Returns a node for `state` with a transition to every state of `allowed_states`.
