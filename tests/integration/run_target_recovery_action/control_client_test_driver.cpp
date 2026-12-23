@@ -96,20 +96,11 @@ using RunTargetRecoveryAction = ActivationFixture;
 
 TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 {
-    ASSERT_TRUE(check_clean(
-        {startCountPath(kSwitchAction),
-         pidPath(kSwitchAction),
-         startCountPath(kUnconfigured),
-         pidPath(kUnconfigured),
-         startCountPath(kRestartFails),
-         pidPath(kRestartFails),
-         startCountPath(kFailingRecovery),
-         pidPath(kFailingRecovery),
-         startCountPath(kDuringSwitch),
-         pidPath(kDuringSwitch),
-         startCountPath(kRestartSucceeds),
-         pidPath(kRestartSucceeds),
-         restartedPath(kRestartSucceeds)}));
+    for (const auto crashing :
+         {kSwitchAction, kUnconfigured, kRestartFails, kFailingRecovery, kDuringSwitch, kRestartSucceeds})
+    {
+        ASSERT_TRUE(check_clean(crashingComponentFiles(crashing)));
+    }
     for (const auto gated : {kGated, kGatedTimeout, kGatedOk})
     {
         ASSERT_TRUE(CleanAllGatedProcessFiles(gated));

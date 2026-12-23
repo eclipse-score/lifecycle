@@ -19,6 +19,8 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <vector>
 
 #include <score/mw/lifecycle/ilm_control.hpp>
 
@@ -43,13 +45,70 @@ inline std::string crashCountPath(const int crashes_until_success)
     return std::string{crash_count_file} + "_" + std::to_string(crashes_until_success);
 }
 
+/// @brief What check_clean() does with files that already exist.
+enum class CleanMode
+{
+    /// Leftover files are a failure.
+    kFailIfPresent,
+    /// Leftover files are removed. Removing a file that cannot be removed is a failure.
+    kRemove,
+};
+
 /// @brief Call at the start of a test to check for leftover files from a previous run
 /// Files can be leftover when running manually on the host system, but otherwise are cleaned up
 /// by the test framework.
 /// @param[in] files Files to check
-/// @param[in] strict If true, return a failure if any files exist. Otherwise attempt to remove them.
+/// @param[in] mode Whether leftover files are a failure or are removed
 [[nodiscard]]
-testing::AssertionResult check_clean(std::initializer_list<std::string_view> files, bool strict = true);
+testing::AssertionResult check_clean(
+    std::initializer_list<std::string_view> files,
+    CleanMode mode = CleanMode::kFailIfPresent);
+
+namespace detail
+{
+testing::AssertionResult check_clean_impl(const std::vector<std::string_view>& files, CleanMode mode);
+
+/// @brief Appends `file`, a single file path, or every element of `file`, a range of file paths, to `out`.
+template <typename File>
+void collect_files(std::vector<std::string_view>& out, const File& file)
+{
+    if constexpr (std::is_convertible_v<const File&, std::string_view>)
+    {
+        out.emplace_back(file);
+    }
+    else
+    {
+        for (const auto& element : file)
+        {
+            out.emplace_back(element);
+        }
+    }
+}
+}  // namespace detail
+
+/// @brief check_clean() for any mix of file paths and ranges of file paths, e.g. a std::vector<std::string>
+/// returned by a helper: `check_clean(componentFiles("a"), componentFiles("b"), fallback_file)`.
+/// Leftover files are a failure. To remove them instead, pass CleanMode::kRemove as first argument.
+/// The arguments only have to live until the end of the call, so temporaries are fine.
+template <
+    typename... Files,
+    typename = std::enable_if_t<(sizeof...(Files) > 0U) && (!std::is_same_v<std::decay_t<Files>, CleanMode> && ...)>>
+[[nodiscard]]
+testing::AssertionResult check_clean(const Files&... files)
+{
+    return check_clean(CleanMode::kFailIfPresent, files...);
+}
+
+/// @copydoc check_clean(const Files&...)
+/// @param[in] mode Whether leftover files are a failure or are removed
+template <typename... Files, typename = std::enable_if_t<(sizeof...(Files) > 0U)>>
+[[nodiscard]]
+testing::AssertionResult check_clean(const CleanMode mode, const Files&... files)
+{
+    std::vector<std::string_view> all_files;
+    (detail::collect_files(all_files, files), ...);
+    return detail::check_clean_impl(all_files, mode);
+}
 
 /// @brief Waits until all of `files` exist. The timeout applies to all files together, not to each one.
 /// @return AssertionSuccess if every file appeared within the timeout, otherwise a failure naming the missing files.

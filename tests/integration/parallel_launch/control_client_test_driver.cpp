@@ -34,7 +34,7 @@ TEST_F(ParallelLaunch, ControlClientTestDriver)
 {
     for (const auto id : kComponentIds)
     {
-        ASSERT_TRUE(check_clean({"start_" + std::string{id}, "running_" + std::string{id}}, false));
+        ASSERT_TRUE(check_clean({"start_" + std::string{id}, "running_" + std::string{id}}, CleanMode::kRemove));
     }
 
     std::unique_ptr<ILmControl> client;

@@ -15,6 +15,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 /// @brief Created by the control client once it has verified the recovery. The dependent component checks
 /// that it kept running at least until then.
@@ -58,6 +59,18 @@ inline std::string hangingPath(const std::string_view component)
 inline std::string restartedPath(const std::string_view component)
 {
     return std::string{component} + "_restarted";
+}
+
+/// @return All files the crashing component `component` may create, to check that none are left over from a previous
+/// run, e.g. `check_clean(crashingComponentFiles(kCrashingA))`.
+inline std::vector<std::string> crashingComponentFiles(const std::string_view component)
+{
+    return {
+        startCountPath(component),
+        startTimesPath(component),
+        pidPath(component),
+        hangingPath(component),
+        restartedPath(component)};
 }
 
 #endif  // TESTS_INTEGRATION_COMPONENT_RESTART_COMPONENT_RESTART_FILES_HPP

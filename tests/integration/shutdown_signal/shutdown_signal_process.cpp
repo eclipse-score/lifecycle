@@ -82,7 +82,7 @@ int main(int argc, char** argv)
     const auto [mode] = score::mw::lifecycle::test::ParseArgs<ModeArg>(argc, argv);
     const ModeFiles& files = getMode(mode);
 
-    if (!check_clean({files.pid, files.sigterm_received, files.exited_gracefully}, false))
+    if (!check_clean({files.pid, files.sigterm_received, files.exited_gracefully}, CleanMode::kRemove))
     {
         return EXIT_FAILURE;
     }

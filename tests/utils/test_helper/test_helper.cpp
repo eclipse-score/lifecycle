@@ -47,7 +47,12 @@ testing::AssertionResult touch_file(const std::string_view file_path)
     return testing::AssertionSuccess();
 }
 
-testing::AssertionResult check_clean(const std::initializer_list<std::string_view> files, const bool strict)
+testing::AssertionResult check_clean(const std::initializer_list<std::string_view> files, const CleanMode mode)
+{
+    return detail::check_clean_impl(std::vector<std::string_view>{files}, mode);
+}
+
+testing::AssertionResult detail::check_clean_impl(const std::vector<std::string_view>& files, const CleanMode mode)
 {
     std::stringstream failures{};
     for (const auto file : files)
@@ -57,7 +62,7 @@ testing::AssertionResult check_clean(const std::initializer_list<std::string_vie
             continue;
         }
 
-        if (strict)
+        if (mode == CleanMode::kFailIfPresent)
         {
             failures << "'" << file << "' already exists!\n";
         }
