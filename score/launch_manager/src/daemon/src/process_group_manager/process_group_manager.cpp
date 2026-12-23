@@ -380,23 +380,16 @@ void ProcessGroupManager::processGroupHandler(Graph& pg)
 
         if (!busy)
         {
-            // The previous transition finished and nothing newer was requested: take the next queued request,
-            // skipping any that would not change the active Run Target.
-            while (const std::optional<IdentifierHash> next = pending_activation_queue_.tryPop())
+            // The previous transition finished and nothing newer was requested: take the next queued request
+            if (const std::optional<IdentifierHash> next = pending_activation_queue_.tryPop())
             {
-                if (next.value() != pg.getRequestedRunTarget())
-                {
-                    last_state = next.value();
-                    last_source = RunTargetActivationSource::kStateManagerRequest;
-                    pg.setRequestStartTime();
-                    break;
-                }
+                last_state = next.value();
+                last_source = RunTargetActivationSource::kStateManagerRequest;
+                pg.setRequestStartTime();
             }
         }
 
-        const bool in_the_state_already =
-            last_state == pg.getRequestedRunTarget() && graph_state != GraphState::kUndefinedState;
-        if (last_state != IdentifierHash("") && !in_the_state_already)
+        if (last_state != IdentifierHash(""))
         {
             LM_LOG_DEBUG() << "Start transition to" << last_state;
 
@@ -525,50 +518,17 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
     }
     else
     {
-        const IdentifierHash old_state = graph_->getRequestedRunTarget();
-
         if (event->forced)
         {
             clearQueuedActivations("forced activation");
         }
 
-        if (graph_state == GraphState::kInTransition)
+        (void)graph_->setPendingState(event->run_target);
+        graph_->setRequestStartTime();
+
+        if (graph_state == GraphState::kInTransition || graph_state == GraphState::kComponentRecovery)
         {
-            if (old_state != event->run_target)
-            {
-                (void)graph_->setPendingState(event->run_target);
-                // get state transition start time stamp
-                graph_->setRequestStartTime();
-                graph_->cancel();
-            }
-            else
-            {
-                response = score::MakeUnexpected(ExecErrc::kInTransitionToSameState);
-            }
-        }
-        else if (graph_state == GraphState::kComponentRecovery)
-        {
-            if (old_state != event->run_target)
-            {
-                // Stop the ongoing component recoveries; the pending Run Target is started once they have finished.
-                (void)graph_->setPendingState(event->run_target);
-                graph_->setRequestStartTime();
-                graph_->cancel();
-            }
-            else
-            {
-                response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
-            }
-        }
-        else if (graph_state == GraphState::kSuccess && old_state == event->run_target)
-        {
-            response = score::MakeUnexpected(ExecErrc::kAlreadyInState);
-        }
-        else
-        {
-            (void)graph_->setPendingState(event->run_target);
-            // get state transition start time stamp
-            graph_->setRequestStartTime();
+            graph_->cancel();
         }
     }
 
