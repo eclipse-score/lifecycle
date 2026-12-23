@@ -117,6 +117,12 @@ struct [[nodiscard]] SetRequestedRunTarget
     bool forced{false};
 };
 
+/// @brief The Launch Manager shall shut down.
+/// @details Handled by the ProcessGroupManager, which leaves the main loop and starts the shutdown sequence.
+struct [[nodiscard]] ShutdownRequested
+{
+};
+
 /// @brief A graph-relevant state change. There is only ever a single graph, so no process-group
 /// identifier is needed to route most events.
 using ComponentEvent = std::variant<
@@ -129,7 +135,8 @@ using ComponentEvent = std::variant<
     SupervisionFailure,
     JobSkipped,
     GetActiveRunTarget,
-    SetRequestedRunTarget>;
+    SetRequestedRunTarget,
+    ShutdownRequested>;
 
 }  // namespace score::mw::lifecycle::internal
 

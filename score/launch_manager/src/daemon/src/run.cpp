@@ -40,9 +40,11 @@
 #include "score/mw/launch_manager/process_group_manager/process_group_manager.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
 #include "score/mw/launch_manager/recovery_client/recovery_client.hpp"
+#include "score/mw/launch_manager/signal_handler/signal_handler.hpp"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 #include "score/mw/lifecycle/run_target_activation_source.hpp"
+#include "score/os/utils/signal_impl.h"
 #include "score/result/error.h"
 #include "score/result/result.h"
 #include <score/expected.hpp>
@@ -117,6 +119,15 @@ void reserveFD(int fd)
 int run(int argc, const char* argv[])
 {
     tracePoint("lm:run_begin");
+
+    // Block the signals before any thread is started, so that every thread inherits the mask and only the signal
+    // handler thread receives the handled signals. The other signals have no effect.
+    if (!SignalHandler::blockSignals(score::os::SignalImpl{}))
+    {
+        std::cerr << "Failed to block the signals.";
+        return EXIT_FAILURE;
+    }
+
     constexpr const char* kUsage = "Usage: launch_manager [-c <config>] [-h] [-- <watchdog options>]\n";
     std::string_view config_path{"etc/launch_manager_config.bin"};
     // Arguments after "--" are ignored and passed to the watchdog implementation instead.
