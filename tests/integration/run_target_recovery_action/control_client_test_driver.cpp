@@ -32,7 +32,10 @@ using namespace score::mw::lifecycle;
 
 // Given a correct configuration with:
 //   - An initial Run Target "Startup" containing "control_client_test_driver"
-//   - A Run Target "rt_no_component_action" containing "crashing_no_action", which has no component recovery action
+//   - A Run Target "rt_switch_action" containing "crashing_switch_action", whose component recovery action
+//     is "switch to fallback_run_target", i.e. not a component-level restart
+//   - A Run Target "rt_unconfigured" containing "crashing_unconfigured", which has no component recovery action
+//     configured at all
 //   - A Run Target "rt_restart_exhausted" containing "crashing_restart_fails", whose restart recovery action fails
 //   - Both of these Run Targets have the Run Target recovery action "switch to rt_recovery"
 //   - A Run Target "rt_gated_switch" containing "crashing_during_switch" (restart recovery action) and "gated", which
@@ -49,7 +52,8 @@ using namespace score::mw::lifecycle;
 //
 // Verifies (comp_req__launch_man__ra_comp_failed_esc) that the Run Target recovery action is performed, instead of
 // activating the fallback Run Target, if a component recovery action
-//   1. is not configured, or
+//   1. is not configured (rt_unconfigured: no recovery_action in the configuration; rt_switch_action: only a
+//      switch to the fallback Run Target, which is not a component recovery), or
 //   2. has failed.
 // Verifies (comp_req__launch_man__ra_comp_failure_switch) that the Run Target recovery action is performed if a
 // component fails during a Run Target transition, even though the component has a recovery action.
@@ -63,7 +67,8 @@ using namespace score::mw::lifecycle;
 
 namespace
 {
-constexpr std::string_view kNoAction = "crashing_no_action";
+constexpr std::string_view kSwitchAction = "crashing_switch_action";
+constexpr std::string_view kUnconfigured = "crashing_unconfigured";
 constexpr std::string_view kRestartFails = "crashing_restart_fails";
 constexpr std::string_view kDuringSwitch = "crashing_during_switch";
 constexpr std::string_view kGated = "gated";
@@ -90,8 +95,10 @@ using RunTargetRecoveryAction = ActivationFixture;
 TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 {
     ASSERT_TRUE(check_clean(
-        {startCountPath(kNoAction),
-         pidPath(kNoAction),
+        {startCountPath(kSwitchAction),
+         pidPath(kSwitchAction),
+         startCountPath(kUnconfigured),
+         pidPath(kUnconfigured),
          startCountPath(kRestartFails),
          pidPath(kRestartFails),
          startCountPath(kFailingRecovery),
@@ -157,18 +164,30 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Component without recovery action crashes")
     {
-        crash_in_run_target("rt_no_component_action", kNoAction);
+        crash_in_run_target("rt_switch_action", kSwitchAction);
     }
 
     TEST_STEP("Run Target recovery action activates rt_recovery instead of the fallback")
     {
         verify_recovery_run_target_active();
-        EXPECT_EQ(read_value(startCountPath(kNoAction)), 1) << "The component must not be restarted";
+        EXPECT_EQ(read_value(startCountPath(kSwitchAction)), 1) << "The component must not be restarted";
     }
 
     // Negative case of comp_req__launch_man__ra_rt_failed_esc: a successful Run Target recovery is not escalated.
     TEST_STEP("The successful Run Target recovery is not escalated to the fallback Run Target")
     {
+        ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_recovery"));
+    }
+
+    TEST_STEP("Component without any configured recovery action crashes")
+    {
+        crash_in_run_target("rt_unconfigured", kUnconfigured);
+    }
+
+    TEST_STEP("Run Target recovery action activates rt_recovery for the unconfigured component")
+    {
+        verify_recovery_run_target_active();
+        EXPECT_EQ(read_value(startCountPath(kUnconfigured)), 1) << "The component must not be restarted";
         ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_recovery"));
     }
 

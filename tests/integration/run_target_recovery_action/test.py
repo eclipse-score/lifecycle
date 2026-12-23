@@ -39,7 +39,9 @@ def test_run_target_recovery_action(
     action fails.
 
     The Run Targets used have a Run Target recovery action that differs from the fallback Run Target:
-      - rt_no_component_action: contains a component without recovery action, which is killed.
+      - rt_switch_action: contains a component whose recovery action only switches to the fallback Run Target,
+        which is killed.
+      - rt_unconfigured: contains a component without any recovery_action in the configuration, which is killed.
       - rt_restart_exhausted: contains a component with a restart recovery action, which is killed, and
         whose single restart attempt fails.
       - rt_gated_switch: the transition is kept in progress by a gated component. A component with a restart recovery

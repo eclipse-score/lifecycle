@@ -5,11 +5,6 @@
             "bin_dir": "/tmp/tests/run_target_recovery_action",
             "ready_timeout_ms": 5000,
             "shutdown_timeout_ms": 5000,
-            "recovery_action": {
-                "switch_run_target": {
-                    "run_target": "fallback_run_target"
-                }
-            },
             "environmental_variables": {
                 "LD_LIBRARY_PATH": "/opt/lib"
             },
@@ -43,10 +38,24 @@
                 }
             }
         },
-        "crashing_no_action": {
+        "crashing_switch_action": {
             "component_properties": {
                 "binary_name": "process_crashing_after_ready",
-                "process_arguments": ["crashing_no_action", "0"]
+                "process_arguments": ["crashing_switch_action", "0"]
+            },
+            "deployment_config": {
+                "activation_attempts": 1,
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
+                }
+            }
+        },
+        "crashing_unconfigured": {
+            "component_properties": {
+                "binary_name": "process_crashing_after_ready",
+                "process_arguments": ["crashing_unconfigured", "0"]
             },
             "deployment_config": {
                 "activation_attempts": 1
@@ -148,10 +157,21 @@
                 "control_client_test_driver"
             ]
         },
-        "rt_no_component_action": {
+        "rt_switch_action": {
             "depends_on": [
                 "control_client_test_driver",
-                "crashing_no_action"
+                "crashing_switch_action"
+            ],
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "rt_recovery"
+                }
+            }
+        },
+        "rt_unconfigured": {
+            "depends_on": [
+                "control_client_test_driver",
+                "crashing_unconfigured"
             ],
             "recovery_action": {
                 "switch_run_target": {
