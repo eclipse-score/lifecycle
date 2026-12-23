@@ -57,7 +57,10 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/tmp/tests/ready_condition_file/ready_file",
+                        "file_paths": [
+                            "/tmp/tests/ready_condition_file/ready_file_marker",
+                            "/tmp/tests/ready_condition_file/ready_file"
+                        ],
                         "state": "Exists",
                         "polling_interval_ms": 50
                     }
@@ -96,7 +99,10 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/tmp/tests/ready_condition_file/ready_file_2",
+                        "file_paths": [
+                            "/tmp/tests/ready_condition_file/ready_file_marker",
+                            "/tmp/tests/ready_condition_file/ready_file_2"
+                        ],
                         "state": "Exists",
                         "polling_interval_ms": 100
                     }

@@ -15,9 +15,10 @@
 #include <errno.h>
 #include <algorithm>
 #include <chrono>
+#include <string>
+#include <vector>
 
 #include "score/concurrency/interruptible_wait.h"
-#include "score/language/safecpp/string_view/zstring_view.h"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/osal/return_types.hpp"
 #include "score/mw/launch_manager/osal/wait_for_file.hpp"
@@ -28,7 +29,7 @@ namespace score::mw::lifecycle::internal::osal
 {
 
 OsalReturnType FileWaiter::waitForFile(
-    score::safecpp::zstring_view path,
+    const std::vector<std::string>& paths,
     configuration::FileExistenceState condition,
     std::chrono::milliseconds timeout,
     std::chrono::milliseconds poll_interval,
@@ -40,41 +41,43 @@ OsalReturnType FileWaiter::waitForFile(
     const bool wait_for_existence = (condition == configuration::FileExistenceState::Exists);
     const auto deadline = std::chrono::steady_clock::now() + timeout;
 
+    if (paths.empty())
+    {
+        return OsalReturnType::kFail;
+    }
     while (true)
     {
-        if (stop_token.stop_requested())
+        bool ready = true;
+        for (const auto& path : paths)
         {
-            return OsalReturnType::kFail;
-        }
-
-        score::os::StatBuffer info{};
-
-        const auto result = stat_os_.stat(path.data(), info);
-        if (result.has_value())
-        {
-            if (wait_for_existence)
+            if (stop_token.stop_requested())
             {
-                return OsalReturnType::kSuccess;
+                return OsalReturnType::kFail;
             }
-        }
-        else
-        {
-            switch (result.error().GetOsDependentErrorCode())
+            score::os::StatBuffer info{};
+            const auto result = stat_os_.stat(path.c_str(), info);
+            if (!result.has_value())
             {
-                case ENOENT:
-                    // treat file or dir not existing as the same
-                    [[fallthrough]];
-                case ENOTDIR:
-                    if (!wait_for_existence)
-                    {
-                        return OsalReturnType::kSuccess;
-                    }
+                const auto error = result.error().GetOsDependentErrorCode();
+                if (error == EINTR)
+                {
+                    ready = false;
                     break;
-                case EINTR:
-                    break;  // retry
-                default:
+                }
+                if ((error != ENOENT) && (error != ENOTDIR))
+                {
                     return OsalReturnType::kFail;
+                }
             }
+            if (result.has_value() != wait_for_existence)
+            {
+                ready = false;
+                break;
+            }
+        }
+        if (ready)
+        {
+            return OsalReturnType::kSuccess;
         }
 
         const auto now = std::chrono::steady_clock::now();

@@ -59,13 +59,13 @@ table ApplicationProfile {
   alive_supervision:ComponentAliveSupervision; // optional
 }
 
-// Defines a ready condition based on the existence state of a file at a given path.
+// Defines a ready condition based on the existence state of all configured paths.
 table FileState {
-  // Absolute path to the file being watched.
-  file_path:string (required); // required
-  // Existence state of the file. Defaults to Exists if not specified.
+  // Absolute paths checked together in each polling cycle.
+  file_paths:[string] (required); // required
+  // Required state for every path. Defaults to Exists if not specified.
   state:FileExistenceState = Exists; // optional, defaults to Exists
-  // Time in milliseconds to wait between each poll if the file is present.
+  // Time in milliseconds to wait between polling cycles.
   polling_interval_ms:uint32 = null; // required
 }
 

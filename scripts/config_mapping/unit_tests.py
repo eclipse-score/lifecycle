@@ -556,7 +556,7 @@ def test_preprocessing_file_state_defaults():
     ]
     assert ready_condition == {
         "file_state": {
-            "file_path": "/tmp/ready",
+            "file_paths": ["/tmp/ready"],
             "state": "Exists",
             "polling_interval_ms": 10,
         }

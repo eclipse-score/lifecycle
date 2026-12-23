@@ -14,7 +14,6 @@
 #ifndef SCORE_LCM_FILE_READY_CONDITION_HPP_INCLUDED
 #define SCORE_LCM_FILE_READY_CONDITION_HPP_INCLUDED
 
-#include "score/language/safecpp/string_view/zstring_view.h"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/osal/ifile_waiter.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/handle.hpp"
@@ -23,6 +22,8 @@
 #include <score/stop_token.hpp>
 #include <chrono>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace score::mw::lifecycle::internal
 {
@@ -35,14 +36,14 @@ class FileReadyCondition final : public IReadyCondition
   public:
     /// @brief Creates a new file ready condition.
     /// @param file_waiter The waiter used to check the state of the file.
-    /// @param file_path The path to the file to wait for.
+    /// @param file_paths The paths to check together.
     /// @param state The desired state of the file.
     /// @param interval How often to poll for the file.
     /// @param is_self_terminating Whether the process is expected to exit on its own. Its successful exit
     ///                            then does not end the wait, see handleTermination().
     explicit FileReadyCondition(
         const osal::IFileWaiter& file_waiter,
-        score::safecpp::zstring_view file_path,
+        const std::vector<std::string>& file_paths,
         configuration::FileExistenceState state,
         std::chrono::milliseconds interval,
         bool is_self_terminating);
@@ -76,8 +77,8 @@ class FileReadyCondition final : public IReadyCondition
     /// @brief The waiter used to check file state.
     const osal::IFileWaiter& file_waiter_;
 
-    /// @brief The path to the file to wait for.
-    const score::safecpp::zstring_view file_path_;
+    /// @brief The paths to check together.
+    const std::vector<std::string> file_paths_;
 
     /// @brief The desired state of the file.
     const configuration::FileExistenceState state_;

@@ -128,7 +128,13 @@ def apply_file_state_defaults(ready_condition):
     # user config takes precedence over the defaults
     merged = dict(file_state_defaults)
     merged.update(file_state)
-    ready_condition["file_state"] = {**merged}
+    if ("file_path" in merged) == ("file_paths" in merged):
+        raise ValueError("Specify exactly one of file_path or file_paths")
+    if "file_path" in merged:
+        merged["file_paths"] = [merged.pop("file_path")]
+    if not isinstance(merged["file_paths"], list) or not merged["file_paths"]:
+        raise ValueError("file_paths must be a non-empty list")
+    ready_condition["file_state"] = merged
 
 
 def preprocess_defaults(global_defaults, config):
