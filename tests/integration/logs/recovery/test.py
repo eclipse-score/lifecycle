@@ -35,8 +35,8 @@ def test_component_recovery_log(
     Target.
     The fallback Run Target runs a process which ends the test.
     Expected Behaviour: The launch manager's DLT log contains exactly one
-    warning that the recovery state is activated, followed by the start of the
-    transition to the fallback Run Target.
+    warning that the Run Target recovery action of the requested Run Target is
+    executed.
     """
 
     run_test(
@@ -51,9 +51,7 @@ def test_component_recovery_log(
 
     logs = parse_dlt_file(test_output_dir / "LM.dlt")
 
-    recovery_pattern = re.compile(
-        r"Problem discovered, activating recovery state:\s*\S+"
-    )
+    recovery_pattern = re.compile(r"Executing Run Target recovery action of\s*\S+")
     recoveries = [log for log in logs if recovery_pattern.search(log.message)]
     assert len(recoveries) == 1, (
         f"Expected one recovery log, got {len(recoveries)} in {len(logs)} log messages"

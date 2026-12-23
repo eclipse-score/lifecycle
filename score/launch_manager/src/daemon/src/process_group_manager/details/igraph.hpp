@@ -35,6 +35,12 @@ class IGraph
 
     /// @brief Cancels the ongoing transition or component recovery.
     virtual void cancel() = 0;
+
+    /// @brief Switches to @p target as a recovery action, aborting any ongoing transition or component recovery.
+    /// @details The target is activated once the abort has completed. Run Target requests which are queued
+    ///          elsewhere are not affected.
+    /// @return False if @p target is not a Run Target of this graph; nothing is changed in that case.
+    virtual bool switchTo(IdentifierHash target) = 0;
 };
 
 }  // namespace score::mw::lifecycle::internal

@@ -504,6 +504,53 @@ TEST_F(GraphActivationSourceTest, recoveryTransitionIsRecoveryAction)
     EXPECT_EQ(activations_[0].second, RunTargetActivationSource::kRecoveryAction);
 }
 
+TEST_F(
+    GraphActivationSourceTest,
+    GivenActiveRunTarget_WhenSwitchToValidRunTarget_ThenTargetIsPendingAsRecoveryActionAndGraphCancels)
+{
+    RecordProperty(
+        "Description",
+        "Given an active Run Target. "
+        "When switching to another valid Run Target with switchTo(). "
+        "Then the run target is pending, with a recovery action source, "
+        "and the graph cancels any ongoing transitions.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{startup_.name});
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+
+    // When
+    const bool switched = graph_->switchTo(IdentifierHash{Graph::recovery_state_name});
+
+    // Then
+    EXPECT_TRUE(switched);
+    const PendingTransition pending = graph_->getPendingTransition();
+    EXPECT_EQ(pending.run_target, IdentifierHash{Graph::recovery_state_name});
+    EXPECT_EQ(pending.source, RunTargetActivationSource::kRecoveryAction);
+    EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+}
+
+TEST_F(GraphActivationSourceTest, GivenActiveRunTarget_WhenSwitchingToUnknownRunTarget_ThenNothingIsChanged)
+{
+    RecordProperty(
+        "Description",
+        "Given an active Run Target. "
+        "When switching to an unknown Run Target with switchTo(). "
+        "Then switchTo() fails and the graph state and pending target are unchanged.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{startup_.name});
+    ASSERT_EQ(graph_->getState(), GraphState::kSuccess);
+
+    // When
+    const bool switched = graph_->switchTo(IdentifierHash{"does_not_exist"});
+
+    // Then
+    EXPECT_FALSE(switched);
+    EXPECT_EQ(graph_->getState(), GraphState::kSuccess);
+    EXPECT_NE(graph_->getPendingTransition().run_target, IdentifierHash{"does_not_exist"});
+}
+
 TEST_F(GraphActivationSourceTest, recoverySourceDoesNotLeakIntoNextTransition)
 {
     RecordProperty(
@@ -1702,5 +1749,237 @@ TEST_F(GraphUtilitiesTest, gettersSetters)
     const auto graph_time = graph_->getRequestStartTime();
     EXPECT_GE(graph_time, before_time);
     EXPECT_LE(graph_time, after_time);
+}
+
+/// @brief RunTarget0 (one process, short timeout) recovers by switching to RunTarget1, which recovers back to
+/// RunTarget0.
+class GraphRunTargetRecoveryTest : public GraphTest
+{
+  protected:
+    void SetConfig() override
+    {
+        auto procs = generateProcessComponents(1);
+        auto rts = generateRunTargets(2);
+        rts[1].depends_on = {procs[0].name};
+        rts[1].transition_timeout_ms = kShortTimeoutMs;
+        rts[1].recovery_action = {run_target_name(1)};
+        rts[2].recovery_action = {run_target_name(0)};
+        auto config = ConfigBuilder{}
+                          .setComponents(std::move(procs))
+                          .setRunTargets(std::move(rts))
+                          .setInitialRunTarget("Startup")
+                          .setFallbackRunTarget(std::move(fallback_))
+                          .build();
+
+        graph_config_ = config.takeGraph();
+    }
+
+    void expectRecoveryPendingFor(const std::string& run_target)
+    {
+        // kAborting while jobs of the cancelled transition are still in flight.
+        EXPECT_THAT(graph_->getState(), AnyOf(GraphState::kUndefinedState, GraphState::kAborting));
+        EXPECT_EQ(graph_->getPendingTransition().run_target, IdentifierHash{run_target});
+        EXPECT_EQ(graph_->getPendingTransition().source, RunTargetActivationSource::kRecoveryAction);
+    }
+
+    void expectFallbackEscalation()
+    {
+        EXPECT_EQ(graph_->getState(), GraphState::kUndefinedState);
+        EXPECT_EQ(graph_->getPendingTransition().run_target, IdentifierHash{""});
+    }
+
+    static constexpr std::uint32_t kShortTimeoutMs = 50;
+};
+
+TEST_F(
+    GraphRunTargetRecoveryTest,
+    GivenActiveRunTarget_WhenComponentWithoutRecoveryActionCrashes_ThenRunTargetRecoverySwitchesRunTarget)
+{
+    RecordProperty(
+        "Description",
+        "Given an active Run Target with a component that has no recovery action. "
+        "When the component terminates unexpectedly. "
+        "Then the Run Target recovery action switches to the configured recovery Run Target.");
+
+    // Given
+    completeTransition(IdentifierHash{run_target_name(0)});
+
+    // When
+    graph_->handleComponentEvent(UnexpectedTermination{IdentifierHash{process_name(0)}});
+
+    // Then
+    expectRecoveryPendingFor(run_target_name(1));
+}
+
+TEST_F(
+    GraphRunTargetRecoveryTest,
+    GivenTransitionInProgress_WhenComponentCrashes_ThenRunTargetRecoverySwitchesRunTarget)
+{
+    RecordProperty(
+        "Description",
+        "Given a Run Target transition in progress. "
+        "When a component terminates unexpectedly. "
+        "Then the Run Target recovery action switches to the configured recovery Run Target.");
+
+    // Given
+    completeTransition(IdentifierHash{run_target_name(0)});
+    // RunTarget1 needs no process, so test_process_0 is being deactivated when it crashes.
+    graph_->startTransition(IdentifierHash{run_target_name(1)});
+    ASSERT_EQ(graph_->getState(), GraphState::kInTransition);
+
+    // When
+    graph_->handleComponentEvent(UnexpectedTermination{IdentifierHash{process_name(0)}});
+
+    // Then
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
+    EXPECT_EQ(graph_->getPendingTransition().run_target, IdentifierHash{run_target_name(0)});
+    EXPECT_EQ(graph_->getPendingTransition().source, RunTargetActivationSource::kRecoveryAction);
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenActivationInProgress_WhenActivationFails_ThenRunTargetRecoverySwitchesRunTarget)
+{
+    RecordProperty(
+        "Description",
+        "Given a Run Target activation in progress. "
+        "When a component activation fails. "
+        "Then the Run Target recovery action switches to the configured recovery Run Target.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    const auto job = job_queue_->pop();
+
+    // When
+    failActivationJob(job->value());
+    graph_->handleComponentEvent(
+        ActivationFailed{IdentifierHash{process_name(0)}, IComponent::RequestResult::kFailure});
+
+    // Then
+    expectRecoveryPendingFor(run_target_name(1));
+}
+
+TEST_F(
+    GraphRunTargetRecoveryTest,
+    GivenActivationInProgress_WhenTransitionTimesOut_ThenRunTargetRecoverySwitchesRunTarget)
+{
+    RecordProperty(
+        "Description",
+        "Given a Run Target activation in progress. "
+        "When the transition timeout elapses. "
+        "Then the transition is cancelled and the Run Target recovery action switches to the recovery Run Target.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{run_target_name(0)});
+
+    // When
+    const bool timed_out = graph_->cancelTransitionIfTimedOut(
+        std::chrono::steady_clock::now() + std::chrono::milliseconds{2U * kShortTimeoutMs});
+
+    // Then
+    EXPECT_TRUE(timed_out);
+    expectRecoveryPendingFor(run_target_name(1));
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenRecoveryTransitionInProgress_WhenActivationFails_ThenEscalatesToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Given a recovery transition in progress. "
+        "When a component activation fails. "
+        "Then no further Run Target recovery is run and the graph escalates to the fallback Run Target.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{run_target_name(0)}, RunTargetActivationSource::kRecoveryAction);
+    const auto job = job_queue_->pop();
+
+    // When
+    failActivationJob(job->value());
+    graph_->handleComponentEvent(
+        ActivationFailed{IdentifierHash{process_name(0)}, IComponent::RequestResult::kFailure});
+
+    // Then
+    expectFallbackEscalation();
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenCancelledTransition_WhenLateActivationFailureIsReported_ThenNoRecoveryIsRun)
+{
+    RecordProperty(
+        "Description",
+        "Given a transition that was cancelled while an activation job was still in flight. "
+        "When that job reports its failure after the cancellation. "
+        "Then no Run Target recovery is run.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    const auto job = job_queue_->pop();
+    graph_->cancel();
+    ASSERT_EQ(graph_->getState(), GraphState::kAborting);
+
+    // When
+    failActivationJob(job->value());
+    graph_->handleComponentEvent(
+        ActivationFailed{IdentifierHash{process_name(0)}, IComponent::RequestResult::kFailure});
+
+    // Then
+    expectFallbackEscalation();
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenRunTargetWithoutValidRecoveryTarget_WhenRecoveryIsRun_ThenEscalatesToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Given an active Run Target without a valid recovery Run Target. "
+        "When the Run Target recovery is run. "
+        "Then it fails and the graph escalates to the fallback Run Target.");
+
+    // Given
+    // The Startup Run Target is configured with an empty recovery target.
+    completeTransition(IdentifierHash{"Startup"});
+
+    // When
+    const IComponent::RequestResult result = graph_->runTargetRecovery();
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
+    expectFallbackEscalation();
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenFallbackRunTargetRequested_WhenRecoveryIsRun_ThenEscalatesToFallback)
+{
+    RecordProperty(
+        "Description",
+        "Given the fallback Run Target is the requested Run Target. "
+        "When the Run Target recovery is run. "
+        "Then no recovery action is executed and the graph escalates to the fallback Run Target.");
+
+    // Given
+    completeTransition(IdentifierHash{Graph::recovery_state_name});
+    ASSERT_EQ(graph_->getRequestedRunTarget(), Graph::fallback_run_target_id);
+
+    // When
+    const IComponent::RequestResult result = graph_->runTargetRecovery();
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
+    expectFallbackEscalation();
+}
+
+TEST_F(GraphRunTargetRecoveryTest, GivenAbortingGraph_WhenRecoveryIsRun_ThenNothingIsDone)
+{
+    RecordProperty(
+        "Description",
+        "Given a graph that is aborting. "
+        "When the Run Target recovery is run. "
+        "Then it fails and the graph stays aborting.");
+
+    // Given
+    graph_->startTransition(IdentifierHash{run_target_name(0)});
+    graph_->cancel();
+
+    // When
+    const IComponent::RequestResult result = graph_->runTargetRecovery();
+
+    // Then
+    EXPECT_EQ(result, IComponent::RequestResult::kFailure);
+    EXPECT_EQ(graph_->getState(), GraphState::kAborting);
 }
 }  // namespace score::mw::lifecycle::internal

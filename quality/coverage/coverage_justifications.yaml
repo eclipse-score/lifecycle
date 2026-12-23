@@ -25,3 +25,19 @@ justifications:
       Defensive guard for ensuring safe usage of join(). A started thread will always be joinable() until join() or detach()
       is called. In this case we are about to call join(), and we defensively check that the thread is joinable, to avoid
       an exception.
+  - id: requested-run-target-always-valid-defensive
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      Defensive lookup of the requested Run Target in Graph::runTargetRecovery(). The requested Run Target is only ever set
+      to a Run Target of this graph, since requests are validated before they become pending (see isValidRunTarget() and switchTo()).
+      If no Run Target had been requested, the graph is not in a state in which runTargetRecovery() reaches this point. The
+      lookup therefore always finds a Run Target node. The check only avoids undefined behaviour if this invariant is ever
+      broken.
+  - id: run-target-recovery-action-never-null-defensive
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      Defensive null check of the Run Target recovery action in Graph::runTargetRecovery(). CreateDependencyGraph() always
+      creates the action of a Run Target with std::make_shared, so the stored pointer is never null. The check only avoids
+      dereferencing a null pointer if this invariant is ever broken.

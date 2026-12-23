@@ -226,6 +226,19 @@ class Graph final : public IGraph
     /// @param pg_state The process group state to check.
     bool isValidRunTarget(IdentifierHash pg_state);
 
+    /// @brief Executes the Run Target recovery action of the requested Run Target, e.g. after a component failure
+    /// the component could not recover from, or a failed or timed out transition.
+    /// @details Escalates to the fallback Run Target (via cancel()) if the action is absent, fails, or the failure
+    /// occurred during a recovery transition or the fallback Run Target. Does nothing if the graph is already
+    /// aborting.
+    /// @return The result of the recovery action, kFailure if it could not be executed.
+    IComponent::RequestResult runTargetRecovery();
+
+    /// @brief Switch to @p target as a recovery action (see IGraph::switchTo()). Unlike startTransition(), this can be
+    /// called in any graph state: the target is set pending and the ongoing transition or recovery is cancelled.
+    /// @return False if @p target is not a Run Target of this graph; nothing is changed in that case.
+    bool switchTo(IdentifierHash target) override;
+
     /// @brief Begin the initial machine group startup transition.
     /// Behaves like startTransition but also reports the initial state transition result
     /// to the ProcessGroupManager on failure.

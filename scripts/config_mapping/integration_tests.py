@@ -194,10 +194,17 @@ CUSTOM_VALIDATION_TEST_CASES = [
         "config_filename": "fallback_run_target.json",
         "expected_pass": False,
         "expected_logs": [
-            'recovery RunTarget must be set to "fallback_run_target"',
             'RunTarget name "fallback_run_target" is reserved',
         ],
         "test_id": "fallback_run_target_name",
+    },
+    {
+        "config_filename": "unknown_recovery_run_target.json",
+        "expected_pass": False,
+        "expected_logs": [
+            "the recovery RunTarget 'does_not_exist' of the switch_run_target recovery action does not exist",
+        ],
+        "test_id": "unknown_recovery_run_target",
     },
     {
         "config_filename": "reporting_and_terminated_ready_condition.json",
