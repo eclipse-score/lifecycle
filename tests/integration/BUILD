@@ -70,5 +70,6 @@ test_suite(
         "//tests/integration/stress_tests/health_monitor",
         "//tests/integration/stress_tests/launch_manager",
         "//tests/integration/switch_run_target",
+        "//tests/integration/terminal",
     ],
 )

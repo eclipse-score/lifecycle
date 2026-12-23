@@ -319,6 +319,7 @@ MOCK_SYSCALLS_WRAPPED_SYMBOLS = [
     "mmap",
     "munmap",
     "setpgid",
+    "setsid",
     "setgid",
     "setuid",
     "sched_setscheduler",

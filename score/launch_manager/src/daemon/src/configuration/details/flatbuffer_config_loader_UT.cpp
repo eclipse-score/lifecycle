@@ -496,6 +496,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
     auto rlimit_cpu =
         fb::CreateRlimit(fbb, fb::RlimitResource::POSIX_RLIMIT_CPU, 80U, std::numeric_limits<uint64_t>::max());
     auto rlimits = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Rlimit>>{rlimit_as, rlimit_cpu});
+    auto terminal = fbb.CreateString("/dev/ser1");
     auto sandbox = fb::CreateSandbox(
         fbb,
         1000 /*uid*/,
@@ -506,7 +507,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
         50 /*scheduling_priority*/,
         rlimits,
         3 /*affinity_mask*/,
-        63 /*umask, 077 in octal*/);
+        63 /*umask, 077 in octal*/,
+        terminal);
 
     auto bin_dir = fbb.CreateString("/opt");
     auto work_dir = fbb.CreateString("/tmp");
@@ -549,11 +551,13 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandbox)
     EXPECT_THAT(sb.affinity_mask.value(), Eq(3U));
     ASSERT_THAT(sb.umask.has_value(), IsTrue());
     EXPECT_THAT(sb.umask.value(), Eq(63U));
+    ASSERT_THAT(sb.terminal.has_value(), IsTrue());
+    EXPECT_THAT(sb.terminal.value(), Eq("/dev/ser1"));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadSandboxWithoutAffinityMaskHasNoValue)
 {
-    RecordProperty("Description", "Sandbox without affinity_mask configured leaves it as std::nullopt.");
+    RecordProperty("Description", "Sandbox without affinity_mask and terminal configured leaves them as std::nullopt.");
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
@@ -583,6 +587,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSandboxWithoutAffinityMaskHasNoValue)
 
     const auto& sb = result->graph().components_[0].deployment_config.sandbox;
     EXPECT_THAT(sb.affinity_mask.has_value(), IsFalse());
+    EXPECT_THAT(sb.terminal.has_value(), IsFalse());
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadComponentAliveSupervision)

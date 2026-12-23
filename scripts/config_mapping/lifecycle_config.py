@@ -407,6 +407,9 @@ def gen_config(output_dir, config, input_filename):
                 sandbox["affinity_mask"], component_name
             )
 
+        if "terminal" in sandbox:
+            sandbox_out["terminal"] = sandbox["terminal"]
+
         deployment = {
             "ready_timeout_ms": depl_cfg["ready_timeout_ms"],
             "shutdown_timeout_ms": depl_cfg["shutdown_timeout_ms"],

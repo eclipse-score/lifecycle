@@ -138,7 +138,8 @@
                 "sandbox": {
                     "uid": 1002,
                     "gid": 1002,
-                    "supplementary_group_ids": [70]
+                    "supplementary_group_ids": [70],
+                    "terminal": "/dev/ttyS0"
                 }
             }
         },

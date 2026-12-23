@@ -321,6 +321,12 @@ sandbox.umask (string, optional)
     Constraint: Must be an octal string in the range ``"0"`` to ``"0777"``.
     Default: ``"077"``
 
+sandbox.terminal (string, optional)
+    Description: Specifies the absolute path of a file, typically a terminal device such as ``/dev/ser1`` or ``/dev/tty1``, that becomes the component's standard input, standard output and standard error. The component's process is started as the leader of a new session instead of a new process group. If the file is a terminal device, it becomes the controlling terminal of that session, so the component receives the signals that the terminal generates, such as ``SIGINT`` for Ctrl-C and ``SIGHUP`` on a hangup. The file is opened for reading and writing after the process has switched to the configured ``uid`` and ``gid``, so these must have access to it. On QNX, the ``supplementary_group_ids`` are applied only after the file is opened, so access through a supplementary group is not sufficient there. The file must exist; it is not created. If it cannot be opened, the component fails to start. If not configured, the component inherits the standard input, output and error of the **Launch Manager** and stays in its session.
+    Constraint: Must be an absolute path, i.e. start with ``/``.
+    Note: On Linux, ``/dev/console``, ``/dev/tty0`` and a terminal that is already the controlling terminal of another session do not become the controlling terminal, so the component gets no signals from them, e.g. Ctrl-C has no effect.
+    Note: An interactive shell ignores ``SIGTERM``, so the **Launch Manager** stops it only with ``SIGKILL`` after ``shutdown_timeout_ms``. Configure a short ``shutdown_timeout_ms`` for such a component.
+
 .. _lm_conf_launch_manager_root_properties:
 
 Launch manager root properties

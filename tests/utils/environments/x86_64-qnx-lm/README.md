@@ -29,7 +29,13 @@ qemu-system-x86_64 -accel kvm -smp 2 -m 1G -cpu host -nographic -serial mon:stdi
 ```
 
 - The serial console is attached to your terminal. When the `# ` prompt
-  appears, the shell is ready.
+  appears, the shell is ready. The Launch Manager starts this shell as the
+  `console` component, with `/dev/ser1` as its `sandbox.terminal`, so
+  `/dev/ser1` is the shell's controlling terminal. Ctrl-C and Ctrl-Z work,
+  because `devc-ser8250` runs in edited mode (`-e`). The Launch Manager also
+  logs to `/dev/ser1`, so its log can hide the prompt: press Enter to see it again.
+  Exiting the shell (`exit` or Ctrl-D), or a crash, makes the Launch Manager
+  restart it, so a new `# ` prompt appears.
 - To quit QEMU, press `Ctrl-A`, then `x`.
 - To connect over SSH, run `ssh -p 2222 root@127.0.0.1` (no password).
 - If `/dev/kvm` is not available, replace `-accel kvm -cpu host` with
