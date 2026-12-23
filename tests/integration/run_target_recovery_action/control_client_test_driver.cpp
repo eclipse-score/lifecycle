@@ -140,7 +140,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Run Target recovery action activates rt_recovery instead of the fallback")
     {
-        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(verify_recovery_run_target_active());
         EXPECT_EQ(read_value(startCountPath(kSwitchAction)), 1) << "The component must not be restarted";
     }
 
@@ -158,7 +158,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Run Target recovery action activates rt_recovery for the unconfigured component")
     {
-        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(verify_recovery_run_target_active());
         EXPECT_EQ(read_value(startCountPath(kUnconfigured)), 1) << "The component must not be restarted";
         expect_no_events(kObservation);
     }
@@ -171,7 +171,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Run Target recovery action activates rt_recovery after the failed component recovery")
     {
-        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(verify_recovery_run_target_active());
         // The initial start and the single, failed, restart attempt.
         EXPECT_EQ(read_value(startCountPath(kRestartFails)), 2);
     }
@@ -188,7 +188,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Run Target recovery action activates rt_recovery")
     {
-        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(verify_recovery_run_target_active());
         ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGated));
         EXPECT_EQ(read_value(startCountPath(kDuringSwitch)), 1)
             << "The component recovery action must not be executed during a transition";
@@ -201,7 +201,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("Run Target recovery action activates rt_recovery after the transition timeout")
     {
-        verify_recovery_run_target_active();
+        ASSERT_NO_FATAL_FAILURE(verify_recovery_run_target_active());
         ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit(kGatedTimeout));
     }
 
@@ -209,7 +209,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     TEST_STEP("Run Target activation which completes within its transition timeout")
     {
         ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "rt_within_timeout", kGatedOk));
-        UnblockRunTargetActivation(kGatedOk);
+        ASSERT_NO_FATAL_FAILURE(UnblockRunTargetActivation(kGatedOk));
         WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "rt_within_timeout");
     }
 
