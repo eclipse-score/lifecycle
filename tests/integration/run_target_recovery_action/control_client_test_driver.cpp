@@ -25,7 +25,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <thread>
 
 using namespace score::mw::lifecycle;
 
@@ -75,6 +74,10 @@ constexpr std::string_view kFailingRecovery = "crashing_failing_recovery";
 constexpr std::string_view kGatedTimeout = "gated_timeout";
 constexpr std::string_view kRestartSucceeds = "crashing_restart_succeeds";
 constexpr std::string_view kGatedOk = "gated_ok";
+
+/// @brief How long to wait for further activations after a Run Target has become active, in the cases in which no
+/// Run Target recovery action must be performed. Any recovery or fallback activation notifies the State Manager.
+constexpr std::chrono::milliseconds kObservation{500};
 
 /// @return The number stored in `file_path`, or -1 if it could not be read.
 long read_value(const std::string& file_path)
@@ -148,18 +151,6 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
         EXPECT_EQ(result.value(), "rt_recovery");
     };
 
-    const auto verify_stays_active = [&client](const std::string_view run_target) {
-        constexpr auto kObservation = std::chrono::milliseconds(500);
-        const auto deadline = std::chrono::steady_clock::now() + kObservation;
-        while (std::chrono::steady_clock::now() < deadline)
-        {
-            const auto result = client->get_active_run_target();
-            ASSERT_TRUE(result.has_value()) << result.error().Message();
-            ASSERT_EQ(result.value(), run_target);
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-    };
-
     TEST_STEP("Component without recovery action crashes")
     {
         ASSERT_NO_FATAL_FAILURE(ActivateRunTargetAndWait(*client, "rt_switch_action"));
@@ -175,7 +166,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     // Negative case of comp_req__launch_man__ra_rt_failed_esc: a successful Run Target recovery is not escalated.
     TEST_STEP("The successful Run Target recovery is not escalated to the fallback Run Target")
     {
-        ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_recovery"));
+        expect_no_events(kObservation);
     }
 
     TEST_STEP("Component without any configured recovery action crashes")
@@ -188,7 +179,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     {
         verify_recovery_run_target_active();
         EXPECT_EQ(read_value(startCountPath(kUnconfigured)), 1) << "The component must not be restarted";
-        ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_recovery"));
+        expect_no_events(kObservation);
     }
 
     TEST_STEP("Component whose restart recovery action fails crashes")
@@ -243,7 +234,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
 
     TEST_STEP("No Run Target recovery action is performed for the completed activation")
     {
-        ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_within_timeout"));
+        expect_no_events(kObservation);
     }
 
     // Negative case of comp_req__launch_man__ra_comp_failed_esc and comp_req__launch_man__ra_comp_failure_switch
@@ -257,7 +248,7 @@ TEST_F(RunTargetRecoveryAction, ControlClientTestDriver)
     TEST_STEP("Only the component is restarted and no Run Target recovery action is performed")
     {
         EXPECT_EQ(read_value(startCountPath(kRestartSucceeds)), 2);
-        ASSERT_NO_FATAL_FAILURE(verify_stays_active("rt_restart_succeeds"));
+        expect_no_events(kObservation);
     }
 
     TEST_STEP("Component crashes, and the Run Target recovery transition to rt_broken_recovery fails")
