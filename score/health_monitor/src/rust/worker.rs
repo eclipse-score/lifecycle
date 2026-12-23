@@ -508,6 +508,47 @@ mod tests {
         handle.stop();
     }
 
+    /// Evaluator that counts its calls and panics at call `panic_at`.
+    struct PanickingEvaluator {
+        calls: AtomicUsize,
+        panic_at: usize,
+    }
+
+    impl MonitorEvaluator for PanickingEvaluator {
+        fn evaluate(&self, _hmon_starting_point: Instant) -> bool {
+            let call = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
+            assert_ne!(call, self.panic_at, "injected evaluation panic");
+            true
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn unique_thread_runner_panic_of_an_evaluation_stops_notifications() {
+        const PANIC_AT: usize = 4;
+        let evaluator = Arc::new(PanickingEvaluator {
+            calls: AtomicUsize::new(0),
+            panic_at: PANIC_AT,
+        });
+        let alive_mock = MockSupervisorClient::new();
+        let mut monitors = FixedCapacityVec::new(1);
+        monitors.push(MonitorEvalHandle::new(Arc::clone(&evaluator))).unwrap();
+        // The supervisor cycle is zero, so each healthy cycle notifies alive.
+        let logic = MonitoringLogic::new(monitors, Duration::ZERO, alive_mock.clone());
+        let mut worker = UniqueThreadRunner::new(Duration::from_millis(1), ThreadParameters::default());
+        worker.start(logic);
+
+        let wait_end = std::time::Instant::now() + Duration::from_secs(5);
+        while evaluator.calls.load(Ordering::Acquire) < PANIC_AT && std::time::Instant::now() < wait_end {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // A worker that continues runs many cycles in this time.
+        std::thread::sleep(Duration::from_millis(100));
+
+        assert_eq!(evaluator.calls.load(Ordering::Acquire), PANIC_AT);
+        assert_eq!(alive_mock.get_notify_count(), PANIC_AT - 1);
+    }
+
     #[test]
     #[cfg_attr(miri, ignore)]
     fn unique_thread_runner_stops_in_the_middle_of_a_cycle() {
