@@ -144,6 +144,18 @@
     "url": ""
   },
   {
+    "name": "WorkerDeathTest__FailedClockReadOnTheWorkerThreadAborts",
+    "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
+    "line": 230,
+    "need": "comp_req__health_monitor__fail_silent",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "TakenDeathTest__ConstructionFromNullAborts",
     "file": "score/health_monitor/src/cpp/taken_test.cpp",
     "line": 382,
@@ -3926,7 +3938,7 @@
   {
     "name": "WorkerTest__HealthyEvaluatorKeepsNotifyingAlive",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 116,
+    "line": 127,
     "need": "comp_req__health_monitor__alive_notify",
     "verify_type": "partially",
     "result": "passed",
@@ -3938,7 +3950,7 @@
   {
     "name": "WorkerTest__HealthyEvaluatorKeepsNotifyingAlive",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 116,
+    "line": 127,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -3950,7 +3962,7 @@
   {
     "name": "WorkerTest__HealthyCyclesDoNotLogOnTheWorkerThread",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 136,
+    "line": 147,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -3962,7 +3974,7 @@
   {
     "name": "WorkerTest__HealthyCyclesDoNotLogOnTheWorkerThread",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 136,
+    "line": 147,
     "need": "comp_req__health_monitor__alive_notify",
     "verify_type": "partially",
     "result": "passed",
@@ -3974,7 +3986,7 @@
   {
     "name": "WorkerTest__FailingEvaluatorStopsNotificationsAndEvaluations",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 175,
+    "line": 186,
     "need": "comp_req__health_monitor__failure_latch",
     "verify_type": "partially",
     "result": "passed",
@@ -3986,7 +3998,7 @@
   {
     "name": "WorkerTest__FailingEvaluatorStopsNotificationsAndEvaluations",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 175,
+    "line": 186,
     "need": "comp_req__health_monitor__alive_withhold",
     "verify_type": "partially",
     "result": "passed",
@@ -3998,7 +4010,7 @@
   {
     "name": "WorkerTest__FailureAfterHealthyCyclesLatches",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 197,
+    "line": 208,
     "need": "comp_req__health_monitor__failure_latch",
     "verify_type": "partially",
     "result": "passed",
@@ -4010,7 +4022,7 @@
   {
     "name": "WorkerTest__EvaluatorSlowerThanTheCycleKeepsTheWorkerRunning",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 219,
+    "line": 265,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4022,7 +4034,7 @@
   {
     "name": "WorkerTest__DestructionDoesNotWaitOutTheCycle",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 239,
+    "line": 285,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4034,7 +4046,7 @@
   {
     "name": "WorkerTest__CycleAtTheClockLimitWaitsForTheStopRequest",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 257,
+    "line": 303,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4046,7 +4058,7 @@
   {
     "name": "WorkerTest__AppliesTheAffinityToTheWorkerThread",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 492,
+    "line": 538,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4058,7 +4070,7 @@
   {
     "name": "WorkerCycleGridTest__WakeLessThanOneCycleLateKeepsTheGrid",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 377,
+    "line": 423,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4070,7 +4082,7 @@
   {
     "name": "WorkerCycleGridTest__WakeOneCycleLateStartsANewGrid",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 390,
+    "line": 436,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4082,7 +4094,7 @@
   {
     "name": "WorkerCycleGridTest__WakeSeveralCyclesLateRunsNoCatchUpCycles",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 403,
+    "line": 449,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4094,7 +4106,7 @@
   {
     "name": "WorkerCycleGridTest__CycleAfterAnOverrunStartsAtOnce",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 417,
+    "line": 463,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",
@@ -4106,7 +4118,7 @@
   {
     "name": "WorkerCycleGridTest__LateWakeNearTheClockLimitWaitsForTheStopRequest",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": 429,
+    "line": 475,
     "need": "comp_req__health_monitor__cyclic_eval",
     "verify_type": "partially",
     "result": "passed",

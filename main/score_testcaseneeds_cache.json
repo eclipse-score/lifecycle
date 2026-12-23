@@ -182,6 +182,20 @@
     "FullyVerifies": null
   },
   {
+    "name": "WorkerDeathTest__FailedClockReadOnTheWorkerThreadAborts",
+    "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
+    "line": "230",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "fault-injection",
+    "DerivationTechnique": "error-guessing",
+    "result_text": "",
+    "PartiallyVerifies": "comp_req__health_monitor__fail_silent",
+    "FullyVerifies": null
+  },
+  {
     "name": "TakenDeathTest__ConstructionFromNullAborts",
     "file": "score/health_monitor/src/cpp/taken_test.cpp",
     "line": "382",
@@ -4118,7 +4132,7 @@
   {
     "name": "WorkerTest__HealthyEvaluatorKeepsNotifyingAlive",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "116",
+    "line": "127",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4132,7 +4146,7 @@
   {
     "name": "WorkerTest__HealthyCyclesDoNotLogOnTheWorkerThread",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "136",
+    "line": "147",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4146,7 +4160,7 @@
   {
     "name": "WorkerTest__FailingEvaluatorStopsNotificationsAndEvaluations",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "175",
+    "line": "186",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4160,7 +4174,7 @@
   {
     "name": "WorkerTest__FailureAfterHealthyCyclesLatches",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "197",
+    "line": "208",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4174,7 +4188,7 @@
   {
     "name": "WorkerTest__EvaluatorSlowerThanTheCycleKeepsTheWorkerRunning",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "219",
+    "line": "265",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4188,7 +4202,7 @@
   {
     "name": "WorkerTest__DestructionDoesNotWaitOutTheCycle",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "239",
+    "line": "285",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4202,7 +4216,7 @@
   {
     "name": "WorkerTest__CycleAtTheClockLimitWaitsForTheStopRequest",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "257",
+    "line": "303",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4216,7 +4230,7 @@
   {
     "name": "WorkerTest__AppliesTheAffinityToTheWorkerThread",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "492",
+    "line": "538",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4230,7 +4244,7 @@
   {
     "name": "WorkerCycleGridTest__WakeLessThanOneCycleLateKeepsTheGrid",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "377",
+    "line": "423",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4244,7 +4258,7 @@
   {
     "name": "WorkerCycleGridTest__WakeOneCycleLateStartsANewGrid",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "390",
+    "line": "436",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4258,7 +4272,7 @@
   {
     "name": "WorkerCycleGridTest__WakeSeveralCyclesLateRunsNoCatchUpCycles",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "403",
+    "line": "449",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4272,7 +4286,7 @@
   {
     "name": "WorkerCycleGridTest__CycleAfterAnOverrunStartsAtOnce",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "417",
+    "line": "463",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -4286,7 +4300,7 @@
   {
     "name": "WorkerCycleGridTest__LateWakeNearTheClockLimitWaitsForTheStopRequest",
     "file": "score/health_monitor/src/cpp/internal/worker_test.cpp",
-    "line": "429",
+    "line": "475",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
