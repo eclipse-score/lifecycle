@@ -1,0 +1,28 @@
+{
+  "serviceTypes": [
+    {
+      "serviceTypeName": "/score/mw/lifecycle/test/StateManagerService",
+      "version": {
+        "major": 1,
+        "minor": 0
+      },
+      "bindings": [
+        {
+          "binding": "SHM",
+          "serviceId": 7102,
+          "events": [
+            {
+              "eventName": "StateChanged",
+              "eventId": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "serviceInstances": [],
+  "global": {
+    "asil-level": "QM",
+    "applicationID": 1000
+  }
+}
