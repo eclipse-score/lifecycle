@@ -275,7 +275,7 @@ TEST_F(HealthMonitorImplTest, DeadlineGetterFailsWithUnknownTagWithoutDeadlineMo
 
 TEST_F(HealthMonitorImplTest, StartFailsWithNotTakenWhileTheDeadlineMonitorIsUntaken)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__monitor_once");
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__complete_activation");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty(
@@ -411,7 +411,7 @@ TEST_F(HealthMonitorImplTest, LogicGetterFailsWithUnknownTagForOtherTags)
 
 TEST_F(HealthMonitorImplTest, StartFailsWithNotTakenWhileTheLogicMonitorIsUntaken)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__monitor_once");
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__complete_activation");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty(
@@ -473,7 +473,7 @@ TEST_F(HealthMonitorImplTest, InvalidLogicTransitionStopsTheAliveNotifications)
 
 TEST_F(HealthMonitorImplTest, StartFailsWithNotTakenWhileAMonitorIsUntaken)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__monitor_once");
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__complete_activation");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty(

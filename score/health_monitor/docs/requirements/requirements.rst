@@ -170,14 +170,17 @@ General
                   feat_req__lifecycle__hm_logical[version==1]
    :satisfied_by: comp__health_monitor
    :status: valid
-   :version: 1
+   :version: 2
 
-   The :term:`Health Monitor` shall treat a start of supervision while a
-   configured monitor has not been acquired as a fatal error and terminate the
-   hosting process.
+   The :term:`Health Monitor` shall return an error and shall not start
+   supervision when a start of supervision is requested while a configured
+   monitor has not been acquired.
 
    .. note:: Prevents a monitor that is configured but never fed from
-      silently staying unsupervised.
+      silently staying unsupervised. Without started supervision, no alive
+      notification is sent. The alive supervision of the
+      :term:`Launch Manager` then leads to the safe state, even when the
+      caller ignores the error.
 
 .. comp_req:: Single monitor acquisition
    :id: comp_req__health_monitor__monitor_once
