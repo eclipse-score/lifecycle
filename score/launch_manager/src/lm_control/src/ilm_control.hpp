@@ -87,6 +87,10 @@ class ILmControl
     /// Initiates the mw::com service discovery to the Launch Manager.
     /// Until the connection is established, method calls return kCommunicationError.
     ///
+    /// If the environment variable LIFECYCLE_CONTROL_ADDON_CFG_PATH is set, the
+    /// first call adds the mw::com addon configuration at this path, which
+    /// defines LmControlService instead of the regular mw::com configuration.
+    ///
     /// @pre mw::com must be fully initialized by the caller before invoking
     ///      this function. Create() does not initialize mw::com internally.
     ///
@@ -98,7 +102,8 @@ class ILmControl
     /// @returns A unique_ptr to the ILmControl instance on success.
     ///
     /// @error kInvalidArguments instance_specifier is empty or malformed.
-    /// @error kCommunicationError The service discovery could not be started.
+    /// @error kCommunicationError The addon configuration could not be added or
+    ///                            the service discovery could not be started.
     static score::Result<std::unique_ptr<ILmControl>> Create(std::string_view instance_specifier);
 
     /// @brief Blocks until the client is connected to the Launch Manager.
