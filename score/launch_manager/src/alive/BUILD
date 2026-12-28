@@ -26,5 +26,8 @@ cc_library(
     deps = [
         "//score/launch_manager/src/alive/src/details:alive_impl",
         "@score_baselibs//score/language/futurecpp",
-    ],
+    ] + select({
+        "//config:debug_asserts_enabled": ["//score/launch_manager/src/daemon/src/common:assertion_handler"],
+        "//conditions:default": [],
+    }),
 )

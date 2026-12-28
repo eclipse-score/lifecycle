@@ -29,6 +29,50 @@ NO_SANITIZER_CONSTRAINTS = [
     Label("@score_cpp_policies//sanitizers/constraints:no_lsan"),
 ]
 
+_INTEGRATION_DEBUG_ASSERTS_FLAG = str(Label("//config:integration_debug_asserts"))
+_DEBUG_ASSERTS_FLAG = str(Label("//config:debug_asserts"))
+_DEBUG_ASSERT_COPT = "-DSCORE_LANGUAGE_FUTURECPP_ASSERT_LEVEL_DEBUG"
+
+def _debug_asserts_transition_impl(settings, _attr):
+    copt = list(settings["//command_line_option:copt"])
+    if not settings[_INTEGRATION_DEBUG_ASSERTS_FLAG]:
+        return {
+            "//command_line_option:copt": copt,
+            _DEBUG_ASSERTS_FLAG: False,
+        }
+    if _DEBUG_ASSERT_COPT not in copt:
+        copt.append(_DEBUG_ASSERT_COPT)
+    return {
+        "//command_line_option:copt": copt,
+        _DEBUG_ASSERTS_FLAG: True,
+    }
+
+_debug_asserts_transition = transition(
+    implementation = _debug_asserts_transition_impl,
+    inputs = [
+        "//command_line_option:copt",
+        _INTEGRATION_DEBUG_ASSERTS_FLAG,
+    ],
+    outputs = [
+        "//command_line_option:copt",
+        _DEBUG_ASSERTS_FLAG,
+    ],
+)
+
+def _debug_asserts_binaries_impl(ctx):
+    return [DefaultInfo(files = depset(transitive = [src[DefaultInfo].files for src in ctx.attr.srcs]))]
+
+_debug_asserts_binaries = rule(
+    implementation = _debug_asserts_binaries_impl,
+    doc = "Re-exports integration test binaries transitioned with debug asserts when //config:integration_debug_asserts is True.",
+    attrs = {
+        "srcs": attr.label_list(
+            allow_files = True,
+            cfg = _debug_asserts_transition,
+        ),
+    },
+)
+
 def integration_test(
         name,
         srcs,
@@ -83,6 +127,7 @@ def integration_test(
     """
 
     install_name = install_name or name
+    debug_asserts_binaries_name = "{}_debug_asserts_binaries".format(name)
     bin_pkg_name = "{}_binaries_pkg".format(name)
     lm_config_name = "{}_lm_config".format(name)
     lm_config_pkg_name = "{}_lm_config_pkg".format(name)
@@ -90,11 +135,20 @@ def integration_test(
     files_pkg_name = "{}_files_pkg".format(name)
     test_tar_name = "{}_test_tar".format(name)
 
+    _debug_asserts_binaries(
+        name = debug_asserts_binaries_name,
+        srcs = binaries,
+        # tests are incompatible with sanitizers so also
+        # dont build the transitioned binaries
+        target_compatible_with = NO_SANITIZER_CONSTRAINTS,
+    )
+
     pkg_files(
         name = bin_pkg_name,
-        srcs = binaries,
+        srcs = [":{}".format(debug_asserts_binaries_name)],
         attributes = pkg_attributes(mode = "0555"),
         prefix = "tests/{}".format(install_name),
+        target_compatible_with = NO_SANITIZER_CONSTRAINTS,
     )
 
     if config:

@@ -147,7 +147,10 @@ cc_library(
     visibility = ["//score/launch_manager:__subpackages__"],
     deps = [
         "//score/launch_manager/src/lifecycle_client/src/details:report_running_impl",
-    ],
+    ] + select({
+        "//config:debug_asserts_enabled": ["//score/launch_manager/src/daemon/src/common:assertion_handler"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_library(

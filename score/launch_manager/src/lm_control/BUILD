@@ -41,7 +41,10 @@ cc_library(
         "@score_baselibs//score/language/safecpp/scoped_function:scope",
         "@score_baselibs//score/result",
         "@score_communication//score/mw/com",
-    ],
+    ] + select({
+        "//config:debug_asserts_enabled": ["//score/launch_manager/src/daemon/src/common:assertion_handler"],
+        "//conditions:default": [],
+    }),
 )
 
 lm_cc_test(

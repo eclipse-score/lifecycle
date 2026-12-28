@@ -147,3 +147,28 @@ label_flag(
     build_setting_default = "//score/launch_manager/src/daemon/src/watchdog/default:default_watchdog",
     visibility = ["//visibility:public"],
 )
+
+# Controls whether integration_test builds its binaries with debug asserts enabled
+# (-DSCORE_LANGUAGE_FUTURECPP_ASSERT_LEVEL_DEBUG) and the diagnostic assertion handler linked.
+# Defaults to False so downstream modules keep testing unmodified production binaries unless they opt in.
+bool_flag(
+    name = "integration_debug_asserts",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+# Internal flag set to True by the integration_test transition when integration_debug_asserts is enabled.
+# Controls conditional linking of //score/launch_manager/src/daemon/src/common:assertion_handler.
+bool_flag(
+    name = "debug_asserts",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "debug_asserts_enabled",
+    flag_values = {
+        ":debug_asserts": "True",
+    },
+    visibility = ["//visibility:public"],
+)
