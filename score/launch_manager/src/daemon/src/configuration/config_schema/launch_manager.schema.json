@@ -170,7 +170,7 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Specifies whether the component is alive-supervised. Only allowed with the ready condition 'running_reported'. The other fields are only the parameters of the supervision and do not switch it on. Defaults to false."
+              "description": "Specifies whether the component is alive-supervised. Only allowed with the ready condition 'running_reported'. The other fields are only the parameters of the supervision and do not switch it on. The global switch 'launch_manager.alive_supervision.enabled' can turn off the supervision of all components. Defaults to false."
             },
             "reporting_cycle_ms": {
               "type": "integer",
@@ -562,11 +562,23 @@
           ],
           "additionalProperties": false
         },
-        "alive_evaluation_cycle_ms": {
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 4294967295,
-          "description": "Specifies the length, in milliseconds, of the time window used to assess incoming alive supervision reports. If not specified, a default of 500 milliseconds is used."
+        "alive_supervision": {
+          "type": "object",
+          "description": "Defines the global settings of the alive supervision.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Global switch of the alive supervision. 'false' turns off the alive supervision of all components, whatever they configure in 'component_properties.alive_supervision'. The rules for the alive supervision of each component are still validated. If not specified, a default of true is used."
+            },
+            "evaluation_cycle_ms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 4294967295,
+              "description": "Specifies the length, in milliseconds, of the time window used to assess incoming alive supervision reports. If not specified, a default of 500 milliseconds is used."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
         },
         "worker_threads": {
           "type": "integer",

@@ -71,7 +71,10 @@ def test_preprocessing_basic():
             }
         },
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 500
+            "alive_supervision": {
+                "enabled": true,
+                "evaluation_cycle_ms": 500
+            }
         }
     }""")
 
@@ -118,7 +121,9 @@ def test_preprocessing_basic():
         },
         "run_targets": {},
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 100
+            "alive_supervision": {
+                "evaluation_cycle_ms": 100
+            }
         }
     }""")
 
@@ -159,7 +164,10 @@ def test_preprocessing_basic():
         },
         "run_targets": {},
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 100
+            "alive_supervision": {
+                "enabled": true,
+                "evaluation_cycle_ms": 100
+            }
         }
     }""")
 
@@ -287,10 +295,10 @@ def test_preprocessing_fallback_with_custom_defaults():
     )
 
 
-def test_preprocessing_alive_evaluation_cycle_ms():
+def test_preprocessing_launch_manager_alive_supervision():
     """
-    launch_manager.alive_evaluation_cycle_ms falls back to the score default when not set,
-    and the configured value is kept when set.
+    launch_manager.alive_supervision falls back to the score defaults field by field, and the
+    configured values are kept when set.
     """
     config = {
         "schema_version": 4,
@@ -301,11 +309,24 @@ def test_preprocessing_alive_evaluation_cycle_ms():
         },
     }
     result = preprocess_defaults(score_defaults, config)
-    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 500
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": True,
+        "evaluation_cycle_ms": 500,
+    }
 
-    config["launch_manager"]["alive_evaluation_cycle_ms"] = 250
+    config["launch_manager"]["alive_supervision"] = {"evaluation_cycle_ms": 250}
     result = preprocess_defaults(score_defaults, config)
-    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 250
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": True,
+        "evaluation_cycle_ms": 250,
+    }
+
+    config["launch_manager"]["alive_supervision"] = {"enabled": False}
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": False,
+        "evaluation_cycle_ms": 500,
+    }
 
 
 def test_preprocessing_worker_threads():
@@ -1224,7 +1245,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
                 "depends_on": ["Running"],
                 "transition_timeout_ms": 1500,
             },
-            "alive_evaluation_cycle_ms": 250,
+            "alive_supervision": {"enabled": False, "evaluation_cycle_ms": 250},
             "worker_threads": 8,
         },
     }
@@ -1237,7 +1258,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
         "transition_timeout_ms": 1500,
         "depends_on": ["Running"],
     }
-    assert output["alive_supervision"] == {"evaluation_cycle_ms": 250}
+    assert output["alive_supervision"] == {"evaluation_cycle_ms": 250, "enabled": False}
     assert output["worker_threads"] == 8
 
 
@@ -1247,6 +1268,49 @@ _ALIVE_SUPERVISION_PARAMETERS = {
     "min_indications": 1,
     "max_indications": 5,
 }
+
+
+def test_gen_config_global_switch_keeps_component_supervision(tmp_path):
+    """
+    The global alive supervision switch is applied by the Launch Manager, so the component
+    supervision stays in the generated config.
+    """
+    config = {
+        "schema_version": 4,
+        "components": {
+            "app1": {
+                "component_properties": {
+                    "binary_name": "app",
+                    "ready_condition": {"running_reported": {}},
+                    "alive_supervision": {
+                        "enabled": True,
+                        **_ALIVE_SUPERVISION_PARAMETERS,
+                    },
+                },
+                "deployment_config": {
+                    "ready_timeout_ms": 1000,
+                    "shutdown_timeout_ms": 2000,
+                    "bin_dir": "/opt",
+                    "sandbox": {"uid": 1000, "gid": 1000},
+                },
+            }
+        },
+        "run_targets": {"Startup": {}},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+            "alive_supervision": {"enabled": False},
+        },
+    }
+    gen_config(str(tmp_path), config, "test_input.json")
+    with open(tmp_path / "test_input_gen.json") as f:
+        output = json.load(f)
+
+    assert output["alive_supervision"]["enabled"] is False
+    assert (
+        output["components"][0]["component_properties"]["alive_supervision"]
+        == _ALIVE_SUPERVISION_PARAMETERS
+    )
 
 
 def test_gen_config_with_alive_supervision(tmp_path):
@@ -1652,7 +1716,7 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
         "launch_manager": {
             "initial_run_target": "Startup",
             "fallback_run_target": {},
-            "alive_evaluation_cycle_ms": 500,
+            "alive_supervision": {"evaluation_cycle_ms": 500},
         },
     }
     gen_config(str(tmp_path), config, "test_input.json")
@@ -2122,7 +2186,7 @@ def test_schema_validation_rejects_launch_manager_settings_at_top_level(
 @pytest.mark.parametrize(
     "key, value",
     [
-        ("launch_manager", {"alive_evaluation_cycle_ms": 100}),
+        ("launch_manager", {"alive_supervision": {"evaluation_cycle_ms": 100}}),
         ("alive_supervision", {"evaluation_cycle_ms": 100}),
     ],
 )
@@ -2155,12 +2219,41 @@ def test_schema_validation_requires_launch_manager_section(schema_file):
     [(1, True), (4294967295, True), (0, False), (4294967296, False), (1.5, False)],
 )
 def test_schema_validation_alive_evaluation_cycle_ms_range(schema_file, value, valid):
-    """launch_manager.alive_evaluation_cycle_ms accepts integers from 1 to 4294967295."""
+    """launch_manager.alive_supervision.evaluation_cycle_ms accepts integers from 1 to 4294967295."""
     schema = load_json_file(schema_file)
 
     config = _minimal_config_with_ready_timeout_ms(500)
-    config["launch_manager"]["alive_evaluation_cycle_ms"] = value
+    config["launch_manager"]["alive_supervision"] = {"evaluation_cycle_ms": value}
     assert schema_validation(config, schema) is valid
+
+
+@pytest.mark.parametrize(
+    "alive_supervision, valid",
+    [
+        ({"enabled": True}, True),
+        ({"enabled": False}, True),
+        ({"enabled": "false"}, False),
+        ({"unknown": 1}, False),
+    ],
+)
+def test_schema_validation_launch_manager_alive_supervision(
+    schema_file, alive_supervision, valid
+):
+    """launch_manager.alive_supervision.enabled is a boolean, other fields are rejected."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["alive_supervision"] = alive_supervision
+    assert schema_validation(config, schema) is valid
+
+
+def test_schema_validation_rejects_flat_alive_evaluation_cycle_ms(schema_file):
+    """The evaluation cycle is only accepted inside launch_manager.alive_supervision."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["alive_evaluation_cycle_ms"] = 500
+    assert schema_validation(config, schema) is False
 
 
 @pytest.mark.parametrize(

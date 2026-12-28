@@ -501,6 +501,8 @@
                 "fallback_marker"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

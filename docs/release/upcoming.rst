@@ -46,13 +46,15 @@ New Features
 
 - The number of worker threads of the Launch Manager, which start and stop components in parallel, is
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
+- The alive supervision of all components can be turned off with the global switch
+  ``launch_manager.alive_supervision.enabled`` (default ``true``), whatever the components configure.
 
 Improvements
 ~~~~~~~~~~~~
 
 - The settings of the Launch Manager itself are grouped in the new ``launch_manager`` section of the
   Launch Manager configuration: ``initial_run_target``, ``fallback_run_target`` and
-  ``alive_evaluation_cycle_ms``, which replaces ``alive_supervision.evaluation_cycle_ms``.
+  ``alive_supervision`` with ``enabled`` and ``evaluation_cycle_ms``.
   See upgrade instructions below.
 - The health monitor can return an error for a time range that is not valid, instead of aborting.
   C++ has the new ``TimeRange::Create()``, and Rust has the new ``TimeRange::from_range()``.
@@ -104,8 +106,8 @@ Upgrade Instructions
   configurations with any other ``schema_version``.
 - The settings of the Launch Manager itself move into the new ``launch_manager`` section:
   move ``initial_run_target`` and ``fallback_run_target`` into ``launch_manager``, and replace
-  ``alive_supervision.evaluation_cycle_ms`` (at the root level or in ``defaults``) with
-  ``launch_manager.alive_evaluation_cycle_ms``.
+  ``alive_supervision`` (at the root level or in ``defaults``) into ``launch_manager``:
+  ``launch_manager.alive_supervision.evaluation_cycle_ms``.
 - The integer values of the health monitor ``ErrorCode`` in C++ and Rust are one higher than in v0.12.1.
   Code that uses the enumerators needs only a rebuild.
   Code that uses the integer values needs a change.

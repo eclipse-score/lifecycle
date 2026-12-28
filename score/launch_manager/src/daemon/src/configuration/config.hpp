@@ -55,6 +55,8 @@ struct GraphConfig
 struct AliveSupervisionConfig
 {
     std::uint32_t evaluation_cycle_ms{};
+    /// @brief Global switch: false turns off the alive supervision of all components, whatever they configure.
+    bool enabled{true};
 };
 
 /// @brief Move-only value object holding the parsed launch-manager configuration.

@@ -117,10 +117,11 @@ std::vector<uint8_t> finishBuffer(
 
 std::vector<uint8_t> buildConfigWithComponents(
     ::flatbuffers::FlatBufferBuilder& fbb,
-    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<fb::Component>>> comps)
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<fb::Component>>> comps,
+    const bool alive_supervision_enabled = true)
 {
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, alive_supervision_enabled);
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
@@ -140,7 +141,7 @@ std::vector<uint8_t> buildConfigWithRunTargets(
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<fb::RunTarget>>> rts)
 {
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
@@ -185,7 +186,7 @@ class FlatbufferConfigLoaderTest : public ::testing::Test
         ::flatbuffers::FlatBufferBuilder fbb;
         auto irt = fbb.CreateString(initial_run_target);
         auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
-        auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
+        auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
         auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
         auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
         auto config = fb::CreateLaunchManagerConfig(
@@ -382,7 +383,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadFallbackRunTarget)
     auto fb_deps = fbb.CreateVector(std::vector<::flatbuffers::Offset<::flatbuffers::String>>{fb_dep});
     auto fallback = fb::CreateFallbackRunTarget(fbb, fb_deps, 10000 /*transition_timeout_ms*/);
 
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
@@ -411,7 +412,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadAliveSupervision)
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/, true /*enabled*/);
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
@@ -430,6 +431,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadAliveSupervision)
 
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->aliveSupervision().evaluation_cycle_ms, Eq(250U));
+    EXPECT_THAT(result->aliveSupervision().enabled, IsTrue());
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadActivationAttempts)
@@ -609,6 +611,32 @@ TEST_F(FlatbufferConfigLoaderTest, LoadComponentAliveSupervision)
     EXPECT_THAT(*as->min_indications, Eq(2U));
     ASSERT_THAT(as->max_indications.has_value(), IsTrue());
     EXPECT_THAT(*as->max_indications, Eq(5U));
+}
+
+TEST_F(FlatbufferConfigLoaderTest, GlobalAliveSupervisionSwitchDisablesComponentSupervision)
+{
+    RecordProperty(
+        "Description",
+        "With the global alive supervision switch off, no component is supervised, whatever it configures.");
+
+    ::flatbuffers::FlatBufferBuilder fbb;
+
+    auto comp_alive_sup = fb::CreateComponentAliveSupervision(
+        fbb, 1000 /*reporting_cycle_ms*/, 3 /*failed_cycles_tolerance*/, 2 /*min_indications*/, 5 /*max_indications*/);
+    auto bin_name = fbb.CreateString("supervised_bin");
+    auto ready_cond = fb::CreateReadyCondition(fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb));
+    auto comp_props = fb::CreateComponentProperties(
+        fbb, bin_name, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond, comp_alive_sup);
+
+    auto comp = buildDefaultComponent(fbb, "supervised_comp", comp_props);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
+
+    auto result = loadBuffer(buildConfigWithComponents(fbb, comps, false /*alive_supervision_enabled*/));
+
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->aliveSupervision().enabled, IsFalse());
+    const auto& process = std::get<ProcessConfig>(result->graph().components_[0].process);
+    EXPECT_THAT(process.alive_supervision.has_value(), IsFalse());
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadEnvironmentalVariables)
@@ -813,7 +841,7 @@ TEST_F(FlatbufferConfigLoaderTest, MissingSchemaVersionReturnsInvalidFormat)
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config =
@@ -833,7 +861,7 @@ TEST_F(FlatbufferConfigLoaderTest, MissingWorkerThreadsReturnsInvalidFormat)
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(
@@ -950,7 +978,7 @@ TEST_P(WorkerThreadsParameterizedTest, GivenWorkerThreadsBoundaryValues_WhenFlat
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(

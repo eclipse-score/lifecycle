@@ -199,7 +199,7 @@ alive_supervision (object, optional)
     If a component configures parameters, but the supervision ends up disabled, the configuration script prints a warning.
 
 alive_supervision.enabled (boolean, optional)
-    Description: Specifies whether the component is alive supervised.
+    Description: Specifies whether the component is alive supervised. The global switch ``launch_manager.alive_supervision.enabled`` can turn off the supervision of all components.
     Constraint: ``true`` is only allowed with the ready condition ``running_reported``. If ``defaults`` enable the supervision, every component with a process has to use ``running_reported`` or disable it.
     Default: ``false``
 
@@ -382,7 +382,7 @@ A significant portion of the configuration is dedicated to defining default beha
 
 Beyond these core sections, two other properties govern the overall operation of the **Launch Manager**:
 * The ``schema_version`` property ensures compatibility by indicating the schema version used for the configuration file.
-* The ``launch_manager`` section contains the settings of the **Launch Manager** itself, which exist only once: the ``initial_run_target`` that the **Launch Manager** activates upon startup, the ``fallback_run_target`` that it activates when all other recovery attempts have been exhausted, the ``alive_evaluation_cycle_ms`` used for monitoring the processes it launches, and the number of ``worker_threads`` that start and stop components in parallel.
+* The ``launch_manager`` section contains the settings of the **Launch Manager** itself, which exist only once: the ``initial_run_target`` that the **Launch Manager** activates upon startup, the ``fallback_run_target`` that it activates when all other recovery attempts have been exhausted, the global ``alive_supervision`` settings for monitoring the processes it launches, and the number of ``worker_threads`` that start and stop components in parallel.
 
 With this overview in mind, let us now examine each root configuration property in detail.
 
@@ -490,9 +490,17 @@ fallback_run_target.transition_timeout_ms (integer, optional)
     Description: Specifies the time limit, in milliseconds, for the **Run Target** transition. If this limit is exceeded, the transition is considered failed. If not set, ``defaults.run_target.transition_timeout_ms`` applies, and otherwise the S-CORE standard default for **Run Targets**.
     Constraint: Must be greater than 0.
 
-alive_evaluation_cycle_ms (integer, optional)
+alive_supervision (object, optional)
+    Description: Defines the global settings of the alive supervision.
+
+alive_supervision.enabled (boolean, optional)
+    Description: Global switch of the alive supervision. ``false`` turns off the alive supervision of all components, whatever they configure in ``component_properties.alive_supervision``. The rules for the alive supervision of each component are still validated, so a configuration stays valid when the switch is turned on again.
+    Default: ``true``
+
+alive_supervision.evaluation_cycle_ms (integer, optional)
     Description: Specifies the length, in milliseconds, of the time window used by the **Launch Manager** to assess incoming alive supervision reports from components.
     Constraint: Must be greater than 0.
+    Default: ``500``
 
 worker_threads (integer, optional)
     Description: Specifies the number of worker threads of the **Launch Manager**, i.e. how many components it can start or stop in parallel. A worker thread stays blocked until its component is ready, so this value limits how many components can wait for their ready condition at the same time.
@@ -522,7 +530,7 @@ The **Launch Manager** guarantees the availability of these specific default val
 The full, canonical definitions for these S-CORE standard defaults are provided in separate JSON files, shown below:
 
 launch_manager
-  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_evaluation_cycle_ms`` and ``worker_threads``.
+  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_supervision`` and ``worker_threads``.
 
   .. dropdown:: launch_manager_defaults.json
 

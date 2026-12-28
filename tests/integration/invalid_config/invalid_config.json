@@ -7,6 +7,7 @@
         "transition_timeout_ms": 1000
     },
     "alive_supervision": {
-        "evaluation_cycle_ms": 1000
+        "evaluation_cycle_ms": 1000,
+        "enabled": true
     }
 }

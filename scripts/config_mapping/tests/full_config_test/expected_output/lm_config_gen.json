@@ -387,7 +387,8 @@
         ]
     },
     "alive_supervision": {
-        "evaluation_cycle_ms": 250
+        "evaluation_cycle_ms": 250,
+        "enabled": true
     },
     "worker_threads": 8
 }

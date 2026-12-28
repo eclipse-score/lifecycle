@@ -1973,20 +1973,47 @@ TEST_F(ConverterTest, ConvertAliveSupervisionValid)
 {
     RecordProperty("Description", "convertAliveSupervision maps evaluation_cycle_ms correctly.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto as = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/);
+    auto as = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/, true /*enabled*/);
     fbb.Finish(as);
     const auto* ptr = ::flatbuffers::GetRoot<fb::AliveSupervision>(fbb.GetBufferPointer());
 
     auto result = convertAliveSupervision(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->evaluation_cycle_ms, Eq(250U));
+    EXPECT_THAT(result->enabled, IsTrue());
+}
+
+TEST_F(ConverterTest, ConvertAliveSupervisionDisabled)
+{
+    RecordProperty("Description", "convertAliveSupervision maps the global switch enabled.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto as = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/, false /*enabled*/);
+    fbb.Finish(as);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::AliveSupervision>(fbb.GetBufferPointer());
+
+    auto result = convertAliveSupervision(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->enabled, IsFalse());
+}
+
+TEST_F(ConverterTest, ConvertAliveSupervisionMissingEnabledReturnsError)
+{
+    RecordProperty("Description", "Missing enabled returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto as = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/);
+    fbb.Finish(as);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::AliveSupervision>(fbb.GetBufferPointer());
+
+    auto result = convertAliveSupervision(ptr);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
 TEST_F(ConverterTest, ConvertAliveSupervisionMissingCycleReturnsError)
 {
     RecordProperty("Description", "Missing evaluation_cycle_ms returns InvalidFormat.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    auto as = fb::CreateAliveSupervision(fbb);
+    auto as = fb::CreateAliveSupervision(fbb, ::flatbuffers::nullopt /*evaluation_cycle_ms*/, true /*enabled*/);
     fbb.Finish(as);
     const auto* ptr = ::flatbuffers::GetRoot<fb::AliveSupervision>(fbb.GetBufferPointer());
 

@@ -160,6 +160,8 @@
             "depends_on": [],
             "transition_timeout_ms": 1500
         },
-        "alive_evaluation_cycle_ms": 500
+        "alive_supervision": {
+            "evaluation_cycle_ms": 500
+        }
     }
 }

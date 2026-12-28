@@ -63,7 +63,7 @@ def gen_lifecycle_config(
         "run_targets": {},
         "launch_manager": {
             "initial_run_target": "Startup",
-            "alive_evaluation_cycle_ms": 50,
+            "alive_supervision": {"evaluation_cycle_ms": 50},
         },
     }
 

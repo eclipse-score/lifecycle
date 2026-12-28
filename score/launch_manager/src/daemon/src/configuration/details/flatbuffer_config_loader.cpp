@@ -18,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "flatbuffers/string.h"
@@ -85,6 +86,20 @@ void validateRequiredFields(const fb::LaunchManagerConfig* config)
         "LaunchManagerConfig::alive_supervision must never be nullptr as it is required in the schema");
 }
 
+/// @brief Applies the global alive supervision switch: no component is supervised, whatever it configures.
+void disableAliveSupervision(std::vector<ComponentConfig>& components)
+{
+    LM_LOG_INFO() << "Alive supervision is disabled for all components";
+    for (auto& component : components)
+    {
+        auto* const process = std::get_if<ProcessConfig>(&component.process);
+        if (process != nullptr)
+        {
+            process->alive_supervision.reset();
+        }
+    }
+}
+
 score::cpp::expected<Config, IConfigLoader::Error> parseFlatbuffer(const std::vector<uint8_t>& buffer)
 {
     ::flatbuffers::Verifier verifier(buffer.data(), buffer.size());
@@ -109,11 +124,23 @@ score::cpp::expected<Config, IConfigLoader::Error> parseFlatbuffer(const std::ve
     ConfigBuilder builder;
     builder.setInitialRunTarget(config->initial_run_target()->str());
 
+    // Convert alive supervision first, as its global switch applies to the components
+    auto alive_sup = convertAliveSupervision(config->alive_supervision());
+    if (!alive_sup.has_value())
+    {
+        LM_LOG_ERROR() << "Failed to load configuration for AliveSupervision";
+        return score::cpp::make_unexpected(alive_sup.error());
+    }
+
     // Convert components
     auto components = convertComponents(config->components());
     if (!components.has_value())
     {
         return score::cpp::make_unexpected(components.error());
+    }
+    if (!alive_sup->enabled)
+    {
+        disableAliveSupervision(*components);
     }
     builder.setComponents(std::move(*components));
 
@@ -134,13 +161,6 @@ score::cpp::expected<Config, IConfigLoader::Error> parseFlatbuffer(const std::ve
     }
     builder.setFallbackRunTarget(std::move(*fallback));
 
-    // Convert alive supervision
-    auto alive_sup = convertAliveSupervision(config->alive_supervision());
-    if (!alive_sup.has_value())
-    {
-        LM_LOG_ERROR() << "Failed to load configuration for AliveSupervision";
-        return score::cpp::make_unexpected(alive_sup.error());
-    }
     builder.setAliveSupervision(std::move(*alive_sup));
 
     // Convert worker threads
