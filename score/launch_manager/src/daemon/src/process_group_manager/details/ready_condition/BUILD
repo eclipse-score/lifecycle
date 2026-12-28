@@ -55,7 +55,6 @@ cc_library(
         "//score/launch_manager/src/daemon/src/osal:return_types",
         "//score/launch_manager/src/daemon/src/process_group_manager/details:handle",
         "@score_baselibs//score/language/futurecpp",
-        "@score_baselibs//score/language/safecpp/string_view:zstring_view",
         "@score_baselibs//score/result",
     ],
 )

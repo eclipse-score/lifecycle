@@ -16,12 +16,13 @@
 
 #include <score/stop_token.hpp>
 
-#include "score/language/safecpp/string_view/zstring_view.h"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/osal/ifile_waiter.hpp"
 #include "score/os/stat.h"
 #include <chrono>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "score/mw/launch_manager/osal/return_types.hpp"
 
@@ -36,15 +37,15 @@ class FileWaiter final : public IFileWaiter
     {
     }
 
-    /// @brief Blocks until the given path reaches the requested state, the timeout elapses, or a stop is requested.
+    /// @brief Blocks until all paths reach the requested state, the timeout elapses, or a stop is requested.
     ///
-    /// @param path The path to wait for.
+    /// @param paths The paths to wait for.
     /// @param condition The path state to wait for.
     /// @param timeout The maximum time to wait for the condition.
     /// @param poll_interval The time between two consecutive existence checks.
     /// @param stop_token Checked between polls; a requested stop causes an early kFail return.
     OsalReturnType waitForFile(
-        score::safecpp::zstring_view path,
+        const std::vector<std::string>& paths,
         configuration::FileExistenceState condition,
         std::chrono::milliseconds timeout,
         std::chrono::milliseconds poll_interval,

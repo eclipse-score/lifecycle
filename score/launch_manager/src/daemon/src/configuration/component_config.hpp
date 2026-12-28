@@ -60,7 +60,7 @@ enum class FileExistenceState : uint8_t
 
 struct FileState
 {
-    std::string file_path;
+    std::vector<std::string> file_paths;
     FileExistenceState state;
     std::chrono::milliseconds polling_interval;
 };

@@ -26,7 +26,7 @@ class MockIFileWaiter : public IFileWaiter
     MOCK_METHOD(
         OsalReturnType,
         waitForFile,
-        (score::safecpp::zstring_view path,
+        (const std::vector<std::string>& paths,
          configuration::FileExistenceState condition,
          std::chrono::milliseconds timeout,
          std::chrono::milliseconds poll_interval,

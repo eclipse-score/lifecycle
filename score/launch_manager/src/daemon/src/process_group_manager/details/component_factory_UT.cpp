@@ -256,7 +256,7 @@ TEST_F(ComponentFactoryTest, FileStateComponentWaitsForConfiguredFile)
         "Then the configured file, state, ready timeout and polling interval are used to wait and activation "
         "succeeds.");
 
-    const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
+    const configuration::FileState file_state{{"/tmp/ready"}, configuration::FileExistenceState::Exists, 5ms};
     auto config = makeConfig(configuration::ApplicationType::Native, file_state);
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
@@ -265,7 +265,7 @@ TEST_F(ComponentFactoryTest, FileStateComponentWaitsForConfiguredFile)
     EXPECT_CALL(
         file_waiter_,
         waitForFile(
-            Eq(score::safecpp::zstring_view{"/tmp/ready"}),
+            ::testing::ElementsAre("/tmp/ready"),
             configuration::FileExistenceState::Exists,
             std::chrono::milliseconds{kReadyTimeoutMs},
             5ms,
@@ -293,7 +293,7 @@ class ComponentFactoryReportingTest : public ComponentFactoryTest,
 
     std::shared_ptr<configuration::ComponentConfig> makeReportingFileStateConfig()
     {
-        const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
+        const configuration::FileState file_state{{"/tmp/ready"}, configuration::FileExistenceState::Exists, 5ms};
         return makeReportingConfig(file_state);
     }
 
@@ -342,7 +342,7 @@ TEST_P(ComponentFactoryReportingTest, FileStateComponentWaitsForkRunningAndThenF
         EXPECT_CALL(
             file_waiter_,
             waitForFile(
-                Eq(score::safecpp::zstring_view{"/tmp/ready"}),
+                ::testing::ElementsAre("/tmp/ready"),
                 configuration::FileExistenceState::Exists,
                 AllOf(Le(std::chrono::milliseconds{kReadyTimeoutMs}), Ge(std::chrono::milliseconds::zero())),
                 5ms,
@@ -508,7 +508,7 @@ TEST_F(ComponentFactoryTest, FileStateComponentFailsWhenFileWaitFails)
         "When the component is activated and waiting for the file fails. "
         "Then the process is stopped and activation fails.");
 
-    const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
+    const configuration::FileState file_state{{"/tmp/ready"}, configuration::FileExistenceState::Exists, 5ms};
     auto config = makeConfig(configuration::ApplicationType::Native, file_state);
     const auto component = createComponent(config);
     ASSERT_NE(component, nullptr);
@@ -532,7 +532,7 @@ TEST_F(ComponentFactoryTest, SelfTerminatingFileStateComponentKeepsWaitingAfterE
         "Then the file is still waited for with the complete ready timeout, and activation succeeds once the file "
         "has reached its state.");
 
-    const configuration::FileState file_state{"/tmp/ready", configuration::FileExistenceState::Exists, 5ms};
+    const configuration::FileState file_state{{"/tmp/ready"}, configuration::FileExistenceState::Exists, 5ms};
     auto config = makeConfig(configuration::ApplicationType::Native, file_state);
     config->component_properties.application_profile.is_self_terminating = true;
     const auto component = createComponent(config);

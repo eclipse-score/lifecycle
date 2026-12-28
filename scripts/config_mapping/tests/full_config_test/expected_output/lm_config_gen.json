@@ -109,7 +109,9 @@
                     "file_state": {
                         "state": "Exists",
                         "polling_interval_ms": 10,
-                        "file_path": "/var/run/b/ready"
+                        "file_paths": [
+                            "/var/run/b/ready"
+                        ]
                     }
                 }
             },
@@ -179,7 +181,9 @@
                     "file_state": {
                         "state": "NotExisting",
                         "polling_interval_ms": 500,
-                        "file_path": "/var/run/c/startup.lock"
+                        "file_paths": [
+                            "/var/run/c/startup.lock"
+                        ]
                     }
                 }
             },

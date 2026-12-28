@@ -21,12 +21,12 @@ namespace score::mw::lifecycle::internal
 
 FileReadyCondition::FileReadyCondition(
     const osal::IFileWaiter& file_waiter,
-    score::safecpp::zstring_view file_path,
+    const std::vector<std::string>& file_paths,
     configuration::FileExistenceState state,
     std::chrono::milliseconds interval,
     bool is_self_terminating)
     : file_waiter_(file_waiter),
-      file_path_(file_path),
+      file_paths_(file_paths),
       state_(state),
       interval_(interval),
       is_self_terminating_(is_self_terminating)
@@ -55,13 +55,13 @@ Result<void> FileReadyCondition::wait(
                                                  }};
 
     osal::OsalReturnType result =
-        file_waiter_.waitForFile(file_path_, state_, timeout, interval_, wait_stop.get_token());
+        file_waiter_.waitForFile(file_paths_, state_, timeout, interval_, wait_stop.get_token());
 
     if ((result != osal::OsalReturnType::kSuccess) && (terminated.stop_requested() || stop_token.stop_requested()))
     {
         // The wait was ended early, possibly before the file was checked at all. Check once more.
         result =
-            file_waiter_.waitForFile(file_path_, state_, std::chrono::milliseconds{0}, interval_, cpp::stop_token{});
+            file_waiter_.waitForFile(file_paths_, state_, std::chrono::milliseconds{0}, interval_, cpp::stop_token{});
         if (result == osal::OsalReturnType::kSuccess)
         {
             return {};

@@ -134,12 +134,21 @@
             },
             "file_state": {
               "type": "object",
-              "description": "Specifies a ready condition based on the existence of a file at a given path.",
+              "description": "Specifies a ready condition based on the state of all configured paths.",
               "properties": {
                 "file_path": {
                   "type": "string",
                   "pattern": "^/(?:[^/]+(?:/[^/]+)*)$",
                   "description": "Specifies the absolute path to the file being watched."
+                },
+                "file_paths": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^/(?:[^/]+(?:/[^/]+)*)$"
+                  },
+                  "description": "Absolute paths to check together. Specify exactly one of file_path or file_paths."
                 },
                 "state": {
                   "type": "string",
@@ -147,7 +156,7 @@
                     "Exists",
                     "NotExisting"
                   ],
-                  "description": "Specifies the required existence of the file. 'Exists': the file must be present at 'file_path'. 'NotExisting': the file must be absent from 'file_path'. Defaults to 'Exists' if not specified."
+                  "description": "Specifies the required existence of the file. 'Exists': all files must exist. 'NotExisting': no files may exist. Defaults to 'Exists' if not specified."
                 },
                 "polling_interval_ms": {
                   "type": "integer",
@@ -156,8 +165,9 @@
                   "description": "Specifies the time interval, in milliseconds, at which the Launch Manager checks the file existence. Defaults to 10 milliseconds."
                 }
               },
-              "required": [
-                "file_path"
+              "oneOf": [
+                { "required": ["file_path"] },
+                { "required": ["file_paths"] }
               ],
               "additionalProperties": false
             },

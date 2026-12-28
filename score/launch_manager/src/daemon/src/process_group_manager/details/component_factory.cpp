@@ -88,7 +88,7 @@ std::unique_ptr<const IReadyCondition> createReadyCondition(
                 // req-id: comp_req__launch_man__rc_file_state
                 auto file_ready_condition = std::make_unique<const FileReadyCondition>(
                     file_waiter,
-                    ready_condition.file_path,
+                    ready_condition.file_paths,
                     ready_condition.state,
                     ready_condition.polling_interval,
                     is_self_terminating);

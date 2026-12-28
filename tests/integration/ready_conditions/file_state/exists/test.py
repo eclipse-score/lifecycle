@@ -37,6 +37,10 @@ def test_ready_condition_file(target, setup_test, assert_test_results, remote_te
     the dependent component after the file has been created.
     """
 
+    # The first path matches even in the timeout case. The second must also match.
+    res, stdout = target.execute(f"touch {remote_test_dir / 'ready_file_marker'}")
+    assert res == 0, stdout
+
     run_test(
         target=target,
         binary_path=str(remote_test_dir / "launch_manager"),

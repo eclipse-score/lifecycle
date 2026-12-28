@@ -407,15 +407,19 @@ score::cpp::expected<ApplicationProfile, IConfigLoader::Error> convertApplicatio
 score::cpp::expected<FileState, IConfigLoader::Error> convertFileState(const fb::FileState& fb_fs)
 {
     SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        fb_fs.file_path(), "FileState::file_path must never be nullptr as it is required in the schema");
+        fb_fs.file_paths(), "FileState::file_paths must never be nullptr as it is required in the schema");
 
+    if (fb_fs.file_paths()->size() == 0U)
+    {
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
     auto polling_interval_ms = requireScalarValue(fb_fs.polling_interval_ms(), "FileState::polling_interval_ms");
     if (!polling_interval_ms.has_value())
     {
         return score::cpp::make_unexpected(polling_interval_ms.error());
     }
     return FileState{
-        fb_fs.file_path()->str(),
+        convertStringVector(fb_fs.file_paths()),
         convertFileExistenceState(fb_fs.state()),
         std::chrono::milliseconds{*polling_interval_ms}};
 }
