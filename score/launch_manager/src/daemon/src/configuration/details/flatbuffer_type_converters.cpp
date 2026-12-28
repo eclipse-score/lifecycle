@@ -414,10 +414,13 @@ score::cpp::expected<FileState, IConfigLoader::Error> convertFileState(const fb:
     {
         return score::cpp::make_unexpected(polling_interval_ms.error());
     }
+    auto state = requireScalarValue(fb_fs.state(), "FileState::state");
+    if (!state.has_value())
+    {
+        return score::cpp::make_unexpected(state.error());
+    }
     return FileState{
-        fb_fs.file_path()->str(),
-        convertFileExistenceState(fb_fs.state()),
-        std::chrono::milliseconds{*polling_interval_ms}};
+        fb_fs.file_path()->str(), convertFileExistenceState(*state), std::chrono::milliseconds{*polling_interval_ms}};
 }
 
 score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition(const fb::ReadyCondition* fb_rc)

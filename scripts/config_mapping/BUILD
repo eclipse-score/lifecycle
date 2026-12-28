@@ -26,6 +26,7 @@ exports_files([
 py_binary(
     name = "lifecycle_config",
     srcs = ["lifecycle_config.py"],
+    data = ["//score/launch_manager:config_defaults"],
     visibility = ["//visibility:public"],
     deps = [requirement("jsonschema")],
 )

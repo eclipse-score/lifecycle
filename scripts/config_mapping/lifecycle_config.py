@@ -20,66 +20,6 @@ import sys
 from pathlib import Path
 from typing import Dict, Any
 
-score_defaults = json.loads("""
-{
-    "deployment_config": {
-        "ready_timeout_ms": 500,
-        "shutdown_timeout_ms": 500,
-        "environmental_variables": {},
-        "bin_dir": "/opt",
-        "activation_attempts": 1,
-        "activation_retry_delay_ms": 0,
-        "recovery_action": {
-            "switch_run_target": {
-                "run_target": "fallback_run_target"
-            }
-        },
-        "sandbox": {
-            "uid": 1000,
-            "gid": 1000,
-            "supplementary_group_ids": [],
-            "security_policy": "",
-            "scheduling_policy": "SCHED_OTHER",
-            "scheduling_priority": 0,
-            "rlimits": {},
-            "umask": "077"
-        }
-    },
-    "component_properties": {
-        "binary_name": "",
-        "application_profile": {
-            "application_type": "Reporting_And_Supervised",
-            "is_self_terminating": false,
-            "alive_supervision": {
-                "reporting_cycle_ms": 500,
-                "failed_cycles_tolerance": 2,
-                "min_indications": 1,
-                "max_indications": 3
-            }
-        },
-        "depends_on": [],
-        "process_arguments": [],
-        "ready_condition": {
-            "process_state": "Running"
-        }
-    },
-    "run_target": {
-        "description": "",
-        "depends_on": [],
-        "transition_timeout_ms": 3000,
-        "recovery_action": {
-            "switch_run_target": {
-                "run_target": "fallback_run_target"
-            }
-        }
-    },
-    "launch_manager": {
-        "alive_evaluation_cycle_ms": 500,
-        "worker_threads": 16
-    }
-}
-""")
-
 
 def report_error(message):
     print(f"Error: {message}", file=sys.stderr)
@@ -94,19 +34,20 @@ def report_warning(message):
 not_merging_dicts = ["recovery_action", "ready_condition"]
 
 
-# Defaults for the optional fields of a "file_state" ready condition.
-# note: these are only default when a file_state is configured so it's no in
-# the main default config.
-file_state_defaults: Dict[str, Any] = {
-    "state": "Exists",
-    "polling_interval_ms": 10,
-}
-
-
 def load_json_file(file_path: str) -> Dict[str, Any]:
     """Load and parse a JSON file."""
     with open(file_path, "r") as file:
         return json.load(file)
+
+
+# The checkout and Bazel runfiles both preserve the repository layout.
+_DEFAULTS_PATH = (
+    Path(__file__).parents[2]
+    / "score/launch_manager/docs/product_documentation/default_values/launch_manager_defaults.json"
+)
+score_defaults = load_json_file(str(_DEFAULTS_PATH))
+# Only apply these fields when the user selected a file-based ready condition.
+file_state_defaults = score_defaults.pop("file_state")
 
 
 def get_working_dir(deployment_config):
@@ -172,7 +113,7 @@ def preprocess_defaults(global_defaults, config):
 
     config_defaults = config.get("defaults", {})
     # Starting with global_defaults, then applying the defaults from the config on top.
-    # This is to ensure that any defaults specified in the input config will override the hardcoded defaults in global_defaults.
+    # This is to ensure that any defaults specified in the input config will override the S-CORE defaults.
     merged_defaults = dict_merge(global_defaults, config_defaults)
 
     new_config = {}
@@ -343,6 +284,16 @@ def gen_config(output_dir, config, input_filename):
         The launch manager configuration file in output_dir, with the same name as the input
         configuration + "_gen" suffix to avoid naming collision
     """
+    # Direct callers may supply partially populated sections.
+    properties_defaults = score_defaults["component_properties"]
+    deployment_defaults = score_defaults["deployment_config"]
+    sandbox_defaults = deployment_defaults["sandbox"]
+    target_defaults = score_defaults["run_target"]
+    default_recovery_target = target_defaults["recovery_action"]["switch_run_target"][
+        "run_target"
+    ]
+    manager_defaults = score_defaults["launch_manager"]
+
     out = {}
     schema_version = config.get("schema_version")
     if schema_version is not None:
@@ -360,7 +311,8 @@ def gen_config(output_dir, config, input_filename):
             "application_type": comp_props["application_profile"]["application_type"]
         }
         app_profile["is_self_terminating"] = comp_props["application_profile"].get(
-            "is_self_terminating", False
+            "is_self_terminating",
+            properties_defaults["application_profile"]["is_self_terminating"],
         )
         if is_supervised(comp_props["application_profile"]["application_type"]):
             alive_sup = comp_props["application_profile"].get("alive_supervision", {})
@@ -372,30 +324,40 @@ def gen_config(output_dir, config, input_filename):
             }
 
         props = {
-            "binary_name": comp_props.get("binary_name", ""),
+            "binary_name": comp_props.get(
+                "binary_name", properties_defaults["binary_name"]
+            ),
             "application_profile": app_profile,
-            "depends_on": comp_props.get("depends_on", []),
-            "process_arguments": comp_props.get("process_arguments", []),
+            "depends_on": comp_props.get(
+                "depends_on", properties_defaults["depends_on"]
+            ),
+            "process_arguments": comp_props.get(
+                "process_arguments", properties_defaults["process_arguments"]
+            ),
             "ready_condition": comp_props.get(
-                "ready_condition", {"process_state": "Running"}
+                "ready_condition", properties_defaults["ready_condition"]
             ),
         }
         component["component_properties"] = props
 
-        sched_policy = SCHED_POLICY_MAP.get(
-            sandbox.get("scheduling_policy", "SCHED_OTHER"),
-            sandbox.get("scheduling_policy", "OTHER"),
-        )
+        policy = sandbox.get("scheduling_policy", sandbox_defaults["scheduling_policy"])
+        sched_policy = SCHED_POLICY_MAP.get(policy, policy)
 
         sandbox_out = {
             "uid": sandbox["uid"],
             "gid": sandbox["gid"],
-            "supplementary_group_ids": sandbox.get("supplementary_group_ids", []),
-            "security_policy": sandbox.get("security_policy", ""),
+            "supplementary_group_ids": sandbox.get(
+                "supplementary_group_ids", sandbox_defaults["supplementary_group_ids"]
+            ),
+            "security_policy": sandbox.get(
+                "security_policy", sandbox_defaults["security_policy"]
+            ),
             "scheduling_policy": sched_policy,
-            "scheduling_priority": sandbox.get("scheduling_priority", 0),
+            "scheduling_priority": sandbox.get(
+                "scheduling_priority", sandbox_defaults["scheduling_priority"]
+            ),
             # The schema only accepts octal strings up to "0777".
-            "umask": int(sandbox.get("umask", "077"), 8),
+            "umask": int(sandbox.get("umask", sandbox_defaults["umask"]), 8),
         }
 
         rlimits_out = build_rlimits(component_name, sandbox)
@@ -414,12 +376,19 @@ def gen_config(output_dir, config, input_filename):
             # Default the working directory to bin_dir (the directory the
             # executable lives in) when not set explicitly.
             "working_dir": get_working_dir(depl_cfg),
-            "activation_attempts": depl_cfg.get("activation_attempts", 1),
-            "activation_retry_delay_ms": depl_cfg.get("activation_retry_delay_ms", 0),
+            "activation_attempts": depl_cfg.get(
+                "activation_attempts", deployment_defaults["activation_attempts"]
+            ),
+            "activation_retry_delay_ms": depl_cfg.get(
+                "activation_retry_delay_ms",
+                deployment_defaults["activation_retry_delay_ms"],
+            ),
             "sandbox": sandbox_out,
         }
 
-        env_vars = depl_cfg.get("environmental_variables", {})
+        env_vars = depl_cfg.get(
+            "environmental_variables", deployment_defaults["environmental_variables"]
+        )
         if env_vars:
             deployment["environmental_variables"] = [
                 {"key": k, "value": v} for k, v in env_vars.items()
@@ -449,11 +418,13 @@ def gen_config(output_dir, config, input_filename):
     for rt_name, rt_config in config["run_targets"].items():
         rt = {
             "name": rt_name,
-            "transition_timeout_ms": rt_config.get("transition_timeout_ms", 3000),
+            "transition_timeout_ms": rt_config.get(
+                "transition_timeout_ms", target_defaults["transition_timeout_ms"]
+            ),
             "recovery_action": {
                 "run_target": rt_config.get("recovery_action", {})
                 .get("switch_run_target", {})
-                .get("run_target", "fallback_run_target")
+                .get("run_target", default_recovery_target)
             },
         }
         if "depends_on" in rt_config and rt_config["depends_on"]:
@@ -472,10 +443,14 @@ def gen_config(output_dir, config, input_filename):
     out["fallback_run_target"] = fb_out
 
     out["alive_supervision"] = {
-        "evaluation_cycle_ms": launch_manager.get("alive_evaluation_cycle_ms", 500),
+        "evaluation_cycle_ms": launch_manager.get(
+            "alive_evaluation_cycle_ms", manager_defaults["alive_evaluation_cycle_ms"]
+        ),
     }
 
-    out["worker_threads"] = launch_manager.get("worker_threads", 16)
+    out["worker_threads"] = launch_manager.get(
+        "worker_threads", manager_defaults["worker_threads"]
+    )
 
     out_filename = output_filename(input_filename)
     with open(os.path.join(output_dir, out_filename), "w") as f:
