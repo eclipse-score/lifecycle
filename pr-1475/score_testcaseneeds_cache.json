@@ -672,9 +672,23 @@
     "FullyVerifies": null
   },
   {
-    "name": "JsonConfigurationLoaderTest__RejectsMalformedDeadlineMonitor",
+    "name": "JsonConfigurationLoaderTest__DeadlineRangeHasTheLimitOfTheMonitor",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
     "line": "472",
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": "interface-test",
+    "DerivationTechnique": "boundary-values",
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
+    "name": "JsonConfigurationLoaderTest__RejectsMalformedDeadlineMonitor",
+    "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
+    "line": "486",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -688,7 +702,7 @@
   {
     "name": "JsonConfigurationLoaderTest__EmptyDeadlinesGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "488",
+    "line": "502",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -702,7 +716,7 @@
   {
     "name": "JsonConfigurationLoaderTest__ParsesLogicMonitor",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "498",
+    "line": "512",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -716,7 +730,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsMalformedLogicMonitor",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "509",
+    "line": "523",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -730,7 +744,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "527",
+    "line": "541",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -744,7 +758,7 @@
   {
     "name": "JsonConfigurationLoaderTest__AcceptsThreadParameters",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "543",
+    "line": "557",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -758,7 +772,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsMalformedThreadParameters",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "557",
+    "line": "571",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -772,7 +786,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsNullForOptionalObject",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "576",
+    "line": "590",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -786,7 +800,7 @@
   {
     "name": "JsonConfigurationLoaderTest__ThreadRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "586",
+    "line": "600",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -800,7 +814,7 @@
   {
     "name": "JsonConfigurationLoaderTest__MissingFile",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "598",
+    "line": "612",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -814,7 +828,7 @@
   {
     "name": "JsonConfigurationLoaderTest__UnreadableFile",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "605",
+    "line": "619",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -828,7 +842,7 @@
   {
     "name": "JsonConfigurationLoaderTest__DirectoryIsInvalid",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "619",
+    "line": "633",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -842,7 +856,7 @@
   {
     "name": "JsonConfigurationLoaderTest__FifoIsInvalid",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "626",
+    "line": "640",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -856,7 +870,7 @@
   {
     "name": "JsonConfigurationLoaderTest__CharacterDeviceIsInvalid",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "637",
+    "line": "651",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -870,7 +884,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsFileAboveSizeLimit",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "644",
+    "line": "658",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -884,7 +898,7 @@
   {
     "name": "JsonConfigurationLoaderTest__FileInPathIsNotFound",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "655",
+    "line": "669",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -898,7 +912,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LoadsWrittenFile",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "664",
+    "line": "678",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -912,7 +926,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LoadsSchemaExample",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "676",
+    "line": "690",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -926,7 +940,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsUnsupportedVersionFile",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "724",
+    "line": "738",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -940,7 +954,7 @@
   {
     "name": "JsonConfigurationLoaderFileFactoryTest__OpenErrorOfReadableFileIsInvalid",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "751",
+    "line": "765",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -954,7 +968,7 @@
   {
     "name": "JsonConfigurationLoaderFileFactoryTest__StreamWithoutSizeIsInvalid",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "761",
+    "line": "775",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -5644,7 +5658,7 @@
   {
     "name": "JsonConfigurationLoaderTest/SchemaInvalidFileTest__IsAnInvalidConfiguration/0",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "705",
+    "line": "719",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -5658,7 +5672,7 @@
   {
     "name": "JsonConfigurationLoaderTest/SchemaInvalidFileTest__IsAnInvalidConfiguration/1",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "705",
+    "line": "719",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -5672,7 +5686,7 @@
   {
     "name": "JsonConfigurationLoaderTest/SchemaInvalidFileTest__IsAnInvalidConfiguration/2",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "705",
+    "line": "719",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -5686,7 +5700,7 @@
   {
     "name": "JsonConfigurationLoaderTest/SchemaInvalidFileTest__IsAnInvalidConfiguration/3",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "705",
+    "line": "719",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -5700,7 +5714,7 @@
   {
     "name": "JsonConfigurationLoaderTest/SchemaInvalidFileTest__IsAnInvalidConfiguration/4",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": "705",
+    "line": "719",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",

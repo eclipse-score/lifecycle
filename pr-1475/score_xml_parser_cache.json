@@ -290,7 +290,7 @@
   {
     "name": "JsonConfigurationLoaderTest__EmptyDeadlinesGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 488,
+    "line": 502,
     "need": "comp_req__health_monitor__dl_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -302,7 +302,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 541,
     "need": "comp_req__health_monitor__lg_cfg_no_state",
     "verify_type": "partially",
     "result": "passed",
@@ -314,7 +314,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 541,
     "need": "comp_req__health_monitor__lg_cfg_no_initial",
     "verify_type": "partially",
     "result": "passed",
@@ -326,7 +326,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 541,
     "need": "comp_req__health_monitor__lg_cfg_undef_target",
     "verify_type": "partially",
     "result": "passed",
