@@ -2,8 +2,8 @@
   "coverage_summaries": [
     {
       "branches": {
-        "percent": 87,
-        "total": 766
+        "percent": 88,
+        "total": 768
       },
       "files": {
         "measured": 64,
@@ -11,7 +11,7 @@
       },
       "lines": {
         "percent": 93,
-        "total": 4734
+        "total": 4778
       },
       "primary_need_id": "comp__health_monitor"
     },
