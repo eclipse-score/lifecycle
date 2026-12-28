@@ -1,0 +1,18 @@
+{
+    "schema_version": 4,
+    "defaults": {},
+    "components": {},
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "ghost_component"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

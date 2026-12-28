@@ -1,0 +1,35 @@
+{
+    "schema_version": 4,
+    "defaults": {},
+    "components": {
+        "comp_a": {
+            "component_properties": {
+                "binary_name": "/bin/true",
+                "depends_on": [
+                    "comp_b"
+                ]
+            }
+        },
+        "comp_b": {
+            "component_properties": {
+                "binary_name": "/bin/true",
+                "depends_on": [
+                    "comp_a"
+                ]
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "comp_a"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

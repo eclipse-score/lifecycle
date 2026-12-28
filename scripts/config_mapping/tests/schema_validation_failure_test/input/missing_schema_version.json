@@ -1,0 +1,11 @@
+{
+    "run_targets": {
+        "Startup": {}
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

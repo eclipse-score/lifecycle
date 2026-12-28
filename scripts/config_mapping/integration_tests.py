@@ -192,7 +192,6 @@ def test_boundary_values(schema_file):
 CUSTOM_VALIDATION_TEST_CASES = [
     {
         "config_filename": "fallback_run_target.json",
-        "expected_pass": False,
         "expected_logs": [
             'recovery RunTarget must be set to "fallback_run_target"',
             'RunTarget name "fallback_run_target" is reserved',
@@ -201,69 +200,106 @@ CUSTOM_VALIDATION_TEST_CASES = [
     },
     {
         "config_filename": "reporting_and_terminated_ready_condition.json",
-        "expected_pass": False,
         "expected_logs": [
             "Error: Component 'reporting_and_kterminated': application_type = 'Reporting' only currently supports a 'Running' process state as a ready condition",
         ],
         "test_id": "reporting_terminated_condition",
     },
     {
-        "config_filename": "shutdown_timeout_and_terminated_ready_condition.json",
-        "expected_pass": True,
-        "expected_logs": [
-            "Warning: Component 'shutdown_timeout_and_kterminated': 'shutdown_timeout_ms' has been configured with a Terminated ready condition. The configured 'shutdown_timeout_ms' will have no effect.",
-        ],
-        "test_id": "shutdown_timeout_condition",
-    },
-    {
         "config_filename": "delay_not_less_than_ready_timeout.json",
-        "expected_pass": False,
         "expected_logs": [
             "Error: Component 'delay_component': ready_condition delay_ms (500) must be less than ready_timeout_ms (500).",
         ],
         "test_id": "delay_not_less_than_ready_timeout",
     },
+    {
+        "config_filename": "cyclic_component_dependency.json",
+        "expected_logs": [
+            "Cyclic dependency detected",
+        ],
+        "test_id": "cyclic_component_dependency",
+    },
+    {
+        "config_filename": "cyclic_run_target_dependency.json",
+        "expected_logs": [
+            "Cyclic dependency detected",
+        ],
+        "test_id": "cyclic_run_target_dependency",
+    },
+    {
+        "config_filename": "unknown_component_dependency.json",
+        "expected_logs": [
+            "Component 'comp_a' depends on unknown component 'nonexistent'.",
+        ],
+        "test_id": "unknown_component_dependency",
+    },
+    {
+        "config_filename": "unknown_run_target_dependency.json",
+        "expected_logs": [
+            "Run Target depends on unknown Run Target or component 'ghost_component'.",
+        ],
+        "test_id": "unknown_run_target_dependency",
+    },
 ]
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+        "feat_req__lifecycle__config_file_verification",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 @pytest.mark.parametrize(
-    "config_filename, expected_pass, expected_logs",
+    "config_filename, expected_logs",
     [
-        (case["config_filename"], case["expected_pass"], case["expected_logs"])
+        (case["config_filename"], case["expected_logs"])
         for case in CUSTOM_VALIDATION_TEST_CASES
     ],
     ids=[case["test_id"] for case in CUSTOM_VALIDATION_TEST_CASES],
 )
-def test_custom_validation_failures(
-    schema_file, config_filename, expected_pass, expected_logs
-):
-    """Test that custom validation checks correctly identify various invalid configurations."""
+def test_custom_validation_failures(schema_file, config_filename, expected_logs):
+    """Test that custom validation checks correctly reject invalid configurations."""
     test_name = "custom_validation_failures_test"
     input_file = tests_dir / test_name / "input" / config_filename
-    if expected_pass:
-        result = run(input_file, test_name, schema_file, compare_output=False)
-        actual_output = result.stdout + "\n" + result.stderr
+    try:
+        run(input_file, test_name, schema_file)
+        raise AssertionError(
+            f"Expected validation failure for {config_filename}, but the mapping script executed successfully."
+        )
+    except subprocess.CalledProcessError as e:
+        assert e.returncode == CUSTOM_VALIDATION_FAILURE, (
+            f"Expected exit code {CUSTOM_VALIDATION_FAILURE}, got {e.returncode}"
+        )
+        actual_error_output = e.stderr
         for expected_log in expected_logs:
-            assert expected_log in actual_output, (
-                f"Expected warning/message not found: {expected_log}\n"
-                f"Actual script output: {actual_output}"
+            assert expected_log in actual_error_output, (
+                f"Expected error message not found: {expected_log}\n"
+                f"Actual error output: {actual_error_output}"
             )
-    else:
-        try:
-            run(input_file, test_name, schema_file)
-            raise AssertionError(
-                f"Expected validation failure for {config_filename}, but the mapping script executed successfully."
-            )
-        except subprocess.CalledProcessError as e:
-            assert e.returncode == CUSTOM_VALIDATION_FAILURE, (
-                f"Expected exit code {CUSTOM_VALIDATION_FAILURE}, got {e.returncode}"
-            )
-            actual_error_output = e.stderr
-            for expected_log in expected_logs:
-                assert expected_log in actual_error_output, (
-                    f"Expected error message not found: {expected_log}\\n"
-                    f"Actual error output: {actual_error_output}"
-                )
+
+
+def test_custom_validation_warning_allows_generation(schema_file):
+    """Test that a warning-only custom validation finding logs a warning but allows generation."""
+    test_name = "custom_validation_failures_test"
+    input_file = (
+        tests_dir
+        / test_name
+        / "input"
+        / "shutdown_timeout_and_terminated_ready_condition.json"
+    )
+    expected_warning = (
+        "Warning: Component 'shutdown_timeout_and_kterminated': "
+        "'shutdown_timeout_ms' has been configured with a Terminated ready condition. "
+        "The configured 'shutdown_timeout_ms' will have no effect."
+    )
+    result = run(input_file, test_name, schema_file, compare_output=False)
+    actual_output = result.stdout + "\n" + result.stderr
+    assert expected_warning in actual_output, (
+        f"Expected warning/message not found: {expected_warning}\n"
+        f"Actual script output: {actual_output}"
+    )
 
 
 # Define the parameterized test cases
@@ -372,9 +408,29 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "config_filename": "too_many_worker_threads.json",
         "test_id": "too_many_worker_threads",
     },
+    {
+        "config_filename": "missing_schema_version.json",
+        "test_id": "missing_schema_version",
+    },
+    {
+        "config_filename": "missing_launch_manager.json",
+        "test_id": "missing_launch_manager",
+    },
+    {
+        "config_filename": "missing_fallback_run_target.json",
+        "test_id": "missing_fallback_run_target",
+    },
 ]
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+        "feat_req__lifecycle__config_file_verification",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 @pytest.mark.parametrize(
     "config_filename",
     [(case["config_filename"]) for case in SCHEMA_VALIDATION_TEST_CASES],
@@ -382,9 +438,9 @@ SCHEMA_VALIDATION_TEST_CASES = [
 )
 def test_schema_validation_failures(schema_file, config_filename):
     """
-    Test that schema validation errors are correctly raised when the input configuration does not conform to the defined JSON schema.
-    The input configuration contains the following issues:
-    * Missing required field "initial_run_target"
+    Test that schema validation errors are correctly raised when the input
+    configuration does not conform to the defined JSON schema (missing required
+    fields, invalid types/patterns, and out-of-range values).
     """
     test_name = "schema_validation_failure_test"
     input_file = tests_dir / test_name / "input" / config_filename
@@ -397,4 +453,164 @@ def test_schema_validation_failures(schema_file, config_filename):
     except subprocess.CalledProcessError as e:
         assert e.returncode == SCHEMA_VALIDATION_FAILURE, (
             f"Expected exit code {SCHEMA_VALIDATION_FAILURE}, got {e.returncode}"
+        )
+
+
+def _run_lifecycle_script(
+    input_file: Path, output_dir: Path, schema_file: Path
+) -> subprocess.CompletedProcess:
+    """Execute lifecycle_config.py without raising on non-zero exit code."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        sys.executable,
+        str(lifecycle_script),
+        str(input_file),
+        "-o",
+        str(output_dir),
+        "--schema",
+        str(schema_file),
+    ]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(sys.path)
+    return subprocess.run(cmd, check=False, capture_output=True, text=True, env=env)
+
+
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+        "feat_req__lifecycle__config_file_verification",
+    ],
+    test_type="requirements-based",
+    derivation_technique="error-guessing",
+)
+def test_malformed_json_fails(schema_file, tmp_path):
+    """Test that syntactically invalid JSON fails with a non-zero exit code and produces no output."""
+    malformed_file = tmp_path / "malformed.json"
+    malformed_file.write_text('{"schema_version": 4,', encoding="utf-8")
+    out_dir = tmp_path / "out"
+
+    result = _run_lifecycle_script(malformed_file, out_dir, Path(schema_file))
+    assert result.returncode != SUCCESS, (
+        "Expected non-zero exit code for malformed JSON input."
+    )
+    assert "JSONDecodeError" in result.stderr
+    assert not any(out_dir.iterdir())
+
+
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+        "feat_req__lifecycle__config_file_verification",
+    ],
+    test_type="requirements-based",
+    derivation_technique="error-guessing",
+)
+def test_missing_config_file_fails(schema_file, tmp_path):
+    """Test that a missing input configuration file fails with a non-zero exit code and produces no output."""
+    missing_file = tmp_path / "does_not_exist.json"
+    out_dir = tmp_path / "out"
+
+    result = _run_lifecycle_script(missing_file, out_dir, Path(schema_file))
+    assert result.returncode != SUCCESS, (
+        "Expected non-zero exit code for missing configuration file."
+    )
+    assert "FileNotFoundError" in result.stderr
+    assert not any(out_dir.iterdir())
+
+
+@add_test_properties(
+    fully_verifies=[
+        "comp_req__launch_man__comp_dep_ver_cmp_time",
+    ],
+    partially_verifies=[
+        "feat_req__lifecycle__config_file_verification",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
+def test_invalid_config_rejected_at_compile_time(schema_file, tmp_path):
+    """
+    Verify end-to-end that lifecycle_config.py (via the exact CLI invoked by
+    launch_manager_config in config.bzl) rejects every category of invalid
+    configuration with a non-zero exit code and produces no output files:
+    malformed JSON, missing file, missing required schema fields, invalid
+    schema values, custom semantic errors, and cyclic/unknown component and
+    Run Target dependencies.
+    """
+    malformed_file = tmp_path / "malformed.json"
+    malformed_file.write_text('{"schema_version": 4,', encoding="utf-8")
+    missing_file = tmp_path / "does_not_exist.json"
+
+    schema_failures = tests_dir / "schema_validation_failure_test" / "input"
+    custom_failures = tests_dir / "custom_validation_failures_test" / "input"
+
+    cases = [
+        ("malformed_json", malformed_file, None),
+        ("missing_file", missing_file, None),
+        (
+            "missing_schema_version",
+            schema_failures / "missing_schema_version.json",
+            SCHEMA_VALIDATION_FAILURE,
+        ),
+        (
+            "missing_launch_manager",
+            schema_failures / "missing_launch_manager.json",
+            SCHEMA_VALIDATION_FAILURE,
+        ),
+        (
+            "missing_fallback_run_target",
+            schema_failures / "missing_fallback_run_target.json",
+            SCHEMA_VALIDATION_FAILURE,
+        ),
+        (
+            "missing_initial_run_target",
+            schema_failures / "lm_config.json",
+            SCHEMA_VALIDATION_FAILURE,
+        ),
+        (
+            "invalid_schema_value",
+            schema_failures / "invalid_initial_run_target.json",
+            SCHEMA_VALIDATION_FAILURE,
+        ),
+        (
+            "custom_validation_failure",
+            custom_failures / "fallback_run_target.json",
+            CUSTOM_VALIDATION_FAILURE,
+        ),
+        (
+            "cyclic_component_dependency",
+            custom_failures / "cyclic_component_dependency.json",
+            CUSTOM_VALIDATION_FAILURE,
+        ),
+        (
+            "cyclic_run_target_dependency",
+            custom_failures / "cyclic_run_target_dependency.json",
+            CUSTOM_VALIDATION_FAILURE,
+        ),
+        (
+            "unknown_component_dependency",
+            custom_failures / "unknown_component_dependency.json",
+            CUSTOM_VALIDATION_FAILURE,
+        ),
+        (
+            "unknown_run_target_dependency",
+            custom_failures / "unknown_run_target_dependency.json",
+            CUSTOM_VALIDATION_FAILURE,
+        ),
+    ]
+
+    for case_name, input_file, expected_rc in cases:
+        out_dir = tmp_path / case_name
+        result = _run_lifecycle_script(input_file, out_dir, Path(schema_file))
+        if expected_rc is None:
+            assert result.returncode != SUCCESS, (
+                f"{case_name}: expected non-zero exit code, got {result.returncode}"
+            )
+        else:
+            assert result.returncode == expected_rc, (
+                f"{case_name}: expected exit code {expected_rc}, got {result.returncode}\n"
+                f"stderr: {result.stderr}"
+            )
+        assert not any(out_dir.iterdir()), (
+            f"{case_name}: expected no output files on failure"
         )

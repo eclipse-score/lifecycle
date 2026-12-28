@@ -1,0 +1,9 @@
+{
+    "schema_version": 4,
+    "run_targets": {
+        "Startup": {}
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup"
+    }
+}

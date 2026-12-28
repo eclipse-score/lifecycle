@@ -1,0 +1,23 @@
+{
+    "schema_version": 4,
+    "defaults": {},
+    "components": {},
+    "run_targets": {
+        "RT1": {
+            "depends_on": [
+                "RT2"
+            ]
+        },
+        "RT2": {
+            "depends_on": [
+                "RT1"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "RT1",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}
