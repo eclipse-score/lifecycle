@@ -33,6 +33,11 @@ Component
   ``process_exited``, a termination of the process is a failure, even with exit status 0.
 * ``file_state`` waits for a single path only. A process that creates several paths needs one component without a
   process per additional path.
+* The process of a component with ``alive_supervision.enabled: false`` cannot create a
+  ``score::mw::lifecycle::Alive`` instance: the Launch Manager only provides the alive interface
+  (``LCM_ALIVE_INTERFACE_PATH``) to supervised processes, and the ``Alive`` constructor throws without it.
+  This does not apply if only the global switch ``launch_manager.alive_supervision.enabled: false`` turns the
+  supervision off.
 
 Run Target
 ----------

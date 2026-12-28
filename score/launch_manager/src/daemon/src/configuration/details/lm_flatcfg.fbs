@@ -214,7 +214,8 @@ table AliveSupervision {
   // Length in milliseconds of the time window used to assess alive supervision reports.
   evaluation_cycle_ms:uint32 = null; // required
   // Global switch: false turns off the alive supervision of all components, whatever they configure.
-  enabled:bool = null; // required
+  // Unlike the other fields it has a default, so that only turning the supervision off must be configured.
+  enabled:bool = true; // optional
 }
 
 // Fallback Run Target activated when all recovery attempts are exhausted.

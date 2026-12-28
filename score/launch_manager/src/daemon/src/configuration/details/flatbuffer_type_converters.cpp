@@ -734,12 +734,7 @@ score::cpp::expected<AliveSupervisionConfig, IConfigLoader::Error> convertAliveS
     {
         return score::cpp::make_unexpected(evaluation_cycle.error());
     }
-    auto enabled = requireScalarValue(fb_as->enabled(), "AliveSupervision::enabled");
-    if (!enabled.has_value())
-    {
-        return score::cpp::make_unexpected(enabled.error());
-    }
-    return AliveSupervisionConfig{*evaluation_cycle, *enabled};
+    return AliveSupervisionConfig{*evaluation_cycle, fb_as->enabled()};
 }
 
 score::cpp::expected<std::vector<ComponentConfig>, IConfigLoader::Error> convertComponents(

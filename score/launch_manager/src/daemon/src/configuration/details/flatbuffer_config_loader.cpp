@@ -25,6 +25,7 @@
 #include "flatbuffers/verifier.h"
 #include "score/launch_manager/src/daemon/src/configuration/details/flatbuffer_type_converters.hpp"
 #include "score/launch_manager/src/daemon/src/configuration/details/lm_flatcfg_generated.h"
+#include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include "score/mw/launch_manager/configuration/component_config.hpp"
 #include "score/mw/launch_manager/configuration/config.hpp"
@@ -87,15 +88,18 @@ void validateRequiredFields(const fb::LaunchManagerConfig* config)
 }
 
 /// @brief Applies the global alive supervision switch: no component is supervised, whatever it configures.
+/// @details A process that configures alive supervision is told by kAliveSupervisionGloballyDisabledEnvVar that
+/// only the global switch turned it off, so that its Alive instances do not fail without the alive interface.
 void disableAliveSupervision(std::vector<ComponentConfig>& components)
 {
-    LM_LOG_INFO() << "Alive supervision is disabled for all components";
+    LM_LOG_WARN() << "Alive supervision is disabled for all components by the global switch";
     for (auto& component : components)
     {
         auto* const process = std::get_if<ProcessConfig>(&component.process);
-        if (process != nullptr)
+        if ((process != nullptr) && process->alive_supervision.has_value())
         {
             process->alive_supervision.reset();
+            process->environmental_variables.add(kAliveSupervisionGloballyDisabledEnvVar, "1");
         }
     }
 }

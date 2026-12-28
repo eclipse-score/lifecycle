@@ -495,6 +495,7 @@ alive_supervision (object, optional)
 
 alive_supervision.enabled (boolean, optional)
     Description: Global switch of the alive supervision. ``false`` turns off the alive supervision of all components, whatever they configure in ``component_properties.alive_supervision``. The rules for the alive supervision of each component are still validated, so a configuration stays valid when the switch is turned on again.
+    With the switch off, the processes of components that enable their alive supervision keep working unchanged: their ``score::mw::lifecycle::Alive`` instances log a warning and ignore the alive notifications.
     Default: ``true``
 
 alive_supervision.evaluation_cycle_ms (integer, optional)

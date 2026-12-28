@@ -48,6 +48,8 @@ New Features
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
 - The alive supervision of all components can be turned off with the global switch
   ``launch_manager.alive_supervision.enabled`` (default ``true``), whatever the components configure.
+  With the switch off, the ``score::mw::lifecycle::Alive`` instances of components that enable their supervision log
+  a warning and ignore the alive notifications, so these processes need no change.
 
 Improvements
 ~~~~~~~~~~~~

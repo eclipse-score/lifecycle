@@ -819,6 +819,31 @@ Alive Monitoring
     :term:`Component` and without allowing it to perform any cleanup.
     This is then considered as a :term:`Component Failure`.
 
+.. comp_req:: Global alive supervision switch
+    :id: comp_req__launch_man__alive_global_switch
+    :reqtype: Functional
+    :security: NO
+    :safety: ASIL_B
+    :derived_from: feat_req__lifecycle__liveliness_detection[version==1]
+    :status: valid
+    :version: 1
+    :valid_from: v2.0.0
+    :satisfied_by: comp__lifecycle_launch_manager
+
+    The :term:`Launch Manager` shall provide a configurable global switch for
+    the alive supervision. When the switch is off, the :term:`Launch Manager`
+    shall not alive supervise any :term:`Component`, regardless of the alive
+    supervision configured for the :term:`Component`. The switch shall be on
+    by default.
+    The :term:`Processes <Process>` of :term:`Components <Component>` whose
+    alive supervision is turned off only by the switch shall be able to report
+    their liveliness unchanged, without effect.
+
+    .. note::
+        **Use case:** Turning off the alive supervision of all components at
+        once, for example during development or debugging, without changing
+        the configuration of every component.
+
 .. comp_req:: Component monitoring during startup
     :id: comp_req__launch_man__failure_detect
     :reqtype: Functional

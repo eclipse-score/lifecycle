@@ -14,6 +14,7 @@
 #include "score/mw/launch_manager/configuration/flatbuffer_config_loader.hpp"
 
 #include "score/filesystem/path.h"
+#include "score/mw/launch_manager/common/constants.hpp"
 #include "score/os/errno.h"
 
 #include <gmock/gmock.h>
@@ -24,6 +25,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -115,6 +117,19 @@ std::vector<uint8_t> finishBuffer(
     return fb::CreateComponent(fbb, comp_name, comp_props, deploy);
 }
 
+/// @brief Whether @p process has the environment variable @p key with the value @p value.
+bool hasEnvironmentalVariable(const ProcessConfig& process, const std::string_view key, const std::string_view value)
+{
+    for (const auto& variable : process.environmental_variables)
+    {
+        if ((variable.key() == key) && (variable.value() == value))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<uint8_t> buildConfigWithComponents(
     ::flatbuffers::FlatBufferBuilder& fbb,
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<fb::Component>>> comps,
@@ -141,7 +156,7 @@ std::vector<uint8_t> buildConfigWithRunTargets(
     ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<fb::RunTarget>>> rts)
 {
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto irt = fbb.CreateString("Startup");
     auto config = fb::CreateLaunchManagerConfig(
@@ -186,7 +201,7 @@ class FlatbufferConfigLoaderTest : public ::testing::Test
         ::flatbuffers::FlatBufferBuilder fbb;
         auto irt = fbb.CreateString(initial_run_target);
         auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
-        auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
+        auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
         auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
         auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
         auto config = fb::CreateLaunchManagerConfig(
@@ -383,7 +398,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadFallbackRunTarget)
     auto fb_deps = fbb.CreateVector(std::vector<::flatbuffers::Offset<::flatbuffers::String>>{fb_dep});
     auto fallback = fb::CreateFallbackRunTarget(fbb, fb_deps, 10000 /*transition_timeout_ms*/);
 
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000 /*evaluation_cycle_ms*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto irt = fbb.CreateString("Startup");
@@ -412,7 +427,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadAliveSupervision)
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 250 /*evaluation_cycle_ms*/);
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0 /*depends_on*/, 1000 /*transition_timeout_ms*/);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
@@ -611,13 +626,21 @@ TEST_F(FlatbufferConfigLoaderTest, LoadComponentAliveSupervision)
     EXPECT_THAT(*as->min_indications, Eq(2U));
     ASSERT_THAT(as->max_indications.has_value(), IsTrue());
     EXPECT_THAT(*as->max_indications, Eq(5U));
+    EXPECT_THAT(
+        hasEnvironmentalVariable(
+            std::get<ProcessConfig>(result->graph().components_[0].process),
+            kAliveSupervisionGloballyDisabledEnvVar,
+            "1"),
+        IsFalse());
 }
 
 TEST_F(FlatbufferConfigLoaderTest, GlobalAliveSupervisionSwitchDisablesComponentSupervision)
 {
     RecordProperty(
         "Description",
-        "With the global alive supervision switch off, no component is supervised, whatever it configures.");
+        "With the global alive supervision switch off, no component is supervised, whatever it configures. Only a "
+        "component that configures alive supervision is told so by an environment variable.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__alive_global_switch");
 
     ::flatbuffers::FlatBufferBuilder fbb;
 
@@ -628,15 +651,21 @@ TEST_F(FlatbufferConfigLoaderTest, GlobalAliveSupervisionSwitchDisablesComponent
     auto comp_props = fb::CreateComponentProperties(
         fbb, bin_name, 0 /*depends_on*/, 0 /*process_arguments*/, ready_cond, comp_alive_sup);
 
-    auto comp = buildDefaultComponent(fbb, "supervised_comp", comp_props);
-    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{comp});
+    auto supervised = buildDefaultComponent(fbb, "supervised_comp", comp_props);
+    auto unsupervised = buildDefaultComponent(fbb, "unsupervised_comp");
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{supervised, unsupervised});
 
     auto result = loadBuffer(buildConfigWithComponents(fbb, comps, false /*alive_supervision_enabled*/));
 
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->aliveSupervision().enabled, IsFalse());
-    const auto& process = std::get<ProcessConfig>(result->graph().components_[0].process);
-    EXPECT_THAT(process.alive_supervision.has_value(), IsFalse());
+    ASSERT_THAT(result->graph().components_.size(), Eq(2U));
+    const auto& supervised_process = std::get<ProcessConfig>(result->graph().components_[0].process);
+    EXPECT_THAT(supervised_process.alive_supervision.has_value(), IsFalse());
+    EXPECT_THAT(hasEnvironmentalVariable(supervised_process, kAliveSupervisionGloballyDisabledEnvVar, "1"), IsTrue());
+    const auto& unsupervised_process = std::get<ProcessConfig>(result->graph().components_[1].process);
+    EXPECT_THAT(
+        hasEnvironmentalVariable(unsupervised_process, kAliveSupervisionGloballyDisabledEnvVar, "1"), IsFalse());
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadEnvironmentalVariables)
@@ -841,7 +870,7 @@ TEST_F(FlatbufferConfigLoaderTest, MissingSchemaVersionReturnsInvalidFormat)
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config =
@@ -861,7 +890,7 @@ TEST_F(FlatbufferConfigLoaderTest, MissingWorkerThreadsReturnsInvalidFormat)
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(
@@ -978,7 +1007,7 @@ TEST_P(WorkerThreadsParameterizedTest, GivenWorkerThreadsBoundaryValues_WhenFlat
     ::flatbuffers::FlatBufferBuilder fbb;
     auto irt = fbb.CreateString("Startup");
     auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
-    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000, true /*enabled*/);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(

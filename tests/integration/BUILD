@@ -31,6 +31,8 @@ test_suite(
         "//tests/integration/fallback_run_target_failures/activation_timeout:fallback_run_target_activation_timeout",
         "//tests/integration/fallback_run_target_failures/component_crash:fallback_run_target_component_crash",
         "//tests/integration/fallback_to_same_target_restarts",
+        "//tests/integration/global_alive_supervision_flag/enabled_equals_false:global_alive_supervision_flag_enabled_equals_false",
+        "//tests/integration/global_alive_supervision_flag/enabled_equals_true:global_alive_supervision_flag_enabled_equals_true",
         "//tests/integration/health_monitor:hm_feature",
         "//tests/integration/incorrect_config_non_reporting",
         "//tests/integration/invalid_config",

@@ -19,6 +19,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace score::mw::lifecycle::internal
 {
@@ -69,6 +70,15 @@ constexpr std::uint16_t kMaxCheckpointsInSharedMemory{512U};
 /// @details Holds a completely filled shared memory ring buffer plus the sync and supervision events of one cycle,
 /// otherwise a full ring buffer causes a data loss.
 constexpr std::uint16_t kTimeSortingBufferSize{kMaxCheckpointsInSharedMemory + 16U};
+
+/// @brief Environment variable through which the Launch Manager passes the alive interface to a supervised process.
+constexpr std::string_view kAliveInterfacePathEnvVar{"LCM_ALIVE_INTERFACE_PATH"};
+
+/// @brief Environment variable that the Launch Manager sets to "1" for a process whose alive supervision is turned off
+/// by the global switch launch_manager.alive_supervision.enabled.
+/// @details Such a process gets no alive interface. With this variable, its Alive instances log a warning and ignore
+/// the alive notifications, instead of failing, so the process does not need to change for the switch.
+constexpr std::string_view kAliveSupervisionGloballyDisabledEnvVar{"LCM_ALIVE_SUPERVISION_GLOBALLY_DISABLED"};
 
 /// @brief Default size of the pending activation queue
 constexpr std::uint8_t kPendingActivationQueueCapacity = 10U;

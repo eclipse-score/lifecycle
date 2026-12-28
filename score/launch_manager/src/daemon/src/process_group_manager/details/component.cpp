@@ -106,7 +106,7 @@ std::unique_ptr<IAliveSupervisionHandle> constructSupervision(
         return nullptr;
     }
 
-    process.environmental_variables.add("LCM_ALIVE_INTERFACE_PATH", handle->getConnectionId());
+    process.environmental_variables.add(kAliveInterfacePathEnvVar, handle->getConnectionId());
     return handle;
 }
 

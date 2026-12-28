@@ -72,7 +72,6 @@ def test_preprocessing_basic():
         },
         "launch_manager": {
             "alive_supervision": {
-                "enabled": true,
                 "evaluation_cycle_ms": 500
             }
         }
@@ -165,7 +164,6 @@ def test_preprocessing_basic():
         "run_targets": {},
         "launch_manager": {
             "alive_supervision": {
-                "enabled": true,
                 "evaluation_cycle_ms": 100
             }
         }
