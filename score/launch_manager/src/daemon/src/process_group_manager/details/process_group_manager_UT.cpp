@@ -1051,6 +1051,78 @@ TEST_F(GetActiveRunTargetTest, Uninitialized)
     EXPECT_FALSE(res.has_value());
 }
 
+class SetRequestedRunTargetTest : public ProcessGroupManagerTest
+{
+  protected:
+    const IdentifierHash run_target_{"Requested"};
+
+    void SetUp() override
+    {
+        ProcessGroupManagerTest::SetUp();
+        ON_CALL(*g_mock_graph, isValidRunTarget).WillByDefault(Return(true));
+    }
+};
+
+TEST_F(SetRequestedRunTargetTest, QueueFullForRequest)
+{
+    RecordProperty("Description", "Verify that setRequestedRunTarget() returns an error if pushing to the queue fails");
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kComponentRecovery));
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+
+    for (int i = 0; i < 10; i++)
+    {
+        static_cast<void>(g_mock_process_monitor->event_queue_->push(GetActiveRunTarget{}));
+    }
+
+    auto res = process_group_manager_->setRequestedRunTarget(run_target_, false);
+    EXPECT_FALSE(res.has_value());
+}
+
+TEST_F(SetRequestedRunTargetTest, Uninitialized)
+{
+    RecordProperty("Description", "Verify that setRequestedRunTarget() returns an error if uninitialized");
+
+    auto res = process_group_manager_->setRequestedRunTarget(run_target_, false);
+    EXPECT_FALSE(res.has_value());
+}
+
+TEST_F(SetRequestedRunTargetTest, QueueFailsWhenQueueFull)
+{
+    RecordProperty(
+        "Description",
+        "Verify that setRequestedRunTarget() returns an error if a transition is in progress and the queue is full");
+    // Normally this would be kInTransition, but we use Success here so we can inject a full queue during the
+    // "isActivationBusy()" check
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+
+    EXPECT_CALL(*watchdog_, serviceWatchdog).WillOnce([this]() {
+        process_group_manager_->cancel();
+    });
+    PendingTransition pending_transition{IdentifierHash{"Something"}, RunTargetActivationSource::kStateManagerRequest};
+    EXPECT_CALL(*g_mock_graph, getPendingTransition).WillOnce([this, &pending_transition]() {
+        for (int i = 0; i < 10; i++)
+        {
+            static_cast<void>(g_mock_process_monitor->event_queue_->push(GetActiveRunTarget{}));
+        }
+        return pending_transition;
+    });
+
+    std::thread runner{[this]() {
+        process_group_manager_->run();
+    }};
+
+    auto res = process_group_manager_->setRequestedRunTarget(run_target_, false);
+
+    runner.join();
+    ASSERT_FALSE(res.has_value());
+    EXPECT_EQ(res.error(), ExecErrc::kRequestQueueIsFull);
+}
+
 class RegisterCallbackTest : public ProcessGroupManagerTest
 {
   public:
