@@ -149,7 +149,7 @@ class ProcessGroupManagerTest : public Test
 
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
         RecordProperty("DerivationTechnique", "explorative-testing");
 
         auto alive_monitor = std::make_unique<NiceMock<MockAliveMonitor>>();
@@ -264,7 +264,7 @@ class ProcessGroupManagerWatchdogDeathTest : public WatchdogUseTest
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
         RecordProperty("DerivationTechnique", "explorative-testing");
     }
 

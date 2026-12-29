@@ -42,7 +42,7 @@ class CycleTimerTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
     }
 };
 
@@ -119,7 +119,8 @@ TEST_F(CycleTimerInitTest, Init_NullInterfaceAndInvalidInterval_ReturnsErrorMinu
 
 TEST_F(CycleTimerInitTest, Init_WithClockGetTimeFailure_ReturnsErrorMinusOne)
 {
-    RecordProperty("DerivationTechnique", "error-condition-injection");
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty("Description", "Verify that init returns -1 when clockGetTime fails.");
 
     MockOsClockInterface mockClock;
@@ -178,7 +179,8 @@ TEST_F(CycleTimerStartTest, Start_ReturnsCurrentTimestamp)
 
 TEST_F(CycleTimerStartTest, Start_WithClockGetTimeFailure_ReturnsZero)
 {
-    RecordProperty("DerivationTechnique", "error-condition-injection");
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "error-guessing");
     RecordProperty("Description", "Verify that start returns zero when clockGetTime fails.");
 
     InSequence seq;

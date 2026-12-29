@@ -111,8 +111,8 @@ class CompletionSlotTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
-        RecordProperty("DerivationTechnique", "requirements-based");
+        RecordProperty("TestType", "requirements-based");
+        RecordProperty("DerivationTechnique", "design-analysis");
     }
 };
 

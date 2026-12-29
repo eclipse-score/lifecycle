@@ -132,7 +132,7 @@ class AliveMonitorImplTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
         RecordProperty("DerivationTechnique", "boundary-values");
         mock_client_ = std::make_shared<MockRecoveryClient>();
     }
