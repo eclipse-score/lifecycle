@@ -116,7 +116,11 @@
                 ]
             },
             "deployment_config": {
-                "bin_dir": "/opt/apps/state_manager"
+                "bin_dir": "/opt/apps/state_manager",
+                "sandbox": {
+                    "uid": 1001,
+                    "gid": 1001
+                }
             }
         }
     },
