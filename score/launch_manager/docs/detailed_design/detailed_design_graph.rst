@@ -103,10 +103,10 @@ Run Target activation, the graph moves to kComponentRecovery and restarts only t
 thread pool; its dependents keep running and the Run Target stays active. When the last recovery
 succeeds, the graph returns to kSuccess.
 
-If a restart fails, a component without a restart recovery action fails, a different Run Target is
-requested or the Launch Manager shuts down, the ongoing recoveries are stopped and the graph continues
-via kAborting to the pending or fallback Run Target. A switch Run Target recovery action currently
-always activates the fallback Run Target.
+If a restart fails, a component without a restart recovery action fails, a forced Run Target request
+arrives (also one for the active Run Target) or the Launch Manager shuts down, the ongoing recoveries
+are stopped and the graph continues via kAborting to the pending or fallback Run Target. A switch Run
+Target recovery action currently always activates the fallback Run Target.
 
 .. uml:: _assets/component_recovery.puml
    :align: center

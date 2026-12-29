@@ -151,9 +151,9 @@ end alt
 
 legend bottom
   In kUndefinedState the main loop starts the pending Run Target, or the fallback Run Target otherwise.
-  A forced request for a different Run Target, or a shutdown, while in kComponentRecovery cancels
-  ongoing recoveries: the Graph moves to kAborting and stops their stop token.
-  A forced request for the active Run Target is answered with kAlreadyInState; non-forced requests are queued.
+  A forced request, also one for the active Run Target, or a shutdown, while in kComponentRecovery
+  cancels ongoing recoveries: the Graph moves to kAborting and stops their stop token.
+  Non-forced requests are queued.
 end legend
 
 @enduml
