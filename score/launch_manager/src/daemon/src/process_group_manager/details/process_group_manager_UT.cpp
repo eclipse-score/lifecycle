@@ -601,7 +601,7 @@ TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
 
 TEST_F(AllProcessGroupsOffTest, DrainsQueuedRequests)
 {
-    bool stop_pushing_events = false;
+    std::atomic_bool stop_pushing_events = false;
     ASSERT_TRUE(g_mock_process_monitor->event_queue_);
     static_cast<void>(g_mock_process_monitor->event_queue_->push(SetRequestedRunTarget{IdentifierHash{"Anything"}}));
     std::thread request_thread{[this, &stop_pushing_events]() {
@@ -1007,9 +1007,9 @@ TEST_F(GetActiveRunTargetTest, InAborting)
     RecordProperty(
         "Description",
         "Verify that getActiveRunTarget() returns an error if a transition is currently being cancelled");
-    GraphState graph_state = GraphState::kAborting;
+    std::atomic<GraphState> graph_state = GraphState::kAborting;
     EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
-        return graph_state;
+        return graph_state.load();
     });
 
     expectNormalStartup();
