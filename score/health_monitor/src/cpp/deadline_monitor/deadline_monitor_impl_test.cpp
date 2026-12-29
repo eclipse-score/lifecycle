@@ -20,6 +20,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <score/utility.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -54,6 +55,10 @@ const TimePoint kCreation{100s};
 constexpr std::int64_t kLargestTimestampMs{(std::int64_t{1} << 41) - 1};
 // Start of the deadline "a" whose expected end is the largest timestamp.
 constexpr std::chrono::milliseconds kLastStart{kLargestTimestampMs - 120};
+// Range above 32 bits.
+// The upper bits of the bounds differ, so a truncation of both bounds changes the earliest stop.
+constexpr std::chrono::milliseconds kWideMin{(std::int64_t{1} << 32) + 80};
+constexpr std::chrono::milliseconds kWideMax{(std::int64_t{1} << 33) + 120};
 
 /// @brief Monitor "deadlines" created at `kCreation`, whose clock is `now_`.
 /// Every time in the tests is an offset from `kCreation`.
@@ -70,6 +75,13 @@ class DeadlineMonitorImplTest : public ::testing::Test
     {
         std::vector<DeadlineConfig> deadlines;
         deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, MakeRange(80ms, 120ms)});
+        return deadlines;
+    }
+
+    static std::vector<DeadlineConfig> Wide()
+    {
+        std::vector<DeadlineConfig> deadlines;
+        deadlines.push_back(DeadlineConfig{DeadlineTag{kA.View()}, MakeRange(kWideMin, kWideMax)});
         return deadlines;
     }
 
@@ -560,6 +572,42 @@ TEST_F(DeadlineMonitorImplTest, StopOneMillisecondBeforeTheMinimumFails)
     EXPECT_FALSE(EvaluateAt(89ms));
 }
 
+TEST_F(DeadlineMonitorImplTest, StopAtExactlyTheMinimumOfARangeAbove32BitsPasses)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__time_range_bounds");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that a stop exactly at the range minimum passes for range bounds above 32 bits.");
+
+    CreateMonitor(Wide());
+    Deadline* const deadline{Take(kA)};
+    ASSERT_NE(deadline, nullptr);
+    auto handle = StartAt(*deadline, 10ms);
+
+    StopAt(handle, 10ms + kWideMin);
+
+    EXPECT_TRUE(EvaluateAt(10ms + kWideMin));
+}
+
+TEST_F(DeadlineMonitorImplTest, StopOneMillisecondBeforeTheMinimumOfARangeAbove32BitsFails)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__dl_too_early");
+    RecordProperty("TestType", "requirements-based");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that a stop 1 ms before the range minimum fails for range bounds above 32 bits.");
+
+    CreateMonitor(Wide());
+    Deadline* const deadline{Take(kA)};
+    ASSERT_NE(deadline, nullptr);
+    auto handle = StartAt(*deadline, 10ms);
+
+    StopAt(handle, 9ms + kWideMin);
+
+    EXPECT_FALSE(EvaluateAt(9ms + kWideMin));
+}
+
 TEST_F(DeadlineMonitorImplTest, StopImmediatelyAfterStartFails)
 {
     RecordProperty(
@@ -664,6 +712,27 @@ TEST_F(DeadlineMonitorImplDeathTest, StartThatEndsAfterTheLargestTimestampAborts
     ASSERT_NE(deadline, nullptr);
 
     EXPECT_DEATH({ auto handle = StartAt(*deadline, kLastStart + 1ms); }, "");
+}
+
+TEST_F(DeadlineMonitorImplDeathTest, StartOfAFailedDeadlineThatEndsAfterTheLargestTimestampAborts)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__fail_silent");
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description", "Check that a start of a failed deadline whose expected end is 2^41 ms terminates the process.");
+
+    CreateMonitor(Single());
+    Deadline* const deadline{Take(kA)};
+    ASSERT_NE(deadline, nullptr);
+    {
+        auto handle = StartAt(*deadline, 10ms);
+        StopAt(handle, 20ms);
+    }
+    now_ = kCreation + kLastStart + 1ms;
+
+    // `StartAt` would abort on a returned error, so the test calls `Start` directly.
+    EXPECT_DEATH({ score::cpp::ignore = deadline->Start(); }, "");
 }
 
 TEST_F(DeadlineMonitorImplTest, RunningDeadlinePastTheLargestTimestampFails)

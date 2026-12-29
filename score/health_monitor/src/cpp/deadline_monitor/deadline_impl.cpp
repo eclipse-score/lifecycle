@@ -51,6 +51,9 @@ score::Result<void> DeadlineImpl::DoStart() noexcept
 {
     const std::uint64_t now{ElapsedMs(monitor_start_, ReadMonotonicTime(time_))};
     const std::uint64_t max_time{now + range_max_ms_};
+    // The expected end has 41 bits, so a later end is a time calculation overflow and the process fails silent.
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
+        max_time <= kDeadlineTimestampMaxMs, "Deadline expected end does not fit 41 bits");
 
     const auto started = state_.Update([max_time](const DeadlineStateSnapshot current) {
         // A deadline that failed earlier keeps its state, so the worker still reports it.
@@ -60,7 +63,6 @@ score::Result<void> DeadlineImpl::DoStart() noexcept
         }
 
         DeadlineStateSnapshot next{};
-        // A later end than 41 bits is a time calculation overflow, and this call then terminates the process.
         next.SetTimestampMs(max_time);
         next.SetRunning();
         return std::optional<DeadlineStateSnapshot>{next};

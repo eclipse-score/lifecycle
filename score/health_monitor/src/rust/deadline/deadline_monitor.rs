@@ -665,10 +665,10 @@ mod tests {
         assert!(!monitor.inner.evaluate(hmon_starting_point));
     }
 
-    /// Starts a deadline with a range of 80 ms to 120 ms, stops it after `stop_ms` and evaluates the monitor.
+    /// Starts a deadline with the range `range`, stops it after `stop_ms` and evaluates the monitor.
     /// Returns `false` if the monitor failed.
-    fn stop_eval_test(stop_ms: u64) -> bool {
-        let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+    fn stop_range_eval_test(range: TimeRange, stop_ms: u64) -> bool {
+        let monitor = build_with_deadlines(&[("a", range)]).unwrap();
         let mut deadline = monitor.get_deadline("a").unwrap();
         MockClock::advance(Duration::from_millis(10));
         let handle = deadline.start().unwrap();
@@ -681,6 +681,17 @@ mod tests {
         assert_eq!(deadline.start().is_ok(), passed);
         passed
     }
+
+    /// Does the same as `stop_range_eval_test` for a range of 80 ms to 120 ms.
+    fn stop_eval_test(stop_ms: u64) -> bool {
+        stop_range_eval_test(range_ms(80, 120), stop_ms)
+    }
+
+    /// Minimum of a range above 32 bits, in milliseconds.
+    /// The upper bits of the bounds differ, so a truncation of both bounds changes the earliest stop.
+    const WIDE_MIN_MS: u64 = (1 << 32) + 80;
+    /// Maximum of the same range, in milliseconds.
+    const WIDE_MAX_MS: u64 = (1 << 33) + 120;
 
     #[test]
     fn stop_at_exactly_the_minimum_passes() {
@@ -700,6 +711,19 @@ mod tests {
     #[test]
     fn stop_one_millisecond_after_the_maximum_fails() {
         assert!(!stop_eval_test(121));
+    }
+
+    #[test]
+    fn stop_at_exactly_the_minimum_of_a_range_above_32_bits_passes() {
+        assert!(stop_range_eval_test(range_ms(WIDE_MIN_MS, WIDE_MAX_MS), WIDE_MIN_MS));
+    }
+
+    #[test]
+    fn stop_one_millisecond_before_the_minimum_of_a_range_above_32_bits_fails() {
+        assert!(!stop_range_eval_test(
+            range_ms(WIDE_MIN_MS, WIDE_MAX_MS),
+            WIDE_MIN_MS - 1
+        ));
     }
 
     /// Starts a deadline with a range of 80 ms to 120 ms and evaluates the monitor after `running_ms`.
