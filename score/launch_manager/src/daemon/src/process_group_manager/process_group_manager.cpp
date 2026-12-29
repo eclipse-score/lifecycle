@@ -502,6 +502,7 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
     else if (!event->forced && isActivationBusy())
     {
         const auto push_result = pending_activation_queue_.push(event->run_target);
+        // COV_JUSTIFIED_START error-before-abort
         if (!push_result.has_value())
         {
             const auto error = push_result.error();
@@ -514,6 +515,7 @@ void ProcessGroupManager::handleSetRequestedRunTarget(SetRequestedRunTarget* eve
                 response = score::MakeUnexpected(ExecErrc::kFailed);
             }
         }
+        // COV_JUSTIFIED_STOP
     }
     else
     {
