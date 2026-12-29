@@ -1347,6 +1347,7 @@ TEST(ComponentTest, CleanExitAllowedExitZeroInReadyStateIsIgnored)
         "Given an active component whose ready condition allows a clean exit. "
         "When its process exits with status 0. "
         "Then the termination is ignored and the component stays active.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
 
     NiceMock<MockSupervisionFactory> factory;
 
@@ -1378,6 +1379,7 @@ TEST(ComponentTest, CleanExitAllowedExitNonZeroInReadyStateIsFailure)
         "Given an active component whose ready condition allows a clean exit. "
         "When its process exits with a non-zero status. "
         "Then the termination is reported as a failure and the component is not active.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
 
     NiceMock<MockSupervisionFactory> factory;
 
@@ -1406,6 +1408,7 @@ TEST(ComponentTest, CleanExitAllowedExitZeroInStartingStateFailsActivation)
         "Given a component whose ready condition allows a clean exit, waiting for its ready condition. "
         "When its process exits with status 0. "
         "Then the activation fails, because a clean exit is only allowed after Ready.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
 
     NiceMock<MockSupervisionFactory> factory;
 
@@ -1443,6 +1446,7 @@ TEST(ComponentTest, CleanExitAllowedExitZeroDeactivatesSupervision)
         "Given an active supervised component whose ready condition allows a clean exit. "
         "When its process exits with status 0. "
         "Then the supervision is deactivated, the termination is ignored and the component stays active.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
 
     NiceMock<MockSupervisionFactory> factory;
 

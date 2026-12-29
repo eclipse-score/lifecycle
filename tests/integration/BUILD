@@ -18,6 +18,8 @@ test_suite(
         "//tests/integration/alive/alive_overflow",
         "//tests/integration/alive/cpp_alive",
         "//tests/integration/alive/rust_alive",
+        "//tests/integration/clean_exit_allowed_flag/equals_false:clean_exit_allowed_flag_equals_false",
+        "//tests/integration/clean_exit_allowed_flag/equals_true:clean_exit_allowed_flag_equals_true",
         "//tests/integration/complex_monitoring",
         "//tests/integration/component_activation_timeout",
         "//tests/integration/component_failure_during_switch",

@@ -267,6 +267,29 @@ Ready Conditions
     The :term:`Launch Manager` shall support a :term:`Ready Condition` that is
     satisfied when a configured file path exists or does not exist.
 
+.. comp_req:: Clean exit after Ready
+    :id: comp_req__launch_man__rc_clean_exit
+    :reqtype: Functional
+    :security: NO
+    :safety: ASIL_B
+    :derived_from: feat_req__lifecycle__monitor_processes[version==1]
+    :status: valid
+    :version: 1
+    :valid_from: v2.0.0
+    :satisfied_by: comp__lifecycle_launch_manager
+
+    The :term:`Launch Manager` shall support configuring, per :term:`Ready Condition`
+    of a :term:`Component` with a :term:`Process`, that an exit of the
+    :term:`Process` with status 0 after the :term:`Component` reached its
+    :term:`Ready State` is not a :term:`Component Failure`. Any other termination,
+    and any termination before the :term:`Ready State`, shall remain a
+    :term:`Component Failure`. By default, a clean exit shall not be allowed.
+
+    .. note::
+        **Use case:** A :term:`Process` that reports its readiness early and
+        exits cleanly once its work is done, for example a test driver or a
+        process that only initializes a resource.
+
 .. comp_req:: Condition check based on at least one dependency
     :id: comp_req__launch_man__check_dependency_exec
     :reqtype: Functional

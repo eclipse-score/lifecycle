@@ -641,6 +641,7 @@ class CleanExitAllowedTest : public ConverterTest, public ::testing::WithParamIn
 TEST_P(CleanExitAllowedTest, IsMapped)
 {
     RecordProperty("Description", "convertReadyCondition maps clean_exit_allowed of each ready condition that has it.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
     ::flatbuffers::FlatBufferBuilder fbb;
     const auto* ptr = buildRootReadyCondition(fbb, GetParam().kind, 500U, true /*clean_exit_allowed*/);
 
@@ -1798,6 +1799,7 @@ TEST_P(CleanExitAllowedWithoutProcessTest, ReturnsError)
     RecordProperty(
         "Description",
         "A component without binary_name must not set clean_exit_allowed, as it has no process to exit.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__rc_clean_exit");
     ::flatbuffers::FlatBufferBuilder fbb;
     ComponentParams params = componentWithoutProcess(GetParam());
     params.clean_exit_allowed = true;
