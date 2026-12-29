@@ -122,6 +122,16 @@ Config makeMinimalConfig(ApplicationType application_type = ApplicationType::Nat
         .build();
 }
 
+class EmptyTest : public Test
+{
+  protected:
+    void SetUp() override
+    {
+        RecordProperty("TestType", "unit-test");
+        RecordProperty("DerivationTechnique", "explorative-testing");
+    }
+};
+
 class ProcessGroupManagerTest : public Test
 {
   protected:
@@ -589,6 +599,28 @@ TEST_F(AllProcessGroupsOffTest, DrainsAllGraphEvents)
     process_group_manager_->run();
 }
 
+TEST_F(AllProcessGroupsOffTest, DrainsQueuedRequests)
+{
+    bool stop_pushing_events = false;
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_);
+    static_cast<void>(g_mock_process_monitor->event_queue_->push(SetRequestedRunTarget{IdentifierHash{"Anything"}}));
+    std::thread request_thread{[this, &stop_pushing_events]() {
+        while (!stop_pushing_events)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+            static_cast<void>(
+                g_mock_process_monitor->event_queue_->push(SetRequestedRunTarget{IdentifierHash{"Anything"}}));
+        }
+    }};
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    process_group_manager_->run();
+    stop_pushing_events = true;
+    request_thread.join();
+    SUCCEED();
+}
+
 TEST_F(AllProcessGroupsOffTest, GraphAlreadyTransitioningToOff)
 {
     RecordProperty(
@@ -689,6 +721,33 @@ TEST_F(ProcessGroupHandlerTest, StartTransitionFromStateManager)
 
     EXPECT_CALL(*g_mock_graph, startTransition(desired_target, RunTargetActivationSource::kStateManagerRequest))
         .WillOnce(Return(true));
+    process_group_manager_->run();
+}
+
+TEST_F(ProcessGroupHandlerTest, WaitingOnGraph)
+{
+    RecordProperty(
+        "Description",
+        "Verify that requests from the state manager do not start transitions while the graph is recovering.");
+
+    PendingTransition pending_transition{};
+    const IdentifierHash desired_target{"RunTarget"};
+    ON_CALL(*g_mock_graph, setPendingState)
+        .WillByDefault([&pending_transition](IdentifierHash new_state, RunTargetActivationSource source) {
+            IdentifierHash old_state = pending_transition.run_target;
+            pending_transition = {new_state, source};
+            return old_state;
+        });
+    ON_CALL(*g_mock_graph, getPendingTransition).WillByDefault(Return(pending_transition));
+
+    CompletionSlot<Result<void>> completion_slot{};
+    auto request = SetRequestedRunTarget{desired_target, &completion_slot, false};
+    ASSERT_TRUE(g_mock_process_monitor->event_queue_->push(request));
+
+    EXPECT_CALL(*g_mock_graph, isValidRunTarget).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kComponentRecovery));
+
+    EXPECT_CALL(*g_mock_graph, startTransition).Times(0);
     process_group_manager_->run();
 }
 
@@ -890,6 +949,120 @@ TEST_F(ProcessGroupHandlerTest, TransitionOutOfUndefinedState)
         });
 
     process_group_manager_->run();
+}
+
+class GetActiveRunTargetTest : public ProcessGroupManagerTest
+{
+  protected:
+    void SetUp() override
+    {
+        ProcessGroupManagerTest::SetUp();
+
+        ON_CALL(*g_mock_graph, getRequestedRunTarget).WillByDefault(Return(active_rt_));
+    }
+
+    const IdentifierHash active_rt_{"IAmActive"};
+};
+
+TEST_F(GetActiveRunTargetTest, InSuccess)
+{
+    RecordProperty("Description", "Verify that the correct state is returned by getActiveRunTarget()");
+
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kSuccess));
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+    std::thread runner{[this]() {
+        process_group_manager_->run();
+    }};
+
+    auto res = process_group_manager_->getActiveRunTarget();
+    process_group_manager_->cancel();
+    runner.join();
+    ASSERT_TRUE(res.has_value());
+    EXPECT_EQ(res.value(), active_rt_);
+}
+
+TEST_F(GetActiveRunTargetTest, InRecovery)
+{
+    RecordProperty(
+        "Description", "Verify that the correct state is returned by getActiveRunTarget(), even during recovery");
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kComponentRecovery));
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+    std::thread runner{[this]() {
+        process_group_manager_->run();
+    }};
+
+    auto res = process_group_manager_->getActiveRunTarget();
+    process_group_manager_->cancel();
+    runner.join();
+    ASSERT_TRUE(res.has_value());
+    EXPECT_EQ(res.value(), active_rt_);
+}
+
+TEST_F(GetActiveRunTargetTest, InAborting)
+{
+    RecordProperty(
+        "Description",
+        "Verify that getActiveRunTarget() returns an error if a transition is currently being cancelled");
+    GraphState graph_state = GraphState::kAborting;
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly([&graph_state]() {
+        return graph_state;
+    });
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+    std::thread runner{[this]() {
+        process_group_manager_->run();
+    }};
+
+    auto res = process_group_manager_->getActiveRunTarget();
+    process_group_manager_->cancel();
+    graph_state = GraphState::kSuccess;
+    runner.join();
+    EXPECT_FALSE(res.has_value());
+    EXPECT_EQ(res.error(), ExecErrc::kActivationInProgress);
+}
+
+TEST_F(GetActiveRunTargetTest, QueueFull)
+{
+    RecordProperty("Description", "Verify that getActiveRunTarget() returns an error if pushing to the queue fails");
+    EXPECT_CALL(*g_mock_graph, getState).WillRepeatedly(Return(GraphState::kComponentRecovery));
+
+    expectNormalStartup();
+    EXPECT_TRUE(process_group_manager_->initialize());
+
+    for (int i = 0; i < 10; i++)
+    {
+        static_cast<void>(g_mock_process_monitor->event_queue_->push(GetActiveRunTarget{}));
+    }
+
+    auto res = process_group_manager_->getActiveRunTarget();
+    EXPECT_FALSE(res.has_value());
+}
+
+TEST_F(GetActiveRunTargetTest, Uninitialized)
+{
+    RecordProperty("Description", "Verify that getActiveRunTarget() returns an error if uninitialized");
+
+    auto res = process_group_manager_->getActiveRunTarget();
+    EXPECT_FALSE(res.has_value());
+}
+
+class RegisterCallbackTest : public ProcessGroupManagerTest
+{
+  public:
+    inline static void callback(IdentifierHash, RunTargetActivationSource)
+    {
+    }
+};
+
+TEST_F(RegisterCallbackTest, CallbackIsRegistered)
+{
+    EXPECT_CALL(*g_mock_graph, registerActiveRunTargetCallback);
+    process_group_manager_->registerActiveRunTargetCallback(&this->callback);
 }
 
 }  // namespace

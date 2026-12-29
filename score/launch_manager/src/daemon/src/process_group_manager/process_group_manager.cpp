@@ -122,13 +122,7 @@ bool ProcessGroupManager::initialize()
         return false;
     }
 
-    if (recovery_client_ == nullptr)
-    {
-        LM_LOG_ERROR() << "Recovery client is null";
-        return false;
-    }
-
-    if (alive_monitor_ == nullptr || !alive_monitor_->init())
+    if (!alive_monitor_->init())
     {
         LM_LOG_ERROR() << "Alive monitor initialization failed";
         return false;
@@ -157,14 +151,12 @@ void ProcessGroupManager::deinitialize()
 
     pending_activation_queue_.stop();
 
-    if (event_queue_)
+    if (event_queue_)  // initialize() may not have set this up yet
     {
         event_queue_->stop();
     }
-    if (alive_monitor_)
-    {
-        alive_monitor_->stopMonitoring();
-    }
+
+    alive_monitor_->stopMonitoring();
 
     // Join the worker threads before destroying the process groups: a worker may
     // still be (de)activating a Component owned by a graph, so tearing the
