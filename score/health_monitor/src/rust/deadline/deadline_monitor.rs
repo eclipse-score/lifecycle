@@ -15,7 +15,7 @@ use crate::common::{
     TimeRange,
 };
 use crate::deadline::common::{DeadlineTemplate, StateIndex};
-use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot};
+use crate::deadline::deadline_state::{DeadlineState, DeadlineStateSnapshot, DEADLINE_TIMESTAMP_MAX_MS};
 use crate::error::ErrorCode;
 use crate::log::{error, warn, ScoreDebug};
 use crate::protected_memory::ProtectedMemoryAllocator;
@@ -49,7 +49,7 @@ impl DeadlineMonitorBuilder {
     /// Adds a deadline with the given tag and duration range to the monitor.
     ///
     /// A second deadline with the same tag makes the health monitor build fail.
-    /// A range that is not whole milliseconds, or a maximum above `u32::MAX` milliseconds, does the same.
+    /// A range that is not whole milliseconds, or a maximum above 2^41 - 1 milliseconds, does the same.
     pub fn add_deadline<'a>(mut self, deadline_tag: impl Into<DeadlineTagView<'a>>, range: TimeRange) -> Self {
         self.add_deadline_internal(deadline_tag.into(), range);
         self
@@ -58,7 +58,7 @@ impl DeadlineMonitorBuilder {
     /// Builds the DeadlineMonitor with the configured deadlines.
     ///
     /// Fails with [`ErrorCode::InvalidArgument`] if there is no deadline or a deadline tag repeats.
-    /// It also fails if a range is not whole milliseconds or its maximum is above `u32::MAX` milliseconds.
+    /// It also fails if a range is not whole milliseconds or its maximum is above 2^41 - 1 milliseconds.
     pub(crate) fn build(
         self,
         monitor_tag: MonitorTag,
@@ -83,9 +83,9 @@ impl DeadlineMonitorBuilder {
             }
         }
 
-        // The expected end of a deadline is its start plus the range maximum, and it has 32 bits.
-        // This check keeps the range maximum alone in 32 bits, and `start` checks the sum.
-        let largest_range = Duration::from_millis(u64::from(u32::MAX));
+        // The expected end of a deadline is its start plus the range maximum, and it has 41 bits.
+        // This check keeps the range maximum alone in 41 bits, and `start` checks the sum.
+        let largest_range = Duration::from_millis(DEADLINE_TIMESTAMP_MAX_MS);
         for (deadline_tag, range) in self.deadlines.iter() {
             // `as_millis()` at start and stop would truncate parts of a millisecond.
             if !is_whole_millis(range.min()) || !is_whole_millis(range.max()) {
@@ -205,10 +205,11 @@ impl Deadline {
     /// Caller must ensure that deadline is not used until it's stopped.
     /// After this call You shall assure there's only a single owner of the `Deadline` instance and it does not call start before stopping.
     pub(super) unsafe fn start_internal(&mut self) -> Result<(), ErrorCode> {
-        // The expected end has 32 bits, so a later end is a time calculation overflow and the process fails silent.
+        // The expected end has 41 bits, so a later end is a time calculation overflow and the process fails silent.
         let end = self.monitor.monitor_starting_point.elapsed() + self.range.max();
-        let Ok(max_time) = u32::try_from(end.as_millis()) else {
-            abort_on_internal_error("Deadline expected end does not fit 32 bits");
+        let max_time = match u64::try_from(end.as_millis()) {
+            Ok(max_time) if max_time <= DEADLINE_TIMESTAMP_MAX_MS => max_time,
+            _ => abort_on_internal_error("Deadline expected end does not fit 41 bits"),
         };
 
         let mut is_broken = false;
@@ -234,8 +235,8 @@ impl Deadline {
 
     pub(super) fn stop_internal(&mut self) {
         let now = duration_to_int::<u64>(self.monitor.monitor_starting_point.elapsed());
-        let max = self.range.max().as_millis() as u32;
-        let min = self.range.min().as_millis() as u32;
+        let max = duration_to_int::<u64>(self.range.max());
+        let min = duration_to_int::<u64>(self.range.min());
 
         let mut possible_err = (None, 0u64);
 
@@ -249,19 +250,19 @@ impl Deadline {
                 );
 
                 let expected = current.timestamp_ms();
-                if u64::from(expected) < now {
-                    possible_err = (Some(DeadlineEvaluationError::TooLate), now - u64::from(expected));
+                if expected < now {
+                    possible_err = (Some(DeadlineEvaluationError::TooLate), now - expected);
                     return None; // Deadline missed, let state as is for BG thread to report
                 }
 
                 let start_time = expected - max;
                 let earliest_time = start_time + min;
 
-                if now < u64::from(earliest_time) {
+                if now < earliest_time {
                     // Finished too early, leave it for reporting by BG thread
 
                     current.set_underrun();
-                    possible_err = (Some(DeadlineEvaluationError::TooEarly), u64::from(earliest_time) - now);
+                    possible_err = (Some(DeadlineEvaluationError::TooEarly), earliest_time - now);
                     return Some(current);
                 }
 
@@ -335,7 +336,7 @@ impl MonitorEvaluator for DeadlineMonitorInner {
                 );
 
                 let expected = snapshot.timestamp_ms();
-                if now > u64::from(expected) {
+                if now > expected {
                     // Deadline missed, report
                     warn!(
                         "Deadline monitor {:?} Deadline {:?} missed! Expected: {}, now: {}",
@@ -472,8 +473,8 @@ mod tests {
         TimeRange::from_range(Duration::from_millis(min), Duration::from_millis(max)).unwrap()
     }
 
-    /// Largest range maximum in milliseconds, as the expected end of a deadline has 32 bits.
-    const LARGEST_32_BIT_MS: u64 = u32::MAX as u64;
+    /// Largest range maximum in milliseconds, as the expected end of a deadline has 41 bits.
+    const LARGEST_41_BIT_MS: u64 = (1 << 41) - 1;
 
     #[test]
     fn deadline_build_without_deadlines() {
@@ -489,19 +490,19 @@ mod tests {
     }
 
     #[test]
-    fn deadline_build_range_max_of_32_bits() {
-        assert!(build_with_deadlines(&[("a", range_ms(0, LARGEST_32_BIT_MS))]).is_ok());
+    fn deadline_build_range_max_of_41_bits() {
+        assert!(build_with_deadlines(&[("a", range_ms(0, LARGEST_41_BIT_MS))]).is_ok());
     }
 
     #[test]
     #[cfg_attr(miri, ignore)] // Miri cannot start a process.
-    fn deadline_start_end_above_32_bits() {
+    fn deadline_start_end_above_41_bits() {
         assert_aborts(
-            "deadline::deadline_monitor::tests::deadline_start_end_above_32_bits",
+            "deadline::deadline_monitor::tests::deadline_start_end_above_41_bits",
             || {
-                let monitor = build_with_deadlines(&[("a", range_ms(0, LARGEST_32_BIT_MS))]).unwrap();
+                let monitor = build_with_deadlines(&[("a", range_ms(0, LARGEST_41_BIT_MS))]).unwrap();
                 let mut deadline = monitor.get_deadline("a").unwrap();
-                // The monitor clock must pass 0 ms, so start plus the range maximum passes 32 bits.
+                // The monitor clock must pass 0 ms, so start plus the range maximum passes 41 bits.
                 MockClock::advance(Duration::from_millis(2));
                 let _handle = deadline.start();
             },
@@ -509,10 +510,24 @@ mod tests {
     }
 
     #[test]
-    fn deadline_build_range_max_above_32_bits() {
-        let first = [("a", range_ms(0, LARGEST_32_BIT_MS + 1))];
+    #[cfg_attr(miri, ignore)] // Miri cannot start a process.
+    fn deadline_start_end_above_64_bits() {
+        assert_aborts(
+            "deadline::deadline_monitor::tests::deadline_start_end_above_64_bits",
+            || {
+                let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
+                let mut deadline = monitor.get_deadline("a").unwrap();
+                MockClock::advance(Duration::from_secs(u64::MAX / 1000 + 1));
+                let _handle = deadline.start();
+            },
+        );
+    }
+
+    #[test]
+    fn deadline_build_range_max_above_41_bits() {
+        let first = [("a", range_ms(0, LARGEST_41_BIT_MS + 1))];
         assert!(build_with_deadlines(&first).is_err_and(|e| e == ErrorCode::InvalidArgument));
-        let later = [("a", range_ms(80, 120)), ("b", range_ms(0, LARGEST_32_BIT_MS + 1))];
+        let later = [("a", range_ms(80, 120)), ("b", range_ms(0, LARGEST_41_BIT_MS + 1))];
         assert!(build_with_deadlines(&later).is_err_and(|e| e == ErrorCode::InvalidArgument));
     }
 
@@ -730,20 +745,20 @@ mod tests {
     }
 
     #[test]
-    fn evaluate_past_32_bits_passes_for_a_deadline_that_never_started() {
+    fn evaluate_past_41_bits_passes_for_a_deadline_that_never_started() {
         let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
-        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS + 1));
+        MockClock::advance(Duration::from_millis(LARGEST_41_BIT_MS + 1));
         let _deadline = monitor.get_deadline("a").unwrap();
 
         assert!(monitor.inner.evaluate(Instant::now()));
     }
 
     #[test]
-    fn running_deadline_past_32_bits_fails() {
+    fn running_deadline_past_41_bits_fails() {
         let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
-        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS - 170));
+        MockClock::advance(Duration::from_millis(LARGEST_41_BIT_MS - 170));
         let mut deadline = monitor.get_deadline("a").unwrap();
-        // The expected end is about 2^32 - 50 ms, so it fits 32 bits.
+        // The expected end is about 2^41 - 50 ms, so it fits 41 bits.
         let _handle = deadline.start().unwrap();
 
         MockClock::advance(Duration::from_millis(200));
@@ -752,11 +767,11 @@ mod tests {
     }
 
     #[test]
-    fn stop_past_32_bits_fails() {
+    fn stop_past_41_bits_fails() {
         let monitor = build_with_deadlines(&[("a", range_ms(80, 120))]).unwrap();
-        MockClock::advance(Duration::from_millis(LARGEST_32_BIT_MS - 170));
+        MockClock::advance(Duration::from_millis(LARGEST_41_BIT_MS - 170));
         let mut deadline = monitor.get_deadline("a").unwrap();
-        // The expected end is about 2^32 - 50 ms, so it fits 32 bits.
+        // The expected end is about 2^41 - 50 ms, so it fits 41 bits.
         let handle = deadline.start().unwrap();
 
         MockClock::advance(Duration::from_millis(200));

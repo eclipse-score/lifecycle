@@ -55,12 +55,12 @@ table TimeRange {
   /// @min: 0
   /// @required
   /// Lower bound in milliseconds.
-  min_ms: uint32 = null;
+  min_ms: uint64 = null;
   /// @title: Maximum
   /// @min: 0
   /// @required
   /// Upper bound in milliseconds.
-  max_ms: uint32 = null;
+  max_ms: uint64 = null;
 }
 
 /// @title: Scheduler Parameters

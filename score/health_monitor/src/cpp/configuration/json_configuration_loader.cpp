@@ -150,7 +150,7 @@ score::Result<std::string_view> ReadString(const Object& object, const std::stri
 }
 
 /// @brief Returns the integer `key` of `object` as `T`.
-/// Accepts a number with a fraction or an exponent if its value is integral.
+/// Accepts a number with a fraction or an exponent if its value is integral and at most 2^53.
 /// Rejects a value outside `T`.
 template <typename T>
 score::Result<T> ReadInteger(const Object& object, const std::string_view key)
@@ -178,7 +178,7 @@ score::Result<T> ReadInteger(const Object& object, const std::string_view key)
     return result.value();
 }
 
-/// @brief Returns the time range `key` of `object`, after checking that `min_ms` does not exceed `max_ms`.
+/// @brief Returns the time range `key` of `object`, after checking that `0 <= min_ms <= max_ms`.
 score::Result<TimeRange> ReadTimeRange(const Object& object, const std::string_view key)
 {
     const auto range = ReadObject(object, key, kTimeRangeKeys);
@@ -187,13 +187,13 @@ score::Result<TimeRange> ReadTimeRange(const Object& object, const std::string_v
         return score::MakeUnexpected<TimeRange>(range.error());
     }
 
-    const auto min = ReadInteger<std::uint32_t>(range.value(), "min_ms");
+    const auto min = ReadInteger<std::int64_t>(range.value(), "min_ms");
     if (!min.has_value())
     {
         return score::MakeUnexpected<TimeRange>(min.error());
     }
 
-    const auto max = ReadInteger<std::uint32_t>(range.value(), "max_ms");
+    const auto max = ReadInteger<std::int64_t>(range.value(), "max_ms");
     if (!max.has_value())
     {
         return score::MakeUnexpected<TimeRange>(max.error());
@@ -203,7 +203,8 @@ score::Result<TimeRange> ReadTimeRange(const Object& object, const std::string_v
         TimeRange::Create(std::chrono::milliseconds{min.value()}, std::chrono::milliseconds{max.value()});
     if (!time_range.has_value())
     {
-        GetLogger().LogError() << "Configuration value" << ToLogString(key) << "has min_ms above max_ms";
+        GetLogger().LogError() << "Configuration value" << ToLogString(key)
+                               << "has a negative min_ms or min_ms above max_ms";
         return score::MakeUnexpected(ErrorCode::kInvalidConfiguration);
     }
 

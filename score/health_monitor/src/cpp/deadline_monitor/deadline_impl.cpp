@@ -23,7 +23,6 @@
 
 #include <score/assert.hpp>
 #include <score/expected.hpp>
-#include <limits>
 #include <optional>
 
 namespace score::health_monitor::details
@@ -40,8 +39,8 @@ DeadlineImpl::DeadlineImpl(
     : Deadline{},
       monitor_tag_{monitor_tag},
       tag_{tag},
-      range_min_ms_{static_cast<std::uint32_t>(range.Min().count())},
-      range_max_ms_{static_cast<std::uint32_t>(range.Max().count())},
+      range_min_ms_{static_cast<std::uint64_t>(range.Min().count())},
+      range_max_ms_{static_cast<std::uint64_t>(range.Max().count())},
       state_{state},
       time_{time},
       monitor_start_{monitor_start}
@@ -51,11 +50,7 @@ DeadlineImpl::DeadlineImpl(
 score::Result<void> DeadlineImpl::DoStart() noexcept
 {
     const std::uint64_t now{ElapsedMs(monitor_start_, ReadMonotonicTime(time_))};
-    const std::uint64_t end{now + range_max_ms_};
-    // The expected end has 32 bits, so a later end is a time calculation overflow and the process fails silent.
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_PRD_MESSAGE(
-        end <= std::numeric_limits<std::uint32_t>::max(), "Deadline expected end does not fit 32 bits");
-    const std::uint32_t max_time{static_cast<std::uint32_t>(end)};
+    const std::uint64_t max_time{now + range_max_ms_};
 
     const auto started = state_.Update([max_time](const DeadlineStateSnapshot current) {
         // A deadline that failed earlier keeps its state, so the worker still reports it.
@@ -65,6 +60,7 @@ score::Result<void> DeadlineImpl::DoStart() noexcept
         }
 
         DeadlineStateSnapshot next{};
+        // A later end than 41 bits is a time calculation overflow, and this call then terminates the process.
         next.SetTimestampMs(max_time);
         next.SetRunning();
         return std::optional<DeadlineStateSnapshot>{next};
@@ -110,7 +106,7 @@ void DeadlineImpl::DoStop() noexcept
         return;
     }
 
-    const std::uint32_t earliest_time{EarliestStopMs(stopped.value().TimestampMs())};
+    const std::uint64_t earliest_time{EarliestStopMs(stopped.value().TimestampMs())};
     if (now < earliest_time)
     {
         GetLogger().LogError() << "Deadline monitor" << ToLogString(monitor_tag_) << "Deadline" << ToLogString(tag_)
@@ -118,9 +114,9 @@ void DeadlineImpl::DoStop() noexcept
     }
 }
 
-std::uint32_t DeadlineImpl::EarliestStopMs(const std::uint32_t expected) const noexcept
+std::uint64_t DeadlineImpl::EarliestStopMs(const std::uint64_t expected) const noexcept
 {
-    const std::uint32_t start_time{expected - range_max_ms_};
+    const std::uint64_t start_time{expected - range_max_ms_};
     return start_time + range_min_ms_;
 }
 

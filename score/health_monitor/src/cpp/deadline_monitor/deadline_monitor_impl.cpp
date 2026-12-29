@@ -26,7 +26,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <utility>
 
@@ -77,15 +76,14 @@ score::Result<std::shared_ptr<DeadlineMonitorImpl>> DeadlineMonitorImpl::Create(
         return score::MakeUnexpected(ErrorCode::kInvalidArgument);
     }
 
-    // The expected end of a deadline is its start plus the range maximum, and it has 32 bits.
-    const std::uint32_t largest_range_ms{std::numeric_limits<std::uint32_t>::max()};
+    // The expected end of a deadline is its start plus the range maximum, and it has 41 bits.
     for (const DeadlineConfig& deadline : deadlines)
     {
-        if (static_cast<std::uint64_t>(deadline.range.Max().count()) > largest_range_ms)
+        if (static_cast<std::uint64_t>(deadline.range.Max().count()) > kDeadlineTimestampMaxMs)
         {
             GetLogger().LogError() << "Deadline monitor" << ToLogString(tag) << "Deadline" << ToLogString(deadline.tag)
                                    << "range maximum (ms)" << deadline.range.Max().count() << "must be at most (ms)"
-                                   << largest_range_ms;
+                                   << kDeadlineTimestampMaxMs;
             return score::MakeUnexpected(ErrorCode::kInvalidArgument);
         }
     }
@@ -192,7 +190,7 @@ bool DeadlineMonitorImpl::Evaluate(const std::chrono::steady_clock::time_point) 
             SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
                 snapshot.IsStopped(), "Running deadline snapshot lost its stopped flag");
 
-            const std::uint32_t expected{snapshot.TimestampMs()};
+            const std::uint64_t expected{snapshot.TimestampMs()};
             if (now > expected)
             {
                 GetLogger().LogWarn() << "Deadline monitor" << ToLogString(tag_) << "Deadline"
