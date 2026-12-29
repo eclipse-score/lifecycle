@@ -21,18 +21,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -40,11 +36,9 @@
         "test_process": {
             "component_properties": {
                 "binary_name": "test_process",
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": true,
-                    "alive_supervision": {
-                        "min_indications": 0
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
                     }
                 },
                 "depends_on": [
@@ -62,9 +56,10 @@
         "component_crashing_once": {
             "component_properties": {
                 "binary_name": "process_crashing_once",
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": true
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
                 }
             },
             "deployment_config": {
@@ -88,6 +83,8 @@
                 "test_process"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

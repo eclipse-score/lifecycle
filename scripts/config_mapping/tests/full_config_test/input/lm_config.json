@@ -21,7 +21,11 @@
             "sandbox": {
                 "uid": 1000,
                 "gid": 1000,
-                "supplementary_group_ids": [100, 200, 300],
+                "supplementary_group_ids": [
+                    100,
+                    200,
+                    300
+                ],
                 "security_policy": "apparmor_profile",
                 "scheduling_policy": "SCHED_FIFO",
                 "scheduling_priority": 50,
@@ -34,21 +38,16 @@
             }
         },
         "component_properties": {
-            "binary_name": "default_app",
-            "application_profile": {
-                "application_type": "Reporting_And_Supervised",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 500,
-                    "failed_cycles_tolerance": 3,
-                    "min_indications": 1,
-                    "max_indications": 5
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 500,
+                "failed_cycles_tolerance": 3,
+                "min_indications": 1,
+                "max_indications": 5
             },
             "depends_on": [],
             "process_arguments": [],
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         },
         "run_target": {
@@ -66,18 +65,20 @@
         "component_a": {
             "description": "Component A - reporting with alive supervision",
             "component_properties": {
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
+                "binary_name": "default_app",
                 "depends_on": [],
-                "process_arguments": ["--config", "/etc/a.conf", "--verbose"]
+                "process_arguments": [
+                    "--config",
+                    "/etc/a.conf",
+                    "--verbose"
+                ],
+                "alive_supervision": {
+                    "enabled": true,
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
+                }
             },
             "deployment_config": {
                 "ready_timeout_ms": 2000,
@@ -97,7 +98,10 @@
                 "sandbox": {
                     "uid": 1001,
                     "gid": 1001,
-                    "supplementary_group_ids": [50, 60],
+                    "supplementary_group_ids": [
+                        50,
+                        60
+                    ],
                     "security_policy": "apparmor_a",
                     "scheduling_policy": "SCHED_RR",
                     "scheduling_priority": 75,
@@ -119,14 +123,14 @@
             "description": "Component B - native (no LC integration)",
             "component_properties": {
                 "binary_name": "app_b",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
-                "process_arguments": ["-b", "--option"],
+                "process_arguments": [
+                    "-b",
+                    "--option"
+                ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/var/run/b/ready"
+                        "file_path": "/var/run/b/ready",
+                        "clean_exit_allowed": true
                     }
                 }
             },
@@ -138,7 +142,9 @@
                 "sandbox": {
                     "uid": 1002,
                     "gid": 1002,
-                    "supplementary_group_ids": [70]
+                    "supplementary_group_ids": [
+                        70
+                    ]
                 }
             }
         },
@@ -146,11 +152,9 @@
             "description": "Component C - reporting only (no alive supervision)",
             "component_properties": {
                 "binary_name": "app_c",
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": false
-                },
-                "depends_on": ["component_a"],
+                "depends_on": [
+                    "component_a"
+                ],
                 "ready_condition": {
                     "file_state": {
                         "file_path": "/var/run/c/startup.lock",
@@ -171,15 +175,14 @@
             "description": "State Manager component",
             "component_properties": {
                 "binary_name": "sm",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 100,
-                        "failed_cycles_tolerance": 0,
-                        "min_indications": 0,
-                        "max_indications": 10
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "reporting_cycle_ms": 100,
+                    "failed_cycles_tolerance": 0,
+                    "min_indications": 0,
+                    "max_indications": 10
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "bin_dir": "/opt/apps/sm",
@@ -188,12 +191,39 @@
                     "gid": 0
                 }
             }
+        },
+        "all_services": {
+            "description": "Component without a process, ready once all its dependencies are ready",
+            "component_properties": {
+                "depends_on": [
+                    "component_a",
+                    "component_b"
+                ]
+            }
+        },
+        "gpu_device": {
+            "description": "Component without a process, ready once a device path exists",
+            "component_properties": {
+                "depends_on": [
+                    "component_c"
+                ],
+                "ready_condition": {
+                    "file_state": {
+                        "file_path": "/dev/gpu0"
+                    }
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 3000
+            }
         }
     },
     "run_targets": {
         "Startup": {
             "description": "Initial startup mode with minimal services",
-            "depends_on": ["state_manager"],
+            "depends_on": [
+                "state_manager"
+            ],
             "transition_timeout_ms": 3000,
             "recovery_action": {
                 "switch_run_target": {
@@ -203,7 +233,14 @@
         },
         "Full": {
             "description": "Full operational mode with all services",
-            "depends_on": ["component_a", "component_b", "component_c", "Startup"],
+            "depends_on": [
+                "component_a",
+                "component_b",
+                "component_c",
+                "Startup",
+                "all_services",
+                "gpu_device"
+            ],
             "transition_timeout_ms": 10000,
             "recovery_action": {
                 "switch_run_target": {
@@ -213,7 +250,10 @@
         },
         "Diagnostic": {
             "description": "Diagnostic mode for troubleshooting",
-            "depends_on": ["component_a", "component_b"],
+            "depends_on": [
+                "component_a",
+                "component_b"
+            ],
             "transition_timeout_ms": 7500,
             "recovery_action": {
                 "switch_run_target": {
@@ -226,10 +266,14 @@
         "initial_run_target": "Startup",
         "fallback_run_target": {
             "description": "Fallback mode - all non-essential services stopped",
-            "depends_on": ["state_manager"],
+            "depends_on": [
+                "state_manager"
+            ],
             "transition_timeout_ms": 1500
         },
-        "alive_evaluation_cycle_ms": 250,
+        "alive_supervision": {
+            "evaluation_cycle_ms": 250
+        },
         "worker_threads": 8
     }
 }

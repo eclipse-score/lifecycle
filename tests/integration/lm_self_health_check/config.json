@@ -16,12 +16,11 @@
         "control_daemon": {
             "component_properties": {
                 "binary_name": "control_daemon",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             }
         }
     },

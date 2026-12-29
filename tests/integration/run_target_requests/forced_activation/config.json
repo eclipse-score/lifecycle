@@ -21,18 +21,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -40,12 +36,11 @@
         "control_daemon": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -57,10 +52,7 @@
         },
         "process_a": {
             "component_properties": {
-                "binary_name": "reporting_process",
-                "application_profile": {
-                    "application_type": "Reporting"
-                }
+                "binary_name": "reporting_process"
             },
             "deployment_config": {
                 "ready_timeout_ms": 5000,
@@ -71,10 +63,7 @@
         },
         "process_b": {
             "component_properties": {
-                "binary_name": "reporting_process",
-                "application_profile": {
-                    "application_type": "Reporting"
-                }
+                "binary_name": "reporting_process"
             },
             "deployment_config": {
                 "ready_timeout_ms": 5000,
@@ -85,10 +74,7 @@
         },
         "gated": {
             "component_properties": {
-                "binary_name": "gated_process",
-                "application_profile": {
-                    "application_type": "Reporting"
-                }
+                "binary_name": "gated_process"
             },
             "deployment_config": {
                 "ready_timeout_ms": 5000,
@@ -100,15 +86,11 @@
         "fail_test_component": {
             "component_properties": {
                 "binary_name": "fail_test",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
-      }
+        }
     },
     "run_targets": {
         "Startup": {
@@ -170,6 +152,8 @@
                 "fail_test_component"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

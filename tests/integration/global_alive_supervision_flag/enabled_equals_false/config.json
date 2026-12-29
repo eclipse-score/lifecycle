@@ -1,0 +1,88 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/global_alive_supervision_flag_enabled_equals_false",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "ready_condition": {
+                "running_reported": {}
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "role": "StateManager"
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "control_client_test_driver"
+                }
+            }
+        },
+        "supervised_component": {
+            "component_properties": {
+                "binary_name": "simple_supervised_app",
+                "process_arguments": [
+                    "--checkpointIntervalMs",
+                    "50",
+                    "--pidfile",
+                    "supervised_app.pid"
+                ],
+                "alive_supervision": {
+                    "enabled": true,
+                    "reporting_cycle_ms": 100,
+                    "failed_cycles_tolerance": 1,
+                    "min_indications": 1,
+                    "max_indications": 3
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        },
+        "supervised": {
+            "depends_on": [
+                "control_client_test_driver",
+                "supervised_component"
+            ]
+        },
+        "Off": {
+            "depends_on": []
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        },
+        "alive_supervision": {
+            "enabled": false,
+            "evaluation_cycle_ms": 50
+        }
+    }
+}

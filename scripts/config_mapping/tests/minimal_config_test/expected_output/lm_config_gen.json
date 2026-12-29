@@ -15,7 +15,8 @@
         "transition_timeout_ms": 3000
     },
     "alive_supervision": {
-        "evaluation_cycle_ms": 500
+        "evaluation_cycle_ms": 500,
+        "enabled": true
     },
     "worker_threads": 16
 }

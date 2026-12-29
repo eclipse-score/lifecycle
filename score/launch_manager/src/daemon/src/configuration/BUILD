@@ -149,6 +149,7 @@ cc_library(
         ":config",
         ":flatbuffer_type_converters",
         ":iconfig_loader",
+        "//score/launch_manager/src/daemon/src/common:constants",
         "//score/launch_manager/src/daemon/src/common:log",
         "@score_baselibs//score/filesystem",
         "@score_baselibs//score/flatbuffers:flatbufferscpp",
@@ -175,6 +176,7 @@ lm_cc_test(
     visibility = ["//tests:__subpackages__"],
     deps = [
         ":flatbuffer_config_loader",
+        "//score/launch_manager/src/daemon/src/common:constants",
         "@googletest//:gtest_main",
         "@score_baselibs//score/flatbuffers:flatbufferscpp",
     ],

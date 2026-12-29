@@ -27,8 +27,8 @@ from attribute_plugin import add_test_properties
     derivation_technique="error-guessing",
 )
 def test_process_fd_leak(target, setup_test, assert_test_results, remote_test_dir):
-    """Tests the inherited file descriptors from LCM for Native, Reporting and
-    State_Manager application types."""
+    """Tests the inherited file descriptors from LCM for processes with the ready
+    conditions process_started and running_reported, and for the State Manager."""
 
     run_test(
         target=target,

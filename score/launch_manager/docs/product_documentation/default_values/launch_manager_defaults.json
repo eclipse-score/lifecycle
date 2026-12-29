@@ -1,6 +1,9 @@
 {
     "launch_manager": {
-        "alive_evaluation_cycle_ms": 500,
+        "alive_supervision": {
+            "enabled": true,
+            "evaluation_cycle_ms": 500
+        },
         "worker_threads": 16
     }
 }

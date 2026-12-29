@@ -46,21 +46,17 @@ score_defaults = json.loads("""
         }
     },
     "component_properties": {
-        "binary_name": "",
-        "application_profile": {
-            "application_type": "Reporting_And_Supervised",
-            "is_self_terminating": false,
-            "alive_supervision": {
-                "reporting_cycle_ms": 500,
-                "failed_cycles_tolerance": 2,
-                "min_indications": 1,
-                "max_indications": 3
-            }
-        },
         "depends_on": [],
         "process_arguments": [],
         "ready_condition": {
-            "process_state": "Running"
+            "running_reported": {}
+        },
+        "alive_supervision": {
+            "enabled": false,
+            "reporting_cycle_ms": 500,
+            "failed_cycles_tolerance": 2,
+            "min_indications": 1,
+            "max_indications": 3
         }
     },
     "run_target": {
@@ -74,7 +70,10 @@ score_defaults = json.loads("""
         }
     },
     "launch_manager": {
-        "alive_evaluation_cycle_ms": 500,
+        "alive_supervision": {
+            "enabled": true,
+            "evaluation_cycle_ms": 500
+        },
         "worker_threads": 16
     }
 }
@@ -92,6 +91,35 @@ def report_warning(message):
 # There are various dictionaries in the config where only a single entry is allowed.
 # We do not want to merge the defaults with the user specified values for these dictionaries.
 not_merging_dicts = ["recovery_action", "ready_condition"]
+
+
+# Settings of "component_properties" which only apply to a component with a process. They are
+# ignored from the defaults for a component without "binary_name", and not allowed in its own
+# configuration. Exception: such a component may configure a ready condition which needs no
+# process (see process_ready_conditions).
+process_only_component_properties = [
+    "process_arguments",
+    "ready_condition",
+    "alive_supervision",
+    "role",
+]
+
+# Settings of "deployment_config" which only apply to a component with a process, see above.
+process_only_deployment_config = [
+    "bin_dir",
+    "working_dir",
+    "environmental_variables",
+    "sandbox",
+    "shutdown_timeout_ms",
+]
+
+# Ready conditions which wait for something the process does, so they require "binary_name".
+process_ready_conditions = ["process_started", "running_reported", "process_exited"]
+
+
+def has_process(component_properties):
+    """A component runs a process if and only if it sets "binary_name"."""
+    return "binary_name" in component_properties
 
 
 # Defaults for the optional fields of a "file_state" ready condition.
@@ -195,20 +223,23 @@ def preprocess_defaults(global_defaults, config):
             component_config.get("deployment_config", {}),
         )
 
+        own_properties = component_config.get("component_properties", {})
+        if not has_process(own_properties):
+            # Defaults which only apply to a process are ignored. A component without a process
+            # must not set them itself, which custom_validations_before_defaults checks.
+            cp = new_config["components"][component_name]["component_properties"]
+            for key in process_only_component_properties:
+                if key not in own_properties:
+                    cp.pop(key, None)
+            dc = new_config["components"][component_name]["deployment_config"]
+            for key in process_only_deployment_config:
+                dc.pop(key, None)
+
         apply_file_state_defaults(
             new_config["components"][component_name]["component_properties"].get(
                 "ready_condition", {}
             )
         )
-
-        # If the application_type is not supervised, remove alive_supervision
-        # from component_properties even if it was merged from defaults.
-        app_type = new_config["components"][component_name]["component_properties"][
-            "application_profile"
-        ].get("application_type")
-        if not is_supervised(app_type):
-            cp = new_config["components"][component_name]["component_properties"]
-            cp["application_profile"].pop("alive_supervision", None)
 
     new_config["run_targets"] = {}
     for run_target, run_target_config in config.get("run_targets", {}).items():
@@ -239,13 +270,6 @@ def preprocess_defaults(global_defaults, config):
     # print(json.dumps(new_config, indent=4))
 
     return new_config
-
-
-def is_supervised(application_type):
-    return (
-        application_type == "State_Manager"
-        or application_type == "Reporting_And_Supervised"
-    )
 
 
 SCHED_POLICY_MAP = {
@@ -331,6 +355,35 @@ def output_filename(input_filename):
     return f"{stem}_gen.json"
 
 
+def gen_sandbox(component_name, sandbox):
+    """Generates the flatbuffer sandbox configuration of a component with a process."""
+    sched_policy = SCHED_POLICY_MAP.get(
+        sandbox.get("scheduling_policy", "SCHED_OTHER"),
+        sandbox.get("scheduling_policy", "OTHER"),
+    )
+
+    sandbox_out = {
+        "uid": sandbox["uid"],
+        "gid": sandbox["gid"],
+        "supplementary_group_ids": sandbox.get("supplementary_group_ids", []),
+        "security_policy": sandbox.get("security_policy", ""),
+        "scheduling_policy": sched_policy,
+        "scheduling_priority": sandbox.get("scheduling_priority", 0),
+        # The schema only accepts octal strings up to "0777".
+        "umask": int(sandbox.get("umask", "077"), 8),
+    }
+
+    rlimits_out = build_rlimits(component_name, sandbox)
+    if rlimits_out:
+        sandbox_out["rlimits"] = rlimits_out
+
+    if "affinity_mask" in sandbox:
+        sandbox_out["affinity_mask"] = parse_affinity_mask(
+            sandbox["affinity_mask"], component_name
+        )
+    return sandbox_out
+
+
 def gen_config(output_dir, config, input_filename):
     """
     This function generates the launch manger flatbuffer json configuration file based on the input configuration.
@@ -352,72 +405,45 @@ def gen_config(output_dir, config, input_filename):
     for component_name, component_config in config["components"].items():
         comp_props = component_config["component_properties"]
         depl_cfg = component_config["deployment_config"]
-        sandbox = depl_cfg["sandbox"]
+        with_process = has_process(comp_props)
 
         component = {"name": component_name}
 
-        app_profile = {
-            "application_type": comp_props["application_profile"]["application_type"]
-        }
-        app_profile["is_self_terminating"] = comp_props["application_profile"].get(
-            "is_self_terminating", False
-        )
-        if is_supervised(comp_props["application_profile"]["application_type"]):
-            alive_sup = comp_props["application_profile"].get("alive_supervision", {})
-            app_profile["alive_supervision"] = {
+        props = {}
+        if with_process:
+            props["binary_name"] = comp_props["binary_name"]
+        props["depends_on"] = comp_props.get("depends_on", [])
+        if with_process:
+            props["process_arguments"] = comp_props.get("process_arguments", [])
+        if "ready_condition" in comp_props:
+            props["ready_condition"] = comp_props["ready_condition"]
+        # "enabled" only exists in the user configuration: without supervision the flatbuffer
+        # configuration has no alive_supervision at all.
+        alive_sup = comp_props.get("alive_supervision", {})
+        if alive_sup.get("enabled", False):
+            props["alive_supervision"] = {
                 "reporting_cycle_ms": alive_sup["reporting_cycle_ms"],
                 "failed_cycles_tolerance": alive_sup["failed_cycles_tolerance"],
                 "min_indications": alive_sup["min_indications"],
                 "max_indications": alive_sup["max_indications"],
             }
-
-        props = {
-            "binary_name": comp_props.get("binary_name", ""),
-            "application_profile": app_profile,
-            "depends_on": comp_props.get("depends_on", []),
-            "process_arguments": comp_props.get("process_arguments", []),
-            "ready_condition": comp_props.get(
-                "ready_condition", {"process_state": "Running"}
-            ),
-        }
+        if "role" in comp_props:
+            props["role"] = comp_props["role"]
         component["component_properties"] = props
 
-        sched_policy = SCHED_POLICY_MAP.get(
-            sandbox.get("scheduling_policy", "SCHED_OTHER"),
-            sandbox.get("scheduling_policy", "OTHER"),
-        )
-
-        sandbox_out = {
-            "uid": sandbox["uid"],
-            "gid": sandbox["gid"],
-            "supplementary_group_ids": sandbox.get("supplementary_group_ids", []),
-            "security_policy": sandbox.get("security_policy", ""),
-            "scheduling_policy": sched_policy,
-            "scheduling_priority": sandbox.get("scheduling_priority", 0),
-            # The schema only accepts octal strings up to "0777".
-            "umask": int(sandbox.get("umask", "077"), 8),
-        }
-
-        rlimits_out = build_rlimits(component_name, sandbox)
-        if rlimits_out:
-            sandbox_out["rlimits"] = rlimits_out
-
-        if "affinity_mask" in sandbox:
-            sandbox_out["affinity_mask"] = parse_affinity_mask(
-                sandbox["affinity_mask"], component_name
-            )
-
-        deployment = {
-            "ready_timeout_ms": depl_cfg["ready_timeout_ms"],
-            "shutdown_timeout_ms": depl_cfg["shutdown_timeout_ms"],
-            "bin_dir": depl_cfg["bin_dir"],
+        deployment = {"ready_timeout_ms": depl_cfg["ready_timeout_ms"]}
+        if with_process:
+            deployment["shutdown_timeout_ms"] = depl_cfg["shutdown_timeout_ms"]
+            deployment["bin_dir"] = depl_cfg["bin_dir"]
             # Default the working directory to bin_dir (the directory the
             # executable lives in) when not set explicitly.
-            "working_dir": get_working_dir(depl_cfg),
-            "activation_attempts": depl_cfg.get("activation_attempts", 1),
-            "activation_retry_delay_ms": depl_cfg.get("activation_retry_delay_ms", 0),
-            "sandbox": sandbox_out,
-        }
+            deployment["working_dir"] = get_working_dir(depl_cfg)
+        deployment["activation_attempts"] = depl_cfg.get("activation_attempts", 1)
+        deployment["activation_retry_delay_ms"] = depl_cfg.get(
+            "activation_retry_delay_ms", 0
+        )
+        if with_process:
+            deployment["sandbox"] = gen_sandbox(component_name, depl_cfg["sandbox"])
 
         env_vars = depl_cfg.get("environmental_variables", {})
         if env_vars:
@@ -471,8 +497,10 @@ def gen_config(output_dir, config, input_filename):
         fb_out["depends_on"] = fallback["depends_on"]
     out["fallback_run_target"] = fb_out
 
+    alive_supervision = launch_manager.get("alive_supervision", {})
     out["alive_supervision"] = {
-        "evaluation_cycle_ms": launch_manager.get("alive_evaluation_cycle_ms", 500),
+        "evaluation_cycle_ms": alive_supervision.get("evaluation_cycle_ms", 500),
+        "enabled": alive_supervision.get("enabled", True),
     }
 
     out["worker_threads"] = launch_manager.get("worker_threads", 16)
@@ -586,24 +614,17 @@ def custom_validations(config):
         component_properties = component_config.get("component_properties", {})
 
         ready_condition = component_properties.get("ready_condition", {})
-        process_state = ready_condition.get("process_state")
-        file_state = ready_condition.get("file_state")
-        delay_ms = ready_condition.get("delay_ms")
 
-        # Validate that only one condition is configured
-        configured_conditions = [
-            condition
-            for condition in (process_state, file_state, delay_ms)
-            if condition is not None
-        ]
-        if len(configured_conditions) > 1:
+        # The schema enforces this as well, but it is only checked if jsonschema is installed
+        if len(ready_condition) > 1:
             report_error(
-                f"Component '{component_name}': ready_condition must configure only one of "
-                '"process_state", "file_state" or "delay_ms".'
+                f"Component '{component_name}': ready_condition must configure exactly one of "
+                f"{', '.join(sorted(ready_condition))}."
             )
             success = False
 
         # Validate that the delay ends before the ready timeout, which also counts from process creation
+        delay_ms = ready_condition.get("delay", {}).get("delay_ms")
         ready_timeout_ms = component_config.get("deployment_config", {}).get(
             "ready_timeout_ms"
         )
@@ -618,13 +639,15 @@ def custom_validations(config):
             )
             success = False
 
-        # Validate that reporting components, if using a process state ready condition, only use Running
-        app_type = component_properties.get("application_profile", {}).get(
-            "application_type"
-        )
-        if process_state and app_type == "Reporting" and process_state != "Running":
+        # Supervision is only defined for processes which report to the Launch Manager
+        alive_supervision = component_properties.get("alive_supervision", {})
+        if (
+            alive_supervision.get("enabled", False)
+            and "running_reported" not in ready_condition
+        ):
             report_error(
-                f"Component '{component_name}': application_type = 'Reporting' only currently supports a 'Running' process state as a ready condition"
+                f"Component '{component_name}': alive_supervision is enabled, which requires the "
+                "ready_condition running_reported."
             )
             success = False
 
@@ -680,29 +703,78 @@ def custom_validations(config):
 
 
 def custom_validations_before_defaults(config):
-    """Apply custom validation of config, before the defaults have been applied"""
+    """
+    Apply custom validation of config, before the defaults have been applied.
+
+    The rules about the kind of component only check what the component sets itself, as defaults
+    which don't apply to its kind are ignored.
+    """
 
     # We can only validate components if they have been provided
     if config.get("components") is None:
         return True
 
+    success = True
+    default_alive_supervision = (
+        config.get("defaults", {})
+        .get("component_properties", {})
+        .get("alive_supervision", {})
+    )
+
     for component_name, component_config in config["components"].items():
         component_properties = component_config.get("component_properties", {})
         deployment_config = component_config.get("deployment_config", {})
         ready_condition = component_properties.get("ready_condition", {})
-        process_state = ready_condition.get("process_state")
 
-        # Warn if shutdown_timeout is set with a Terminated ready condition
+        if not has_process(component_properties):
+            for key in process_ready_conditions:
+                if key in ready_condition:
+                    report_error(
+                        f"Component '{component_name}': ready_condition {key} requires binary_name."
+                    )
+                    success = False
+            for key, condition in ready_condition.items():
+                if isinstance(condition, dict) and "clean_exit_allowed" in condition:
+                    report_error(
+                        f"Component '{component_name}': ready_condition {key} clean_exit_allowed "
+                        "requires binary_name."
+                    )
+                    success = False
+            for key in process_only_component_properties:
+                if key != "ready_condition" and key in component_properties:
+                    report_error(
+                        f"Component '{component_name}': component_properties.{key} requires binary_name."
+                    )
+                    success = False
+            for key in process_only_deployment_config:
+                if key in deployment_config:
+                    report_error(
+                        f"Component '{component_name}': deployment_config.{key} requires binary_name."
+                    )
+                    success = False
+            continue
+
+        # Users who tune supervision parameters usually expect the supervision to be on
+        own_alive_supervision = component_properties.get("alive_supervision", {})
+        enabled = own_alive_supervision.get(
+            "enabled", default_alive_supervision.get("enabled", False)
+        )
+        if any(key != "enabled" for key in own_alive_supervision) and not enabled:
+            report_warning(
+                f"Component '{component_name}': alive_supervision parameters are configured, but "
+                "alive_supervision is not enabled. The parameters will have no effect."
+            )
+
+        # Warn if shutdown_timeout is set with a process_exited ready condition
         if (
-            process_state
-            and process_state == "Terminated"
+            "process_exited" in ready_condition
             and "shutdown_timeout_ms" in deployment_config
         ):
             report_warning(
-                f"Component '{component_name}': 'shutdown_timeout_ms' has been configured with a Terminated ready condition. The configured 'shutdown_timeout_ms' will have no effect."
+                f"Component '{component_name}': 'shutdown_timeout_ms' has been configured with a process_exited ready condition. The configured 'shutdown_timeout_ms' will have no effect."
             )
 
-    return True
+    return success
 
 
 def check_validation_dependency():

@@ -38,14 +38,16 @@ def stress_component(index: int, semaphore: str) -> tuple:
     if index % 2 == 0:
         return f"reporting_{index:04d}", {
             "component_properties": {
+                "binary_name": "counting_process",
                 "process_arguments": ["--report-running"] + arguments,
-                "application_profile": {"application_type": "Reporting"},
+                "ready_condition": {"running_reported": {}},
             }
         }
     return f"native_{index:04d}", {
         "component_properties": {
+            "binary_name": "counting_process",
             "process_arguments": arguments,
-            "application_profile": {"application_type": "Native"},
+            "ready_condition": {"process_started": {}},
         }
     }
 
@@ -69,10 +71,9 @@ def generate(name: str, scheduling_priority: int) -> dict:
                     "--expected-count",
                     str(PROCESSES - 1),
                 ],
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {"min_indications": 0},
-                },
+                "ready_condition": {"running_reported": {}},
+                "alive_supervision": {"enabled": True, "min_indications": 0},
+                "role": "StateManager",
             },
             "deployment_config": {
                 "environmental_variables": {"PROCESSIDENTIFIER": driver}
@@ -101,14 +102,6 @@ def generate(name: str, scheduling_priority: int) -> dict:
                     "scheduling_policy": "SCHED_OTHER",
                     "scheduling_priority": scheduling_priority,
                 },
-            },
-            "component_properties": {
-                "binary_name": "counting_process",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": False,
-                },
-                "ready_condition": {"process_state": "Running"},
             },
             "run_target": {"transition_timeout_ms": TRANSITION_TIMEOUT_MS},
         },

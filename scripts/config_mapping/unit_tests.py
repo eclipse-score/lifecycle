@@ -26,10 +26,11 @@ if str(_scripts_dir) not in sys.path:
 
 from lifecycle_config import (
     custom_validations,
+    custom_validations_before_defaults,
     check_cyclic_dependencies,
     gen_config,
     get_working_dir,
-    is_supervised,
+    has_process,
     load_json_file,
     output_filename,
     parse_affinity_mask,
@@ -65,13 +66,14 @@ def test_preprocessing_basic():
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "REPORTING",
-                "is_self_terminating": false
+            "ready_condition": {
+                "running_reported": {}
             }
         },
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 500
+            "alive_supervision": {
+                "evaluation_cycle_ms": 500
+            }
         }
     }""")
 
@@ -97,7 +99,7 @@ def test_preprocessing_basic():
             "test_comp": {
                 "description": "Test component",
                 "component_properties": {
-
+                    "binary_name": "test_comp"
                 },
                 "deployment_config": {
                     "environmental_variables": {
@@ -118,7 +120,9 @@ def test_preprocessing_basic():
         },
         "run_targets": {},
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 100
+            "alive_supervision": {
+                "evaluation_cycle_ms": 100
+            }
         }
     }""")
 
@@ -130,9 +134,9 @@ def test_preprocessing_basic():
             "test_comp": {
                 "description": "Test component",
                 "component_properties": {
-                    "application_profile": {
-                        "application_type": "REPORTING",
-                        "is_self_terminating": false
+                    "binary_name": "test_comp",
+                    "ready_condition": {
+                        "running_reported": {}
                     }
                 },
                 "deployment_config": {
@@ -159,7 +163,9 @@ def test_preprocessing_basic():
         },
         "run_targets": {},
         "launch_manager": {
-            "alive_evaluation_cycle_ms": 100
+            "alive_supervision": {
+                "evaluation_cycle_ms": 100
+            }
         }
     }""")
 
@@ -234,13 +240,7 @@ def test_preprocessing_minimal_config():
     """
     config = {
         "schema_version": 4,
-        "components": {
-            "c1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                }
-            }
-        },
+        "components": {"c1": {"component_properties": {"binary_name": "app"}}},
         "run_targets": {"Startup": {"transition_timeout_ms": 1}},
         "launch_manager": {
             "initial_run_target": "Startup",
@@ -293,10 +293,10 @@ def test_preprocessing_fallback_with_custom_defaults():
     )
 
 
-def test_preprocessing_alive_evaluation_cycle_ms():
+def test_preprocessing_launch_manager_alive_supervision():
     """
-    launch_manager.alive_evaluation_cycle_ms falls back to the score default when not set,
-    and the configured value is kept when set.
+    launch_manager.alive_supervision falls back to the score defaults field by field, and the
+    configured values are kept when set.
     """
     config = {
         "schema_version": 4,
@@ -307,11 +307,24 @@ def test_preprocessing_alive_evaluation_cycle_ms():
         },
     }
     result = preprocess_defaults(score_defaults, config)
-    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 500
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": True,
+        "evaluation_cycle_ms": 500,
+    }
 
-    config["launch_manager"]["alive_evaluation_cycle_ms"] = 250
+    config["launch_manager"]["alive_supervision"] = {"evaluation_cycle_ms": 250}
     result = preprocess_defaults(score_defaults, config)
-    assert result["launch_manager"]["alive_evaluation_cycle_ms"] == 250
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": True,
+        "evaluation_cycle_ms": 250,
+    }
+
+    config["launch_manager"]["alive_supervision"] = {"enabled": False}
+    result = preprocess_defaults(score_defaults, config)
+    assert result["launch_manager"]["alive_supervision"] == {
+        "enabled": False,
+        "evaluation_cycle_ms": 500,
+    }
 
 
 def test_preprocessing_worker_threads():
@@ -335,66 +348,8 @@ def test_preprocessing_worker_threads():
     assert result["launch_manager"]["worker_threads"] == 8
 
 
-def test_preprocessing_alive_supervision_presence_based_on_app_type():
-    """
-    Supervised application types (Reporting_And_Supervised, State_Manager)
-    must have alive_supervision in component_properties.application_profile.
-    Non-supervised types (Native, Reporting) must not.
-    """
+def _minimal_config_with_component(component, defaults=None):
     config = {
-        "schema_version": 4,
-        "components": {
-            "native_app": {
-                "component_properties": {
-                    "application_profile": {"application_type": "Native"}
-                }
-            },
-            "reporting_app": {
-                "component_properties": {
-                    "application_profile": {"application_type": "Reporting"}
-                }
-            },
-            "supervised_app": {
-                "component_properties": {
-                    "application_profile": {
-                        "application_type": "Reporting_And_Supervised"
-                    }
-                }
-            },
-            "sm_app": {
-                "component_properties": {
-                    "application_profile": {"application_type": "State_Manager"}
-                }
-            },
-        },
-        "run_targets": {"Startup": {}},
-        "launch_manager": {
-            "initial_run_target": "Startup",
-            "fallback_run_target": {},
-        },
-    }
-    result = preprocess_defaults(score_defaults, config)
-    cp = result["components"]
-    assert (
-        "alive_supervision"
-        not in cp["native_app"]["component_properties"]["application_profile"]
-    )
-    assert (
-        "alive_supervision"
-        not in cp["reporting_app"]["component_properties"]["application_profile"]
-    )
-    assert (
-        "alive_supervision"
-        in cp["supervised_app"]["component_properties"]["application_profile"]
-    )
-    assert (
-        "alive_supervision"
-        in cp["sm_app"]["component_properties"]["application_profile"]
-    )
-
-
-def _minimal_config_with_component(component):
-    return {
         "schema_version": 4,
         "components": {"c1": component},
         "run_targets": {"Startup": {}},
@@ -403,41 +358,142 @@ def _minimal_config_with_component(component):
             "fallback_run_target": {},
         },
     }
+    if defaults is not None:
+        config["defaults"] = defaults
+    return config
 
 
 @pytest.mark.parametrize(
-    "component",
+    "component_properties",
     [
-        pytest.param({}, id="no_component_properties"),
-        pytest.param({"component_properties": {}}, id="empty_component_properties"),
+        pytest.param({"binary_name": "app"}, id="no_ready_condition"),
         pytest.param(
-            {"component_properties": {"application_profile": {}}},
-            id="empty_application_profile",
-        ),
-        pytest.param(
-            {
-                "component_properties": {
-                    "application_profile": {"is_self_terminating": False}
-                }
-            },
-            id="application_profile_without_application_type",
+            {"binary_name": "app", "depends_on": []}, id="other_properties_only"
         ),
     ],
 )
-def test_preprocessing_application_type_defaults_to_reporting_and_supervised(
-    component,
+def test_preprocessing_default_ready_condition_is_running_reported(
+    component_properties,
 ):
+    """A component with a process uses the built-in default ready condition running_reported."""
+    result = preprocess_defaults(
+        score_defaults,
+        _minimal_config_with_component({"component_properties": component_properties}),
+    )
+    cp = result["components"]["c1"]["component_properties"]
+    assert cp["ready_condition"] == {"running_reported": {}}
+
+
+def test_preprocessing_alive_supervision_is_disabled_by_default():
+    """The built-in default does not supervise a component."""
+    result = preprocess_defaults(
+        score_defaults,
+        _minimal_config_with_component(
+            {"component_properties": {"binary_name": "app"}}
+        ),
+    )
+    alive_supervision = result["components"]["c1"]["component_properties"][
+        "alive_supervision"
+    ]
+    assert alive_supervision["enabled"] is False
+
+
+def test_preprocessing_alive_supervision_is_merged_field_by_field():
+    """alive_supervision is merged from the defaults like any other block."""
+    defaults = {
+        "component_properties": {
+            "alive_supervision": {"reporting_cycle_ms": 100, "min_indications": 2}
+        }
+    }
+    component = {
+        "component_properties": {
+            "binary_name": "app",
+            "alive_supervision": {"enabled": True, "min_indications": 0},
+        }
+    }
+    result = preprocess_defaults(
+        score_defaults, _minimal_config_with_component(component, defaults)
+    )
+    assert result["components"]["c1"]["component_properties"]["alive_supervision"] == {
+        "enabled": True,
+        "reporting_cycle_ms": 100,
+        "failed_cycles_tolerance": 2,
+        "min_indications": 0,
+        "max_indications": 3,
+    }
+
+
+def test_preprocessing_ready_condition_is_not_merged():
+    """The ready condition of a component replaces the default one as a whole."""
+    defaults = {"component_properties": {"ready_condition": {"process_started": {}}}}
+    component = {
+        "component_properties": {
+            "binary_name": "app",
+            "ready_condition": {"process_exited": {}},
+        }
+    }
+    result = preprocess_defaults(
+        score_defaults, _minimal_config_with_component(component, defaults)
+    )
+    assert result["components"]["c1"]["component_properties"]["ready_condition"] == {
+        "process_exited": {}
+    }
+
+
+def test_preprocessing_component_without_process_ignores_process_defaults():
     """
-    If application_type is not configured, the S-CORE standard default
-    'Reporting_And_Supervised' must be applied, including alive_supervision.
+    A component without binary_name ignores the defaults which only apply to a process, but keeps
+    the settings which apply to every component.
     """
+    defaults = {
+        "component_properties": {
+            "process_arguments": ["-v"],
+            "ready_condition": {"process_started": {}},
+            "alive_supervision": {"enabled": True},
+        },
+        "deployment_config": {
+            "working_dir": "/tmp",
+            "ready_timeout_ms": 700,
+            "activation_attempts": 3,
+        },
+    }
+    component = {"component_properties": {"depends_on": ["other"]}}
+    result = preprocess_defaults(
+        score_defaults, _minimal_config_with_component(component, defaults)
+    )
+    cp = result["components"]["c1"]["component_properties"]
+    assert cp == {"depends_on": ["other"]}
+    dc = result["components"]["c1"]["deployment_config"]
+    for key in [
+        "bin_dir",
+        "working_dir",
+        "environmental_variables",
+        "sandbox",
+        "shutdown_timeout_ms",
+    ]:
+        assert key not in dc
+    assert dc["ready_timeout_ms"] == 700
+    assert dc["activation_attempts"] == 3
+    assert "recovery_action" in dc
+
+
+def test_preprocessing_component_without_process_keeps_own_ready_condition():
+    """A component without binary_name keeps the ready condition it configures itself."""
+    component = {
+        "component_properties": {
+            "ready_condition": {"file_state": {"file_path": "/dev/gpu0"}}
+        }
+    }
     result = preprocess_defaults(
         score_defaults, _minimal_config_with_component(component)
     )
-    profile = result["components"]["c1"]["component_properties"]["application_profile"]
-    assert profile["application_type"] == "Reporting_And_Supervised"
-    assert "alive_supervision" in profile
-    assert is_supervised(profile["application_type"])
+    assert result["components"]["c1"]["component_properties"]["ready_condition"] == {
+        "file_state": {
+            "file_path": "/dev/gpu0",
+            "state": "Exists",
+            "polling_interval_ms": 10,
+        }
+    }
 
 
 def test_preprocessing_preserves_component_description():
@@ -482,7 +538,7 @@ def test_preprocessing_env_vars_deep_merge():
         },
         "components": {
             "c1": {
-                "component_properties": {},
+                "component_properties": {"binary_name": "c1"},
                 "deployment_config": {
                     "environmental_variables": {"COMP_VAR": "from_component"}
                 },
@@ -507,9 +563,7 @@ def test_preprocessing_no_defaults_section():
         "schema_version": 4,
         "components": {
             "c1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
             }
         },
         "run_targets": {"Startup": {}},
@@ -578,7 +632,7 @@ def test_preprocessing_file_state_defaults_overridden():
     assert file_state["polling_interval_ms"] == 500
 
 
-def test_preprocessing_file_state_defaults_not_applied_for_process_state():
+def test_preprocessing_file_state_defaults_not_applied_for_other_ready_conditions():
     """
     Without a file_state ready condition, no file_state defaults are added.
     """
@@ -588,7 +642,7 @@ def test_preprocessing_file_state_defaults_not_applied_for_process_state():
             "c1": {
                 "component_properties": {
                     "binary_name": "c1",
-                    "ready_condition": {"process_state": "Terminated"},
+                    "ready_condition": {"process_exited": {}},
                 }
             }
         },
@@ -600,7 +654,7 @@ def test_preprocessing_file_state_defaults_not_applied_for_process_state():
     }
     result = preprocess_defaults(score_defaults, config)
     assert result["components"]["c1"]["component_properties"]["ready_condition"] == {
-        "process_state": "Terminated"
+        "process_exited": {}
     }
 
 
@@ -788,8 +842,8 @@ def full_valid_config():
         "components": {
             "app1": {
                 "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"},
-                    "ready_condition": {"process_state": "Running"},
+                    "binary_name": "app",
+                    "ready_condition": {"running_reported": {}},
                 }
             }
         },
@@ -873,12 +927,12 @@ def test_custom_validations_ready_condition_file_state(full_valid_config):
     assert custom_validations(full_valid_config) is True
 
 
-def test_custom_validations_ready_condition_both_states(full_valid_config):
-    """process_state and file_state must not be configured at the same time."""
+def test_custom_validations_ready_condition_two_conditions(full_valid_config):
+    """Exactly one ready condition may be configured."""
     full_valid_config["components"]["app1"]["component_properties"][
         "ready_condition"
     ] = {
-        "process_state": "Running",
+        "running_reported": {},
         "file_state": {"file_path": "/tmp/ready"},
     }
     assert custom_validations(full_valid_config) is False
@@ -887,17 +941,9 @@ def test_custom_validations_ready_condition_both_states(full_valid_config):
 def test_custom_validations_ready_condition_delay(full_valid_config):
     """A delay ready condition which is less than the ready timeout is valid."""
     app1 = full_valid_config["components"]["app1"]
-    app1["component_properties"]["ready_condition"] = {"delay_ms": 499}
+    app1["component_properties"]["ready_condition"] = {"delay": {"delay_ms": 499}}
     app1["deployment_config"] = {"ready_timeout_ms": 500}
     assert custom_validations(full_valid_config) is True
-
-
-def test_custom_validations_ready_condition_delay_and_process_state(full_valid_config):
-    """delay_ms and process_state must not be configured at the same time."""
-    full_valid_config["components"]["app1"]["component_properties"][
-        "ready_condition"
-    ] = {"process_state": "Running", "delay_ms": 100}
-    assert custom_validations(full_valid_config) is False
 
 
 def test_custom_validations_ready_condition_delay_not_less_than_ready_timeout(
@@ -905,9 +951,175 @@ def test_custom_validations_ready_condition_delay_not_less_than_ready_timeout(
 ):
     """A delay which is not less than the ready timeout is rejected."""
     app1 = full_valid_config["components"]["app1"]
-    app1["component_properties"]["ready_condition"] = {"delay_ms": 500}
+    app1["component_properties"]["ready_condition"] = {"delay": {"delay_ms": 500}}
     app1["deployment_config"] = {"ready_timeout_ms": 500}
     assert custom_validations(full_valid_config) is False
+
+
+@pytest.mark.parametrize(
+    "ready_condition, valid",
+    [
+        ({"running_reported": {}}, True),
+        ({"process_started": {}}, False),
+        ({"process_exited": {}}, False),
+        ({"file_state": {"file_path": "/tmp/ready"}}, False),
+        ({"delay": {"delay_ms": 100}}, False),
+    ],
+)
+def test_custom_validations_alive_supervision_requires_running_reported(
+    full_valid_config, ready_condition, valid
+):
+    """Enabled alive supervision is only allowed with the ready condition running_reported."""
+    cp = full_valid_config["components"]["app1"]["component_properties"]
+    cp["ready_condition"] = ready_condition
+    cp["alive_supervision"] = {"enabled": True}
+    assert custom_validations(full_valid_config) is valid
+
+
+def test_custom_validations_disabled_alive_supervision_with_any_ready_condition(
+    full_valid_config,
+):
+    """Disabled alive supervision is allowed with every ready condition."""
+    cp = full_valid_config["components"]["app1"]["component_properties"]
+    cp["ready_condition"] = {"process_started": {}}
+    cp["alive_supervision"] = {"enabled": False, "reporting_cycle_ms": 100}
+    assert custom_validations(full_valid_config) is True
+
+
+# ---------------------------------------------------------------------------
+# custom_validations_before_defaults
+# ---------------------------------------------------------------------------
+
+
+def _config_with_components(components, defaults=None):
+    config = {"schema_version": 4, "components": components}
+    if defaults is not None:
+        config["defaults"] = defaults
+    return config
+
+
+def test_custom_validations_before_defaults_component_without_process_is_valid():
+    """A component without binary_name may set dependencies and a ready condition which needs no process."""
+    config = _config_with_components(
+        {
+            "group": {"component_properties": {"depends_on": ["a", "b"]}},
+            "device": {
+                "component_properties": {
+                    "ready_condition": {"file_state": {"file_path": "/dev/gpu0"}}
+                },
+                "deployment_config": {"ready_timeout_ms": 1000},
+            },
+            "wait": {
+                "component_properties": {"ready_condition": {"delay": {"delay_ms": 10}}}
+            },
+        },
+        defaults={
+            "component_properties": {"process_arguments": ["-v"]},
+            "deployment_config": {"bin_dir": "/opt"},
+        },
+    )
+    assert custom_validations_before_defaults(config) is True
+
+
+@pytest.mark.parametrize(
+    "component",
+    [
+        pytest.param(
+            {"component_properties": {"ready_condition": {"process_started": {}}}},
+            id="process_started",
+        ),
+        pytest.param(
+            {"component_properties": {"ready_condition": {"running_reported": {}}}},
+            id="running_reported",
+        ),
+        pytest.param(
+            {"component_properties": {"ready_condition": {"process_exited": {}}}},
+            id="process_exited",
+        ),
+        pytest.param(
+            {
+                "component_properties": {
+                    "ready_condition": {
+                        "delay": {"delay_ms": 100, "clean_exit_allowed": True}
+                    }
+                }
+            },
+            id="delay_clean_exit_allowed",
+        ),
+        pytest.param(
+            {
+                "component_properties": {
+                    "ready_condition": {
+                        "file_state": {
+                            "file_path": "/tmp/ready",
+                            "clean_exit_allowed": False,
+                        }
+                    }
+                }
+            },
+            id="file_state_clean_exit_allowed",
+        ),
+        pytest.param(
+            {"component_properties": {"process_arguments": []}}, id="process_arguments"
+        ),
+        pytest.param(
+            {"component_properties": {"alive_supervision": {"enabled": False}}},
+            id="alive_supervision",
+        ),
+        pytest.param({"component_properties": {"role": "StateManager"}}, id="role"),
+        pytest.param({"deployment_config": {"bin_dir": "/opt"}}, id="bin_dir"),
+        pytest.param({"deployment_config": {"working_dir": "/tmp"}}, id="working_dir"),
+        pytest.param(
+            {"deployment_config": {"environmental_variables": {}}},
+            id="environmental_variables",
+        ),
+        pytest.param({"deployment_config": {"sandbox": {}}}, id="sandbox"),
+        pytest.param(
+            {"deployment_config": {"shutdown_timeout_ms": 100}},
+            id="shutdown_timeout_ms",
+        ),
+    ],
+)
+def test_custom_validations_before_defaults_component_without_process_rejects_process_settings(
+    component, capsys
+):
+    """A component without binary_name must not set what only applies to a process."""
+    config = _config_with_components({"group": component})
+    assert custom_validations_before_defaults(config) is False
+    assert "requires binary_name" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "own_alive_supervision, defaults, warns",
+    [
+        ({"reporting_cycle_ms": 50}, None, True),
+        ({"reporting_cycle_ms": 50, "enabled": False}, None, True),
+        ({"reporting_cycle_ms": 50, "enabled": True}, None, False),
+        (
+            {"reporting_cycle_ms": 50},
+            {"component_properties": {"alive_supervision": {"enabled": True}}},
+            False,
+        ),
+        ({"enabled": False}, None, False),
+    ],
+)
+def test_custom_validations_before_defaults_warns_about_parameters_without_supervision(
+    capsys, own_alive_supervision, defaults, warns
+):
+    """Configuring supervision parameters while the supervision ends up disabled is reported."""
+    config = _config_with_components(
+        {
+            "app": {
+                "component_properties": {
+                    "binary_name": "app",
+                    "alive_supervision": own_alive_supervision,
+                }
+            }
+        },
+        defaults=defaults,
+    )
+    assert custom_validations_before_defaults(config) is True
+    assert ("alive_supervision is not enabled" in capsys.readouterr().err) == warns
 
 
 @add_test_properties(
@@ -947,9 +1159,7 @@ def test_gen_config_minimal(tmp_path):
         "schema_version": 4,
         "components": {
             "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -978,22 +1188,22 @@ def test_gen_config_minimal(tmp_path):
     assert "fallback_run_target" in output
 
 
-def test_gen_config_delay_ready_condition(tmp_path):
-    """gen_config should pass a delay ready condition through to the output."""
+def _gen_component(tmp_path, component_properties, deployment_config=None):
+    """Helper: run gen_config for a single preprocessed component, and return the generated
+    component."""
+    if deployment_config is None:
+        deployment_config = {
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 2000,
+            "bin_dir": "/opt",
+            "sandbox": {"uid": 1000, "gid": 1000},
+        }
     config = {
         "schema_version": 4,
         "components": {
             "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "Native"},
-                    "ready_condition": {"delay_ms": 500},
-                },
-                "deployment_config": {
-                    "ready_timeout_ms": 1000,
-                    "shutdown_timeout_ms": 2000,
-                    "bin_dir": "/opt/app",
-                    "sandbox": {"uid": 1000, "gid": 1000},
-                },
+                "component_properties": component_properties,
+                "deployment_config": deployment_config,
             }
         },
         "run_targets": {"Startup": {}},
@@ -1003,13 +1213,49 @@ def test_gen_config_delay_ready_condition(tmp_path):
         },
     }
     gen_config(str(tmp_path), config, "test_input.json")
-
     with open(tmp_path / "test_input_gen.json") as f:
-        output = json.load(f)
+        return json.load(f)["components"][0]
 
-    assert output["components"][0]["component_properties"]["ready_condition"] == {
-        "delay_ms": 500
-    }
+
+def _gen_component_properties(tmp_path, component_properties):
+    """Helper: like _gen_component, but return only the generated component_properties."""
+    return _gen_component(tmp_path, component_properties)["component_properties"]
+
+
+_FILE_STATE = {"file_path": "/tmp/ready", "state": "Exists", "polling_interval_ms": 10}
+
+
+@pytest.mark.parametrize(
+    "ready_condition",
+    [
+        {"process_started": {}},
+        {"running_reported": {}},
+        {"process_exited": {}},
+        {"file_state": _FILE_STATE},
+        {"delay": {"delay_ms": 500}},
+        {"process_started": {"clean_exit_allowed": True}},
+        {"running_reported": {"clean_exit_allowed": True}},
+        {"file_state": {**_FILE_STATE, "clean_exit_allowed": True}},
+        {"delay": {"delay_ms": 500, "clean_exit_allowed": False}},
+    ],
+)
+def test_gen_config_passes_ready_condition_through(tmp_path, ready_condition):
+    """The ready condition has the same format in the user and the flatbuffer configuration."""
+    props = _gen_component_properties(
+        tmp_path, {"binary_name": "app", "ready_condition": ready_condition}
+    )
+    assert props["ready_condition"] == ready_condition
+
+
+def test_gen_config_role(tmp_path):
+    """The role is passed through, and left out if not configured."""
+    props = _gen_component_properties(
+        tmp_path, {"binary_name": "app", "role": "StateManager"}
+    )
+    assert props["role"] == "StateManager"
+
+    props = _gen_component_properties(tmp_path, {"binary_name": "app"})
+    assert "role" not in props
 
 
 def test_gen_config_maps_launch_manager_section(tmp_path):
@@ -1024,7 +1270,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
                 "depends_on": ["Running"],
                 "transition_timeout_ms": 1500,
             },
-            "alive_evaluation_cycle_ms": 250,
+            "alive_supervision": {"enabled": False, "evaluation_cycle_ms": 250},
             "worker_threads": 8,
         },
     }
@@ -1037,92 +1283,117 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
         "transition_timeout_ms": 1500,
         "depends_on": ["Running"],
     }
-    assert output["alive_supervision"] == {"evaluation_cycle_ms": 250}
+    assert output["alive_supervision"] == {"evaluation_cycle_ms": 250, "enabled": False}
     assert output["worker_threads"] == 8
+
+
+_ALIVE_SUPERVISION_PARAMETERS = {
+    "reporting_cycle_ms": 1000,
+    "failed_cycles_tolerance": 3,
+    "min_indications": 1,
+    "max_indications": 5,
+}
+
+
+def test_gen_config_global_switch_keeps_component_supervision(tmp_path):
+    """
+    The global alive supervision switch is applied by the Launch Manager, so the component
+    supervision stays in the generated config.
+    """
+    config = {
+        "schema_version": 4,
+        "components": {
+            "app1": {
+                "component_properties": {
+                    "binary_name": "app",
+                    "ready_condition": {"running_reported": {}},
+                    "alive_supervision": {
+                        "enabled": True,
+                        **_ALIVE_SUPERVISION_PARAMETERS,
+                    },
+                },
+                "deployment_config": {
+                    "ready_timeout_ms": 1000,
+                    "shutdown_timeout_ms": 2000,
+                    "bin_dir": "/opt",
+                    "sandbox": {"uid": 1000, "gid": 1000},
+                },
+            }
+        },
+        "run_targets": {"Startup": {}},
+        "launch_manager": {
+            "initial_run_target": "Startup",
+            "fallback_run_target": {},
+            "alive_supervision": {"enabled": False},
+        },
+    }
+    gen_config(str(tmp_path), config, "test_input.json")
+    with open(tmp_path / "test_input_gen.json") as f:
+        output = json.load(f)
+
+    assert output["alive_supervision"]["enabled"] is False
+    assert (
+        output["components"][0]["component_properties"]["alive_supervision"]
+        == _ALIVE_SUPERVISION_PARAMETERS
+    )
 
 
 def test_gen_config_with_alive_supervision(tmp_path):
     """
-    When application_type is Reporting_And_Supervised alive_supervision should be in output.
+    With alive_supervision enabled, its parameters are in the output, without "enabled".
     """
-    config = {
-        "schema_version": 4,
-        "components": {
-            "app1": {
-                "component_properties": {
-                    "application_profile": {
-                        "application_type": "Reporting_And_Supervised",
-                        "alive_supervision": {
-                            "reporting_cycle_ms": 1000,
-                            "failed_cycles_tolerance": 3,
-                            "min_indications": 1,
-                            "max_indications": 5,
-                        },
-                    }
-                },
-                "deployment_config": {
-                    "ready_timeout_ms": 1000,
-                    "shutdown_timeout_ms": 2000,
-                    "bin_dir": "/opt",
-                    "sandbox": {"uid": 1000, "gid": 1000},
-                },
-            }
+    props = _gen_component_properties(
+        tmp_path,
+        {
+            "binary_name": "app",
+            "alive_supervision": {"enabled": True, **_ALIVE_SUPERVISION_PARAMETERS},
         },
-        "run_targets": {"Startup": {}},
-        "launch_manager": {
-            "initial_run_target": "Startup",
-            "fallback_run_target": {},
+    )
+    assert props["alive_supervision"] == _ALIVE_SUPERVISION_PARAMETERS
+
+
+@pytest.mark.parametrize(
+    "alive_supervision",
+    [
+        pytest.param(None, id="not_configured"),
+        pytest.param(
+            {"enabled": False, **_ALIVE_SUPERVISION_PARAMETERS}, id="disabled"
+        ),
+    ],
+)
+def test_gen_config_without_alive_supervision(tmp_path, alive_supervision):
+    """
+    Without enabled alive_supervision, the flatbuffer configuration has no alive_supervision.
+    """
+    component_properties = {"binary_name": "app"}
+    if alive_supervision is not None:
+        component_properties["alive_supervision"] = alive_supervision
+    props = _gen_component_properties(tmp_path, component_properties)
+    assert "alive_supervision" not in props
+
+
+def test_gen_config_component_without_process(tmp_path):
+    """
+    A component without binary_name has no process: the settings which only apply to a process
+    are left out, the ones which apply to every component are kept.
+    """
+    component = _gen_component(
+        tmp_path,
+        {"depends_on": ["other"]},
+        deployment_config={
+            "ready_timeout_ms": 700,
+            "activation_attempts": 2,
+            "activation_retry_delay_ms": 50,
+            "recovery_action": {"restart": {}},
         },
+    )
+    assert component["component_properties"] == {"depends_on": ["other"]}
+    assert component["deployment_config"] == {
+        "ready_timeout_ms": 700,
+        "activation_attempts": 2,
+        "activation_retry_delay_ms": 50,
+        "recovery_action": {"restart": {}},
     }
-    gen_config(str(tmp_path), config, "test_input.json")
-
-    with open(tmp_path / "test_input_gen.json") as f:
-        output = json.load(f)
-
-    assert output["schema_version"] == 4
-
-    app_profile = output["components"][0]["component_properties"]["application_profile"]
-    assert "alive_supervision" in app_profile
-    assert app_profile["alive_supervision"]["reporting_cycle_ms"] == 1000
-    assert app_profile["alive_supervision"]["failed_cycles_tolerance"] == 3
-    assert app_profile["alive_supervision"]["min_indications"] == 1
-    assert app_profile["alive_supervision"]["max_indications"] == 5
-
-
-def test_gen_config_without_alive_supervision(tmp_path):
-    """
-    When application_type is REPORTING (not supervised) alive_supervision should NOT be in output.
-    """
-    config = {
-        "schema_version": 4,
-        "components": {
-            "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
-                "deployment_config": {
-                    "ready_timeout_ms": 1000,
-                    "shutdown_timeout_ms": 2000,
-                    "bin_dir": "/opt",
-                    "sandbox": {"uid": 1000, "gid": 1000},
-                },
-            }
-        },
-        "run_targets": {"Startup": {}},
-        "launch_manager": {
-            "initial_run_target": "Startup",
-            "fallback_run_target": {},
-        },
-    }
-    gen_config(str(tmp_path), config, "test_input.json")
-
-    with open(tmp_path / "test_input_gen.json") as f:
-        output = json.load(f)
-
-    assert output["schema_version"] == 4
-
-    app_profile = output["components"][0]["component_properties"]["application_profile"]
-    assert "alive_supervision" not in app_profile
 
 
 def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"):
@@ -1132,9 +1403,7 @@ def _gen_config_with_sandbox(tmp_path, sandbox, input_filename="test_input.json"
         "schema_version": 4,
         "components": {
             "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1247,7 +1516,6 @@ def _config_with_rlimits(rlimits):
         "app1": {
             "component_properties": {
                 "binary_name": "app1",
-                "application_profile": {"application_type": "Native"},
             },
             "deployment_config": {"sandbox": {"uid": 0, "gid": 0, "rlimits": rlimits}},
         }
@@ -1312,9 +1580,7 @@ def test_gen_config_without_affinity_mask(tmp_path):
         "schema_version": 4,
         "components": {
             "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1413,9 +1679,7 @@ def test_gen_config_env_variables_list_format(tmp_path):
         "schema_version": 4,
         "components": {
             "app1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1452,9 +1716,7 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
         "schema_version": 4,
         "components": {
             "comp1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1463,9 +1725,7 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
                 },
             },
             "comp2": {
-                "component_properties": {
-                    "application_profile": {"application_type": "NOT_REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1481,7 +1741,7 @@ def test_gen_config_run_target_with_dependencies(tmp_path):
         "launch_manager": {
             "initial_run_target": "Startup",
             "fallback_run_target": {},
-            "alive_evaluation_cycle_ms": 500,
+            "alive_supervision": {"evaluation_cycle_ms": 500},
         },
     }
     gen_config(str(tmp_path), config, "test_input.json")
@@ -1529,9 +1789,7 @@ def _gen_component_recovery_action(tmp_path, recovery_action):
         "schema_version": 4,
         "components": {
             "c1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1608,6 +1866,35 @@ def test_schema_rejects_component_restart_and_switch_run_target(schema_file):
     assert schema_validation(config, schema) is False
 
 
+@pytest.mark.parametrize(
+    "ready_condition, valid",
+    [
+        ({"process_started": {"clean_exit_allowed": True}}, True),
+        ({"running_reported": {"clean_exit_allowed": True}}, True),
+        ({"file_state": {"file_path": "/tmp/ready", "clean_exit_allowed": True}}, True),
+        ({"delay": {"delay_ms": 100, "clean_exit_allowed": False}}, True),
+        ({"process_exited": {"clean_exit_allowed": True}}, False),
+        ({"running_reported": {"clean_exit_allowed": "true"}}, False),
+    ],
+    ids=[
+        "process_started",
+        "running_reported",
+        "file_state",
+        "delay",
+        "process_exited",
+        "not_a_boolean",
+    ],
+)
+def test_schema_clean_exit_allowed(schema_file, ready_condition, valid):
+    """clean_exit_allowed is a boolean of every ready condition except process_exited."""
+    schema = load_json_file(schema_file)
+    config = _config_with_rlimits({})
+    config["components"]["app1"]["component_properties"]["ready_condition"] = (
+        ready_condition
+    )
+    assert schema_validation(config, schema) is valid
+
+
 def test_schema_rejects_run_target_restart(schema_file):
     schema = load_json_file(schema_file)
     config = _config_with_component_recovery_action({"restart": {}})
@@ -1622,9 +1909,7 @@ def test_gen_config_scheduling_policy_mapping(tmp_path):
             "schema_version": 4,
             "components": {
                 "c1": {
-                    "component_properties": {
-                        "application_profile": {"application_type": "REPORTING"}
-                    },
+                    "component_properties": {"binary_name": "app"},
                     "deployment_config": {
                         "ready_timeout_ms": 1000,
                         "shutdown_timeout_ms": 2000,
@@ -1663,9 +1948,7 @@ def _activation_retry_config(key, defaults_value=None, component_value=None):
         "schema_version": 4,
         "components": {
             name: {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": dict(depl),
             }
             for name in ["c1"]
@@ -1679,9 +1962,7 @@ def _activation_retry_config(key, defaults_value=None, component_value=None):
     if defaults_value is not None:
         config["defaults"] = {"deployment_config": {key: defaults_value}}
         config["components"]["c2"] = {
-            "component_properties": {
-                "application_profile": {"application_type": "REPORTING"}
-            },
+            "component_properties": {"binary_name": "app"},
             "deployment_config": {k: v for k, v in depl.items() if k != key},
         }
     return config
@@ -1728,9 +2009,7 @@ def test_gen_config_unmapped_scheduling_policy(tmp_path):
         "schema_version": 4,
         "components": {
             "c1": {
-                "component_properties": {
-                    "application_profile": {"application_type": "REPORTING"}
-                },
+                "component_properties": {"binary_name": "app"},
                 "deployment_config": {
                     "ready_timeout_ms": 1000,
                     "shutdown_timeout_ms": 2000,
@@ -1830,23 +2109,21 @@ def test_get_working_dir_empty_string_falls_back():
 
 
 # ---------------------------------------------------------------------------
-# is_supervised
+# has_process
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "app_type, expected",
+    "component_properties, expected",
     [
-        ("State_Manager", True),
-        ("Reporting_And_Supervised", True),
-        ("REPORTING", False),
-        ("NOT_REPORTING", False),
-        ("Supervised_Only", False),
-        ("", False),
+        ({"binary_name": "app"}, True),
+        ({}, False),
+        ({"depends_on": ["a"], "ready_condition": {"file_state": {}}}, False),
     ],
 )
-def test_is_supervised(app_type, expected):
-    assert is_supervised(app_type) is True if expected else not expected
+def test_has_process(component_properties, expected):
+    """A component runs a process if and only if it sets binary_name."""
+    assert has_process(component_properties) is expected
 
 
 # ---------------------------------------------------------------------------
@@ -1963,7 +2240,7 @@ def test_schema_validation_rejects_launch_manager_settings_at_top_level(
 @pytest.mark.parametrize(
     "key, value",
     [
-        ("launch_manager", {"alive_evaluation_cycle_ms": 100}),
+        ("launch_manager", {"alive_supervision": {"evaluation_cycle_ms": 100}}),
         ("alive_supervision", {"evaluation_cycle_ms": 100}),
     ],
 )
@@ -1996,12 +2273,41 @@ def test_schema_validation_requires_launch_manager_section(schema_file):
     [(1, True), (4294967295, True), (0, False), (4294967296, False), (1.5, False)],
 )
 def test_schema_validation_alive_evaluation_cycle_ms_range(schema_file, value, valid):
-    """launch_manager.alive_evaluation_cycle_ms accepts integers from 1 to 4294967295."""
+    """launch_manager.alive_supervision.evaluation_cycle_ms accepts integers from 1 to 4294967295."""
     schema = load_json_file(schema_file)
 
     config = _minimal_config_with_ready_timeout_ms(500)
-    config["launch_manager"]["alive_evaluation_cycle_ms"] = value
+    config["launch_manager"]["alive_supervision"] = {"evaluation_cycle_ms": value}
     assert schema_validation(config, schema) is valid
+
+
+@pytest.mark.parametrize(
+    "alive_supervision, valid",
+    [
+        ({"enabled": True}, True),
+        ({"enabled": False}, True),
+        ({"enabled": "false"}, False),
+        ({"unknown": 1}, False),
+    ],
+)
+def test_schema_validation_launch_manager_alive_supervision(
+    schema_file, alive_supervision, valid
+):
+    """launch_manager.alive_supervision.enabled is a boolean, other fields are rejected."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["alive_supervision"] = alive_supervision
+    assert schema_validation(config, schema) is valid
+
+
+def test_schema_validation_rejects_flat_alive_evaluation_cycle_ms(schema_file):
+    """The evaluation cycle is only accepted inside launch_manager.alive_supervision."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["alive_evaluation_cycle_ms"] = 500
+    assert schema_validation(config, schema) is False
 
 
 @pytest.mark.parametrize(

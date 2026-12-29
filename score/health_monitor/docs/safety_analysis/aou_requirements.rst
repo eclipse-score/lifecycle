@@ -46,8 +46,10 @@ Component AoU
    :version: 1
 
    The integrator shall configure every process that uses the
-   :term:`Health Monitor` in the :term:`Launch Manager` with the application
-   type ``Reporting_And_Supervised`` or ``State_Manager``.
+   :term:`Health Monitor` in the :term:`Launch Manager` with
+   ``alive_supervision.enabled`` set to ``true`` and the ready condition
+   ``running_reported``, and shall keep the global switch
+   ``launch_manager.alive_supervision.enabled`` set to ``true``.
 
 .. aou_req:: Launch Manager alive reporting cycle
    :id: aou_req__health_monitor__lm_alive_cycle

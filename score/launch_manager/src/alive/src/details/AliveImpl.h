@@ -46,7 +46,9 @@ class AliveImpl
     /// @param [in] f_instanceSpecifier_r  Instance specifier object with the metamodel path of
     ///                                    the Alive instance
     /// @param [in] f_ipcClient            Ipc Connection to Launch Manager
-    /// @throws std::runtime_error in case ipc path could not be read from configuration
+    /// @throws std::runtime_error in case ipc path could not be read from configuration, unless the alive
+    ///         supervision of the process is disabled by the global switch: then a warning is logged and the
+    ///         reported checkpoints are ignored
     /// @throws std::bad_alloc in case of insufficient memory
     explicit AliveImpl(
         const std::string_view& f_instanceSpecifier_r,
@@ -72,13 +74,18 @@ class AliveImpl
 
   private:
     /// @brief Connect the application process with AliveMonitor using IPC
-    /// @throws std::runtime_error in case ipc path could not be read from configuration
+    /// @throws std::runtime_error in case ipc path could not be read from configuration, unless the alive
+    ///         supervision of the process is disabled by the global switch
     void connectToAliveMonitor(void) noexcept(false);
 
     /// @brief Read the Alive Interface Path from an environment variable.
     /// This is then used to initialise the IPC client
     /// @return Value of environment variable or nullopt if getenv fails
     static std::optional<std::string_view> readInterfacePath() noexcept;
+
+    /// @brief Whether the Launch Manager disabled the alive supervision of this process by the global switch
+    /// launch_manager.alive_supervision.enabled, see kAliveSupervisionGloballyDisabledEnvVar.
+    static bool isSupervisionGloballyDisabled() noexcept;
 
     /// @brief Instance specifier path of the Alive instance
     const std::string instance_specifier_path_;

@@ -32,9 +32,7 @@ class DelayReadyCondition final : public IReadyCondition
   public:
     /// @brief Creates a new delay ready condition.
     /// @param delay The time to wait before the component is considered ready.
-    /// @param is_self_terminating Whether the process is expected to exit on its own. Its successful exit
-    ///                            then does not end the wait, see handleTermination().
-    explicit DelayReadyCondition(std::chrono::milliseconds delay, bool is_self_terminating);
+    explicit DelayReadyCondition(std::chrono::milliseconds delay);
 
     /// @brief Prepare the ready condition for a new activation.
     /// @details Discards a termination left over from a previous activation.
@@ -52,8 +50,8 @@ class DelayReadyCondition final : public IReadyCondition
         const override;
 
     /// @brief Notify the ready condition that the component has already terminated.
-    /// @details Ends a running wait() with an error, unless the process is self-terminating and exited
-    ///          with status 0.
+    /// @details Ends a running wait() with an error. A termination of the process is never expected with this
+    ///          ready condition, whatever its exit status.
     /// @param handle The component that terminated.
     /// @param status Exit code of the component.
     void handleTermination(const Handle& handle, int32_t status) const override;
@@ -61,9 +59,6 @@ class DelayReadyCondition final : public IReadyCondition
   private:
     /// @brief The time to wait before the component is considered ready.
     const std::chrono::milliseconds delay_;
-
-    /// @brief Whether a successful exit of the process is expected, and therefore does not end the wait.
-    const bool is_self_terminating_;
 
     /// @brief Synchronises the terminating thread with the waiting thread.
     /// @note Mutable because the IReadyCondition API is const. The waiter is thread-safe.

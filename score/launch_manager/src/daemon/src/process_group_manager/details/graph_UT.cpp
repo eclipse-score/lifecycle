@@ -110,10 +110,12 @@ class GraphTest : public ::testing::Test
             ComponentConfig config{};
             config.name = process_name(i);
             // A Component requires a ready condition to decide when an activation is complete.
-            config.component_properties.ready_condition = ReadyCondition{configuration::ProcessState::Running};
+            config.component_properties.ready_condition = ReadyCondition{configuration::ProcessStarted{}};
             // The termination of a stopped process is reported asynchronously, see executeJobSuccessfully().
             // Without a shutdown timeout the component would not wait for it and stop the process forcefully.
-            config.deployment_config.shutdown_timeout_ms = 1000U;
+            configuration::ProcessConfig process{};
+            process.shutdown_timeout_ms = 1000U;
+            config.process = std::move(process);
             components.push_back(std::move(config));
         }
         return components;
@@ -1528,9 +1530,8 @@ class GraphSupervisionFailureTest : public GraphTest
     void SetConfig() override
     {
         auto procs = generateProcessComponents(1);
-        auto& profile = procs[0].component_properties.application_profile;
-        profile.application_type = ApplicationType::ReportingAndSupervised;
-        profile.alive_supervision = ComponentAliveSupervision{10U, 1U, 0U, 0U};
+        procs[0].component_properties.ready_condition = RunningReported{};
+        std::get<ProcessConfig>(procs[0].process).alive_supervision = ComponentAliveSupervision{10U, 1U, 0U, 0U};
         auto rts = generateRunTargets(1);
         rts[1].depends_on = {procs[0].name};
         auto config = ConfigBuilder{}

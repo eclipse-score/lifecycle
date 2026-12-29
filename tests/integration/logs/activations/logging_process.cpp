@@ -19,7 +19,7 @@
 
 // Given a correct configuration with:
 //   - An initial Run Target named "Startup"
-//   - Startup and switch_target contain a self-terminating Component named "component_logging"
+//   - Startup and switch_target contain a Component named "component_logging" which exits after reporting kRunning
 
 // When launch manager is started
 

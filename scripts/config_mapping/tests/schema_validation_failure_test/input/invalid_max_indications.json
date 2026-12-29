@@ -6,14 +6,10 @@
             "component_properties": {
                 "binary_name": "/bin/true",
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 },
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": true,
-                    "alive_supervision": {
-                        "max_indications": 4294967296
-                    }
+                "alive_supervision": {
+                    "max_indications": 4294967296
                 }
             },
             "deployment_config": {}

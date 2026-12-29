@@ -21,18 +21,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -40,10 +36,6 @@
         "sandbox_options_process_a": {
             "component_properties": {
                 "binary_name": "sandbox_options_process_a",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "process_arguments": [
                     "--uid=666",
                     "--gid=666",
@@ -55,7 +47,7 @@
                     "--umask=077"
                 ],
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             },
             "deployment_config": {
@@ -80,10 +72,6 @@
         "sandbox_options_process_b": {
             "component_properties": {
                 "binary_name": "sandbox_options_process_b",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "process_arguments": [
                     "--uid=0",
                     "--gid=0",
@@ -99,7 +87,7 @@
                     "--affinity=0x1"
                 ],
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             },
             "deployment_config": {
@@ -149,10 +137,6 @@
         "sandbox_options_process_c": {
             "component_properties": {
                 "binary_name": "sandbox_options_process_c",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "process_arguments": [
                     "--uid=0",
                     "--gid=0",
@@ -161,7 +145,7 @@
                     "--umask=077"
                 ],
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             },
             "deployment_config": {
@@ -176,12 +160,8 @@
         "fail_test_component": {
             "component_properties": {
                 "binary_name": "fail_test",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         },
@@ -196,12 +176,8 @@
                 "process_arguments": [
                     "test_end"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         }
@@ -225,6 +201,8 @@
                 "fail_test_component"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

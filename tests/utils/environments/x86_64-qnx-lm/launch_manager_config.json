@@ -1,11 +1,6 @@
 {
     "schema_version": 4,
     "defaults": {
-        "component_properties": {
-            "application_profile": {
-                "application_type": "Native"
-            }
-        },
         "deployment_config": {
             "bin_dir": "/proc/boot",
             "working_dir": "/",
@@ -28,11 +23,11 @@
             "description": "Serial port driver providing /dev/ser1",
             "component_properties": {
                 "binary_name": "devc-ser8250",
-                "application_profile": {
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "file_state": {"file_path": "/dev/ser1"}
+                    "file_state": {
+                        "file_path": "/dev/ser1",
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -40,24 +35,33 @@
             "description": "Interactive shell on the serial console",
             "component_properties": {
                 "binary_name": "on",
-                "process_arguments": ["-t", "/dev/ser1", "/bin/sh"],
-                "depends_on": ["devc_ser8250"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Running"}
+                "process_arguments": [
+                    "-t",
+                    "/dev/ser1",
+                    "/bin/sh"
+                ],
+                "depends_on": [
+                    "devc_ser8250"
+                ],
+                "ready_condition": {
+                    "process_started": {
+                        "clean_exit_allowed": true
+                    }
+                }
             }
         },
         "pci_server": {
             "description": "PCI server required for virtio-net (QEMU networking)",
             "component_properties": {
                 "binary_name": "pci-server",
-                "process_arguments": ["--config=/proc/boot/pci_server.cfg"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
+                "process_arguments": [
+                    "--config=/proc/boot/pci_server.cfg"
+                ],
                 "ready_condition": {
-                    "file_state": {"file_path": "/dev/pci"}
+                    "file_state": {
+                        "file_path": "/dev/pci",
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -65,11 +69,11 @@
             "description": "Random number generator service (/dev/random, /dev/urandom)",
             "component_properties": {
                 "binary_name": "random",
-                "application_profile": {
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "file_state": {"file_path": "/dev/random"}
+                    "file_state": {
+                        "file_path": "/dev/random",
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -77,12 +81,17 @@
             "description": "RAM disk for /tmp",
             "component_properties": {
                 "binary_name": "devb-ram",
-                "process_arguments": ["ram", "capacity=1", "blk", "ramdisk=256m,cache=512k,vnode=256"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
+                "process_arguments": [
+                    "ram",
+                    "capacity=1",
+                    "blk",
+                    "ramdisk=256m,cache=512k,vnode=256"
+                ],
                 "ready_condition": {
-                    "file_state": {"file_path": "/dev/ram1"}
+                    "file_state": {
+                        "file_path": "/dev/ram1",
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -90,49 +99,68 @@
             "description": "Format the /tmp RAM disk",
             "component_properties": {
                 "binary_name": "mkqnx6fs",
-                "process_arguments": ["-q", "/dev/ram1"],
-                "depends_on": ["devb_ram_tmp"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "process_arguments": [
+                    "-q",
+                    "/dev/ram1"
+                ],
+                "depends_on": [
+                    "devb_ram_tmp"
+                ],
+                "ready_condition": {
+                    "process_exited": {}
+                }
             }
         },
         "mount_tmp": {
             "description": "Mount the /tmp RAM disk",
             "component_properties": {
                 "binary_name": "mount",
-                "process_arguments": ["/dev/ram1", "/tmp"],
-                "depends_on": ["mkqnx6fs_tmp"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "process_arguments": [
+                    "/dev/ram1",
+                    "/tmp"
+                ],
+                "depends_on": [
+                    "mkqnx6fs_tmp"
+                ],
+                "ready_condition": {
+                    "process_exited": {}
+                }
             }
         },
         "chmod_tmp": {
             "description": "Make /tmp world writable",
             "component_properties": {
                 "binary_name": "chmod",
-                "process_arguments": ["777", "/tmp"],
-                "depends_on": ["mount_tmp"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "process_arguments": [
+                    "777",
+                    "/tmp"
+                ],
+                "depends_on": [
+                    "mount_tmp"
+                ],
+                "ready_condition": {
+                    "process_exited": {}
+                }
             }
         },
         "io_sock": {
             "description": "Networking stack",
             "component_properties": {
                 "binary_name": "io-sock",
-                "process_arguments": ["-m", "pci", "-d", "vtnet_pci"],
-                "depends_on": ["pci_server"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
+                "process_arguments": [
+                    "-m",
+                    "pci",
+                    "-d",
+                    "vtnet_pci"
+                ],
+                "depends_on": [
+                    "pci_server"
+                ],
                 "ready_condition": {
-                    "file_state": {"file_path": "/dev/socket"}
+                    "file_state": {
+                        "file_path": "/dev/socket",
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -140,33 +168,53 @@
             "description": "Wait for the network interface to come up",
             "component_properties": {
                 "binary_name": "if_up",
-                "process_arguments": ["-p", "vtnet0"],
-                "depends_on": ["io_sock"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "process_arguments": [
+                    "-p",
+                    "vtnet0"
+                ],
+                "depends_on": [
+                    "io_sock"
+                ],
+                "ready_condition": {
+                    "process_exited": {}
+                }
             }
         },
         "ifconfig": {
             "description": "Configure the network interface",
             "component_properties": {
                 "binary_name": "ifconfig",
-                "process_arguments": ["vtnet0", "10.0.2.15", "netmask", "255.255.255.0"],
-                "depends_on": ["if_up"],
-                "application_profile": {
-                    "is_self_terminating": true
-                },
-                "ready_condition": {"process_state": "Terminated"}
+                "process_arguments": [
+                    "vtnet0",
+                    "10.0.2.15",
+                    "netmask",
+                    "255.255.255.0"
+                ],
+                "depends_on": [
+                    "if_up"
+                ],
+                "ready_condition": {
+                    "process_exited": {}
+                }
             }
         },
         "sshd": {
             "description": "SSH daemon (ITF test harness communicates via SSH)",
             "component_properties": {
                 "binary_name": "sshd",
-                "process_arguments": ["-D", "-f", "/var/ssh/sshd_config"],
-                "depends_on": ["ifconfig", "random", "chmod_tmp"],
-                "ready_condition": {"process_state": "Running"}
+                "process_arguments": [
+                    "-D",
+                    "-f",
+                    "/var/ssh/sshd_config"
+                ],
+                "depends_on": [
+                    "ifconfig",
+                    "random",
+                    "chmod_tmp"
+                ],
+                "ready_condition": {
+                    "process_started": {}
+                }
             }
         }
     },

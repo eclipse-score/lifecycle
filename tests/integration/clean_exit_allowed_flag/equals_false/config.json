@@ -1,0 +1,142 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/clean_exit_allowed_flag_equals_false",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "recovery_action": {
+                "switch_run_target": {
+                    "run_target": "fallback_run_target"
+                }
+            },
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        }
+    },
+    "components": {
+        "control_client_test_driver": {
+            "component_properties": {
+                "binary_name": "control_client_test_driver",
+                "role": "StateManager"
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "control_client_test_driver"
+                }
+            }
+        },
+        "exits_after_process_started": {
+            "component_properties": {
+                "binary_name": "exiting_process",
+                "ready_condition": {
+                    "process_started": {}
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "exits_after_process_started"
+                }
+            }
+        },
+        "exits_after_running_reported": {
+            "component_properties": {
+                "binary_name": "exiting_process",
+                "process_arguments": [
+                    "--report-running"
+                ],
+                "ready_condition": {
+                    "running_reported": {}
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "exits_after_running_reported"
+                }
+            }
+        },
+        "exits_after_file_state": {
+            "component_properties": {
+                "binary_name": "exiting_process",
+                "process_arguments": [
+                    "--ready-file",
+                    "/tmp/tests/clean_exit_allowed_flag_equals_false/exits_after_file_state_ready"
+                ],
+                "ready_condition": {
+                    "file_state": {
+                        "file_path": "/tmp/tests/clean_exit_allowed_flag_equals_false/exits_after_file_state_ready"
+                    }
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "exits_after_file_state"
+                }
+            }
+        },
+        "exits_after_delay": {
+            "component_properties": {
+                "binary_name": "exiting_process",
+                "ready_condition": {
+                    "delay": {
+                        "delay_ms": 100
+                    }
+                }
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "exits_after_delay"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        },
+        "rt_process_started": {
+            "depends_on": [
+                "control_client_test_driver",
+                "exits_after_process_started"
+            ]
+        },
+        "rt_running_reported": {
+            "depends_on": [
+                "control_client_test_driver",
+                "exits_after_running_reported"
+            ]
+        },
+        "rt_file_state": {
+            "depends_on": [
+                "control_client_test_driver",
+                "exits_after_file_state"
+            ]
+        },
+        "rt_delay": {
+            "depends_on": [
+                "control_client_test_driver",
+                "exits_after_delay"
+            ]
+        },
+        "Off": {
+            "depends_on": []
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": [
+                "control_client_test_driver"
+            ]
+        }
+    }
+}

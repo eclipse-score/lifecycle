@@ -27,6 +27,7 @@ class AliveImplTest : public ::testing::Test
         RecordProperty("TestType", "interface-test");
         RecordProperty("DerivationTechnique", "explorative-testing");
         unsetenv("LCM_ALIVE_INTERFACE_PATH");
+        unsetenv("LCM_ALIVE_SUPERVISION_GLOBALLY_DISABLED");
     }
 };
 
@@ -55,6 +56,31 @@ TEST_F(AliveImplTest, ReportCheckpointSafeWhenNotConnected)
     setenv("LCM_ALIVE_INTERFACE_PATH", "nonexistent_ipc_path", 1);
     AliveImpl impl("test/instance");
     EXPECT_NO_THROW(impl.ReportCheckpoint());
+}
+
+TEST_F(AliveImplTest, DoesNotThrowWhenSupervisionIsGloballyDisabled)
+{
+    RecordProperty(
+        "Description",
+        "AliveImpl construction succeeds without LCM_ALIVE_INTERFACE_PATH, if the global switch disabled the alive "
+        "supervision, and ReportCheckpoint does nothing.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__alive_global_switch");
+
+    setenv("LCM_ALIVE_SUPERVISION_GLOBALLY_DISABLED", "1", 1);
+    EXPECT_NO_THROW({
+        AliveImpl impl("test/instance");
+        impl.ReportCheckpoint();
+    });
+}
+
+TEST_F(AliveImplTest, ThrowsWhenGloballyDisabledEnvVarIsNotOne)
+{
+    RecordProperty(
+        "Description",
+        "AliveImpl throws without LCM_ALIVE_INTERFACE_PATH, if LCM_ALIVE_SUPERVISION_GLOBALLY_DISABLED is not 1.");
+
+    setenv("LCM_ALIVE_SUPERVISION_GLOBALLY_DISABLED", "0", 1);
+    EXPECT_THROW(AliveImpl("test/instance"), std::runtime_error);
 }
 
 }  // namespace score::mw::lifecycle

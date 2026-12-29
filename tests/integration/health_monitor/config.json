@@ -14,12 +14,10 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "alive_supervision": {
-                    "reporting_cycle_ms": 200,
-                    "failed_cycles_tolerance": 6,
-                    "max_indications": 8
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 200,
+                "failed_cycles_tolerance": 6,
+                "max_indications": 8
             }
         }
     },
@@ -27,12 +25,11 @@
         "control_daemon": {
             "component_properties": {
                 "binary_name": "control_daemon",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             }
         },
         "hm_cpp_heartbeat_ok": {
@@ -40,7 +37,10 @@
                 "binary_name": "hm_app_cpp",
                 "process_arguments": [
                     "--monitor=heartbeat"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -55,7 +55,10 @@
                 "process_arguments": [
                     "--monitor=heartbeat",
                     "--fault=missing"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -70,7 +73,10 @@
                 "process_arguments": [
                     "--monitor=heartbeat",
                     "--fault=too_frequent"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -84,7 +90,10 @@
                 "binary_name": "hm_app_cpp",
                 "process_arguments": [
                     "--monitor=deadline"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -99,7 +108,10 @@
                 "process_arguments": [
                     "--monitor=deadline",
                     "--fault=too_early"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -114,7 +126,10 @@
                 "process_arguments": [
                     "--monitor=deadline",
                     "--fault=not_stopped"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -128,7 +143,10 @@
                 "binary_name": "hm_app_cpp",
                 "process_arguments": [
                     "--monitor=logic"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -143,7 +161,10 @@
                 "process_arguments": [
                     "--monitor=logic",
                     "--fault=invalid_transition"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -158,7 +179,10 @@
                 "process_arguments": [
                     "--monitor=logic",
                     "--fault=unknown_state"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -172,7 +196,10 @@
                 "binary_name": "hm_app_rust",
                 "process_arguments": [
                     "--monitor=heartbeat"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -187,7 +214,10 @@
                 "process_arguments": [
                     "--monitor=heartbeat",
                     "--fault=missing"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -202,7 +232,10 @@
                 "process_arguments": [
                     "--monitor=heartbeat",
                     "--fault=too_frequent"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -216,7 +249,10 @@
                 "binary_name": "hm_app_rust",
                 "process_arguments": [
                     "--monitor=deadline"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -231,7 +267,10 @@
                 "process_arguments": [
                     "--monitor=deadline",
                     "--fault=too_early"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -246,7 +285,10 @@
                 "process_arguments": [
                     "--monitor=deadline",
                     "--fault=not_stopped"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -260,7 +302,10 @@
                 "binary_name": "hm_app_rust",
                 "process_arguments": [
                     "--monitor=logic"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -275,7 +320,10 @@
                 "process_arguments": [
                     "--monitor=logic",
                     "--fault=invalid_transition"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -290,7 +338,10 @@
                 "process_arguments": [
                     "--monitor=logic",
                     "--fault=unknown_state"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -305,12 +356,8 @@
                 "process_arguments": [
                     "fallback_run_target"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         },
@@ -320,12 +367,8 @@
                 "process_arguments": [
                     "test_end"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         }
@@ -458,6 +501,8 @@
                 "fallback_marker"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

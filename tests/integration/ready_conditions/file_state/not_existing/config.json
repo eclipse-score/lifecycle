@@ -18,12 +18,8 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Native",
-                "is_self_terminating": false
-            },
             "ready_condition": {
-                "process_state": "Running"
+                "process_started": {}
             }
         }
     },
@@ -31,12 +27,14 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "ready_condition": {
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 5000
@@ -51,9 +49,6 @@
                     "0",
                     "native"
                 ],
-                "application_profile": {
-                    "application_type": "Native"
-                },
                 "ready_condition": {
                     "file_state": {
                         "file_path": "/tmp/tests/ready_condition_file_not_exists/vanishing_file",
@@ -72,9 +67,6 @@
                     "0",
                     "report"
                 ],
-                "application_profile": {
-                    "application_type": "Reporting"
-                },
                 "ready_condition": {
                     "file_state": {
                         "file_path": "/tmp/tests/ready_condition_file_not_exists/vanishing_file_report",
@@ -143,8 +135,12 @@
     "launch_manager": {
         "initial_run_target": "Startup",
         "fallback_run_target": {
-            "depends_on": ["control_client_test_driver"]
+            "depends_on": [
+                "control_client_test_driver"
+            ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

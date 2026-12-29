@@ -23,12 +23,11 @@
         "component_initial": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -43,7 +42,10 @@
                 "binary_name": "component_a",
                 "depends_on": [
                     "component_b"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -53,7 +55,10 @@
         },
         "component_b": {
             "component_properties": {
-                "binary_name": "component_b"
+                "binary_name": "component_b",
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -66,7 +71,10 @@
                 "binary_name": "component_e",
                 "process_arguments": [
                     "e"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -79,7 +87,10 @@
                 "binary_name": "component_d",
                 "process_arguments": [
                     "d"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {

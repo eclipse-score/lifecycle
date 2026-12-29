@@ -1,0 +1,35 @@
+{
+    "schema_version": 4,
+    "defaults": {},
+    "components": {
+        "group": {
+            "component_properties": {
+                "process_arguments": ["--verbose"],
+                "ready_condition": {
+                    "process_started": {}
+                },
+                "alive_supervision": {
+                    "enabled": true
+                },
+                "role": "StateManager"
+            },
+            "deployment_config": {
+                "bin_dir": "/opt",
+                "shutdown_timeout_ms": 1000
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "group"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

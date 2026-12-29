@@ -21,18 +21,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": true,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -40,12 +36,16 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
                     }
-                }
+                },
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -60,7 +60,12 @@
                 "binary_name": "process_simple_reporting",
                 "process_arguments": [
                     "500.0"
-                ]
+                ],
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -75,7 +80,12 @@
                 "binary_name": "process_simple_reporting",
                 "process_arguments": [
                     "1500.0"
-                ]
+                ],
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -91,12 +101,8 @@
                 "process_arguments": [
                     "fallback_run_target"
                 ],
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "ready_condition": {
-                    "process_state": "Terminated"
+                    "process_exited": {}
                 }
             }
         }
@@ -146,6 +152,8 @@
                 "verification_component"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

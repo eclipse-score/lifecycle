@@ -27,7 +27,17 @@ Component
 * The case where a process does not terminate in response to SIGKILL is not yet fully handled. See https://github.com/eclipse-score/lifecycle/issues/1079
   The intended behavior is subject to discussion.
 * Components that start a process which daemonizes (qnx: procmgr_daemon(), linux: daemon()) are not fully supported.
-  These components have to be configured as self-terminating and Launch Manager will consider them terminated after the daemonization.
+  These components have to use the ready condition ``process_exited``. The Launch Manager considers the component
+  ready once the parent process has exited, and does not monitor or stop the daemonized process.
+* With ``clean_exit_allowed``, the component stays ready after its process exited cleanly, and its dependents keep
+  running. They cannot be stopped together with it.
+* ``file_state`` waits for a single path only. A process that creates several paths needs one component without a
+  process per additional path.
+* The process of a component with ``alive_supervision.enabled: false`` cannot create a
+  ``score::mw::lifecycle::Alive`` instance: the Launch Manager only provides the alive interface
+  (``LCM_ALIVE_INTERFACE_PATH``) to supervised processes, and the ``Alive`` constructor throws without it.
+  This does not apply if only the global switch ``launch_manager.alive_supervision.enabled: false`` turns the
+  supervision off.
 
 Run Target
 ----------

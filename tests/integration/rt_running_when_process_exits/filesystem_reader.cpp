@@ -31,7 +31,7 @@ constexpr std::string_view kSetupOutputFile = "setup_filesystem_output.txt";
 }  // namespace
 
 // Given a configuration with:
-//   - A self-terminating component "setup_filesystem_sh" whose ready condition is "Terminated".
+//   - A run-to-completion component "setup_filesystem_sh" whose ready condition is "process_exited".
 //   - A component "filesystem_reader" that depends on "setup_filesystem_sh".
 //   - An initial Run Target "Startup" that depends on "filesystem_reader".
 //

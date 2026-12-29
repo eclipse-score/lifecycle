@@ -5,16 +5,6 @@
             "name": "component_a",
             "component_properties": {
                 "binary_name": "default_app",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 500,
-                        "failed_cycles_tolerance": 2,
-                        "min_indications": 1,
-                        "max_indications": 3
-                    }
-                },
                 "depends_on": [],
                 "process_arguments": [
                     "--config",
@@ -22,7 +12,13 @@
                     "--verbose"
                 ],
                 "ready_condition": {
-                    "process_state": "Running"
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 500,
+                    "failed_cycles_tolerance": 2,
+                    "min_indications": 1,
+                    "max_indications": 3
                 }
             },
             "deployment_config": {
@@ -96,10 +92,6 @@
             "name": "component_b",
             "component_properties": {
                 "binary_name": "app_b",
-                "application_profile": {
-                    "application_type": "Native",
-                    "is_self_terminating": true
-                },
                 "depends_on": [],
                 "process_arguments": [
                     "-b",
@@ -109,7 +101,8 @@
                     "file_state": {
                         "state": "Exists",
                         "polling_interval_ms": 10,
-                        "file_path": "/var/run/b/ready"
+                        "file_path": "/var/run/b/ready",
+                        "clean_exit_allowed": true
                     }
                 }
             },
@@ -167,10 +160,6 @@
             "name": "component_c",
             "component_properties": {
                 "binary_name": "app_c",
-                "application_profile": {
-                    "application_type": "Reporting",
-                    "is_self_terminating": false
-                },
                 "depends_on": [
                     "component_a"
                 ],
@@ -241,21 +230,18 @@
             "name": "state_manager",
             "component_properties": {
                 "binary_name": "sm",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "is_self_terminating": false,
-                    "alive_supervision": {
-                        "reporting_cycle_ms": 100,
-                        "failed_cycles_tolerance": 0,
-                        "min_indications": 0,
-                        "max_indications": 10
-                    }
-                },
                 "depends_on": [],
                 "process_arguments": [],
                 "ready_condition": {
-                    "process_state": "Running"
-                }
+                    "running_reported": {}
+                },
+                "alive_supervision": {
+                    "reporting_cycle_ms": 100,
+                    "failed_cycles_tolerance": 0,
+                    "min_indications": 0,
+                    "max_indications": 10
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -310,6 +296,50 @@
                     }
                 }
             }
+        },
+        {
+            "name": "all_services",
+            "component_properties": {
+                "depends_on": [
+                    "component_a",
+                    "component_b"
+                ]
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 1000,
+                "activation_attempts": 4,
+                "activation_retry_delay_ms": 100,
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
+                }
+            }
+        },
+        {
+            "name": "gpu_device",
+            "component_properties": {
+                "depends_on": [
+                    "component_c"
+                ],
+                "ready_condition": {
+                    "file_state": {
+                        "state": "Exists",
+                        "polling_interval_ms": 10,
+                        "file_path": "/dev/gpu0"
+                    }
+                }
+            },
+            "deployment_config": {
+                "ready_timeout_ms": 3000,
+                "activation_attempts": 4,
+                "activation_retry_delay_ms": 100,
+                "recovery_action": {
+                    "switch_run_target": {
+                        "run_target": "fallback_run_target"
+                    }
+                }
+            }
         }
     ],
     "run_targets": [
@@ -333,7 +363,9 @@
                 "component_a",
                 "component_b",
                 "component_c",
-                "Startup"
+                "Startup",
+                "all_services",
+                "gpu_device"
             ]
         },
         {
@@ -356,7 +388,8 @@
         ]
     },
     "alive_supervision": {
-        "evaluation_cycle_ms": 250
+        "evaluation_cycle_ms": 250,
+        "enabled": true
     },
     "worker_threads": 8
 }

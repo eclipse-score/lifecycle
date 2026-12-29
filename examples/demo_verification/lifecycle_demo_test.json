@@ -21,18 +21,14 @@
             }
         },
         "component_properties": {
-            "application_profile": {
-                "application_type": "Reporting",
-                "is_self_terminating": false,
-                "alive_supervision": {
-                    "reporting_cycle_ms": 100,
-                    "min_indications": 1,
-                    "max_indications": 3,
-                    "failed_cycles_tolerance": 1
-                }
+            "alive_supervision": {
+                "reporting_cycle_ms": 100,
+                "min_indications": 1,
+                "max_indications": 3,
+                "failed_cycles_tolerance": 1
             },
             "ready_condition": {
-                "process_state": "Running"
+                "running_reported": {}
             }
         }
     },
@@ -40,12 +36,11 @@
         "control_daemon": {
             "component_properties": {
                 "binary_name": "control_daemon",
-                "application_profile": {
-                    "application_type": "State_Manager",
-                    "alive_supervision": {
-                        "min_indications": 0
-                    }
-                }
+                "alive_supervision": {
+                    "enabled": true,
+                    "min_indications": 0
+                },
+                "role": "StateManager"
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,
@@ -58,12 +53,12 @@
         "cpp_health_monitor_supervised_app": {
             "component_properties": {
                 "binary_name": "cpp_health_monitor_supervised_app",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised"
-                },
                 "process_arguments": [
                     "-d50"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -75,23 +70,23 @@
         "cpp_alive_supervised_app": {
             "component_properties": {
                 "binary_name": "cpp_alive_supervised_app",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised"
-                },
                 "process_arguments": [
                     "-s50"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             }
         },
         "rust_health_monitor_supervised_app": {
             "component_properties": {
                 "binary_name": "rust_health_monitor_supervised_app",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised"
-                },
                 "process_arguments": [
                     "-d50"
-                ]
+                ],
+                "alive_supervision": {
+                    "enabled": true
+                }
             },
             "deployment_config": {
                 "environmental_variables": {
@@ -103,8 +98,8 @@
         "c_alive_supervised_app": {
             "component_properties": {
                 "binary_name": "c_alive_supervised_app",
-                "application_profile": {
-                    "application_type": "Reporting_And_Supervised"
+                "alive_supervision": {
+                    "enabled": true
                 }
             },
             "deployment_config": {
@@ -159,6 +154,8 @@
                 "control_daemon"
             ]
         },
-        "alive_evaluation_cycle_ms": 50
+        "alive_supervision": {
+            "evaluation_cycle_ms": 50
+        }
     }
 }

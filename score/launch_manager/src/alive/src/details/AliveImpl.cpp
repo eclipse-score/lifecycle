@@ -43,6 +43,14 @@ void AliveImpl::connectToAliveMonitor(void) noexcept(false)
     const auto ipc_path_res = readInterfacePath();
     if (ipc_path_res == std::nullopt)
     {
+        if (isSupervisionGloballyDisabled())
+        {
+            // The IPC client stays unconnected, so ReportCheckpoint() does nothing.
+            LM_LOG_WARN() << "Alive supervision is disabled by the global switch, the alive notifications of the Alive "
+                             "instance ("
+                          << instance_specifier_path_ << ") are ignored";
+            return;
+        }
         LM_LOG_ERROR() << "Failed to load interface path for Alive instance (" << instance_specifier_path_ << ")";
         throw std::runtime_error("Failed to get interface path");
     }
@@ -63,12 +71,20 @@ void AliveImpl::connectToAliveMonitor(void) noexcept(false)
 
 std::optional<std::string_view> AliveImpl::readInterfacePath() noexcept
 {
-    const char* if_path{getenv("LCM_ALIVE_INTERFACE_PATH")};
+    // The constant is a string literal, so data() is null-terminated.
+    const char* if_path{getenv(internal::kAliveInterfacePathEnvVar.data())};
     if (if_path == nullptr || if_path[0] == '\0')
     {
         return std::nullopt;
     }
     return {if_path};
+}
+
+bool AliveImpl::isSupervisionGloballyDisabled() noexcept
+{
+    // The constant is a string literal, so data() is null-terminated.
+    const char* disabled{getenv(internal::kAliveSupervisionGloballyDisabledEnvVar.data())};
+    return (disabled != nullptr) && (std::string_view{disabled} == "1");
 }
 
 }  // namespace score::mw::lifecycle

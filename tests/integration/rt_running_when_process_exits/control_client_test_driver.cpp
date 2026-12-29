@@ -29,14 +29,14 @@ constexpr std::string_view kSlowSetupOutput = "slow_setup_output.txt";
 
 using namespace score::mw::lifecycle;
 
-// Given a configuration with two Run Targets, each pulling in a self-terminating component whose
-// ready condition is "Terminated" but which differ in whether that component has a dependent:
+// Given a configuration with two Run Targets, each pulling in a run-to-completion component whose
+// ready condition is "process_exited" but which differ in whether that component has a dependent:
 //
 //   - run_target_reader:     filesystem_reader (ready "Running") depends on setup_filesystem_sh
-//                            (self-terminating, ready "Terminated"). The terminated-ready
+//                            (ready condition "process_exited"). The terminated-ready
 //                            component HAS a dependent.
-//   - run_target_slow_setup: depends directly on slow_setup_sh (self-terminating, ready
-//                            "Terminated") which has NO dependent component.
+//   - run_target_slow_setup: depends directly on slow_setup_sh (ready condition
+//                            "process_exited") which has NO dependent component.
 //
 // In both cases the Run Target must only report success once the terminated-ready component's
 // process has actually exited. Without the fix, graph accounting for such a node happens as soon as

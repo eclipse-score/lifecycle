@@ -200,18 +200,39 @@ CUSTOM_VALIDATION_TEST_CASES = [
         "test_id": "fallback_run_target_name",
     },
     {
-        "config_filename": "reporting_and_terminated_ready_condition.json",
+        "config_filename": "component_without_process.json",
         "expected_pass": False,
         "expected_logs": [
-            "Error: Component 'reporting_and_kterminated': application_type = 'Reporting' only currently supports a 'Running' process state as a ready condition",
+            "Error: Component 'group': ready_condition process_started requires binary_name.",
+            "Error: Component 'group': component_properties.process_arguments requires binary_name.",
+            "Error: Component 'group': component_properties.alive_supervision requires binary_name.",
+            "Error: Component 'group': component_properties.role requires binary_name.",
+            "Error: Component 'group': deployment_config.bin_dir requires binary_name.",
+            "Error: Component 'group': deployment_config.shutdown_timeout_ms requires binary_name.",
         ],
-        "test_id": "reporting_terminated_condition",
+        "test_id": "component_without_process",
+    },
+    {
+        "config_filename": "alive_supervision_without_running_reported.json",
+        "expected_pass": False,
+        "expected_logs": [
+            "Error: Component 'supervised_native': alive_supervision is enabled, which requires the ready_condition running_reported.",
+        ],
+        "test_id": "alive_supervision_without_running_reported",
+    },
+    {
+        "config_filename": "alive_supervision_parameters_without_enabled.json",
+        "expected_pass": True,
+        "expected_logs": [
+            "Warning: Component 'tuned_but_not_supervised': alive_supervision parameters are configured, but alive_supervision is not enabled. The parameters will have no effect.",
+        ],
+        "test_id": "alive_supervision_parameters_without_enabled",
     },
     {
         "config_filename": "shutdown_timeout_and_terminated_ready_condition.json",
         "expected_pass": True,
         "expected_logs": [
-            "Warning: Component 'shutdown_timeout_and_kterminated': 'shutdown_timeout_ms' has been configured with a Terminated ready condition. The configured 'shutdown_timeout_ms' will have no effect.",
+            "Warning: Component 'shutdown_timeout_and_kterminated': 'shutdown_timeout_ms' has been configured with a process_exited ready condition. The configured 'shutdown_timeout_ms' will have no effect.",
         ],
         "test_id": "shutdown_timeout_condition",
     },
@@ -371,6 +392,26 @@ SCHEMA_VALIDATION_TEST_CASES = [
     {
         "config_filename": "too_many_worker_threads.json",
         "test_id": "too_many_worker_threads",
+    },
+    {
+        "config_filename": "binary_name_in_defaults.json",
+        "test_id": "binary_name_in_defaults",
+    },
+    {
+        "config_filename": "role_in_defaults.json",
+        "test_id": "role_in_defaults",
+    },
+    {
+        "config_filename": "empty_binary_name.json",
+        "test_id": "empty_binary_name",
+    },
+    {
+        "config_filename": "two_ready_conditions.json",
+        "test_id": "two_ready_conditions",
+    },
+    {
+        "config_filename": "invalid_role.json",
+        "test_id": "invalid_role",
     },
 ]
 
