@@ -93,12 +93,13 @@ fn wall_clock_jumps_do_not_affect_the_supervision() {
     assert!(score_log::set_global_logger(Box::new(NotificationCounter)).is_ok());
     score_log::set_max_level(LevelFilter::Warn);
 
+    let deadline_range = TimeRange::from_range(ms(0), ms(60_000)).unwrap();
     let mut health_monitor = HealthMonitorBuilder::new()
         .with_internal_processing_cycle(ms(5))
         .with_supervisor_api_cycle(ms(5))
         .add_deadline_monitor(
             "deadline_monitor",
-            DeadlineMonitorBuilder::new().add_deadline("deadline", TimeRange::new(ms(0), ms(60_000))),
+            DeadlineMonitorBuilder::new().add_deadline("deadline", deadline_range),
         )
         .build()
         .unwrap();
