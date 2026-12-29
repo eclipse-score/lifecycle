@@ -25,7 +25,8 @@
                 "binary_name": "devc-ser8250",
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/dev/ser1"
+                        "file_path": "/dev/ser1",
+                        "clean_exit_allowed": true
                     }
                 }
             }
@@ -43,7 +44,9 @@
                     "devc_ser8250"
                 ],
                 "ready_condition": {
-                    "process_started": {}
+                    "process_started": {
+                        "clean_exit_allowed": true
+                    }
                 }
             }
         },
@@ -56,7 +59,8 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/dev/pci"
+                        "file_path": "/dev/pci",
+                        "clean_exit_allowed": true
                     }
                 }
             }
@@ -67,7 +71,8 @@
                 "binary_name": "random",
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/dev/random"
+                        "file_path": "/dev/random",
+                        "clean_exit_allowed": true
                     }
                 }
             }
@@ -84,7 +89,8 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/dev/ram1"
+                        "file_path": "/dev/ram1",
+                        "clean_exit_allowed": true
                     }
                 }
             }
@@ -152,7 +158,8 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/dev/socket"
+                        "file_path": "/dev/socket",
+                        "clean_exit_allowed": true
                     }
                 }
             }

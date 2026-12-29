@@ -76,6 +76,7 @@ struct ComponentParams
     std::optional<std::string> binary_name{"my_binary"};
     ReadyConditionKind ready_condition{ReadyConditionKind::kProcessStarted};
     std::uint32_t delay_ms{500U};
+    bool clean_exit_allowed{false};
     bool with_process_arguments{true};
     bool with_alive_supervision{false};
     ::flatbuffers::Optional<fb::Role> role{::flatbuffers::nullopt};
@@ -87,17 +88,21 @@ struct ComponentParams
     bool with_sandbox{true};
 };
 
-::flatbuffers::Offset<fb::ReadyCondition>
-buildReadyCondition(::flatbuffers::FlatBufferBuilder& fbb, const ReadyConditionKind kind, const std::uint32_t delay_ms)
+::flatbuffers::Offset<fb::ReadyCondition> buildReadyCondition(
+    ::flatbuffers::FlatBufferBuilder& fbb,
+    const ReadyConditionKind kind,
+    const std::uint32_t delay_ms,
+    const bool clean_exit_allowed = false)
 {
     switch (kind)
     {
         case ReadyConditionKind::kNone:
             return 0;
         case ReadyConditionKind::kProcessStarted:
-            return fb::CreateReadyCondition(fbb, fb::CreateProcessStarted(fbb));
+            return fb::CreateReadyCondition(fbb, fb::CreateProcessStarted(fbb, clean_exit_allowed));
         case ReadyConditionKind::kRunningReported:
-            return fb::CreateReadyCondition(fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb));
+            return fb::CreateReadyCondition(
+                fbb, 0 /*process_started*/, fb::CreateRunningReported(fbb, clean_exit_allowed));
         case ReadyConditionKind::kProcessExited:
             return fb::CreateReadyCondition(
                 fbb, 0 /*process_started*/, 0 /*running_reported*/, fb::CreateProcessExited(fbb));
@@ -107,7 +112,7 @@ buildReadyCondition(::flatbuffers::FlatBufferBuilder& fbb, const ReadyConditionK
                 0 /*process_started*/,
                 0 /*running_reported*/,
                 0 /*process_exited*/,
-                fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10));
+                fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10, clean_exit_allowed));
         case ReadyConditionKind::kDelay:
             return fb::CreateReadyCondition(
                 fbb,
@@ -115,7 +120,7 @@ buildReadyCondition(::flatbuffers::FlatBufferBuilder& fbb, const ReadyConditionK
                 0 /*running_reported*/,
                 0 /*process_exited*/,
                 0 /*file_state*/,
-                fb::CreateDelay(fbb, delay_ms));
+                fb::CreateDelay(fbb, delay_ms, clean_exit_allowed));
     }
     return 0;
 }
@@ -136,7 +141,7 @@ buildReadyCondition(::flatbuffers::FlatBufferBuilder& fbb, const ReadyConditionK
     {
         process_args = fbb.CreateVectorOfStrings(std::vector<std::string>{"--flag"});
     }
-    auto ready_cond = buildReadyCondition(fbb, params.ready_condition, params.delay_ms);
+    auto ready_cond = buildReadyCondition(fbb, params.ready_condition, params.delay_ms, params.clean_exit_allowed);
     ::flatbuffers::Offset<fb::ComponentAliveSupervision> alive_supervision{};
     if (params.with_alive_supervision)
     {
@@ -187,9 +192,10 @@ const fb::Component* buildComponent(::flatbuffers::FlatBufferBuilder& fbb, const
 const fb::ReadyCondition* buildRootReadyCondition(
     ::flatbuffers::FlatBufferBuilder& fbb,
     const ReadyConditionKind kind,
-    const std::uint32_t delay_ms = 500U)
+    const std::uint32_t delay_ms = 500U,
+    const bool clean_exit_allowed = false)
 {
-    fbb.Finish(buildReadyCondition(fbb, kind, delay_ms));
+    fbb.Finish(buildReadyCondition(fbb, kind, delay_ms, clean_exit_allowed));
     return ::flatbuffers::GetRoot<fb::ReadyCondition>(fbb.GetBufferPointer());
 }
 
@@ -601,6 +607,7 @@ TEST_P(ReadyConditionKindTest, ConvertsToMatchingReadyCondition)
     auto result = convertReadyCondition(ptr);
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->index(), Eq(GetParam().expected_index));
+    EXPECT_THAT(isCleanExitAllowed(*result), IsFalse());
 }
 
 constexpr std::size_t kProcessStartedIndex = 1U;
@@ -621,6 +628,34 @@ INSTANTIATE_TEST_SUITE_P(
         ReadyConditionKindParam{ReadyConditionKind::kProcessStarted, kProcessStartedIndex, "ProcessStarted"},
         ReadyConditionKindParam{ReadyConditionKind::kRunningReported, kRunningReportedIndex, "RunningReported"},
         ReadyConditionKindParam{ReadyConditionKind::kProcessExited, kProcessExitedIndex, "ProcessExited"},
+        ReadyConditionKindParam{ReadyConditionKind::kFileState, kFileStateIndex, "FileState"},
+        ReadyConditionKindParam{ReadyConditionKind::kDelay, kDelayIndex, "Delay"}),
+    [](const ::testing::TestParamInfo<ReadyConditionKindParam>& param_info) {
+        return param_info.param.name;
+    });
+
+class CleanExitAllowedTest : public ConverterTest, public ::testing::WithParamInterface<ReadyConditionKindParam>
+{
+};
+
+TEST_P(CleanExitAllowedTest, IsMapped)
+{
+    RecordProperty("Description", "convertReadyCondition maps clean_exit_allowed of each ready condition that has it.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    const auto* ptr = buildRootReadyCondition(fbb, GetParam().kind, 500U, true /*clean_exit_allowed*/);
+
+    auto result = convertReadyCondition(ptr);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->index(), Eq(GetParam().expected_index));
+    EXPECT_THAT(isCleanExitAllowed(*result), IsTrue());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditionKinds,
+    CleanExitAllowedTest,
+    ::testing::Values(
+        ReadyConditionKindParam{ReadyConditionKind::kProcessStarted, kProcessStartedIndex, "ProcessStarted"},
+        ReadyConditionKindParam{ReadyConditionKind::kRunningReported, kRunningReportedIndex, "RunningReported"},
         ReadyConditionKindParam{ReadyConditionKind::kFileState, kFileStateIndex, "FileState"},
         ReadyConditionKindParam{ReadyConditionKind::kDelay, kDelayIndex, "Delay"}),
     [](const ::testing::TestParamInfo<ReadyConditionKindParam>& param_info) {
@@ -1751,6 +1786,34 @@ INSTANTIATE_TEST_SUITE_P(
         InvalidWithoutProcessParam{ReadyConditionKind::kNone, false, false, fb::Role::StateManager, "Role"}),
     [](const ::testing::TestParamInfo<InvalidWithoutProcessParam>& param_info) {
         return param_info.param.name;
+    });
+
+class CleanExitAllowedWithoutProcessTest : public ConverterTest,
+                                           public ::testing::WithParamInterface<ReadyConditionKind>
+{
+};
+
+TEST_P(CleanExitAllowedWithoutProcessTest, ReturnsError)
+{
+    RecordProperty(
+        "Description",
+        "A component without binary_name must not set clean_exit_allowed, as it has no process to exit.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    ComponentParams params = componentWithoutProcess(GetParam());
+    params.clean_exit_allowed = true;
+    const auto* ptr = buildComponent(fbb, params);
+
+    auto result = convertComponent(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ReadyConditionsWithoutProcess,
+    CleanExitAllowedWithoutProcessTest,
+    ::testing::Values(ReadyConditionKind::kFileState, ReadyConditionKind::kDelay),
+    [](const ::testing::TestParamInfo<ReadyConditionKind>& param_info) {
+        return (param_info.param == ReadyConditionKind::kFileState) ? "FileState" : "Delay";
     });
 
 TEST_F(ConverterTest, ConvertComponentWithDelayLessThanReadyTimeout)

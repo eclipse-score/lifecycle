@@ -38,7 +38,12 @@
                 "binary_name": "process_initial",
                 "process_arguments": [
                     "S-CORE rules!"
-                ]
+                ],
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "environmental_variables": {

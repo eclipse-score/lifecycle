@@ -53,7 +53,12 @@
         },
         "component_crashing_once": {
             "component_properties": {
-                "binary_name": "process_crashing_once"
+                "binary_name": "process_crashing_once",
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "environmental_variables": {

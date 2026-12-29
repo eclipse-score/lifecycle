@@ -464,7 +464,7 @@ IComponent::TerminationResult Component::tryHandleTerminationInternally(const Ha
         (starting != nullptr) || (std::get_if<ReadyState>(&state_) != nullptr),
         "Cannot handle termination in this state");
 
-    const bool terminationExpected = isExpectedTermination(status);
+    const bool terminationExpected = isExpectedTermination(status, starting == nullptr);
     const std::string_view phase = (starting != nullptr) ? "while starting" : "while ready";
     if (terminationExpected)
     {
@@ -501,10 +501,16 @@ IComponent::TerminationResult Component::tryHandleTerminationInternally(const Ha
     return TerminationResult::kFailure;
 }
 
-bool Component::isExpectedTermination(int32_t status) const
+bool Component::isExpectedTermination(int32_t status, bool ready) const
 {
-    return std::holds_alternative<configuration::ProcessExited>(config_->component_properties.ready_condition) &&
-           (status == 0);
+    if (status != 0)
+    {
+        return false;
+    }
+    const configuration::ReadyCondition& ready_condition = config_->component_properties.ready_condition;
+    // Before Ready, only an exit that is the ready condition itself is expected.
+    return std::holds_alternative<configuration::ProcessExited>(ready_condition) ||
+           (ready && configuration::isCleanExitAllowed(ready_condition));
 }
 
 void Component::handleSupervisionFailure(std::chrono::nanoseconds failure_timestamp)

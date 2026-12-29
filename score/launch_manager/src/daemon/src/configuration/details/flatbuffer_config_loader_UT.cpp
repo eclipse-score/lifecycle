@@ -337,8 +337,11 @@ TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponentWithFileState)
     const auto& comp = result->graph().components_[0];
     EXPECT_THAT(
         comp.component_properties.ready_condition,
-        VariantWith<FileState>(
-            FieldsAre(Eq("/tmp/ready"), Eq(FileExistenceState::Exists), Eq(std::chrono::milliseconds{10}))));
+        VariantWith<FileState>(FieldsAre(
+            Eq("/tmp/ready"),
+            Eq(FileExistenceState::Exists),
+            Eq(std::chrono::milliseconds{10}),
+            IsFalse() /*clean_exit_allowed*/)));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadRunTargets)

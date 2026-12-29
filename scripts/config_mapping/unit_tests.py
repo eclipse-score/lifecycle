@@ -1037,6 +1037,29 @@ def test_custom_validations_before_defaults_component_without_process_is_valid()
             id="process_exited",
         ),
         pytest.param(
+            {
+                "component_properties": {
+                    "ready_condition": {
+                        "delay": {"delay_ms": 100, "clean_exit_allowed": True}
+                    }
+                }
+            },
+            id="delay_clean_exit_allowed",
+        ),
+        pytest.param(
+            {
+                "component_properties": {
+                    "ready_condition": {
+                        "file_state": {
+                            "file_path": "/tmp/ready",
+                            "clean_exit_allowed": False,
+                        }
+                    }
+                }
+            },
+            id="file_state_clean_exit_allowed",
+        ),
+        pytest.param(
             {"component_properties": {"process_arguments": []}}, id="process_arguments"
         ),
         pytest.param(
@@ -1210,6 +1233,10 @@ _FILE_STATE = {"file_path": "/tmp/ready", "state": "Exists", "polling_interval_m
         {"process_exited": {}},
         {"file_state": _FILE_STATE},
         {"delay": {"delay_ms": 500}},
+        {"process_started": {"clean_exit_allowed": True}},
+        {"running_reported": {"clean_exit_allowed": True}},
+        {"file_state": {**_FILE_STATE, "clean_exit_allowed": True}},
+        {"delay": {"delay_ms": 500, "clean_exit_allowed": False}},
     ],
 )
 def test_gen_config_passes_ready_condition_through(tmp_path, ready_condition):
@@ -1837,6 +1864,35 @@ def test_schema_rejects_component_restart_and_switch_run_target(schema_file):
         {"restart": {}, "switch_run_target": {"run_target": "fallback_run_target"}}
     )
     assert schema_validation(config, schema) is False
+
+
+@pytest.mark.parametrize(
+    "ready_condition, valid",
+    [
+        ({"process_started": {"clean_exit_allowed": True}}, True),
+        ({"running_reported": {"clean_exit_allowed": True}}, True),
+        ({"file_state": {"file_path": "/tmp/ready", "clean_exit_allowed": True}}, True),
+        ({"delay": {"delay_ms": 100, "clean_exit_allowed": False}}, True),
+        ({"process_exited": {"clean_exit_allowed": True}}, False),
+        ({"running_reported": {"clean_exit_allowed": "true"}}, False),
+    ],
+    ids=[
+        "process_started",
+        "running_reported",
+        "file_state",
+        "delay",
+        "process_exited",
+        "not_a_boolean",
+    ],
+)
+def test_schema_clean_exit_allowed(schema_file, ready_condition, valid):
+    """clean_exit_allowed is a boolean of every ready condition except process_exited."""
+    schema = load_json_file(schema_file)
+    config = _config_with_rlimits({})
+    config["components"]["app1"]["component_properties"]["ready_condition"] = (
+        ready_condition
+    )
+    assert schema_validation(config, schema) is valid
 
 
 def test_schema_rejects_run_target_restart(schema_file):

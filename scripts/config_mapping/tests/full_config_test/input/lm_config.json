@@ -129,7 +129,8 @@
                 ],
                 "ready_condition": {
                     "file_state": {
-                        "file_path": "/var/run/b/ready"
+                        "file_path": "/var/run/b/ready",
+                        "clean_exit_allowed": true
                     }
                 }
             },

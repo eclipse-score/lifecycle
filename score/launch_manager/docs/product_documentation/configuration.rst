@@ -152,18 +152,20 @@ ready_condition (object, optional)
     Description: Defines the single condition under which the component completes its initializing state and enters the **Ready State**. Exactly one of the conditions below must be configured. The ready condition is replaced as a whole and never merged with the one from ``defaults``.
     Default: ``running_reported`` for a component with a process. A component without a process and without a ready condition is ready once all its dependencies are ready.
 
-    A process that terminates on its own is a failure with every ready condition except ``process_exited``, before and after the component is ready and whatever the exit status. The configured recovery action applies. A termination requested by the **Launch Manager** (deactivation, shutdown) is never a failure.
+    A process that terminates on its own is a failure with every ready condition except ``process_exited``, before and after the component is ready and whatever the exit status, unless the ready condition sets ``clean_exit_allowed``. The configured recovery action applies. A termination requested by the **Launch Manager** (deactivation, shutdown) is never a failure.
+
+    ``clean_exit_allowed`` (boolean, optional) is available for ``process_started``, ``running_reported``, ``file_state`` and ``delay``. With ``true``, an exit of the process with status 0 after the component became ready is not a failure. Any other termination stays a failure, and before the component is ready any termination is a failure. After the clean exit, the component stays ready and its dependents keep running. The alive supervision of the component ends with the exit. Since the field belongs to the ready condition, it is replaced with it as a whole and not inherited separately from ``defaults``. Only allowed with ``binary_name``. Default: ``false``.
 
 ready_condition.process_started (object, optional)
     Description: The component is ready once its process has been spawned successfully. Use this for a process that does not use the lifecycle API.
-    Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
+    Constraint: May only contain ``clean_exit_allowed``. Only allowed with ``binary_name``.
 
 ready_condition.running_reported (object, optional)
     Description: The component is ready once its process reports ``kRunning`` via the lifecycle API. Only with this ready condition the **Launch Manager** creates the channel the process reports through.
-    Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
+    Constraint: May only contain ``clean_exit_allowed``. Only allowed with ``binary_name``.
 
 ready_condition.process_exited (object, optional)
-    Description: The component is ready once its process exits with status 0. Use this for a process that runs to completion, for example a setup script. This is the only ready condition with which a termination of the process is expected.
+    Description: The component is ready once its process exits with status 0. Use this for a process that runs to completion, for example a setup script. The exit is the ready condition itself, so ``clean_exit_allowed`` is not available.
     Constraint: Must be an empty object (``{}``). Only allowed with ``binary_name``.
 
 ready_condition.file_state (object, optional)

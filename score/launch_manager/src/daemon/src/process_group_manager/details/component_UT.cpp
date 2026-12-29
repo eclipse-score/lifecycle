@@ -115,6 +115,14 @@ std::shared_ptr<configuration::ComponentConfig> processExitedConfig()
     return config;
 }
 
+/// @brief Configuration of a component whose ready condition RunningReported allows a clean exit after Ready.
+std::shared_ptr<configuration::ComponentConfig> cleanExitAllowedConfig()
+{
+    auto config = configWithShutdownTimeout(kNeverExpires);
+    config->component_properties.ready_condition = configuration::RunningReported{true /*clean_exit_allowed*/};
+    return config;
+}
+
 /// @brief Configuration of a supervised component.
 std::shared_ptr<configuration::ComponentConfig> supervisedConfig()
 {
@@ -1330,6 +1338,141 @@ TEST(ComponentTest, ProcessExitedExitNonZeroInStartingStateFailsActivation)
     EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
     EXPECT_EQ(termination_result, IComponent::TerminationResult::kIgnore);
     EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, CleanExitAllowedExitZeroInReadyStateIsIgnored)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component whose ready condition allows a clean exit. "
+        "When its process exits with status 0. "
+        "Then the termination is ignored and the component stays active.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
+        factory,
+        cleanExitAllowedConfig());
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+
+    EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
+    EXPECT_TRUE(component.active());
+
+    // The process is gone, so the deactivation must neither stop it nor wait for it.
+    EXPECT_EQ(component.deactivate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+}
+
+TEST(ComponentTest, CleanExitAllowedExitNonZeroInReadyStateIsFailure)
+{
+    RecordProperty(
+        "Description",
+        "Given an active component whose ready condition allows a clean exit. "
+        "When its process exits with a non-zero status. "
+        "Then the termination is reported as a failure and the component is not active.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
+        factory,
+        cleanExitAllowedConfig());
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+
+    EXPECT_EQ(terminateFromOtherThread(component, 1), IComponent::TerminationResult::kFailure);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, CleanExitAllowedExitZeroInStartingStateFailsActivation)
+{
+    RecordProperty(
+        "Description",
+        "Given a component whose ready condition allows a clean exit, waiting for its ready condition. "
+        "When its process exits with status 0. "
+        "Then the activation fails, because a clean exit is only allowed after Ready.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto ready_condition = std::make_unique<NiceMock<MockReadyCondition>>();
+    auto* const ready_condition_ptr = ready_condition.get();
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::move(ready_condition),
+        RecoveryAction{},
+        factory,
+        cleanExitAllowedConfig());
+
+    std::optional<IComponent::TerminationResult> termination_result;
+    EXPECT_CALL(*ready_condition_ptr, wait(_, _, _))
+        .WillOnce(Invoke([&](cpp::stop_token, const Handle&, std::chrono::milliseconds) {
+            termination_result = terminateFromOtherThread(component, 0);
+            return Result<void>{};
+        }));
+
+    EXPECT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kFailure);
+    EXPECT_EQ(termination_result, IComponent::TerminationResult::kIgnore);
+    EXPECT_FALSE(component.active());
+}
+
+TEST(ComponentTest, CleanExitAllowedExitZeroDeactivatesSupervision)
+{
+    RecordProperty(
+        "Description",
+        "Given an active supervised component whose ready condition allows a clean exit. "
+        "When its process exits with status 0. "
+        "Then the supervision is deactivated, the termination is ignored and the component stays active.");
+
+    NiceMock<MockSupervisionFactory> factory;
+
+    auto start_action = std::make_unique<MockStartAction>();
+    EXPECT_CALL(*start_action, start(_, _)).WillOnce(kStartsProcess);
+
+    auto config = cleanExitAllowedConfig();
+    processOf(*config).alive_supervision = configuration::ComponentAliveSupervision{};
+
+    auto handle = std::make_unique<NiceMock<MockAliveSupervisionHandle>>();
+    auto* const supervision = handle.get();
+    provideSupervision(factory, std::move(handle));
+
+    InSequence sequence;
+    EXPECT_CALL(*supervision, activateSupervision(_)).WillOnce(Return(true));
+    EXPECT_CALL(*supervision, deactivateSupervision(_)).WillOnce(Return(true));
+
+    Component component(
+        std::move(start_action),
+        std::make_unique<StrictMock<MockStopAction>>(),
+        std::make_unique<StrictMock<MockForceStopAction>>(),
+        std::make_unique<NiceMock<MockReadyCondition>>(),
+        RecoveryAction{},
+        factory,
+        std::move(config));
+
+    ASSERT_EQ(component.activate(cpp::stop_token{}), IComponent::RequestResult::kSuccess);
+
+    EXPECT_EQ(terminateFromOtherThread(component, 0), IComponent::TerminationResult::kIgnore);
+    EXPECT_TRUE(component.active());
 }
 
 TEST(ComponentTest, StopTokenInterruptsWaitForReadyCondition)

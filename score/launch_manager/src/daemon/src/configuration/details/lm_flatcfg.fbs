@@ -50,18 +50,27 @@ table FileState {
   state:FileExistenceState = Exists; // optional, defaults to Exists
   // Time in milliseconds to wait between each poll if the file is present.
   polling_interval_ms:uint32 = null; // required
+  // Whether an exit with status 0 after the component became Ready is not a failure. Before Ready, any termination
+  // of the process is a failure. Optional, defaults to false.
+  clean_exit_allowed:bool = false; // optional
 }
 
 // Ready condition: the process was spawned successfully.
 table ProcessStarted {
+  // Whether an exit with status 0 after the component became Ready is not a failure. Before Ready, any termination
+  // of the process is a failure. Optional, defaults to false.
+  clean_exit_allowed:bool = false; // optional
 }
 
 // Ready condition: the process reported kRunning via the lifecycle API.
 table RunningReported {
+  // Whether an exit with status 0 after the component became Ready is not a failure. Before Ready, any termination
+  // of the process is a failure. Optional, defaults to false.
+  clean_exit_allowed:bool = false; // optional
 }
 
-// Ready condition: the process exited with status 0. Only with this ready condition is a termination of the
-// process expected.
+// Ready condition: the process exited with status 0. A termination of the process is only expected with this ready
+// condition, or after Ready with clean_exit_allowed.
 table ProcessExited {
 }
 
@@ -70,6 +79,9 @@ table ProcessExited {
 table Delay {
   // Time in milliseconds until the component is considered ready. Must be less than ready_timeout_ms.
   delay_ms:uint32 = null; // required
+  // Whether an exit with status 0 after the component became Ready is not a failure. Before Ready, any termination
+  // of the process is a failure. Optional, defaults to false.
+  clean_exit_allowed:bool = false; // optional
 }
 
 // Defines when the component enters the ready state. Exactly one of the fields must be set.

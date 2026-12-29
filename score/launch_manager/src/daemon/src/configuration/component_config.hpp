@@ -49,6 +49,8 @@ struct FileState
     std::string file_path;
     FileExistenceState state;
     std::chrono::milliseconds polling_interval;
+    /// @brief Whether an exit with status 0 after the component became Ready is not a failure.
+    bool clean_exit_allowed{false};
 };
 
 /// @brief Ready once a fixed delay has expired after the process was started, or after the component was
@@ -56,20 +58,26 @@ struct FileState
 struct Delay
 {
     std::chrono::milliseconds delay;
+    /// @brief Whether an exit with status 0 after the component became Ready is not a failure.
+    bool clean_exit_allowed{false};
 };
 
 /// @brief Ready once the process was spawned successfully.
 struct ProcessStarted
 {
+    /// @brief Whether an exit with status 0 after the component became Ready is not a failure.
+    bool clean_exit_allowed{false};
 };
 
 /// @brief Ready once the process reports kRunning via the lifecycle API.
 struct RunningReported
 {
+    /// @brief Whether an exit with status 0 after the component became Ready is not a failure.
+    bool clean_exit_allowed{false};
 };
 
-/// @brief Ready once the process exits with status 0. Only with this ready condition is a termination of the
-///        process expected.
+/// @brief Ready once the process exits with status 0. A termination of the process is only expected with this ready
+///        condition, or after Ready with clean_exit_allowed.
 struct ProcessExited
 {
 };
@@ -78,6 +86,30 @@ struct ProcessExited
 /// @details std::monostate means no ready condition: the component is Ready as soon as it is activated, i.e. as soon
 ///          as its dependencies are Ready. Only valid for a component without a process.
 using ReadyCondition = std::variant<std::monostate, ProcessStarted, RunningReported, ProcessExited, FileState, Delay>;
+
+/// @brief Whether the ready condition allows the process to exit with status 0 after the component became Ready.
+/// @details Only process_started, running_reported, file_state and delay can allow it. With process_exited the exit is
+///          the ready condition itself.
+inline bool isCleanExitAllowed(const ReadyCondition& ready_condition) noexcept
+{
+    if (const auto* const process_started = std::get_if<ProcessStarted>(&ready_condition))
+    {
+        return process_started->clean_exit_allowed;
+    }
+    if (const auto* const running_reported = std::get_if<RunningReported>(&ready_condition))
+    {
+        return running_reported->clean_exit_allowed;
+    }
+    if (const auto* const file_state = std::get_if<FileState>(&ready_condition))
+    {
+        return file_state->clean_exit_allowed;
+    }
+    if (const auto* const delay = std::get_if<Delay>(&ready_condition))
+    {
+        return delay->clean_exit_allowed;
+    }
+    return false;
+}
 
 /// @brief Marks a component which needs special treatment from the Launch Manager.
 enum class Role : std::uint8_t

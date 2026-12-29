@@ -366,7 +366,8 @@ score::cpp::expected<FileState, IConfigLoader::Error> convertFileState(const fb:
     return FileState{
         fb_fs.file_path()->str(),
         convertFileExistenceState(fb_fs.state()),
-        std::chrono::milliseconds{*polling_interval_ms}};
+        std::chrono::milliseconds{*polling_interval_ms},
+        fb_fs.clean_exit_allowed()};
 }
 
 score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition(const fb::ReadyCondition* fb_rc)
@@ -386,11 +387,11 @@ score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition
 
     if (fb_rc->process_started() != nullptr)
     {
-        return ReadyCondition{ProcessStarted{}};
+        return ReadyCondition{ProcessStarted{fb_rc->process_started()->clean_exit_allowed()}};
     }
     if (fb_rc->running_reported() != nullptr)
     {
-        return ReadyCondition{RunningReported{}};
+        return ReadyCondition{RunningReported{fb_rc->running_reported()->clean_exit_allowed()}};
     }
     if (fb_rc->process_exited() != nullptr)
     {
@@ -417,7 +418,7 @@ score::cpp::expected<ReadyCondition, IConfigLoader::Error> convertReadyCondition
         LM_LOG_ERROR() << "Delay::delay_ms must be greater than 0";
         return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
     }
-    return ReadyCondition{Delay{std::chrono::milliseconds{*delay_ms}}};
+    return ReadyCondition{Delay{std::chrono::milliseconds{*delay_ms}, fb_rc->delay()->clean_exit_allowed()}};
 }
 
 score::cpp::expected<ComponentProperties, IConfigLoader::Error> convertComponentProperties(
@@ -604,6 +605,11 @@ bool isValidWithoutProcess(const fb::ComponentProperties& fb_cp, const Component
         std::holds_alternative<ProcessExited>(ready_condition))
     {
         LM_LOG_ERROR() << "ReadyCondition process_started, running_reported and process_exited require binary_name";
+        return false;
+    }
+    if (isCleanExitAllowed(ready_condition))
+    {
+        LM_LOG_ERROR() << "ReadyCondition clean_exit_allowed requires binary_name";
         return false;
     }
     if ((fb_cp.process_arguments() != nullptr) || (fb_cp.alive_supervision() != nullptr) || properties.role.has_value())

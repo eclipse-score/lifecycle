@@ -36,6 +36,11 @@
         "test_process": {
             "component_properties": {
                 "binary_name": "test_process",
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                },
                 "depends_on": [
                     "component_crashing_once"
                 ]
@@ -50,7 +55,12 @@
         },
         "component_crashing_once": {
             "component_properties": {
-                "binary_name": "process_crashing_once"
+                "binary_name": "process_crashing_once",
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "environmental_variables": {

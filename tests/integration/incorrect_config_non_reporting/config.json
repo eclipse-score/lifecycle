@@ -37,7 +37,9 @@
             "component_properties": {
                 "binary_name": "non_reporting_process",
                 "ready_condition": {
-                    "process_started": {}
+                    "process_started": {
+                        "clean_exit_allowed": true
+                    }
                 }
             },
             "deployment_config": {

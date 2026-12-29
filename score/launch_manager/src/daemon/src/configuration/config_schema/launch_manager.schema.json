@@ -73,25 +73,35 @@
           "properties": {
             "process_started": {
               "type": "object",
-              "description": "The component is ready once its process has been spawned successfully. A termination of the process is a failure. Requires 'binary_name'.",
-              "properties": {},
+              "description": "The component is ready once its process has been spawned successfully. A termination of the process is a failure, unless 'clean_exit_allowed' is set. Requires 'binary_name'.",
+              "properties": {
+                "clean_exit_allowed": {
+                  "type": "boolean",
+                  "description": "Specifies whether an exit of the process with status 0 after the component became ready is not a failure. Any other termination stays a failure, and before the component is ready any termination is a failure. The supervision of an alive supervised component ends with the exit. Dependents keep running. Requires 'binary_name'. Defaults to false."
+                }
+              },
               "additionalProperties": false
             },
             "running_reported": {
               "type": "object",
-              "description": "The component is ready once its process reports kRunning via the lifecycle API. A termination of the process is a failure. Requires 'binary_name'.",
-              "properties": {},
+              "description": "The component is ready once its process reports kRunning via the lifecycle API. A termination of the process is a failure, unless 'clean_exit_allowed' is set. Requires 'binary_name'.",
+              "properties": {
+                "clean_exit_allowed": {
+                  "type": "boolean",
+                  "description": "Specifies whether an exit of the process with status 0 after the component became ready is not a failure. Any other termination stays a failure, and before the component is ready any termination is a failure. The supervision of an alive supervised component ends with the exit. Dependents keep running. Requires 'binary_name'. Defaults to false."
+                }
+              },
               "additionalProperties": false
             },
             "process_exited": {
               "type": "object",
-              "description": "The component is ready once its process exits with status 0. This is the only ready condition with which a termination of the process is expected. Requires 'binary_name'.",
+              "description": "The component is ready once its process exits with status 0. The exit is the ready condition itself, so 'clean_exit_allowed' is not available. Requires 'binary_name'.",
               "properties": {},
               "additionalProperties": false
             },
             "file_state": {
               "type": "object",
-              "description": "The component is ready once a file reaches the required state. A termination of the process is a failure.",
+              "description": "The component is ready once a file reaches the required state. A termination of the process is a failure, unless 'clean_exit_allowed' is set.",
               "properties": {
                 "file_path": {
                   "type": "string",
@@ -111,6 +121,10 @@
                   "exclusiveMinimum": 0,
                   "maximum": 4294967295,
                   "description": "Specifies the time interval, in milliseconds, at which the Launch Manager checks the file existence. Defaults to 10 milliseconds."
+                },
+                "clean_exit_allowed": {
+                  "type": "boolean",
+                  "description": "Specifies whether an exit of the process with status 0 after the component became ready is not a failure. Any other termination stays a failure, and before the component is ready any termination is a failure. The supervision of an alive supervised component ends with the exit. Dependents keep running. Requires 'binary_name'. Defaults to false."
                 }
               },
               "required": [
@@ -120,13 +134,17 @@
             },
             "delay": {
               "type": "object",
-              "description": "The component is ready a fixed time after its process was created, or after its dependencies became ready for a component without a process. Intended for components without an observable ready state. A termination of the process is a failure.",
+              "description": "The component is ready a fixed time after its process was created, or after its dependencies became ready for a component without a process. Intended for components without an observable ready state. A termination of the process is a failure, unless 'clean_exit_allowed' is set.",
               "properties": {
                 "delay_ms": {
                   "type": "integer",
                   "exclusiveMinimum": 0,
                   "maximum": 4294967295,
                   "description": "Specifies the time, in milliseconds, after which the component is considered ready. Must be less than 'deployment_config.ready_timeout_ms'."
+                },
+                "clean_exit_allowed": {
+                  "type": "boolean",
+                  "description": "Specifies whether an exit of the process with status 0 after the component became ready is not a failure. Any other termination stays a failure, and before the component is ready any termination is a failure. The supervision of an alive supervised component ends with the exit. Dependents keep running. Requires 'binary_name'. Defaults to false."
                 }
               },
               "required": [

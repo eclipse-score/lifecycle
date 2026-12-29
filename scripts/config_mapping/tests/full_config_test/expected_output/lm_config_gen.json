@@ -101,7 +101,8 @@
                     "file_state": {
                         "state": "Exists",
                         "polling_interval_ms": 10,
-                        "file_path": "/var/run/b/ready"
+                        "file_path": "/var/run/b/ready",
+                        "clean_exit_allowed": true
                     }
                 }
             },

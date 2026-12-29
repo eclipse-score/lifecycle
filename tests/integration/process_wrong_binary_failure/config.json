@@ -36,6 +36,11 @@
         "control_client_test_driver": {
             "component_properties": {
                 "binary_name": "control_client_test_driver",
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                },
                 "alive_supervision": {
                     "enabled": true,
                     "min_indications": 0
@@ -55,7 +60,12 @@
                 "binary_name": "abc_complex_reporting_process",
                 "process_arguments": [
                     "1500.0"
-                ]
+                ],
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "ready_timeout_ms": 1000,

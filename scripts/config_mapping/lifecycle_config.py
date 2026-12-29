@@ -733,6 +733,13 @@ def custom_validations_before_defaults(config):
                         f"Component '{component_name}': ready_condition {key} requires binary_name."
                     )
                     success = False
+            for key, condition in ready_condition.items():
+                if isinstance(condition, dict) and "clean_exit_allowed" in condition:
+                    report_error(
+                        f"Component '{component_name}': ready_condition {key} clean_exit_allowed "
+                        "requires binary_name."
+                    )
+                    success = False
             for key in process_only_component_properties:
                 if key != "ready_condition" and key in component_properties:
                     report_error(

@@ -50,6 +50,9 @@ New Features
   ``launch_manager.alive_supervision.enabled`` (default ``true``), whatever the components configure.
   With the switch off, the ``score::mw::lifecycle::Alive`` instances of components that enable their supervision log
   a warning and ignore the alive notifications, so these processes need no change.
+- A ready condition can allow a clean exit after Ready with ``clean_exit_allowed: true``, e.g.
+  ``"running_reported": { "clean_exit_allowed": true }``: an exit with status 0 after the component became ready is
+  not a failure. Available for all ready conditions except ``process_exited``.
 
 Improvements
 ~~~~~~~~~~~~
@@ -110,6 +113,9 @@ Upgrade Instructions
   move ``initial_run_target`` and ``fallback_run_target`` into ``launch_manager``, and replace
   ``alive_supervision`` (at the root level or in ``defaults``) into ``launch_manager``:
   ``launch_manager.alive_supervision.evaluation_cycle_ms``.
+- Replace ``is_self_terminating: true`` of a component which becomes ready before its process exits by
+  ``clean_exit_allowed: true`` in its ready condition. Unlike ``is_self_terminating``, it does not allow an exit
+  before the component is ready.
 - The integer values of the health monitor ``ErrorCode`` in C++ and Rust are one higher than in v0.12.1.
   Code that uses the enumerators needs only a rebuild.
   Code that uses the integer values needs a change.

@@ -50,7 +50,12 @@
         },
         "component_logging": {
             "component_properties": {
-                "binary_name": "logging_process"
+                "binary_name": "logging_process",
+                "ready_condition": {
+                    "running_reported": {
+                        "clean_exit_allowed": true
+                    }
+                }
             },
             "deployment_config": {
                 "environmental_variables": {

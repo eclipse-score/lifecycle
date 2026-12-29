@@ -27,6 +27,21 @@ except :ref:`lm_ready_condition_process_exited`, before and after the
 component is ready and whatever its exit status. The configured recovery
 action applies.
 
+All ready conditions except :ref:`lm_ready_condition_process_exited` accept
+the optional field ``clean_exit_allowed``. With ``true``, an exit with status 0
+after the component became ready is not a failure, for example for a process
+that reports ``kRunning`` early and finishes its work later:
+
+.. code-block:: json
+
+   {
+      "running_reported": { "clean_exit_allowed": true }
+   }
+
+Before the component is ready, any termination stays a failure, and so does
+any exit with a status other than 0. After the clean exit the component stays
+ready, its dependents keep running and its alive supervision ends.
+
 The following ready conditions are supported:
 
 .. _lm_ready_condition_process_started:
