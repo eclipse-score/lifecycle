@@ -18,7 +18,7 @@
 #include <memory>
 #include <thread>
 
-#include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
+#include "score/mw/launch_manager/osal/details/linux/linux_os_handler.hpp"
 
 #include "score/mw/launch_manager/common/constants.hpp"
 #include "score/mw/launch_manager/process_group_manager/details/mock_component_controller.hpp"

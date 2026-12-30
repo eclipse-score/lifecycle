@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/mw/launch_manager/process_group_manager/details/process/os_handler.hpp"
+#include "score/mw/launch_manager/osal/details/linux/linux_os_handler.hpp"
 #include "score/mw/launch_manager/common/log.hpp"
 #include <score/expected.hpp>
 #include <stdint.h>
