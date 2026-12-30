@@ -42,7 +42,11 @@ namespace score::mw::lifecycle::internal::saf::ipc
 /// flag is not set and the operation fails.
 ///
 /// Capacity must be a power of two. The creator must construct the object in the mapped storage (placement new)
-/// and then call initialize(); a connector must never reconstruct or reset it.
+/// and then call initialize(); a connector must never reconstruct or reset it, but should check hasLayout() to detect
+/// a creator built with a different Capacity or ElementSize.
+///
+/// Every slot holds exactly one payload of ElementSize bytes without any per-slot metadata, so the payload type must
+/// have exactly this size and an alignment of at most kSlotAlignment.
 template <std::size_t Capacity, std::size_t ElementSize>
 class RingBuffer
 {
@@ -50,11 +54,15 @@ class RingBuffer
         Capacity > 0U && (Capacity & (Capacity - 1U)) == 0U && Capacity <= (1ULL << 31U),
         "Capacity must be a power of two and <= 2^31");
     static_assert(ElementSize > 0, "ElementSize must be > 0");
+    static_assert(ElementSize <= UINT32_MAX, "ElementSize must fit into the 32-bit layout field");
     static_assert(
         std::atomic<std::uint32_t>::is_always_lock_free,
         "std::atomic<std::uint32_t> must be lock-free for use in shared memory");
 
   public:
+    /// @brief Alignment of every slot, which is the maximum supported payload alignment
+    static constexpr std::size_t kSlotAlignment{alignof(std::uint64_t)};
+
     RingBuffer() = default;
     RingBuffer(const RingBuffer&) = delete;
     RingBuffer& operator=(const RingBuffer&) = delete;
@@ -74,6 +82,8 @@ class RingBuffer
         write_.store(0U, std::memory_order_relaxed);
         read_.store(0U, std::memory_order_relaxed);
         overflow_flag_.store(0U, std::memory_order_relaxed);
+        element_size_ = kElementSize;
+        capacity_ = kCapacity;
         initialized_.store(1U, std::memory_order_release);
     }
 
@@ -84,9 +94,17 @@ class RingBuffer
         return initialized_.load(std::memory_order_acquire) != 0U;
     }
 
+    /// @brief Checks whether the creator used the same Capacity and ElementSize as this side
+    /// @details Only meaningful after isInitialized() returned true.
+    /// @return true if the layout written by initialize() matches this instantiation
+    bool hasLayout() const noexcept
+    {
+        return (element_size_ == kElementSize) && (capacity_ == kCapacity);
+    }
+
     /// @brief Copies a value into the next free slot (producer only)
     /// @details Never blocks. If the buffer is full, the newest value is rejected and the overflow flag is set.
-    /// @tparam T Trivially copyable payload type, sizeof(T) <= ElementSize
+    /// @tparam T Trivially copyable payload type, sizeof(T) == ElementSize
     /// @param [in] value The value to enqueue
     /// @return true if the value was enqueued, false if the buffer is full or its state is corrupted
     template <typename T>
@@ -95,8 +113,9 @@ class RingBuffer
         static_assert(std::is_trivially_copyable<T>::value, "RingBuffer only supports trivially copyable types");
         static_assert(std::is_trivially_destructible<T>::value, "T must be trivially destructible");
         static_assert(
-            sizeof(T) <= ElementSize,
-            "RingBuffer payload size mismatch: sizeof(T) must be <= ElementSize template parameter");
+            sizeof(T) == ElementSize,
+            "RingBuffer payload size mismatch: sizeof(T) must equal the ElementSize template parameter");
+        static_assert(alignof(T) <= kSlotAlignment, "RingBuffer payload alignment exceeds the slot alignment");
         std::uint32_t w{};
         if (!acquireWriteSlot(w))
         {
@@ -104,14 +123,13 @@ class RingBuffer
         }
         Node& n = nodes_[w & kMask];
         std::memcpy(n.storage, std::addressof(value), sizeof(T));
-        n.size_ = sizeof(T);
         write_.store(w + 1U, std::memory_order_release);
         return true;
     }
 
     /// @brief Constructs a value in place in the next free slot (producer only)
     /// @details Same full and corruption behavior as tryEnqueue().
-    /// @tparam T Trivially copyable, nothrow constructible payload type, sizeof(T) <= ElementSize
+    /// @tparam T Trivially copyable, nothrow constructible payload type, sizeof(T) == ElementSize
     /// @param [in] args Constructor arguments of T
     /// @return true if the value was constructed, false if the buffer is full or its state is corrupted
     template <typename T, typename... Args>
@@ -122,8 +140,9 @@ class RingBuffer
         static_assert(std::is_trivially_copyable<T>::value, "T must be trivially copyable");
         static_assert(std::is_trivially_destructible<T>::value, "T must be trivially destructible");
         static_assert(
-            sizeof(T) <= ElementSize,
-            "RingBuffer payload size mismatch: sizeof(T) must be <= ElementSize template parameter");
+            sizeof(T) == ElementSize,
+            "RingBuffer payload size mismatch: sizeof(T) must equal the ElementSize template parameter");
+        static_assert(alignof(T) <= kSlotAlignment, "RingBuffer payload alignment exceeds the slot alignment");
         std::uint32_t w{};
         if (!acquireWriteSlot(w))
         {
@@ -131,7 +150,6 @@ class RingBuffer
         }
         Node& n = nodes_[w & kMask];
         new (n.storage) T(std::forward<Args>(args)...);
-        n.size_ = sizeof(T);
         write_.store(w + 1U, std::memory_order_release);
         return true;
     }
@@ -139,25 +157,22 @@ class RingBuffer
     /// @brief Copies the oldest value out and removes it (consumer only)
     /// @tparam T Trivially copyable payload type, must match the type that was enqueued
     /// @param [out] out Receives the oldest value
-    /// @return true if a value was returned, false if the buffer is empty, corrupted or holds a value of another size
+    /// @return true if a value was returned, false if the buffer is empty or corrupted
     template <typename T>
     bool tryDequeue(T& out)
     {
         static_assert(std::is_trivially_copyable<T>::value, "RingBuffer only supports trivially copyable types");
         static_assert(
-            sizeof(T) <= ElementSize,
-            "RingBuffer payload size mismatch: sizeof(T) must be <= ElementSize template parameter");
+            sizeof(T) == ElementSize,
+            "RingBuffer payload size mismatch: sizeof(T) must equal the ElementSize template parameter");
+        static_assert(alignof(T) <= kSlotAlignment, "RingBuffer payload alignment exceeds the slot alignment");
         std::uint32_t r{};
         if (!acquireReadSlot(r))
         {
             return false;
         }
         Node& n = nodes_[r & kMask];
-        if (n.size_ != sizeof(T))
-        {
-            return false;
-        }
-        // codeql[c/cert/library-function-argument-out-of-bounds] False positive: CodeQL sizes &out as its first member only (e.g. the 8-byte IdentifierHash of SupervisionEvent), not as a whole T. The source holds sizeof(T) by the static_assert on ElementSize and the n.size_ check.
+        // codeql[c/cert/library-function-argument-out-of-bounds] False positive: CodeQL sizes &out as its first member only (e.g. the 8-byte IdentifierHash of SupervisionEvent), not as a whole T. The source holds sizeof(T) by the static_assert sizeof(T) == ElementSize.
         std::memcpy(&out, n.storage, sizeof(T));
         // The slot must not be accessed after this store: it hands the slot back to the producer.
         read_.store(r + 1U, std::memory_order_release);
@@ -181,24 +196,21 @@ class RingBuffer
     /// @details The pointer is valid only until the next successful tryPop().
     /// @tparam T Trivially copyable payload type, must match the type that was enqueued
     /// @param [out] out Points to the oldest value in the buffer
-    /// @return true if a value is available, false if the buffer is empty, corrupted or holds a value of another size
+    /// @return true if a value is available, false if the buffer is empty or corrupted
     template <typename T>
     bool tryPeek(T*& out)
     {
         static_assert(std::is_trivially_copyable<T>::value, "RingBuffer only supports trivially copyable types");
         static_assert(
-            sizeof(T) <= ElementSize,
-            "RingBuffer payload size mismatch: sizeof(T) must be <= ElementSize template parameter");
+            sizeof(T) == ElementSize,
+            "RingBuffer payload size mismatch: sizeof(T) must equal the ElementSize template parameter");
+        static_assert(alignof(T) <= kSlotAlignment, "RingBuffer payload alignment exceeds the slot alignment");
         std::uint32_t r{};
         if (!acquireReadSlot(r))
         {
             return false;
         }
         Node& n = nodes_[r & kMask];
-        if (n.size_ != sizeof(T))
-        {
-            return false;
-        }
         out = reinterpret_cast<T*>(n.storage);
         return true;
     }
@@ -234,6 +246,7 @@ class RingBuffer
   private:
     static constexpr std::uint32_t kMask = static_cast<std::uint32_t>(Capacity - 1U);
     static constexpr std::uint32_t kCapacity = static_cast<std::uint32_t>(Capacity);
+    static constexpr std::uint32_t kElementSize = static_cast<std::uint32_t>(ElementSize);
 
     /// @brief Producer side: checks that a free slot exists
     /// @param [out] w On success, the counter value of the slot to write
@@ -273,16 +286,18 @@ class RingBuffer
         return (used != 0U) && (used <= kCapacity);  // used > Capacity is corrupted: fail without slot access
     }
 
+    /// @brief One slot, holding exactly one payload without per-slot metadata
     struct Node
     {
-        alignas(std::max_align_t) unsigned char storage[ElementSize];
-        std::size_t size_;
+        alignas(kSlotAlignment) unsigned char storage[ElementSize];
     };
 
     alignas(64) std::atomic<std::uint32_t> write_{0U};          // producer-owned
     alignas(64) std::atomic<std::uint32_t> read_{0U};           // consumer-owned
     alignas(64) std::atomic<std::uint32_t> overflow_flag_{0U};  // 0U / 1U only
     std::atomic<std::uint32_t> initialized_{0U};                // 0U / 1U only
+    std::uint32_t element_size_{0U};                            // written by initialize(), read by hasLayout()
+    std::uint32_t capacity_{0U};                                // written by initialize(), read by hasLayout()
     Node nodes_[Capacity] = {};
 };
 

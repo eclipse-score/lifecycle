@@ -141,7 +141,8 @@ class Socket
         }
         buffer_ = static_cast<RingBuffer<Capacity, ElementSize>*>(mapped_ptr);
 
-        if (!buffer_->isInitialized())
+        // Reject a creator built with a different capacity or element size: its slots would be laid out differently.
+        if (!buffer_->isInitialized() || !buffer_->hasLayout())
         {
             return ReturnCode::kError;
         }
@@ -177,10 +178,6 @@ class Socket
     {
         static_assert(std::is_trivially_copyable<Payload>::value, "Payload must be trivially copyable");
         if (!buffer_)
-        {
-            return ReturnCode::kError;
-        }
-        if (sizeof(Payload) > ElementSize)
         {
             return ReturnCode::kError;
         }
