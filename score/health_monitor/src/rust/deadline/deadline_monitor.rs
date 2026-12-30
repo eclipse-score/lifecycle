@@ -777,7 +777,7 @@ mod loom_tests {
     // On the spawned thread, that load would hide the earlier load of the evaluation, and loom would run one order only.
 
     fn create_monitor(min_ms: u64, max_ms: u64) -> DeadlineMonitor {
-        let range = TimeRange::new(Duration::from_millis(min_ms), Duration::from_millis(max_ms));
+        let range = TimeRange::from_range(Duration::from_millis(min_ms), Duration::from_millis(max_ms)).unwrap();
         DeadlineMonitorBuilder::new()
             .add_deadline("deadline", range)
             .build(MonitorTag::new("deadline_monitor"), &ProtectedMemoryAllocator {})
