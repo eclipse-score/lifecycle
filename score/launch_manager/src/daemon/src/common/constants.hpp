@@ -60,6 +60,10 @@ inline const std::size_t kWorkerThreadStackSize{
     std::max(static_cast<std::size_t>(PTHREAD_STACK_MIN), std::size_t{32UL * 1024UL})};
 #endif
 
+/// @brief Stack size of the signal handler thread, in bytes. The same as for the worker threads, a smaller stack is
+/// not enough on every machine.
+inline const std::size_t kSignalHandlerThreadStackSize{kWorkerThreadStackSize};
+
 /// @brief Maximum number of checkpoints in the shared memory ring buffer, which a supervised process reports its alive
 /// indications to
 constexpr std::uint16_t kMaxCheckpointsInSharedMemory{512U};

@@ -20,6 +20,7 @@
 #include "score/mw/launch_manager/recovery_client/mock_recovery_client.h"
 #include "score/mw/launch_manager/watchdog/mock_critical_error.hpp"
 #include "score/mw/launch_manager/watchdog/mock_iwatchdog.hpp"
+#include "score/os/utils/mocklib/signalmock.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -34,6 +35,7 @@
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -53,6 +55,7 @@ namespace
 using namespace configuration;
 using namespace watchdog;
 using saf::daemon::MockAliveMonitor;
+using SigResult = score::cpp::expected<std::int32_t, score::os::Error>;
 
 ComponentConfig makeComponentConfig(std::string name)
 {
@@ -179,6 +182,20 @@ class ProcessGroupManagerTest : public Test
 
         auto config = makeConfig();
 
+        // The signal handler thread receives SIGTERM once sendShutdownSignal() is called or the thread is stopped.
+        auto signal = std::make_unique<NiceMock<score::os::SignalMock>>();
+        ON_CALL(*signal, SigEmptySet(_)).WillByDefault(Return(SigResult{0}));
+        ON_CALL(*signal, SigAddSet(_, _)).WillByDefault(Return(SigResult{0}));
+        ON_CALL(*signal, SigWait(_, _)).WillByDefault([this](const sigset_t&, std::int32_t& received) {
+            sigterm_sent_future_.wait();
+            received = SIGTERM;
+            return SigResult{0};
+        });
+        ON_CALL(*signal, SendSelfSigterm()).WillByDefault([this]() {
+            sendShutdownSignal();
+            return SigResult{0};
+        });
+
         g_mock_graph = makeGraph();
         g_mock_process_monitor = std::make_unique<NiceMock<MockProcessMonitor>>();
 
@@ -187,7 +204,23 @@ class ProcessGroupManagerTest : public Test
             std::move(alive_monitor),
             std::move(recovery_client),
             std::move(watchdog),
-            std::move(process_interface));
+            std::move(process_interface),
+            std::move(signal));
+    }
+
+    /// @brief Lets the signal handler thread receive SIGTERM, which requests the shutdown.
+    void sendShutdownSignal()
+    {
+        std::call_once(sigterm_sent_once_, [this]() {
+            sigterm_sent_.set_value();
+        });
+    }
+
+    /// @brief Requests the shutdown by posting ShutdownRequested to the event queue, as the signal handler does.
+    /// @details Only valid after initialize(), which creates the event queue.
+    static void requestShutdown()
+    {
+        static_cast<void>(g_mock_process_monitor->event_queue_->push(ShutdownRequested{}));
     }
 
     void TearDown() override
@@ -210,6 +243,10 @@ class ProcessGroupManagerTest : public Test
     MockWatchdog* watchdog_{};
     osal::MockIProcess* process_interface_{};
     NiceMock<MockSupervisionFactory> factory_{};
+    /// @brief Set by sendShutdownSignal(), which may be called repeatedly.
+    std::promise<void> sigterm_sent_{};
+    std::shared_future<void> sigterm_sent_future_{sigterm_sent_.get_future().share()};
+    std::once_flag sigterm_sent_once_{};
     std::unique_ptr<ProcessGroupManager> process_group_manager_;
 };
 
@@ -245,9 +282,9 @@ TEST_F(WatchdogUseTest, GivenMinimalConfig_ExpectWatchdogServicePerCycle_WhenRun
 {
     // Expected
     expectNormalStartup();
-    // Call cancel() to exit the run() loop after at least one cycle of serviceWatchdog() is called
-    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1)).WillRepeatedly([this]() {
-        process_group_manager_->cancel();
+    // Request the shutdown to exit the run() loop after at least one cycle of serviceWatchdog() is called
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1)).WillRepeatedly([]() {
+        requestShutdown();
     });
     // Called in deinitialize() after run() returns
     EXPECT_CALL(*watchdog_, deinit()).Times(1);
@@ -294,8 +331,8 @@ TEST_F(
             EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
             // The overflow is detected before the watchdog is serviced. If the critical error is missing, leave run()
             // on the first serviceWatchdog(), so that the test fails ("failed to die") instead of running forever.
-            EXPECT_CALL(*watchdog_, serviceWatchdog()).WillRepeatedly([this]() {
-                process_group_manager_->cancel();
+            EXPECT_CALL(*watchdog_, serviceWatchdog()).WillRepeatedly([]() {
+                requestShutdown();
             });
 
             // When
@@ -312,6 +349,57 @@ TEST_F(
             static_cast<void>(process_group_manager_->run());
         },
         "onCriticalError\\(QueueOverflow\\)");
+}
+
+TEST_F(
+    ProcessGroupManagerWatchdogDeathTest,
+    GivenShutdownRequested_ExpectCriticalError_WhenRecoveryClientOverflowsDuringRunCall)
+{
+    // Given
+    // One more than the component event queue can hold (makeMinimalConfig has a single component)
+    constexpr std::size_t kNumRecoveryRequests = ComponentEventQueue::capacityFor(1U) + 1U;
+
+    // Expected
+    // The overflow is reported although a shutdown was requested: events lost in the overflow, e.g. the result of a
+    // job, can keep the shutdown from completing.
+    EXPECT_DEATH(
+        {
+            WatchdogUseTest::SetUp();
+            expectNormalStartup();
+            MockCriticalError critical_error;
+            EXPECT_CALL(critical_error, onCriticalError(CriticalErrorType::kQueueOverflow, _));
+            EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AnyNumber());
+
+            // When
+            static_cast<void>(process_group_manager_->initialize());
+            for (std::size_t i = 0U; i < kNumRecoveryRequests; ++i)
+            {
+                recovery_callback_(IdentifierHash{"comp_a"}, std::chrono::nanoseconds{0});
+            }
+            requestShutdown();
+
+            static_cast<void>(process_group_manager_->run());
+        },
+        "onCriticalError\\(QueueOverflow\\)");
+}
+
+TEST_F(WatchdogUseTest, GivenRunning_ExpectRunReturns_WhenShutdownSignalReceived)
+{
+    RecordProperty("Description", "A handled signal ends run() with the transition to the Off Run Target.");
+
+    // Expected
+    expectNormalStartup();
+    EXPECT_CALL(*watchdog_, serviceWatchdog()).Times(AtLeast(1)).WillRepeatedly([this]() {
+        sendShutdownSignal();
+    });
+    EXPECT_CALL(*g_mock_graph, startTransitionToOffState()).WillOnce(Return(true));
+    EXPECT_CALL(*g_mock_graph, forceKillProcesses()).Times(0);
+    EXPECT_CALL(*watchdog_, deinit()).Times(1);
+    EXPECT_CALL(*alive_monitor_, stopMonitoring()).Times(1);
+
+    // When
+    ASSERT_TRUE(process_group_manager_->initialize());
+    process_group_manager_->run();
 }
 
 TEST_F(WatchdogUseTest, GivenWatchdogInitFails_ExpectInitializeFails)
@@ -379,7 +467,7 @@ TEST_F(ProcessGroupManagerReportingTest, GetActiveRunTargetAndSetRequestedRunTar
     ASSERT_FALSE(set_result.has_value());
     EXPECT_EQ(set_result.error(), ExecErrc::kRunTargetDoesntExist);
 
-    process_group_manager_->cancel();
+    requestShutdown();
     run_thread.join();
 }
 
@@ -416,7 +504,7 @@ TEST_F(ProcessGroupManagerReportingTest, RequestsAfterRunExitedReturnShuttingDow
 
     ASSERT_TRUE(process_group_manager_->initialize());
 
-    process_group_manager_->cancel();
+    requestShutdown();
     process_group_manager_->run();
 
     auto set_result = process_group_manager_->setRequestedRunTarget(IdentifierHash{"Startup"}, false);
@@ -547,7 +635,7 @@ class AllProcessGroupsOffTest : public ProcessGroupManagerTest
 
         expectNormalStartup();
         EXPECT_TRUE(process_group_manager_->initialize());
-        process_group_manager_->cancel();  // Skip most of run(), go straight to allProcessGroupsOff()
+        requestShutdown();  // Skip most of run(), go straight to allProcessGroupsOff()
     }
 
     template <typename... Ts, typename F>
@@ -660,8 +748,8 @@ class ProcessGroupHandlerTest : public ProcessGroupManagerTest
 
         expectNormalStartup();
         EXPECT_TRUE(process_group_manager_->initialize());
-        ON_CALL(*watchdog_, serviceWatchdog).WillByDefault([this]() {
-            process_group_manager_->cancel();
+        ON_CALL(*watchdog_, serviceWatchdog).WillByDefault([]() {
+            requestShutdown();
         });  // Only do one iteration of run()
     }
 };

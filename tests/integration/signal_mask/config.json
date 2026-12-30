@@ -1,0 +1,53 @@
+{
+    "schema_version": 4,
+    "defaults": {
+        "deployment_config": {
+            "bin_dir": "/tmp/tests/signal_mask",
+            "ready_timeout_ms": 1000,
+            "shutdown_timeout_ms": 1000,
+            "environmental_variables": {
+                "LD_LIBRARY_PATH": "/opt/lib"
+            },
+            "sandbox": {
+                "uid": 0,
+                "gid": 0,
+                "scheduling_policy": "SCHED_OTHER",
+                "scheduling_priority": 0
+            }
+        },
+        "component_properties": {
+            "application_profile": {
+                "application_type": "Reporting",
+                "is_self_terminating": false
+            },
+            "ready_condition": {
+                "process_state": "Running"
+            }
+        }
+    },
+    "components": {
+        "signal_mask_process": {
+            "component_properties": {
+                "binary_name": "signal_mask_process"
+            },
+            "deployment_config": {
+                "environmental_variables": {
+                    "PROCESSIDENTIFIER": "signal_mask_process"
+                }
+            }
+        }
+    },
+    "run_targets": {
+        "Startup": {
+            "depends_on": [
+                "signal_mask_process"
+            ]
+        }
+    },
+    "launch_manager": {
+        "initial_run_target": "Startup",
+        "fallback_run_target": {
+            "depends_on": []
+        }
+    }
+}

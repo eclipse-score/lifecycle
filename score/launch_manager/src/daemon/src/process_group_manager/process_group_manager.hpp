@@ -38,8 +38,11 @@
 #include "score/mw/launch_manager/process_group_manager/details/process/safe_process_map.hpp"
 #include "score/mw/launch_manager/process_group_manager/irun_target_control.hpp"
 #include "score/mw/launch_manager/recovery_client/irecovery_client.h"
+#include "score/mw/launch_manager/signal_handler/signal_handler.hpp"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/lifecycle/execution_error.h"
+#include "score/os/utils/signal.h"
+#include "score/os/utils/signal_impl.h"
 #include "score/result/result.h"
 
 namespace score::mw::lifecycle::internal
@@ -76,17 +79,17 @@ class ProcessGroupManager final : public IRunTargetControl
     /// be nullptr.
     /// @param process_interface The interface used to launch and terminate processes. Defaults to the POSIX
     /// ProcessLauncher.
+    /// @param signal OS abstraction used by the signal handler thread created in initialize().
     ProcessGroupManager(
         configuration::GraphConfig&& config,
         std::unique_ptr<saf::daemon::IAliveMonitor> alive_monitor,
         std::shared_ptr<IRecoveryClient> recovery_client,
         std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog,
-        std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>());
+        std::unique_ptr<osal::IProcess> process_interface = std::make_unique<osal::ProcessLauncher>(),
+        std::unique_ptr<score::os::Signal> signal = std::make_unique<score::os::SignalImpl>());
 
     /// @brief Initializes the process group manager.
-    /// Sets up a signal handler for SIGINT and SIGTERM so that the main loop of
-    /// the run() method will be exited in the event of those signals
-    /// Creates the process map, worker threads and worker job queues.
+    /// Creates the process map, worker threads, worker job queues and the signal handler thread.
     /// @return Returns true if initialization was successful, false otherwise.
     bool initialize();
 
@@ -96,13 +99,10 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief Self-initiates the state transition to Startup, then enters
     /// and remains in a loop polling state managers and process groups using the
-    /// `processGroupHandler()` methods until SIGINT or SIGTERM is received, then transitions all the
+    /// `processGroupHandler()` methods until a shutdown is requested, then transitions all the
     /// process groups to the "Off" state before returning. Each time a piece of work is serviced, wait on
     /// the semaphore so as not to consume cpu cycles unduly.
     void run();
-
-    /// @brief Cancels processGroupManager main routine as though SIGTERM had been sent
-    void cancel();
 
     [[nodiscard]] score::Result<IdentifierHash> getActiveRunTarget() const noexcept override;
 
@@ -216,6 +216,13 @@ class ProcessGroupManager final : public IRunTargetControl
     /// on the main thread, so all Graph state mutations happen from a single thread.
     std::unique_ptr<ComponentEventQueue> event_queue_{};
 
+    /// @brief OS abstraction handed to the signal handler in initialize().
+    std::unique_ptr<score::os::Signal> signal_;
+
+    /// @brief Turns SIGTERM and SIGINT into ShutdownRequested events. Declared after event_queue_, so that it is
+    /// destroyed before it.
+    std::unique_ptr<SignalHandler> signal_handler_{};
+
     /// @brief Run Target requests waiting for the ongoing transition to finish.
     /// @details Only accessed from the main loop thread (event handling and processGroupHandler()).
     PendingActivationQueue pending_activation_queue_{kPendingActivationQueueCapacity};
@@ -225,6 +232,9 @@ class ProcessGroupManager final : public IRunTargetControl
 
     /// @brief The watchdog serviced during the main loop.
     std::unique_ptr<score::mw::lifecycle::watchdog::IWatchdog> watchdog_;
+
+    /// @brief Set when the main loop processes ShutdownRequested. Only accessed from the main loop thread.
+    bool shutdown_requested_{false};
 };
 
 }  // namespace score::mw::lifecycle::internal

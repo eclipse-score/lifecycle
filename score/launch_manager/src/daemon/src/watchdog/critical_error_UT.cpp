@@ -26,6 +26,7 @@ TEST(CriticalErrorTest, ToString_ReturnsNameOfErrorType)
     EXPECT_EQ(toString(CriticalErrorType::kGeneralError), "GeneralError");
     EXPECT_EQ(toString(CriticalErrorType::kQueueOverflow), "QueueOverflow");
     EXPECT_EQ(toString(CriticalErrorType::kFallbackRunTarget), "FallbackRunTarget");
+    EXPECT_EQ(toString(CriticalErrorType::kOsError), "OsError");
 }
 
 TEST(CriticalErrorTest, ToString_ReturnsUnknownForOutOfRangeValue)
