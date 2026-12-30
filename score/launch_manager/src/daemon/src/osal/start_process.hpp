@@ -24,6 +24,9 @@ namespace score::mw::lifecycle::internal::osal
 /// @brief Creates a new process executing the configured executable with the configured sandbox applied.
 /// @details The process is started with the arguments, environment, working directory, scheduling parameters,
 /// credentials, supplementary groups, resource limits, CPU affinity and security policy from @p config.
+/// The process leads a new process group. If a terminal is configured, it leads a new session instead, and the
+/// terminal is opened in the new process as its stdin, stdout and stderr. A terminal device then becomes the
+/// controlling terminal of the session. The Launch Manager itself never opens the terminal.
 /// @param[out] pid Process ID of the new process.
 /// @param[in] config Configuration of the process to start.
 /// @param[in] comms_fd File descriptor of the shared memory segment used for communication. Ignored if @p comms

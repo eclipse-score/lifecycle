@@ -309,6 +309,10 @@ SCHEMA_VALIDATION_TEST_CASES = [
         "test_id": "invalid_umask",
     },
     {
+        "config_filename": "invalid_terminal_relative_path.json",
+        "test_id": "invalid_terminal_relative_path",
+    },
+    {
         "config_filename": "invalid_supplementary_group_ids.json",
         "test_id": "invalid_supplementary_group_ids",
     },

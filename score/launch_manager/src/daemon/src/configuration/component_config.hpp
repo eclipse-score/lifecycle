@@ -101,6 +101,10 @@ struct Sandbox
     std::vector<ResourceLimit> rlimits;
     std::optional<std::uint64_t> affinity_mask;
     std::optional<mode_t> umask;
+    // req-Id: comp_req__launch_man__terminal_support
+    /// @brief Absolute path of the file that becomes stdin, stdout and stderr of the component. If set, the component
+    /// is started as a session leader, and a terminal becomes the controlling terminal of the new session.
+    std::optional<std::string> terminal;
 };
 struct DeploymentConfig
 {

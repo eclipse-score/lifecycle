@@ -33,6 +33,7 @@
 #include <score/assert.hpp>
 #include <cerrno>
 #include <cstdlib>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -212,8 +213,21 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
 {
     OsalReturnType retval = OsalReturnType::kSuccess;
 
-    // Set process group id to be equal to the pid
-    if (0 != setpgid(0, getpid()))
+    // req-Id: comp_req__launch_man__terminal_support
+    // With a terminal, start a new session, which also makes the process group id equal to the pid. setsid() fails
+    // for a process group leader and setpgid() fails for a session leader, so only one of them can be called. The
+    // forked process is never a process group leader, as its pid is new and its process group is the one of the
+    // Launch Manager.
+    if (config.terminal.has_value())
+    {
+        if (-1 == setsid())
+        {
+            static_cast<void>(signal_safe_log_errno(errno, "setsid() failed"));
+            retval = OsalReturnType::kFail;
+        }
+    }
+    // Otherwise set the process group id to be equal to the pid
+    else if (0 != setpgid(0, getpid()))
     {
         static_cast<void>(signal_safe_log_errno(errno, "setpgid() failed"));
         retval = OsalReturnType::kFail;
@@ -272,6 +286,61 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
     return retval;
 }
 
+// req-Id: comp_req__launch_man__terminal_support
+/// @brief Opens the configured terminal and makes it stdin, stdout and stderr of the process.
+/// @details The implementation should be async signal safe. Must run after setSchedulingAndSecurity(), so the file is
+/// opened as session leader and with the credentials of the component.
+/// @warning This will sysexit if the terminal cannot be opened or duplicated.
+void redirectToTerminal(const configuration::Sandbox& config)
+{
+    if (!config.terminal.has_value())
+    {
+        return;
+    }
+
+    // Without O_NOCTTY, a terminal becomes the controlling terminal, as the process is a session leader without one.
+    // A file that is not a terminal is only opened. No O_CLOEXEC, as the fd is duplicated to stdin, stdout and stderr,
+    // which have to stay open across execve() anyway.
+    int terminal_fd;
+    do
+    {
+        terminal_fd = open(config.terminal->c_str(), O_RDWR);
+    } while ((terminal_fd == -1) && (errno == EINTR));
+
+    if (terminal_fd == -1)
+    {
+        static_cast<void>(signal_safe_log_errno(errno, "open(", *config.terminal, ") failed"));
+        sysexit(EXIT_FAILURE);
+    }
+
+    for (const int standard_fd : {STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO})
+    {
+        if (terminal_fd == standard_fd)
+        {
+            // The terminal was opened as the lowest free fd, because the Launch Manager has no such standard fd
+            continue;
+        }
+
+        int dup_result;
+        do
+        {
+            dup_result = dup2(terminal_fd, standard_fd);
+        } while ((dup_result == -1) && (errno == EINTR));
+
+        if (dup_result == -1)
+        {
+            static_cast<void>(signal_safe_log_errno(errno, "dup2(", *config.terminal, ") failed"));
+            sysexit(EXIT_FAILURE);
+        }
+    }
+
+    // Only stdin, stdout and stderr shall refer to the terminal
+    if (terminal_fd > STDERR_FILENO)
+    {
+        static_cast<void>(close(terminal_fd));
+    }
+}
+
 /// @brief Handles the execution of the child process after forking.
 /// @details The implementation should be async signal safe.
 /// @param[in] param Reference to child process configuration.
@@ -287,6 +356,8 @@ OsalReturnType setSchedulingAndSecurity(const configuration::Sandbox& config)
     {
         sysexit(EXIT_FAILURE);
     }
+
+    redirectToTerminal(param.config.deployment_config.sandbox);
 
     changeCurrentWorkingDirectory(param.config.deployment_config);
     changeSecurityPolicy(param.config.deployment_config.sandbox);

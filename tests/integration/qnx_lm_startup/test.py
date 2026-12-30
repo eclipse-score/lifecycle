@@ -93,3 +93,41 @@ def test_directory_is_writable(target, directory):
         target, f"touch {directory}/qnx_lm_startup && rm {directory}/qnx_lm_startup"
     )
     assert exit_code == 0, f"{directory} is not writable: {output}"
+
+
+@add_test_properties(
+    partially_verifies=["comp_req__launch_man__terminal_support"],
+    test_type="interface-test",
+    derivation_technique="explorative-testing",
+)
+def test_console_shell_uses_serial_terminal(target):
+    """
+    Objective: Verifies that the console component runs the shell on the serial console
+    with the "terminal" sandbox option.
+
+    Expected Behaviour: Exactly one ksh has its standard file descriptors on /dev/ser1,
+    and it leads its own session. Other ksh processes, e.g. a login shell, are ignored.
+    """
+    # %L is the session id
+    exit_code, output = run(target, 'pidin -p ksh -F "%a %L"')
+    assert exit_code == 0, f"pidin failed: {output}"
+    shells = [line.split() for line in output.splitlines()[1:] if line.strip()]
+
+    console_shells = []
+    for pid, sid in shells:
+        exit_code, fds_output = run(target, f"pidin -p {pid} fds")
+        assert exit_code == 0, f"pidin failed: {fds_output}"
+        # Each file descriptor line reads: <fd> <server pid> <flags> <offset> <path>
+        paths = {
+            columns[0]: columns[-1]
+            for columns in (line.split() for line in fds_output.splitlines())
+            if len(columns) == 5 and columns[0].isdigit()
+        }
+        if all(paths.get(fd) == "/dev/ser1" for fd in ("0", "1", "2")):
+            console_shells.append((pid, sid))
+
+    assert len(console_shells) == 1, (
+        f"Expected one ksh with fds 0-2 on /dev/ser1, found {console_shells}: {output}"
+    )
+    pid, sid = console_shells[0]
+    assert pid == sid, f"The console shell does not lead its own session: {output}"

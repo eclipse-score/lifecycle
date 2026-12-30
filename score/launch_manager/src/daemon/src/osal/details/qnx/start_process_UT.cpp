@@ -11,6 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
+#include <fcntl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <sched.h>
@@ -195,6 +196,15 @@ class QnxStartProcessTest : public ::testing::Test
             .WillByDefault([this](posix_spawn_file_actions_t* actions, std::int32_t fd, std::int32_t new_fd) {
                 return real_os_.spawn.posix_spawn_file_actions_adddup2(actions, fd, new_fd);
             });
+        ON_CALL(os_.spawn, posix_spawn_file_actions_addopen)
+            .WillByDefault([this](
+                               posix_spawn_file_actions_t* actions,
+                               std::int32_t new_fd,
+                               const char* path,
+                               std::int32_t oflags,
+                               mode_t omode) {
+                return real_os_.spawn.posix_spawn_file_actions_addopen(actions, new_fd, path, oflags, omode);
+            });
         ON_CALL(os_.spawn, posix_spawn).WillByDefault(Return(OsError(ENOSYS)));
 
         ON_CALL(os_.fcntl, open(_, _)).WillByDefault([this](const char* path, score::os::Fcntl::Open flags) {
@@ -300,6 +310,8 @@ TEST_F(QnxStartProcessTest, spawnsHeldProcessWithConfiguredAttributes)
     EXPECT_EQ(captured_.xflags & scheduling_flags, 0U);
     EXPECT_EQ(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_EXPLICIT_CPU), 0U);
     EXPECT_EQ(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETSTACKMAX), 0U);
+    // Without a terminal, the process stays in the session of the Launch Manager, see noTerminalKeepsStandardFds
+    EXPECT_EQ(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETSID), 0U);
     EXPECT_EQ(captured_.pgroup, 0);
     EXPECT_EQ(captured_.uid, 11U);
     EXPECT_EQ(captured_.gid, 13U);
@@ -390,6 +402,83 @@ TEST_F(QnxStartProcessTest, noCommsDoesNotDuplicateFd)
     EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
 
     EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+}
+
+TEST_F(QnxStartProcessTest, terminalBecomesStandardFdsOfNewSession)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__terminal_support");
+    RecordProperty(
+        "Description",
+        "Verify that a process with a terminal is spawned as session leader instead of a new process group, and that "
+        "the new process opens the terminal as stdin and duplicates it to stdout and stderr");
+
+    config_.deployment_config.sandbox.terminal = "/dev/ser1";
+
+    EXPECT_CALL(os_.spawn, posix_spawnattr_setpgroup).Times(0);
+    {
+        InSequence seq;
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_addopen(NotNull(), STDIN_FILENO, StrEq("/dev/ser1"), O_RDWR, _))
+            .WillOnce(Return(OsSuccess()));
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_adddup2(NotNull(), STDIN_FILENO, STDOUT_FILENO))
+            .WillOnce(Return(OsSuccess()));
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_adddup2(NotNull(), STDIN_FILENO, STDERR_FILENO))
+            .WillOnce(Return(OsSuccess()));
+    }
+    ExpectSpawnSucceeds();
+    ExpectHeldProcessConfigured();
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+    EXPECT_NE(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETSID), 0U);
+    EXPECT_EQ(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETPGROUP), 0U);
+}
+
+TEST_F(QnxStartProcessTest, terminalAndCommsFdAreBothSetUp)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__terminal_support");
+    RecordProperty(
+        "Description",
+        "Verify that a communicating process with a terminal also gets the comms fd as sync_fd, and that the comms fd "
+        "is duplicated before the terminal is opened, so a comms fd in the range of the standard fds is not replaced");
+
+    config_.deployment_config.sandbox.terminal = "/dev/ser1";
+    StubComms();
+
+    {
+        InSequence seq;
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_adddup2(_, kShmFd, IpcCommsSync::sync_fd))
+            .WillOnce(Return(OsSuccess()));
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_addopen(_, STDIN_FILENO, StrEq("/dev/ser1"), O_RDWR, _))
+            .WillOnce(Return(OsSuccess()));
+        EXPECT_CALL(os_.spawn, posix_spawn_file_actions_adddup2(_, STDIN_FILENO, _))
+            .Times(2)
+            .WillRepeatedly(Return(OsSuccess()));
+    }
+    ExpectSpawnSucceeds();
+    ExpectHeldProcessConfigured();
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+}
+
+TEST_F(QnxStartProcessTest, noTerminalKeepsStandardFds)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__terminal_support");
+    RecordProperty(
+        "Description",
+        "Verify that a process without a terminal gets a new process group in the session of the Launch Manager and "
+        "inherits its stdin, stdout and stderr");
+
+    EXPECT_CALL(os_.spawn, posix_spawnattr_setpgroup(NotNull(), 0)).Times(1);
+    EXPECT_CALL(os_.spawn, posix_spawn_file_actions_addopen).Times(0);
+    EXPECT_CALL(os_.spawn, posix_spawn_file_actions_adddup2).Times(0);
+    ExpectSpawnSucceeds();
+    ExpectHeldProcessConfigured();
+    EXPECT_CALL(os_.signal, Kill(kChildPid, SIGCONT)).WillOnce(Return(OsSuccess()));
+
+    EXPECT_EQ(StartProcess(), OsalReturnType::kSuccess);
+    EXPECT_NE(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETPGROUP), 0U);
+    EXPECT_EQ(captured_.xflags & static_cast<std::uint32_t>(POSIX_SPAWN_SETSID), 0U);
 }
 
 TEST_F(QnxStartProcessTest, supplementaryGroupsAreCleared)
@@ -761,6 +850,28 @@ const AttributeFailure kAttributeFailures[] = {
          EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2).WillOnce(Return(OsError(EBADF)));
      },
      true},
+    {"terminal_addopen",
+     [](OsMock& os, configuration::ComponentConfig& config) {
+         config.deployment_config.sandbox.terminal = "/dev/ser1";
+         EXPECT_CALL(os.spawn, posix_spawn_file_actions_addopen).WillOnce(Return(OsError(ENOMEM)));
+     },
+     false},
+    {"terminal_adddup2_stdout",
+     [](OsMock& os, configuration::ComponentConfig& config) {
+         config.deployment_config.sandbox.terminal = "/dev/ser1";
+         EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2).Times(AnyNumber());
+         EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2(_, STDIN_FILENO, STDOUT_FILENO))
+             .WillOnce(Return(OsError(ENOMEM)));
+     },
+     false},
+    {"terminal_adddup2_stderr",
+     [](OsMock& os, configuration::ComponentConfig& config) {
+         config.deployment_config.sandbox.terminal = "/dev/ser1";
+         EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2).Times(AnyNumber());
+         EXPECT_CALL(os.spawn, posix_spawn_file_actions_adddup2(_, STDIN_FILENO, STDERR_FILENO))
+             .WillOnce(Return(OsError(ENOMEM)));
+     },
+     false},
 };
 
 }  // namespace

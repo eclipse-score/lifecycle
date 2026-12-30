@@ -713,6 +713,7 @@ TEST_F(ConverterTest, ConvertSandboxValid)
     auto rlimit_cpu =
         fb::CreateRlimit(fbb, fb::RlimitResource::POSIX_RLIMIT_CPU, 80U, std::numeric_limits<uint64_t>::max());
     auto rlimits = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Rlimit>>{rlimit_as, rlimit_cpu});
+    auto terminal = fbb.CreateString("/dev/ser1");
     auto sandbox = fb::CreateSandbox(
         fbb,
         1000 /*uid*/,
@@ -723,7 +724,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
         50 /*scheduling_priority*/,
         rlimits,
         3 /*affinity_mask*/,
-        63 /*umask, 077 in octal*/);
+        63 /*umask, 077 in octal*/,
+        terminal);
 
     fbb.Finish(sandbox);
     const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
@@ -748,6 +750,8 @@ TEST_F(ConverterTest, ConvertSandboxValid)
     EXPECT_THAT(result->affinity_mask.value(), Eq(3U));
     ASSERT_THAT(result->umask.has_value(), IsTrue());
     EXPECT_THAT(result->umask.value(), Eq(63U));
+    ASSERT_THAT(result->terminal.has_value(), IsTrue());
+    EXPECT_THAT(result->terminal.value(), Eq("/dev/ser1"));
 }
 
 TEST_F(ConverterTest, ConvertSandboxNoRlimitsYieldsEmptyVector)
@@ -788,6 +792,51 @@ TEST_F(ConverterTest, ConvertSandboxWithoutUmaskHasNoValue)
     ASSERT_THAT(result.has_value(), IsTrue());
     EXPECT_THAT(result->umask.has_value(), IsFalse());
 }
+
+TEST_F(ConverterTest, ConvertSandboxWithoutTerminalHasNoValue)
+{
+    RecordProperty("Description", "Sandbox without terminal configured leaves it as std::nullopt.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto sandbox = buildDefaultSandbox(fbb);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsTrue());
+    EXPECT_THAT(result->terminal.has_value(), IsFalse());
+}
+
+class ConverterInvalidTerminalTest : public ConverterTest, public ::testing::WithParamInterface<const char*>
+{
+};
+
+TEST_P(ConverterInvalidTerminalTest, ConvertSandboxTerminalWithoutAbsolutePathReturnsInvalidFormat)
+{
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "Sandbox with an empty or relative terminal path returns InvalidFormat.");
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto terminal = fbb.CreateString(GetParam());
+    auto sandbox = fb::CreateSandbox(
+        fbb,
+        1000 /*uid*/,
+        1000 /*gid*/,
+        0 /*supplementary_group_ids*/,
+        0 /*security_policy*/,
+        fb::SchedulingPolicy::OTHER,
+        0 /*scheduling_priority*/,
+        0 /*rlimits*/,
+        ::flatbuffers::nullopt /*affinity_mask*/,
+        ::flatbuffers::nullopt /*umask*/,
+        terminal);
+    fbb.Finish(sandbox);
+    const auto* ptr = ::flatbuffers::GetRoot<fb::Sandbox>(fbb.GetBufferPointer());
+
+    auto result = convertSandbox(ptr, priority_ranges_);
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+INSTANTIATE_TEST_SUITE_P(EmptyAndRelative, ConverterInvalidTerminalTest, ::testing::Values("", "dev/ser1"));
 
 TEST_F(ConverterTest, ConvertSandboxUmaskOutOfRangeReturnsInvalidFormat)
 {

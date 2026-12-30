@@ -14,11 +14,13 @@
 #ifndef OSAL_DETAILS_QNX_START_PROCESS_INTERNAL_HPP_INCLUDED
 #define OSAL_DETAILS_QNX_START_PROCESS_INTERNAL_HPP_INCLUDED
 
+#include <fcntl.h>
 #include <sched.h>
 #include <secpol/secpol.h>
 #include <spawn.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <signal.h>
 
 #include "score/mw/launch_manager/common/log.hpp"
@@ -207,6 +209,25 @@ bool setProcessGroup(
     return true;
 }
 
+// req-Id: comp_req__launch_man__terminal_support
+/// @brief Makes the new process a session leader if a terminal is configured, otherwise the leader of a new process
+/// group in the session of the Launch Manager.
+/// @details A session leader is also a process group leader, so the process group id equals the pid in both cases.
+template <class OsT>
+bool setSessionOrProcessGroup(
+    const OsT& os,
+    posix_spawnattr_t* attr,
+    const configuration::ComponentConfig& config,
+    std::uint32_t& flags)
+{
+    if (config.deployment_config.sandbox.terminal.has_value())
+    {
+        flags |= POSIX_SPAWN_SETSID;
+        return true;
+    }
+    return setProcessGroup(os, attr, config, flags);
+}
+
 /// @brief Resets all signals to their default action and unblocks them, so the new process does not depend on the
 /// signal dispositions and the signal mask of the Launch Manager.
 /// @details Caught signals are reset by exec anyway, but ignored signals and the signal mask of the calling thread
@@ -384,6 +405,36 @@ bool applyFlags(
                executableOf(config));
 }
 
+// req-Id: comp_req__launch_man__terminal_support
+/// @brief Opens the configured terminal as stdin in the new process and duplicates it to stdout and stderr.
+/// @details The Launch Manager never opens the terminal itself. It could otherwise get the terminal as its own
+/// controlling terminal, and then receive the signals of the terminal. The configured path lives in @p config, so it
+/// outlives posix_spawn(). Opening fd 0 closes the stdin inherited from the Launch Manager first.
+template <class OsT>
+bool addTerminalFileActions(
+    const OsT& os,
+    posix_spawn_file_actions_t* file_actions,
+    const configuration::ComponentConfig& config)
+{
+    const auto& terminal = config.deployment_config.sandbox.terminal;
+    if (!terminal.has_value())
+    {
+        return true;
+    }
+    return succeeded(
+               os.spawn.posix_spawn_file_actions_addopen(file_actions, STDIN_FILENO, terminal->c_str(), O_RDWR, 0U),
+               "posix_spawn_file_actions_addopen",
+               executableOf(config)) &&
+           succeeded(
+               os.spawn.posix_spawn_file_actions_adddup2(file_actions, STDIN_FILENO, STDOUT_FILENO),
+               "posix_spawn_file_actions_adddup2",
+               executableOf(config)) &&
+           succeeded(
+               os.spawn.posix_spawn_file_actions_adddup2(file_actions, STDIN_FILENO, STDERR_FILENO),
+               "posix_spawn_file_actions_adddup2",
+               executableOf(config));
+}
+
 /// @brief Duplicates @p comms_fd to IpcCommsSync::sync_fd in the new process, if it communicates.
 /// @details The duplicated fd does not have FD_CLOEXEC set, so it remains open in the new process. Note that
 /// comms_fd == IpcCommsSync::sync_fd cannot happen as IpcCommsSync::sync_fd is being reserved during startup.
@@ -422,9 +473,9 @@ bool prepareSpawn(
     // runs (see configureHeldProcess())
     std::uint32_t flags = POSIX_SPAWN_HOLD;
 
-    const bool attributes_set = setProcessGroup(os, attr, config, flags) && setSignals(os, attr, config, flags) &&
-                                setAffinity(os, attr, config, flags) && setCredentials(os, attr, config, flags) &&
-                                setStackLimit(os, attr, config, flags) &&
+    const bool attributes_set = setSessionOrProcessGroup(os, attr, config, flags) &&
+                                setSignals(os, attr, config, flags) && setAffinity(os, attr, config, flags) &&
+                                setCredentials(os, attr, config, flags) && setStackLimit(os, attr, config, flags) &&
                                 setWorkingDirectory(os, resources, config, flags) &&
                                 setSecurityPolicy(os, attr, config);
     if (!attributes_set)
@@ -438,7 +489,10 @@ bool prepareSpawn(
         return false;
     }
 
-    return addCommsFd(os, resources.fileActions(), config, comms_fd, comms);
+    // The comms fd must be duplicated before the terminal is opened: if the Launch Manager was started with a standard
+    // fd closed, comms_fd can be 0, 1 or 2 and would otherwise be replaced by the terminal (same order as on Linux)
+    return addCommsFd(os, resources.fileActions(), config, comms_fd, comms) &&
+           addTerminalFileActions(os, resources.fileActions(), config);
 }
 
 /// @brief Sets the scheduling policy and priority of the held process @p pid.

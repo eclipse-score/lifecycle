@@ -50,6 +50,11 @@
     pipe
     waitfor /dev/pipe
 
+    # Pseudo terminals for the terminal sandbox option test (tests/integration/terminal)
+    echo "---> Starting devc-pty"
+    devc-pty
+    waitfor /dev/ptyp0
+
     # Start random number generator service (provides /dev/random
     # needed by C++ std::random_device and other consumers).
     echo "---> Starting Random"
@@ -162,6 +167,7 @@ toybox                                   # Minimal Unix utilities collection (re
 ### Tools ###
 #############################################
 devb-ram                                 # RAM disk block device manager
+devc-pty                                 # Pseudo terminal manager (/dev/ptyp*, /dev/ttyp*)
 devc-ser8250                             # Serial port driver for 8250/16550 UART controllers (console access)
 fsevmgr                                  # File system event manager
 if_up                                    # Bring network interface up

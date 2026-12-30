@@ -552,6 +552,16 @@ score::cpp::expected<Sandbox, IConfigLoader::Error> convertSandbox(
         }
         result.umask = static_cast<mode_t>(*fb_umask);
     }
+    if (fb_sb->terminal() != nullptr)
+    {
+        // The schema only accepts absolute paths
+        if ((fb_sb->terminal()->size() == 0U) || (fb_sb->terminal()->Get(0U) != '/'))
+        {
+            LM_LOG_ERROR() << "Sandbox::terminal" << fb_sb->terminal()->string_view() << "is not an absolute path";
+            return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+        }
+        result.terminal = fb_sb->terminal()->str();
+    }
     return result;
 }
 

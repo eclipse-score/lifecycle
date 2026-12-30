@@ -19,6 +19,7 @@
 #include <array>
 #include <cerrno>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -390,6 +391,194 @@ TEST_F(SetSchedulingAndSecurityTest, supplementaryGroupsAreCleared)
 
     ExpectSuccessfulSchedulingAndSecurity();
     EXPECT_CALL(*g_syscall_mock, setgroups(0, _)).WillOnce(Return(0));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+}
+
+class TerminalTest : public StartProcessTest
+{
+  protected:
+    void SetUp() override
+    {
+        StartProcessTest::SetUp();
+        RecordProperty("PartiallyVerifies", "comp_req__launch_man__terminal_support");
+
+        // A regular file stands in for the terminal device, as the test cannot rely on a terminal being available
+        const char* const test_tmpdir = std::getenv("TEST_TMPDIR");
+        terminal_path_ = std::string{(test_tmpdir != nullptr) ? test_tmpdir : "/tmp"} + "/start_process_terminal";
+        const int fd = ::open(terminal_path_.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600);
+        ASSERT_NE(fd, -1);
+        static_cast<void>(__real_close(fd));
+        config_.deployment_config.sandbox.terminal = terminal_path_;
+
+        ExpectChildProcessStarts();
+        ExpectSuccessfulChdir();
+        EXPECT_CALL(*g_syscall_mock, sched_setscheduler).Times(AnyNumber()).WillRepeatedly(Return(0));
+        EXPECT_CALL(*g_syscall_mock, setgid).Times(AnyNumber()).WillRepeatedly(Return(0));
+        EXPECT_CALL(*g_syscall_mock, setgroups).Times(AnyNumber()).WillRepeatedly(Return(0));
+        EXPECT_CALL(*g_syscall_mock, setuid).Times(AnyNumber()).WillRepeatedly(Return(0));
+    }
+
+    void TearDown() override
+    {
+        // close() is mocked, so the terminal fd opened by the simulated child is still open
+        if (terminal_fd_ > STDERR_FILENO)
+        {
+            static_cast<void>(__real_close(terminal_fd_));
+        }
+        static_cast<void>(::unlink(terminal_path_.c_str()));
+        StartProcessTest::TearDown();
+    }
+
+    /// @return true if @p fd refers to the file at terminal_path_
+    bool IsTerminalFile(int fd) const
+    {
+        struct stat fd_stat{};
+        struct stat path_stat{};
+        return (__real_fstat(fd, &fd_stat) == 0) && (::stat(terminal_path_.c_str(), &path_stat) == 0) &&
+               (fd_stat.st_dev == path_stat.st_dev) && (fd_stat.st_ino == path_stat.st_ino);
+    }
+
+    std::string terminal_path_;
+    int terminal_fd_{-1};
+};
+
+TEST_F(TerminalTest, terminalBecomesStandardFdsOfNewSession)
+{
+    RecordProperty(
+        "Description",
+        "Verify that a process with a terminal is started as session leader instead of a new process group, and that "
+        "the terminal is opened with the credentials of the component, duplicated to stdin, stdout and stderr and "
+        "closed, before the working directory is changed, so a relative working directory cannot affect it");
+
+    // The fd opened for the terminal, as passed to the first dup2()
+    const auto is_terminal_fd = Truly([this](int fd) {
+        return fd == terminal_fd_;
+    });
+
+    EXPECT_CALL(*g_syscall_mock, setpgid).Times(0);
+    {
+        InSequence seq;
+        EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(Return(forked_pid_));
+        EXPECT_CALL(*g_syscall_mock, setuid).WillOnce(Return(0));
+        EXPECT_CALL(*g_syscall_mock, dup2(Gt(STDERR_FILENO), STDIN_FILENO))
+            .WillOnce(DoAll(SaveArg<0>(&terminal_fd_), Return(STDIN_FILENO)));
+        EXPECT_CALL(*g_syscall_mock, dup2(is_terminal_fd, STDOUT_FILENO)).WillOnce(Return(STDOUT_FILENO));
+        EXPECT_CALL(*g_syscall_mock, dup2(is_terminal_fd, STDERR_FILENO)).WillOnce(Return(STDERR_FILENO));
+        EXPECT_CALL(*g_syscall_mock, close(is_terminal_fd)).WillOnce(Return(0));
+        EXPECT_CALL(*g_syscall_mock, chdir).WillOnce(Return(0));
+    }
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+
+    EXPECT_TRUE(IsTerminalFile(terminal_fd_));
+}
+
+TEST_F(TerminalTest, setsidFails)
+{
+    RecordProperty("Description", "Verify that the forked process exits if it cannot start a new session");
+
+    EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(SetErrnoAndReturn(EPERM, -1));
+    EXPECT_CALL(*g_syscall_mock, setpgid).Times(0);
+    EXPECT_CALL(*g_syscall_mock, dup2).Times(0);
+
+    EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), SysExitException);
+}
+
+TEST_F(TerminalTest, openTerminalFails)
+{
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "Verify that the forked process exits if the terminal cannot be opened");
+
+    config_.deployment_config.sandbox.terminal = terminal_path_ + "_does_not_exist";
+
+    EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(Return(forked_pid_));
+    EXPECT_CALL(*g_syscall_mock, dup2).Times(0);
+    EXPECT_CALL(*g_syscall_mock, execve).Times(0);
+
+    EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), SysExitException);
+}
+
+TEST_F(TerminalTest, dup2TerminalFails)
+{
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty(
+        "Description", "Verify that the forked process exits if the terminal cannot be duplicated to a standard fd");
+
+    EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(Return(forked_pid_));
+    EXPECT_CALL(*g_syscall_mock, dup2(_, STDIN_FILENO))
+        .WillOnce(DoAll(SaveArg<0>(&terminal_fd_), SetErrnoAndReturn(EBADF, -1)));
+    EXPECT_CALL(*g_syscall_mock, execve).Times(0);
+
+    EXPECT_CALL(*g_syscall_mock, sysexit(EXIT_FAILURE)).WillOnce(Throw(SysExitException{}));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), SysExitException);
+}
+
+TEST_F(TerminalTest, dup2TerminalRetriesOnEintr)
+{
+    RecordProperty("DerivationTechnique", "error-guessing");
+    RecordProperty("Description", "Verify that duplicating the terminal is retried when interrupted by a signal");
+
+    EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(Return(forked_pid_));
+    EXPECT_CALL(*g_syscall_mock, dup2(_, STDIN_FILENO))
+        .WillOnce(DoAll(SaveArg<0>(&terminal_fd_), SetErrnoAndReturn(EINTR, -1)))
+        .WillOnce(Return(STDIN_FILENO));
+    EXPECT_CALL(*g_syscall_mock, dup2(_, STDOUT_FILENO)).WillOnce(Return(STDOUT_FILENO));
+    EXPECT_CALL(*g_syscall_mock, dup2(_, STDERR_FILENO)).WillOnce(Return(STDERR_FILENO));
+    EXPECT_CALL(*g_syscall_mock, close(_)).WillOnce(Return(0));
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+}
+
+TEST_F(TerminalTest, terminalOpenedAsStandardFdIsKept)
+{
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty(
+        "Description",
+        "Verify that a terminal that is opened as a standard fd, because the Launch Manager runs without stdin, is not "
+        "duplicated onto itself and not closed, and is duplicated to the other standard fds");
+
+    // Without stdin, open() returns the lowest free fd, STDIN_FILENO, for the terminal
+    const int saved_stdin = ::dup(STDIN_FILENO);
+    ASSERT_NE(saved_stdin, -1);
+    ASSERT_EQ(__real_close(STDIN_FILENO), 0);
+
+    EXPECT_CALL(*g_syscall_mock, setsid).WillOnce(Return(forked_pid_));
+    EXPECT_CALL(*g_syscall_mock, dup2(_, STDIN_FILENO)).Times(0);
+    EXPECT_CALL(*g_syscall_mock, dup2(STDIN_FILENO, STDOUT_FILENO)).WillOnce(Return(STDOUT_FILENO));
+    EXPECT_CALL(*g_syscall_mock, dup2(STDIN_FILENO, STDERR_FILENO)).WillOnce(Return(STDERR_FILENO));
+    EXPECT_CALL(*g_syscall_mock, close(_)).Times(0);
+
+    EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
+
+    // Restore stdin of the test before checking, so a failed check does not leave it pointing at the terminal file
+    const bool stdin_is_terminal = IsTerminalFile(STDIN_FILENO);
+    ASSERT_EQ(__real_dup2(saved_stdin, STDIN_FILENO), STDIN_FILENO);
+    static_cast<void>(__real_close(saved_stdin));
+    EXPECT_TRUE(stdin_is_terminal);
+}
+
+TEST_F(StartProcessTest, noTerminalKeepsSessionAndStandardFds)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__terminal_support");
+    RecordProperty(
+        "Description",
+        "Verify that a process without a terminal gets a new process group in the session of the Launch Manager and "
+        "inherits its stdin, stdout and stderr");
+
+    config_.deployment_config.sandbox.terminal = std::nullopt;
+
+    ExpectChildProcessStarts();
+    ExpectSuccessfulSchedulingAndSecurity();
+    ExpectSuccessfulChdir();
+    EXPECT_CALL(*g_syscall_mock, setpgid(0, forked_pid_)).WillOnce(Return(0));
+    EXPECT_CALL(*g_syscall_mock, setsid).Times(0);
+    EXPECT_CALL(*g_syscall_mock, dup2).Times(0);
 
     EXPECT_THROW(static_cast<void>(StartProcess()), ExecveSuccess);
 }

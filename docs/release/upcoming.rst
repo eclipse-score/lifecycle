@@ -46,6 +46,10 @@ New Features
 
 - The number of worker threads of the Launch Manager, which start and stop components in parallel, is
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
+- A component can run on a terminal with the new ``sandbox.terminal`` option, for example an interactive
+  shell on a serial console. The Launch Manager starts the component as the leader of a new session and
+  opens the configured file as its stdin, stdout and stderr. A terminal device becomes the controlling
+  terminal of the session.
 
 Improvements
 ~~~~~~~~~~~~

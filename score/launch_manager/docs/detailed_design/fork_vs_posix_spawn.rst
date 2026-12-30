@@ -37,10 +37,18 @@ Detailed comparison of fork()+execve() vs posix_spawn (QNX-only)
      - Child: ``dup2(fd, 111)`` + ``fcntl(F_SETFD, 0)`` to clear ``FD_CLOEXEC``
      - File action ``posix_spawn_file_actions_adddup2(fd, 111)``. The dup'ed fd is not ``FD_CLOEXEC``
      - Same result. Native processes get no comms fd in either case
-   * - **Process group** (implicit)
+   * - **Process group** (implicit, without ``sandbox.terminal``)
      - Child: ``setpgid(0, getpid())``
      - ``posix_spawnattr_setpgroup(0)`` + ``POSIX_SPAWN_SETPGROUP``
      - Same result
+   * - **Session** (with ``sandbox.terminal``)
+     - Child: ``setsid()`` instead of ``setpgid()``
+     - ``POSIX_SPAWN_SETSID`` instead of ``POSIX_SPAWN_SETPGROUP``
+     - Same result. The process leads a new session and a new process group
+   * - **Terminal** (``sandbox.terminal``, optional)
+     - Child: ``open(terminal, O_RDWR)`` after ``setuid()``, then ``dup2()`` to fds 0, 1 and 2 and ``close()`` of the opened fd
+     - File actions ``posix_spawn_file_actions_addopen(0, terminal, O_RDWR)`` + ``adddup2(0, 1)`` + ``adddup2(0, 2)``. Launch Manager never opens the terminal itself
+     - Same result. A terminal device becomes the controlling terminal of the new session, as it is opened without ``O_NOCTTY`` by a session leader. Spawn file actions run after the credentials are set, so on both paths the file is opened as the **target uid**. The supplementary groups differ: the fork path sets them before the open, the spawn path only while the process is held, after the open. An open failure makes the child exit with ``EXIT_FAILURE`` on the fork path and makes ``posix_spawn()`` fail → ``kFail`` on the spawn path
    * - **Signal dispositions / mask** (implicit)
      - Child: ``sigaction(SIG_DFL)`` for every signal except KILL/STOP, then ``pthread_sigmask(empty)``
      - ``posix_spawnattr_setsigdefault(all)`` + ``setsigmask(empty)`` (``POSIX_SPAWN_SETSIGDEF | SETSIGMASK``)
@@ -92,7 +100,7 @@ Error handling and observable behavior
    * - Aspect
      - fork() + execve() (current)
      - posix_spawn() (QNX, new)
-   * - Failure while preparing (attributes, ``open(working_dir)``, ``posix_spawn()`` itself)
+   * - Failure while preparing (attributes, ``open(working_dir)``, ``posix_spawn()`` itself, including opening the terminal)
      - Child exits with ``EXIT_FAILURE``. ``startProcess()`` already returned ``kSuccess``
      - ``startProcess()`` returns ``kFail``, ``pid = -1``, no process is created
    * - Failure while configuring the held process (scheduling, groups, rlimits, umask)
@@ -114,5 +122,5 @@ Error handling and observable behavior
      - Needed so buffered output is not duplicated
      - Not needed
    * - Order of application
-     - signals → comms fd → rlimits → pgid → scheduling → affinity → umask → gid → groups → uid → chdir → secpol → exec
-     - At spawn: pgid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd. While held: scheduling → groups → rlimits → umask. Then ``SIGCONT``
+     - signals → comms fd → rlimits → pgid or sid → scheduling → affinity → umask → gid → groups → uid → terminal → chdir → secpol → exec
+     - At spawn: pgid or sid, signals, affinity, uid/gid, stack max, cwd, security type, comms fd, terminal. While held: scheduling → groups → rlimits → umask. Then ``SIGCONT``

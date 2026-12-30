@@ -56,6 +56,7 @@ class SyscallMock
     MOCK_METHOD(int, munmap, (void* __addr, size_t __len), ());
     MOCK_METHOD(void, sysexit, (int status), ());
     MOCK_METHOD(int, setpgid, (pid_t __pid, pid_t __pgid), ());
+    MOCK_METHOD(pid_t, setsid, (), ());
     MOCK_METHOD(int, setgid, (gid_t __gid), ());
     MOCK_METHOD(int, setuid, (uid_t __uid), ());
     MOCK_METHOD(int, sched_setscheduler, (pid_t __pid, int __policy, const struct sched_param*), ());
@@ -222,6 +223,19 @@ int __wrap_setpgid(pid_t __pid, pid_t __pgid)
     }
 
     return __real_setpgid(__pid, __pgid);
+}
+
+// wrap for setsid
+extern pid_t __real_setsid(void);
+
+pid_t __wrap_setsid(void)
+{
+    if (g_syscall_mock)
+    {
+        return g_syscall_mock->setsid();
+    }
+
+    return __real_setsid();
 }
 
 // wrap for setgid

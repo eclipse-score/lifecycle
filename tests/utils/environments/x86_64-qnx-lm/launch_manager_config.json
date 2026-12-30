@@ -25,9 +25,10 @@
     },
     "components": {
         "devc_ser8250": {
-            "description": "Serial port driver providing /dev/ser1",
+            "description": "Serial port driver providing /dev/ser1, in edited mode (-e) so that Ctrl-C and Ctrl-Z of the console generate signals",
             "component_properties": {
                 "binary_name": "devc-ser8250",
+                "process_arguments": ["-e"],
                 "application_profile": {
                     "is_self_terminating": true
                 },
@@ -39,13 +40,18 @@
         "console": {
             "description": "Interactive shell on the serial console",
             "component_properties": {
-                "binary_name": "on",
-                "process_arguments": ["-t", "/dev/ser1", "/bin/sh"],
+                "binary_name": "ksh",
                 "depends_on": ["devc_ser8250"],
                 "application_profile": {
-                    "is_self_terminating": true
+                    "is_self_terminating": false
                 },
                 "ready_condition": {"process_state": "Running"}
+            },
+            "deployment_config": {
+                "recovery_action": { "restart": {} },
+                "sandbox": {
+                    "terminal": "/dev/ser1"
+                }
             }
         },
         "pci_server": {
