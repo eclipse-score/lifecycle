@@ -95,6 +95,19 @@ An example ``mw::com`` config is provided with the following target
 This is a single config that includes both **Launch Manager** and the
 **State Manager** instance definition so they can be used by both.
 
+Every deployment must restrict access to the control service. Replace the
+example UIDs with the actual process UIDs before deploying:
+
+* On ``LaunchManager/StateManager/Instance``, set ``allowedConsumer`` to the
+  dedicated State Manager UID (1001 in ``example_conf.json``). Other applications
+  must not share that UID because the access check uses the process UID.
+* On ``StateManager/LaunchManager/Instance``, set ``allowedProvider`` to the
+  Launch Manager UID (0 in this example).
+
+The example uses ``QM`` for both instances and their permission lists. Keep
+these levels consistent. Use non-empty lists and ``strict`` permission checks
+so an empty list does not fall back to ordinary file permissions.
+
 
 For more information about the ``mw::com`` configuration please refer
 to their documentation and tutorial at documentation
@@ -227,6 +240,8 @@ Two instances of ``LmControlService`` are required, one used by the
       "instanceId": 1,
       "asil-level": "QM",
       "binding": "SHM",
+      "permission-checks": "strict",
+      "allowedConsumer": { "QM": [1001] },
       "events": [
         {
           "eventName": "ActivationResult",

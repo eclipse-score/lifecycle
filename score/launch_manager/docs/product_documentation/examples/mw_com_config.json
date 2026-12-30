@@ -43,6 +43,8 @@
           "instanceId": 1,
           "asil-level": "QM",
           "binding": "SHM",
+          "permission-checks": "strict",
+          "allowedConsumer": { "QM": [1001] },
           "events": [
             {
               "eventName": "ActivationResult",
@@ -75,6 +77,8 @@
           "instanceId": 1,
           "asil-level": "QM",
           "binding": "SHM",
+          "permission-checks": "strict",
+          "allowedProvider": { "QM": [0] },
           "events": [
             {
               "eventName": "ActivationResult"
