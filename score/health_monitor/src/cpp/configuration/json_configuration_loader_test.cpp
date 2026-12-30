@@ -21,6 +21,7 @@
 #include "score/health_monitor/supervisor_client.h"
 #include "score/health_monitor/tag.h"
 #include "score/health_monitor/thread_parameters.h"
+#include "score/health_monitor/time_range.h"
 #include "score/json/json_parser.h"
 #include "score/os/time.h"
 
@@ -336,7 +337,8 @@ TEST(JsonConfigurationLoaderTest, RejectsWrongTypes)
          R"({"schema_version":1,"heartbeat_monitors":{}})",
          WithRange(R"({"min_ms":true,"max_ms":200})"),
          WithRange(R"({"min_ms":-1,"max_ms":200})"),
-         WithRange(R"({"min_ms":4294967296,"max_ms":4294967297})")},
+         WithRange(R"({"min_ms":100,"max_ms":9223372036854775808})"),
+         WithRange(R"({"min_ms":9223372036854775808,"max_ms":9223372036854775808})")},
         ErrorCode::kInvalidConfiguration);
 }
 
@@ -467,6 +469,34 @@ TEST(JsonConfigurationLoaderTest, ParsesDeadlineMonitor)
     auto deadline_monitor = health_monitor.value()->GetDeadlineMonitor(MonitorTagView{"dm"});
     ASSERT_TRUE(deadline_monitor.has_value());
     EXPECT_TRUE(deadline_monitor.value()->GetDeadline(DeadlineTagView{"d"}).has_value());
+}
+
+TEST(JsonConfigurationLoaderTest, ReadsTimeRangeAbove32Bits)
+{
+    RecordFormatTest(
+        "boundary-values", "Check that the bounds of a time range are read up to the largest 63-bit value.");
+
+    const auto config = LoadText(WithRange(R"({"min_ms":4294967296,"max_ms":9223372036854775807})"));
+
+    ASSERT_TRUE(config.has_value());
+    ASSERT_EQ(config.value().heartbeat_monitors.size(), 1U);
+    const TimeRange& range{config.value().heartbeat_monitors.front().range};
+    EXPECT_EQ(range.Min(), std::chrono::milliseconds{4294967296});
+    EXPECT_EQ(range.Max(), std::chrono::milliseconds::max());
+}
+
+TEST(JsonConfigurationLoaderTest, DeadlineRangeHasTheLimitOfTheMonitor)
+{
+    RecordFormatTest(
+        "boundary-values", "Check that a deadline range can have bounds above 32 bits, up to the 41-bit limit.");
+
+    EXPECT_TRUE(ParseAndCreate(DeadlineMonitor(
+                                   R"("deadlines":[{"tag":"d","range":{"min_ms":4294967296,"max_ms":2199023255551}}])"))
+                    .has_value());
+    ExpectError(
+        ParseAndCreate(
+            DeadlineMonitor(R"("deadlines":[{"tag":"d","range":{"min_ms":4294967296,"max_ms":2199023255552}}])")),
+        ErrorCode::kInvalidArgument);
 }
 
 TEST(JsonConfigurationLoaderTest, RejectsMalformedDeadlineMonitor)

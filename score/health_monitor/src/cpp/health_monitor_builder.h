@@ -51,6 +51,7 @@ class HealthMonitorBuilder final
     /// `ErrorCode::kUnsupportedConfigurationVersion` if `schema_version` is not supported.
     /// `ErrorCode::kInvalidConfiguration` if the file is not valid JSON, breaks the schema, or cannot be read.
     /// `ErrorCode::kInvalidConfiguration` also if a range has `min_ms` above `max_ms`.
+    /// `ErrorCode::kInvalidConfiguration` also if a bound of a range is above `std::chrono::milliseconds::max()`.
     /// `ErrorCode::kInvalidConfiguration` also if `file_name` is not a regular file, e.g. a FIFO or a device.
     /// `ErrorCode::kInvalidConfiguration` also if the file is larger than 64 MiB.
     /// `ErrorCode::kInvalidConfiguration` also if `file_name` does not end in `.json`.

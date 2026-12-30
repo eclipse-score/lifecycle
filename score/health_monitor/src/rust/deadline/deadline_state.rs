@@ -16,11 +16,16 @@ use core::fmt::Debug;
 #[derive(Clone, Copy)]
 pub(super) struct DeadlineStateSnapshot(u64);
 
-// Deadline State layout (u64) = | timestamp: u32 | reserved: 28 bits | finished_too_early: 1 bit | reserved: 1 bit | stopped: 1 bit | running: 1 bit |
+// Deadline State layout (u64) = | timestamp: 41 bits | reserved: 19 bits | finished_too_early: 1 bit | reserved: 1 bit | running: 1 bit | stopped: 1 bit |
 const DEADLINE_STATE_MASK: u64 = 0b0000_1111;
 const DEADLINE_STATE_RUNNING: u64 = 0b0000_0010;
 const DEADLINE_STATE_STOPPED: u64 = 0b0000_0001;
 const DEADLINE_STATE_FINISHED_TOO_EARLY: u64 = 0b0000_1000;
+const DEADLINE_TIMESTAMP_BITS: u32 = 41;
+const DEADLINE_TIMESTAMP_OFFSET: u32 = u64::BITS - DEADLINE_TIMESTAMP_BITS;
+
+/// Largest deadline timestamp in milliseconds, about 69.7 years.
+pub(super) const DEADLINE_TIMESTAMP_MAX_MS: u64 = (1 << DEADLINE_TIMESTAMP_BITS) - 1;
 
 impl DeadlineStateSnapshot {
     pub(super) fn new(val: u64) -> Self {
@@ -44,12 +49,18 @@ impl DeadlineStateSnapshot {
     }
 
     /// Get timestamp in milliseconds. This is a offset from an start timer that is stored in DeadlineMonitor
-    pub(super) fn timestamp_ms(&self) -> u32 {
-        ((self.0 & !DEADLINE_STATE_MASK) >> u32::BITS) as u32
+    pub(super) fn timestamp_ms(&self) -> u64 {
+        self.0 >> DEADLINE_TIMESTAMP_OFFSET
     }
 
-    pub(super) fn set_timestamp_ms(&mut self, timestamp: u32) {
-        self.0 = ((timestamp as u64) << u32::BITS) | (self.0 & DEADLINE_STATE_MASK);
+    /// Set timestamp in milliseconds.
+    /// Value is 41-bit, max accepted value is [`DEADLINE_TIMESTAMP_MAX_MS`].
+    pub(super) fn set_timestamp_ms(&mut self, timestamp: u64) {
+        assert!(
+            timestamp <= DEADLINE_TIMESTAMP_MAX_MS,
+            "provided deadline timestamp is out of range"
+        );
+        self.0 = (timestamp << DEADLINE_TIMESTAMP_OFFSET) | (self.0 & DEADLINE_STATE_MASK);
     }
 
     pub(super) fn set_running(&mut self) {
@@ -205,5 +216,21 @@ mod tests {
         let snap2 = DeadlineStateSnapshot::new(val);
         assert_eq!(snap2.timestamp_ms(), 42);
         assert!(snap2.is_running());
+    }
+
+    #[test]
+    fn largest_timestamp_keeps_flags_and_reserved_bits() {
+        let mut snap = DeadlineStateSnapshot::default();
+        snap.set_running();
+        snap.set_timestamp_ms(DEADLINE_TIMESTAMP_MAX_MS);
+        assert_eq!(snap.timestamp_ms(), DEADLINE_TIMESTAMP_MAX_MS);
+        assert_eq!(snap.as_u64(), 0xFFFF_FFFF_FF80_0003);
+    }
+
+    #[test]
+    #[should_panic(expected = "provided deadline timestamp is out of range")]
+    fn set_timestamp_ms_out_of_range() {
+        let mut snap = DeadlineStateSnapshot::default();
+        snap.set_timestamp_ms(1 << 41);
     }
 }

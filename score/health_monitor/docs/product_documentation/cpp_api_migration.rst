@@ -589,7 +589,7 @@ The process terminates if the worker thread cannot start or cannot apply its ``T
 An allocation failure before ``Start()`` returns terminates the process.
 The builders, ``Build()`` and ``Start()`` are ``noexcept``.
 The health monitor does not allocate memory after ``Start()``.
-The process terminates if a deadline would end later than 2^32 - 1 ms after the creation of its monitor.
+The process terminates if a deadline would end later than 2^41 - 1 ms after the creation of its monitor.
 The worker stops the alive notifications at the first failure, so the supervisor detects it.
 
 Test support

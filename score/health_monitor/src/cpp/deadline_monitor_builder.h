@@ -31,6 +31,7 @@ class DeadlineMonitorBuilder final
   public:
     /// @brief Adds a deadline that must stop within `range` after it starts.
     /// @note A second deadline with the same tag makes `HealthMonitorBuilder::Build()` fail.
+    /// @note A range maximum above 2^41 - 1 ms (about 69.7 years) makes `HealthMonitorBuilder::Build()` fail.
     /// @note A monitor without deadlines makes `HealthMonitorBuilder::Build()` fail.
     DeadlineMonitorBuilder AddDeadline(const DeadlineTagView tag, const TimeRange& range) && noexcept;
 
