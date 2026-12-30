@@ -179,11 +179,13 @@ def integration_test(
             "--local-dir=/tmp/score_itf_host/{}".format(name),
         ],
     })
-    final_plugins = plugins + ["@score_lifecycle//tests/utils/plugins:integration_plugin"] + select({
+
+    # integration_plugin comes last so that its docker_configuration fixture overrides the ITF default.
+    final_plugins = plugins + select({
         "//config:integration_docker": ["@score_itf//score/itf/plugins:docker_plugin"],
         "//config:integration_qemu": ["@score_itf//score/itf/plugins:qemu_plugin"],
         "//config:integration_host": ["@score_lifecycle//tests/utils/plugins:localhost_plugin"],
-    })
+    }) + ["@score_lifecycle//tests/utils/plugins:integration_plugin"]
 
     # The QEMU plugin uses a hardcoded port so we can only run one test at a time.
     # See https://github.com/eclipse-score/itf/issues/125.

@@ -62,3 +62,90 @@ If a test ends the Launch Manager, all later tests fail; look at the first failu
 
 The tests check the gaps between the service calls against `MAX_SERVICE_GAP_MS`.
 Limitation: `mw::log` writes under one mutex, so a watchdog serviced from its own thread passes the hang test if that thread logs.
+
+# Kernel tracing
+
+The Launch Manager marks milestones (config loading, graph creation, graph transitions, ...) with `tracePoint()`, see
+[`kernel_trace.hpp`](../../score/launch_manager/src/daemon/src/common/kernel_trace.hpp).
+`tracePoint()` is only active when compiled in with `--config=bench`.
+
+## Linux
+
+On Linux, each `tracePoint()` call writes to the ftrace `trace_marker` file, so it shows up as a `print` event in the
+kernel trace.
+
+### Requirements
+
+- Linux with tracefs mounted at `/sys/kernel/tracing`.
+  If it is missing: `sudo mount -t tracefs nodev /sys/kernel/tracing`.
+- Docker, as for any integration test on `--config=x86_64-linux`.
+
+### Run a test
+
+With `--config=bench` the integration test (fixture `linux_kernel_trace` in
+[`tests/utils/plugins/integration.py`](../utils/plugins/integration.py)) records the trace itself, from inside the
+container, which has the host's tracefs mounted: before the test it clears the trace, enlarges the buffer and turns
+tracing on, after the test it copies the trace to the test outputs and restores the settings.
+
+```sh
+bazel test \
+    --config=x86_64-linux \
+    --config=bench \
+    --cache_test_results=no \
+    --test_output=streamed \
+    //tests/integration/stress_tests/launch_manager:launch_manager
+less bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager/test.outputs/kernel_trace.txt
+```
+
+This works for any `integration_test` target, replace the target to trace another test.
+The trace contains the `tracePoint()` markers and the process exec/exit events. The trace of the host is shared, so
+run one test at a time and keep the host otherwise quiet to get a clean trace.
+
+## QNX
+
+On QNX, each `tracePoint()` call inserts a user event (`_NTO_TRACE_USERFIRST`, with the label as text) into the QNX
+kernel trace. The `tracelogger` of the QNX SDP is included in the `x86_64-qnx` QEMU image, and is only started by the
+integration tests when `--config=bench` is used (it sets `ENABLE_KERNEL_TRACE_IN_TESTS=1`, see `qnx_kernel_trace` in
+[`tests/utils/plugins/integration.py`](../utils/plugins/integration.py)).
+After the test, the trace is copied from the VM into the test outputs and can be decoded on the host.
+
+### Requirements
+
+- QNX SDP 8.0 with a license (for `traceprinter`), and QEMU, as for any QNX integration test, see the
+  [README](../../README.md#integration-tests).
+
+### 1. Run the integration test
+
+For example the stress test:
+
+```sh
+bazel test \
+    --config=x86_64-qnx \
+    --config=bench \
+    --cache_test_results=no \
+    --test_output=streamed \
+    //tests/integration/stress_tests/launch_manager:launch_manager_qemu
+```
+
+The trace is written to
+`bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager_qemu/test.outputs/kernel_trace.kev`.
+The same works for any other `<integration_test>_qemu` target, e.g. `//tests/integration/smoke:smoke_qemu`.
+Without `--config=bench` the `tracelogger` is not started and no file is written.
+
+### 2. View the trace
+
+```sh
+source <path-to-sdp>/qnxsdp-env.sh
+traceprinter -f bazel-testlogs/tests/integration/stress_tests/launch_manager/launch_manager_qemu/test.outputs/kernel_trace.kev > trace.txt
+grep USREVENT trace.txt
+```
+
+The file contains the kernel events of the run that pass the filter described in the notes, so `trace.txt` can still be large.
+
+### Notes
+
+- To keep the trace small, `tracelogger` does not record the kernel call, interrupt, thread and communication events
+  (`_QNX_TRACE_FILTER` in `integration.py`).
+- `tracelogger` records until the test ends (at most 10 minutes) into `/dev/shmem` of the VM, which uses the VM's RAM.
+  The VM's RAM limits the size of the trace, see the filter above.
+- The tests use one VM per test, so each test has its own trace file.

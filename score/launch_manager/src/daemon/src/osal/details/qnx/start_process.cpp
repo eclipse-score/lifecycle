@@ -21,7 +21,7 @@ namespace score::mw::lifecycle::internal::osal
 OsalReturnType
 startProcess(ProcessID& pid, const configuration::ComponentConfig& config, int comms_fd, const IpcCommsP& comms)
 {
-    tracePoint("lm:spawn");
+    tracePoint("lm:spawn_begin");
     return detail::startProcessImpl(detail::SpawnOs{}, pid, config, comms_fd, comms);
 }
 
