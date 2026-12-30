@@ -335,6 +335,7 @@ void Graph::tryQueueNode(ComponentTask task)
 
 void Graph::startComponentRecovery(IComponent& component, std::shared_ptr<const ILocalRecoveryAction> recovery_action)
 {
+    // req-id: comp_req__launch_man__ra_log
     LM_LOG_WARN() << "Component" << component.getIdentifier()
                   << "terminated unexpectedly, starting its recovery action";
     setState(GraphState::kComponentRecovery);

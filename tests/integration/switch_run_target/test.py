@@ -23,6 +23,7 @@ from attribute_plugin import add_test_properties
         "comp_req__launch_man__process_state_comm",
         "comp_req__launch_man__rt_rt_dep",
         "comp_req__launch_man__rt_comp_dep",
+        "comp_req__launch_man__start_named_run_target",
     ],
     partially_verifies=[
         "feat_req__lifecycle__launch_support",

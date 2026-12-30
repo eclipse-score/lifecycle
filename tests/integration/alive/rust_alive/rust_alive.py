@@ -17,10 +17,12 @@ from attribute_plugin import add_test_properties
 
 
 @add_test_properties(
+    fully_verifies=[
+        "comp_req__launch_man__report_liveliness",
+    ],
     partially_verifies=[
         "comp_req__launch_man__report_lang_support",
         "comp_req__launch_man__alive_failure",
-        "comp_req__launch_man__report_liveliness",
     ],
     test_type="requirements-based",
     derivation_technique="error-guessing",

@@ -82,7 +82,7 @@ TEST(LogicMonitorImplCreateTest, CreatesMonitorInTheInitialState)
 
 TEST(LogicMonitorImplCreateTest, CreatesMonitorInAnInitialStateThatIsNotTheFirstNode)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__lg_initial");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__lg_initial");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "requirements-analysis");
     RecordProperty("Description", "Check that the initial state can be any node and not only the first one.");
@@ -97,7 +97,7 @@ TEST(LogicMonitorImplCreateTest, CreatesMonitorInAnInitialStateThatIsNotTheFirst
 
 TEST(LogicMonitorImplCreateTest, RejectsNoStates)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_no_state");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__lg_cfg_no_state");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty("Description", "Check that an empty state list fails with kInvalidArgument.");
@@ -152,7 +152,7 @@ TEST(LogicMonitorImplCreateTest, RejectsUndefinedTarget)
 
 TEST(LogicMonitorImplCreateTest, RejectsUndefinedInitialState)
 {
-    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__lg_cfg_no_initial");
+    RecordProperty("FullyVerifies", "comp_req__health_monitor__lg_cfg_no_initial");
     RecordProperty("TestType", "requirements-based");
     RecordProperty("DerivationTechnique", "equivalence-classes");
     RecordProperty("Description", "Check that an initial state without a node fails with kInvalidArgument.");

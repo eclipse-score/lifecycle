@@ -57,7 +57,9 @@
             "component_properties": {
                 "binary_name": "cpp_alive_process",
                 "process_arguments": [
-                    "--reports=5"
+                    "--reports=5",
+                    "--sigterm_file=too_few_component_sigterm_received",
+                    "--cleanup_file=too_few_component_cleanup_done"
                 ]
             }
         },
@@ -65,13 +67,19 @@
             "component_properties": {
                 "binary_name": "cpp_alive_process",
                 "process_arguments": [
-                    "--period_ms=5"
+                    "--period_ms=5",
+                    "--sigterm_file=too_many_component_sigterm_received",
+                    "--cleanup_file=too_many_component_cleanup_done"
                 ]
             }
         },
         "success_component": {
             "component_properties": {
-                "binary_name": "cpp_alive_process"
+                "binary_name": "cpp_alive_process",
+                "process_arguments": [
+                    "--sigterm_file=success_component_sigterm_received",
+                    "--cleanup_file=success_component_cleanup_done"
+                ]
             }
         },
         "verification_component": {

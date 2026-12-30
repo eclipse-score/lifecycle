@@ -45,6 +45,13 @@ from lifecycle_config import (
 # ---------------------------------------------------------------------------
 
 
+@add_test_properties(
+    fully_verifies=[
+        "comp_req__launch_man__central_default_defines",
+    ],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
 def test_preprocessing_basic():
     """
     Basic smoketest for the preprocess_defaults function, to ensure that defaults are being applied and overridden correctly.
