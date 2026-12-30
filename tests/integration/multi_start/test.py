@@ -18,7 +18,6 @@ from attribute_plugin import add_test_properties
 
 @add_test_properties(
     fully_verifies=["comp_req__launch_man__multi_start_support"],
-    partially_verifies=["feat_req__lifecycle__running_processes"],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )

@@ -10,14 +10,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
-"""Launch Manager session and test applications of the Health Monitor feature tests."""
+"""Test applications of the Health Monitor feature tests."""
 
-import logging
-from pathlib import Path
 from typing import Optional
 
-import pytest
-
+from tests.utils.testing_utils.launch_manager import LaunchManagerSession
 from tests.utils.testing_utils.target_utils import (
     assert_stays_false,
     file_exists,
@@ -28,72 +25,7 @@ from tests.utils.testing_utils.target_utils import (
     wait_until,
 )
 
-logger = logging.getLogger(__name__)
-
 LANGUAGES = ["cpp", "rust"]
-
-
-class LaunchManagerSession:
-    STARTUP_RUN_TARGET = "Startup"
-
-    def __init__(self, target, remote_directory: Path):
-        self.target = target
-        self.remote_directory = remote_directory
-        self._process = None
-
-    @property
-    def fallback_file(self) -> Path:
-        # `fallback_marker` in the fallback Run Target of config.json writes it.
-        return self.remote_directory / "fallback_reached"
-
-    def start(self):
-        remove_file(self.target, self.fallback_file)
-        self._process = self.target.execute_async(
-            str(self.remote_directory / "launch_manager"),
-            args=["-c", str(self.remote_directory / "etc/config.bin")],
-            cwd=str(self.remote_directory),
-        )
-        # lmcontrol succeeds once Startup is active.
-        wait_until(
-            lambda: self._request_run_target(self.STARTUP_RUN_TARGET),
-            timeout_s=10.0,
-            message="Launch Manager did not activate the Startup Run Target",
-            interval_s=0.2,
-        )
-
-    def stop(self):
-        if not self.is_running():
-            pytest.fail("Launch Manager ended before the end of the session")
-        # `test_end` in TestEnd ends the Launch Manager.
-        self.activate_run_target("TestEnd")
-        exit_code = self._process.wait(timeout_s=15.0)
-        assert exit_code == 0, f"Launch Manager exited with {exit_code}"
-
-    def is_running(self) -> bool:
-        return self._process is not None and self._process.is_running()
-
-    def activate_run_target(self, name: str):
-        assert self._request_run_target(name), f"Couldn't request Run Target {name}"
-
-    def remove_fallback_marker(self):
-        remove_file(self.target, self.fallback_file)
-
-    def fallback_reached(self) -> bool:
-        return file_exists(self.target, self.fallback_file)
-
-    def output_length(self) -> int:
-        return len(self._process.get_output())
-
-    def output_since(self, position: int) -> str:
-        return self._process.get_output()[position:]
-
-    def _request_run_target(self, name: str) -> bool:
-        exit_code, output = self.target.execute(
-            f"{self.remote_directory / 'lmcontrol'} {name}"
-        )
-        if exit_code != 0:
-            logger.info("lmcontrol %s failed: %s", name, output)
-        return exit_code == 0
 
 
 class HmApp:
@@ -148,6 +80,13 @@ class HmApp:
         )
         assert self.is_running(), f"{self.name} ended while it reported correctly"
 
+    def assert_fault_triggers_recovery(self):
+        """Start, check that there is no recovery, inject the fault and check the recovery."""
+        self.start()
+        self.assert_no_recovery()
+        self.inject_fault()
+        self.assert_recovery()
+
     def assert_recovery(self):
         wait_until(
             self._session.fallback_reached,
@@ -158,12 +97,13 @@ class HmApp:
         self._assert_killed()
 
     def _assert_alive_supervision_expired(self):
-        expected = f"AliveSupervision({self.name})switchedtoEXPIRED"
+        # 0 notifications: an expiry caused by too many notifications does not match.
+        expected = f"AliveSupervision({self.name})switchedtoEXPIRED,dueto0reportedaliveindication(s)"
         wait_until(
             lambda: expected in self._output_since_fault_without_whitespace(),
             timeout_s=2.0,
             message=f"The Launch Manager did not report that the alive supervision of {self.name} expired "
-            "after the fault",
+            "for missing alive notifications after the fault",
         )
 
     def _output_since_fault_without_whitespace(self) -> str:

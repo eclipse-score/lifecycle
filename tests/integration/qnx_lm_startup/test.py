@@ -21,9 +21,6 @@ DAEMONS = ["devc-ser8250", "pci-server", "random", "io-sock", "sshd"]
 # Expected QNX devices
 DEVICES = ["/dev/ser1", "/dev/pci", "/dev/random", "/dev/socket", "/dev/ram1"]
 
-# Directories that were mounted during startup and expected to be writable
-WRITABLE_DIRECTORIES = ["/tmp", "/tmp_discovery"]
-
 
 def run(target, command):
     exit_code, output = target.execute(command)
@@ -36,14 +33,25 @@ def running_processes(target):
     return output
 
 
+def assert_writable_directory(target, directory):
+    exit_code, output = run(target, f"ls -ld {directory}")
+    assert exit_code == 0, f"{directory} does not exist: {output}"
+    assert output.startswith("drwxrwxrwx"), (
+        f"{directory} is not world writable: {output}"
+    )
+    exit_code, output = run(
+        target, f"touch {directory}/qnx_lm_startup && rm {directory}/qnx_lm_startup"
+    )
+    assert exit_code == 0, f"{directory} is not writable: {output}"
+
+
 TEST_PROPERTIES = dict(
-    partially_verifies=[],
     test_type="interface-test",
     derivation_technique="explorative-testing",
 )
 
 
-@add_test_properties(**TEST_PROPERTIES)
+@add_test_properties(partially_verifies=[], **TEST_PROPERTIES)
 def test_launch_manager_is_running(target):
     """
     Objective: Verifies that the Launch Manager is running.
@@ -53,7 +61,13 @@ def test_launch_manager_is_running(target):
     assert "launch_manager" in running_processes(target)
 
 
-@add_test_properties(**TEST_PROPERTIES)
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__start_named_run_target",
+        "comp_req__launch_man__rt_comp_dep",
+    ],
+    **TEST_PROPERTIES,
+)
 @pytest.mark.parametrize("daemon", DAEMONS)
 def test_daemon_is_running(target, daemon):
     """
@@ -64,7 +78,10 @@ def test_daemon_is_running(target, daemon):
     assert daemon in running_processes(target), f"{daemon} is not running"
 
 
-@add_test_properties(**TEST_PROPERTIES)
+@add_test_properties(
+    partially_verifies=["comp_req__launch_man__start_named_run_target"],
+    **TEST_PROPERTIES,
+)
 @pytest.mark.parametrize("device", DEVICES)
 def test_device_exists(target, device):
     """
@@ -76,20 +93,29 @@ def test_device_exists(target, device):
     assert exit_code == 0, f"{device} does not exist: {output}"
 
 
-@add_test_properties(**TEST_PROPERTIES)
-@pytest.mark.parametrize("directory", WRITABLE_DIRECTORIES)
-def test_directory_is_writable(target, directory):
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__dep_based_startup_order",
+        "comp_req__launch_man__conf_of_comp_ready_cond",
+        "comp_req__launch_man__process_launch_args",
+    ],
+    **TEST_PROPERTIES,
+)
+def test_launch_manager_mount_is_writable(target):
     """
-    Objective: Verifies that the RAM backed directories have been created and mounted.
+    Objective: The Startup Run Target mounts /tmp as a RAM disk.
+    The components devb-ram, mkqnx6fs, mount and chmod start in this order.
 
-    Expected Behaviour: Every directory exists, is world writable and a file can be created and removed in it.
+    Expected Behaviour: /tmp exists and everyone can write to it.
     """
-    exit_code, output = run(target, f"ls -ld {directory}")
-    assert exit_code == 0, f"{directory} does not exist: {output}"
-    assert output.startswith("drwxrwxrwx"), (
-        f"{directory} is not world writable: {output}"
-    )
-    exit_code, output = run(
-        target, f"touch {directory}/qnx_lm_startup && rm {directory}/qnx_lm_startup"
-    )
-    assert exit_code == 0, f"{directory} is not writable: {output}"
+    assert_writable_directory(target, "/tmp")
+
+
+@add_test_properties(partially_verifies=[], **TEST_PROPERTIES)
+def test_startup_script_mount_is_writable(target):
+    """
+    Objective: The startup script mounts /tmp_discovery as a RAM disk before it starts the Launch Manager.
+
+    Expected Behaviour: /tmp_discovery exists and everyone can write to it.
+    """
+    assert_writable_directory(target, "/tmp_discovery")

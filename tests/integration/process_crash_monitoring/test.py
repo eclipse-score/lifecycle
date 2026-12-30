@@ -23,6 +23,7 @@ from attribute_plugin import add_test_properties
         "feat_req__lifecycle__recovery_action_support",
         "comp_req__launch_man__ra_comp_switch_rt",
         "comp_req__launch_man__failure_detect",
+        "comp_req__launch_man__ra_comp_fallback",
     ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",

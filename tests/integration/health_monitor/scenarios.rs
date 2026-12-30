@@ -147,13 +147,14 @@ pub(crate) fn run_logic_scenario(fault: Option<Fault>, harness: &Harness) -> Res
         StateTagView::new("working"),
         StateTagView::new("reporting"),
     ];
+    // idle is added last, so a monitor that starts in the first added state fails.
     let mut health_monitor = HealthMonitorBuilder::new()
         .add_logic_monitor(
             logic_monitor_tag,
             LogicMonitorBuilder::new(states[0])
-                .add_state(states[0], &[states[1]])
                 .add_state(states[1], &[states[2]])
-                .add_state(states[2], &[states[0]]),
+                .add_state(states[2], &[states[0]])
+                .add_state(states[0], &[states[1]]),
         )
         .with_internal_processing_cycle(INTERNAL_PROCESSING_CYCLE)
         .with_supervisor_api_cycle(SUPERVISOR_API_CYCLE)

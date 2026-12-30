@@ -21,6 +21,7 @@ from attribute_plugin import add_test_properties
         "comp_req__launch_man__ra_rt_sm_notify",
     ],
     partially_verifies=[
+        "comp_req__launch_man__ra_comp_fallback",
         # Health monitoring requirements not yet ready
     ],
     test_type="requirements-based",

@@ -22,6 +22,8 @@ from tests.integration.health_monitor.hm_helpers import LANGUAGES
         "feat_req__lifecycle__liveliness_detection",
         "feat_req__lifecycle__recovery_action_support",
         "feat_req__lifecycle__prog_lang",
+        "comp_req__health_monitor__lg_initial",
+        "comp_req__health_monitor__alive_notify",
     ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
@@ -33,6 +35,7 @@ def test_valid_state_sequence_does_not_trigger_recovery(language, hm_app):
 
     Test steps:
     1. Start the application, which cycles through the states idle, working and reporting.
+       The first transition starts from the initial state idle.
     2. Check that no recovery action happens while it reports correctly.
 
     Expected Behaviour: The application keeps running.
@@ -50,36 +53,46 @@ def test_valid_state_sequence_does_not_trigger_recovery(language, hm_app):
         "feat_req__lifecycle__recovery_action_support",
         "feat_req__lifecycle__prog_lang",
         "feat_req__lifecycle__monitor_processes",
+        "comp_req__health_monitor__lg_invalid_trans",
+        "comp_req__health_monitor__lg_initial",
+        "comp_req__health_monitor__alive_notify",
+        "comp_req__health_monitor__alive_withhold",
     ],
     test_type="fault-injection",
     derivation_technique="equivalence-classes",
 )
-@pytest.mark.parametrize(
-    "scenario",
-    [
-        pytest.param("logic_invalid_transition", id="invalid_transition"),
-        pytest.param("logic_unknown_state", id="unknown_state"),
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_invalid_transition_triggers_recovery(language, hm_app):
+    """
+    Objective: Logical supervision detects a transition that the state graph does not allow.
+
+    Expected Behaviour: The Health Monitor stops sending alive notifications.
+    The Launch Manager activates the fallback Run Target and kills the application.
+    """
+    hm_app(language, "logic_invalid_transition").assert_fault_triggers_recovery()
+
+
+@add_test_properties(
+    partially_verifies=[
+        "feat_req__lifecycle__hm_logical",
+        "feat_req__lifecycle__liveliness_detection",
+        "feat_req__lifecycle__recovery_action_support",
+        "feat_req__lifecycle__prog_lang",
+        "feat_req__lifecycle__monitor_processes",
+        "comp_req__health_monitor__lg_unknown_state",
+        "comp_req__health_monitor__lg_initial",
+        "comp_req__health_monitor__alive_notify",
+        "comp_req__health_monitor__alive_withhold",
     ],
+    test_type="fault-injection",
+    derivation_technique="equivalence-classes",
 )
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_logical_error_triggers_recovery(language, scenario, hm_app):
+def test_transition_to_unknown_state_triggers_recovery(language, hm_app):
     """
-    Objective: Verifies that logical supervision detects a transition that the graph does not allow and a state outside the graph.
+    Objective: Logical supervision detects a transition to an unknown state.
 
-    Test steps:
-    1. Start the application, which cycles through the states idle, working and reporting.
-    2. Check that no recovery action happens while it reports correctly.
-    3. Inject the fault once.
-       `invalid_transition`: one transition skips a state.
-       `unknown_state`: one transition goes to a state outside the graph, and then the transitions stop.
-    4. Wait for the recovery action.
-
-    Expected Behaviour: The alive supervision of the application in the Launch Manager expires.
-    The Launch Manager activates the fallback Run Target.
-    The application was killed, not shut down gracefully.
+    Expected Behaviour: The Health Monitor stops sending alive notifications.
+    The Launch Manager activates the fallback Run Target and kills the application.
     """
-    app = hm_app(language, scenario)
-    app.start()
-    app.assert_no_recovery()
-    app.inject_fault()
-    app.assert_recovery()
+    hm_app(language, "logic_unknown_state").assert_fault_triggers_recovery()
