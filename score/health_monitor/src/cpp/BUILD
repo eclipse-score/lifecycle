@@ -207,6 +207,7 @@ cc_gtest_unit_test(
         "health_monitor_builder_test.cpp",
         "heartbeat_monitor/heartbeat_monitor_impl_test.cpp",
         "heartbeat_monitor/heartbeat_state_test.cpp",
+        "internal/failure_log_test.cpp",
         "internal/fake_monotonic_time.h",
         "internal/fetch_update_test.cpp",
         "internal/health_monitor_impl_test.cpp",

@@ -139,6 +139,39 @@ rust_library(
     deps = COMMON_RUST_DEPS,
 )
 
+# Runs only the failure log tests, because they install a global logger of their own.
+# The other targets skip them, because each of them is ignored.
+rust_test(
+    name = "failure_log_tests",
+    args = [
+        "failure_log_tests::",
+        "--ignored",
+    ],
+    crate = ":health_monitoring_lib",
+    crate_features = ["stub_supervisor_api_client"],
+    rustc_flags = [
+        "-C",
+        "link-arg=-lm",
+        "-C",
+        "link-arg=-lc",
+    ] + select({
+        "@platforms//os:qnx": ["-Clink-arg=-lc++"],
+        "@platforms//os:linux": [
+            "-Clink-arg=-lrt",
+            "-Clink-arg=-lstdc++",
+        ],
+    }),
+    target_compatible_with = [
+        "@score_cpp_policies//sanitizers/constraints:no_tsan",
+        "@score_cpp_policies//sanitizers/constraints:no_asan",
+    ] + select({
+        "//config:unit_qemu": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//config:unit_host": ["@platforms//os:linux"],  # see https://github.com/eclipse-score/lifecycle/issues/272
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["@score_baselibs//score/log_rust/stdout_logger"],
+)
+
 # Counts allocations with its own global allocator, so it is a binary of its own.
 # The harness allocates while it runs another test, so the tests run one at a time.
 lm_rust_test(

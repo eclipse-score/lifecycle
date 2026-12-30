@@ -17,6 +17,8 @@ mod common;
 #[cfg(all(test, not(loom)))]
 mod death_test;
 mod error;
+#[cfg(all(test, not(loom)))]
+mod failure_log_tests;
 mod ffi;
 mod health_monitor;
 mod log;
