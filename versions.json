@@ -200,6 +200,11 @@
     "name": "pr-1478 (5a18f49)"
   },
   {
+    "version": "pr-1480",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1480/",
+    "name": "pr-1480 (999328d)"
+  },
+  {
     "version": "pr-902",
     "url": "https://eclipse-score.github.io/lifecycle/pr-902/"
   },
@@ -254,10 +259,5 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
-  },
-  {
-    "version": "pr-1480",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1480/",
-    "name": "pr-1480 (999328d)"
   }
 ]
