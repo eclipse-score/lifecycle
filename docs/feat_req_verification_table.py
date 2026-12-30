@@ -67,16 +67,16 @@ class FeatReqVerificationTableDirective(SphinxDirective):
         return [feat_req_verification_table()]
 
 
-def _comp_req_state(comp_req):
-    """Return the verification state of a component requirement.
+def requirement_state(requirement):
+    """Return the verification state of a requirement, e.g. a component requirement.
 
     - VERIFIED: at least one test fully verifies it
     - PARTLY_VERIFIED: it is only partially verified by tests
     - NOT_VERIFIED: no test verifies it
     """
-    if comp_req.get("fully_verifies_back"):
+    if requirement.get("fully_verifies_back"):
         return VerificationState.VERIFIED
-    if comp_req.get("partially_verifies_back"):
+    if requirement.get("partially_verifies_back"):
         return VerificationState.PARTLY_VERIFIED
     return VerificationState.NOT_VERIFIED
 
@@ -130,7 +130,7 @@ def _collect_row(feat_req, needs):
     where the list holds the component requirements derived from ``feat_req``.
     """
     comp_reqs = _get_comp_reqs(feat_req, needs)
-    comp_states = list(map(_comp_req_state, comp_reqs))
+    comp_states = list(map(requirement_state, comp_reqs))
     return _feat_req_state(comp_states), feat_req, list(zip(comp_reqs, comp_states))
 
 
