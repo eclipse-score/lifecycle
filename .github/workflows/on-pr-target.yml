@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         bazel-config: [x86_64-qnx, arm64-qnx]
-    uses: eclipse-score/cicd-workflows/.github/workflows/qnx-build.yml@64c066ef9acfea34857b919ed8eda226e7167334
+    uses: eclipse-score/cicd-workflows/.github/workflows/qnx-build.yml@a3239dcbecdb4c6f81bea7de852785e558d288a9
     permissions:
       contents: read
       pull-requests: read
