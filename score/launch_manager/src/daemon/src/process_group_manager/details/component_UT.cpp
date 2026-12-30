@@ -210,7 +210,7 @@ TEST(ComponentTest, DeactivateReturnsSuccessWhenStopActionReturnsSuccess)
 TEST(ComponentTest, ReadyConditionWaitsWithConfiguredReadyTimeout)
 {
     RecordProperty("TestType", "interface-test");
-    RecordProperty("DerivationTechnique", "interface-analysis");
+    RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty(
         "Description",
         "Given a component configured with a ready timeout. "
@@ -3265,11 +3265,10 @@ class ComponentShutdownTest : public Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "component-test");
+        RecordProperty("TestType", "requirements-based");
         RecordProperty("DerivationTechnique", "equivalence-classes");
         RecordProperty(
             "FullyVerifies", "comp_req__launch_man__graceful_p_shutd, comp_req__launch_man__instant_p_shutd");
-        RecordProperty("PartiallyVerifies", "feat_req__lifecycle__process_termination");
     }
 
     /// @brief Creates and activates the component with strict stop and force stop mocks.

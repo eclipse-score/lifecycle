@@ -42,7 +42,7 @@ class SupervisionEventQueue_UT : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
     }
 };
 

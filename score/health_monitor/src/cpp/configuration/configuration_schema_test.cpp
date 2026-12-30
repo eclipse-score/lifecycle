@@ -158,7 +158,7 @@ const Object& ItemsOf(const Object& object, const std::string_view key)
 void RecordSchemaTest(const std::string& description)
 {
     ::testing::Test::RecordProperty("TestType", "interface-test");
-    ::testing::Test::RecordProperty("DerivationTechnique", "analysis-of-requirements");
+    ::testing::Test::RecordProperty("DerivationTechnique", "design-analysis");
     ::testing::Test::RecordProperty("Description", description);
 }
 

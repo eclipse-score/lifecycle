@@ -43,7 +43,7 @@ class CycleTimeValidatorTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
     }
 
     MockOsClockInterface mock_clock_;

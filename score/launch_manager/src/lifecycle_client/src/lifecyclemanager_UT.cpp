@@ -43,7 +43,7 @@ class LifeCycleManagerTest : public ::testing::Test
   protected:
     void SetUp() override
     {
-        RecordProperty("TestType", "unit-test");
+        RecordProperty("TestType", "requirements-based");
         // Set up default expectations for report_running mock
         EXPECT_CALL(report_running_mock_, ctor()).Times(AnyNumber());
         EXPECT_CALL(report_running_mock_, dtor()).Times(AnyNumber());
@@ -429,7 +429,7 @@ TEST_F(LifeCycleManagerTest, GivenRunningApplication_ExpectStopNotRequested_When
 
 TEST_F(LifeCycleManagerTest, GivenNoApplication_ExpectQuickExitCalled_WhenSigWaitReturnsNonZero_ThenExitsWithFailure)
 {
-    RecordProperty("DerivationTechnique", "boundary-value-analysis");
+    RecordProperty("DerivationTechnique", "boundary-values");
     RecordProperty(
         "Description",
         "Given a LifeCycleManager with no application set. "
