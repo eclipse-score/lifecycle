@@ -15,7 +15,7 @@ load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
 load("@score_itf//:defs.bzl", "py_itf_test")
 load("@score_lifecycle_pip//:requirements.bzl", "all_requirements")
 load("//:defs.bzl", "launch_manager_config")
-load("//tests/utils/bazel:constants.bzl", "SCORE_TEST_INSTALL_PREFIX")
+load("//tests/utils/bazel:constants.bzl", "SCORE_SECPOL_TYPE", "SCORE_TEST_INSTALL_PREFIX", "SCORE_TEST_UID")
 
 DEFAULT_QEMU_CONFIG = "//config:qemu_config"
 DEFAULT_QEMU_IMAGE = "//config:qemu_image"
@@ -159,6 +159,7 @@ def integration_test(
         "//config:integration_qemu": [
             qemu_config,
             qemu_image,
+            "@score_lifecycle//tests:secpol",
         ],
         "//conditions:default": [],
     })
@@ -166,17 +167,25 @@ def integration_test(
         "-p attribute_plugin",
         "--score-test-binary-path=$(location :{})".format(test_tar_name),
         "--score-test-remote-directory={}/tests/{}".format(install_prefix, install_name),
+        "--score-test-uid={}".format(SCORE_TEST_UID),
     ] + select({
         "//config:integration_docker": [
             "--docker-image-bootstrap=$(location {})".format(docker_image_target),
             "--docker-image={}".format(docker_image_tag),
+            "--score-system=linux",
         ],
         "//config:integration_qemu": [
             "--qemu-config=$(location {})".format(qemu_config),
             "--qemu-image=$(location {})".format(qemu_image),
+            "--score-system=qnx",
+            # Checks the policy secpolgenerate recorded during the test (skipped on images without it).
+            "--secpolgenerate",
+            "--score-expected-secpol=$(location @score_lifecycle//tests:secpol)",
+            "--launch-manager-type={}".format(SCORE_SECPOL_TYPE),
         ],
         "//config:integration_host": [
             "--local-dir=/tmp/score_itf_host/{}".format(name),
+            "--score-system=linux",
         ],
     })
     final_plugins = plugins + ["@score_lifecycle//tests/utils/plugins:integration_plugin"] + select({

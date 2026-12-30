@@ -1,0 +1,155 @@
+# This represents a policy that should allow a system to perform all the
+# same actions as have been observed since the policy generator has been
+# running.
+
+# There have been one or more uses of secpol_resmgr_attach() that can have
+# permissions set for them in the policy. See the mount_point entries at
+# the end.
+
+# Don't want any default abilities
+type default_rules;
+allow default_rules self:ability {};
+
+type default;
+type default__privsep;
+type default__run;
+
+ability iofunc/chown allow { root };
+ability iofunc/dup allow { root };
+ability vfs/mount-blk allow { root };
+ability vfs/pregrow allow { root };
+ability vfs/relearn allow { root };
+ability vfs/stats-clear allow { root };
+ability vfs/fs-control allow { root };
+ability network/privport allow { root };
+ability network/rawsocket allow { root };
+ability network/reuseport allow { root };
+ability network/ipsec allow { root };
+ability network/admin allow { root };
+ability network/jailroot allow { root nonroot };
+
+# The test harness starts the launch manager over SSH as `on -T score_lifecycle_t`,
+# so the SSH session's type must be allowed to switch to it, and to drop to the test uid/gid
+# (@SCORE_TEST_UID@, SCORE_TEST_UID in tests/utils/bazel/constants.bzl, substituted at build time). score_lifecycle_t itself
+# is declared in quality/security/secpol.txt, which is compiled together with this file.
+# === Rules for type default ============
+allow_attach default {
+    /dev/slog
+    /dev/slog2/notify
+    /dev/slog2/stdout
+    /dev/slog2/stderr
+    /dev/console
+    dumper+:/proc/dumper
+    mqueue:/
+    /dev/mqueue
+    all+:/dev/pci/server_id_1
+    /dev/random
+    /dev/urandom
+    /dev/ser1
+    /dev/ser2
+    /dev/ttyp0
+    /dev/ptyp0
+    /dev/ttyp1
+    /dev/ptyp1
+    /dev/ttyp2
+    /dev/ptyp2
+    /dev/ttyp3
+    /dev/ptyp3
+    /dev/ttyp4
+    /dev/ptyp4
+    /dev/ttyp5
+    /dev/ptyp5
+    /dev/ttyp6
+    /dev/ptyp6
+    /dev/ttyp7
+    /dev/ptyp7
+    /dev/fsmgr
+    /dev/fsnotify
+    /dev/ram0
+    mount:/
+    /dev/hd0
+    socket+:/dev/socket/1
+    socket+:/dev/socket/2
+    socket+:/dev/socket/28
+    socket+:/dev/socket/17
+    socket+:/dev/socket/27
+    /dev/tun
+    /dev/tap
+    /dev/vmnet
+    /dev/io-sock
+    /dev/netmap
+    /dev/bpf
+    /dev/pfil
+    /dev/pf
+    /dev/profiler
+    /tmp
+};
+allow_link default {
+    /proc/boot/libsecpol.so.1
+};
+allow default self:ability {
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+    srandom
+    settypeid:score_lifecycle_t
+    setuid
+    setgid
+};
+derive_type default run default__run;
+derive_type default privsep default__privsep;
+
+# === Rules for type default__privsep ============
+# The privilege separated child of sshd drops to the sshd user (uid 15, gid 6, see /etc/passwd in
+# init.build). Without these rules sshd closes every connection right after the banner.
+allow default__privsep self:ability {
+    setuid:15
+    setgid:6
+};
+
+# === Extra rules for the Launch Manager type ============
+# The non-root tests start the launch manager and its components as the test uid, which the
+# launch manager policy in quality/security/secpol.txt does not know about.
+allow score_lifecycle_t self:ability {
+    nonroot
+    rlimit_peer:@SCORE_TEST_UID@
+};
+
+# === Rules for type default__run ============
+allow_attach default__run {
+    /tmp
+};
+allow default__run self:ability {
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+    srandom
+    settypeid:score_lifecycle_t
+    setuid
+    setgid
+};
+# === Mount point permission rules ============
+# These represent uses of secpol_resmgr_attach(). By using mount_point
+# rules you can set the permissions used for these mount points.
+# mount_point ... /dev/pci/server_id_1;
+# mount_point ... /dev/random;
+# mount_point ... /dev/ser1;
+# mount_point ... /dev/ser2;
+# mount_point ... /dev/fsmgr;
+# mount_point ... /dev/fsnotify;
+# mount_point ... /dev/socket/1;
+# mount_point ... /dev/socket/2;
+# mount_point ... /dev/socket/28;
+# mount_point ... /dev/socket/17;
+# mount_point ... /dev/socket/27;
+# mount_point ... /dev/tun;
+# mount_point ... /dev/tap;
+# mount_point ... /dev/vmnet;
+# mount_point ... /;
+# mount_point ... /dev/io-sock/;
+# mount_point ... /dev/netmap;
+# mount_point ... /dev/bpf;
+# mount_point ... /dev/pfil;
+# mount_point ... /dev/pf;

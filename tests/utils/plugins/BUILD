@@ -39,6 +39,7 @@ py_library(
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//visibility:public"],
     deps = [
+        "//tests/utils/testing_utils",
         "@score_itf//score/itf/plugins:core",
     ],
 )

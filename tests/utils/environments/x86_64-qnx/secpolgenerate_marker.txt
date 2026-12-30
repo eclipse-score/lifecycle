@@ -1,0 +1,1 @@
+This file in the image makes startup.sh run secpolgenerate on top of /proc/boot/secpol.bin.
