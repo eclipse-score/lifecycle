@@ -48,7 +48,7 @@ class ProcessStartAction final : public IStartAction
     /// @return The started process, with its exit status if it terminated before it could be
     ///         tracked, or an error if the process could not be started or tracked. A process which
     ///         could not be tracked is killed.
-    Result<StartedResource> start(cpp::stop_token stop_token, IComponent& component) const override;
+    Result<Handle> start(cpp::stop_token stop_token, IComponent& component) const override;
 
   private:
     /// @brief Insert the started process into the process map, so that its termination is
@@ -58,7 +58,7 @@ class ProcessStartAction final : public IStartAction
     /// @param component The component which owns the process.
     /// @return The started process, with its exit status if it has already terminated, or
     ///         std::nullopt if the process could not be inserted into the process map.
-    [[nodiscard]] std::optional<StartedResource>
+    [[nodiscard]] std::optional<Handle>
     track(osal::ProcessID pid, const osal::IpcCommsP& sync, IComponent& component) const;
 
     /// @brief The process launcher used to start the process.

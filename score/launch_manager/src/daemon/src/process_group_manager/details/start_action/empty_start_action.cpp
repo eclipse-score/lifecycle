@@ -19,9 +19,9 @@
 namespace score::mw::lifecycle::internal
 {
 
-Result<StartedResource> EmptyStartAction::start(cpp::stop_token /*stop_token*/, IComponent& /*component*/) const
+Result<Handle> EmptyStartAction::start(cpp::stop_token /*stop_token*/, IComponent& /*component*/) const
 {
-    return StartedResource{EmptyHandle{}, std::nullopt};
+    return Handle{EmptyHandle{}};
 }
 
 }  // namespace score::mw::lifecycle::internal

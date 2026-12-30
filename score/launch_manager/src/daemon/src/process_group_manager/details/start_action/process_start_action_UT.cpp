@@ -68,11 +68,11 @@ TEST_F(ProcessStartActionTest, StartStartsProcessAndTracksItForComponent)
     EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, &component_))
         .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kInserted}));
 
-    const Result<StartedResource> result = sut_.start(cpp::stop_token{}, component_);
+    const Result<Handle> result = sut_.start(cpp::stop_token{}, component_);
 
     ASSERT_TRUE(result.has_value());
-    expectStartedProcessHandle(result.value().handle);
-    EXPECT_FALSE(result.value().exit_status.has_value());
+    expectStartedProcessHandle(result.value());
+    EXPECT_FALSE(std::get<ProcessHandle>(result.value()).exit_status.has_value());
 }
 
 TEST_F(ProcessStartActionTest, StartReturnsExitStatusOfAlreadyTerminatedProcess)
@@ -81,12 +81,13 @@ TEST_F(ProcessStartActionTest, StartReturnsExitStatusOfAlreadyTerminatedProcess)
     EXPECT_CALL(process_map_, insertIfNotTerminated(kPid, &component_))
         .WillOnce(Return(SafeProcessMapInsertResult{SafeProcessMapReturnType::kMatched, 7}));
 
-    const Result<StartedResource> result = sut_.start(cpp::stop_token{}, component_);
+    const Result<Handle> result = sut_.start(cpp::stop_token{}, component_);
 
     ASSERT_TRUE(result.has_value());
-    expectStartedProcessHandle(result.value().handle);
-    ASSERT_TRUE(result.value().exit_status.has_value());
-    EXPECT_EQ(result.value().exit_status.value(), 7);
+    expectStartedProcessHandle(result.value());
+    const auto& exit_status = std::get<ProcessHandle>(result.value()).exit_status;
+    ASSERT_TRUE(exit_status.has_value());
+    EXPECT_EQ(exit_status.value(), 7);
 }
 
 TEST_F(ProcessStartActionTest, StartFailsWithoutTrackingWhenProcessCannotBeStarted)
@@ -94,7 +95,7 @@ TEST_F(ProcessStartActionTest, StartFailsWithoutTrackingWhenProcessCannotBeStart
     EXPECT_CALL(launcher_, startProcess(_, _, _)).WillOnce(Return(osal::OsalReturnType::kFail));
     // The strict process map fails the test if the process is tracked.
 
-    const Result<StartedResource> result = sut_.start(cpp::stop_token{}, component_);
+    const Result<Handle> result = sut_.start(cpp::stop_token{}, component_);
 
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), ExecErrc::kGeneralError);
@@ -112,7 +113,7 @@ TEST_P(ProcessStartActionTrackingErrorTest, StartKillsProcessAndFailsWhenProcess
         .WillOnce(Return(SafeProcessMapInsertResult{GetParam()}));
     EXPECT_CALL(launcher_, forceTermination(kPid)).WillOnce(Return(osal::OsalReturnType::kSuccess));
 
-    const Result<StartedResource> result = sut_.start(cpp::stop_token{}, component_);
+    const Result<Handle> result = sut_.start(cpp::stop_token{}, component_);
 
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(), ExecErrc::kGeneralError);

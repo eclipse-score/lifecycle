@@ -15,6 +15,8 @@
 #define SCORE_LCM_HANDLE_HPP_INCLUDED
 
 #include <sys/types.h>
+#include <cstdint>
+#include <optional>
 #include <ostream>
 #include <variant>
 
@@ -38,6 +40,10 @@ struct ProcessHandle
     pid_t pid;
     /// @brief IPC synchronization object used to wait for the process to report running.
     osal::IpcCommsP sync;
+
+    /// @brief Exit status of the resource, if it already terminated before it could be tracked.
+    ///        Such a termination is not reported to the component later, so the caller must handle it.
+    std::optional<std::int32_t> exit_status{std::nullopt};
 };
 
 /// @brief Represents some resource that we are managing.
