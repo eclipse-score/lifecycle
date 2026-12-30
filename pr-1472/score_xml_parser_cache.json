@@ -110,7 +110,31 @@
   {
     "name": "DeadlineMonitorImplDeathTest__StartThatEndsAfterTheLargestTimestampAborts",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 656,
+    "line": 703,
+    "need": "comp_req__health_monitor__fail_silent",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplDeathTest__StartOfAFailedDeadlineThatEndsAfterTheLargestTimestampAborts",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 717,
+    "need": "comp_req__health_monitor__fail_silent",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineStateSnapshotDeathTest__TimestampAboveTheLargestAborts",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
+    "line": 135,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -206,7 +230,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RejectsMinAboveMax",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 373,
+    "line": 375,
     "need": "comp_req__health_monitor__cfg_time_range",
     "verify_type": "partially",
     "result": "passed",
@@ -218,7 +242,7 @@
   {
     "name": "JsonConfigurationLoaderTest__DefaultInternalCycleIs100Ms",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 393,
+    "line": 395,
     "need": "comp_req__health_monitor__hb_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -230,7 +254,7 @@
   {
     "name": "JsonConfigurationLoaderTest__DefaultSupervisorCycleIs500Ms",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 404,
+    "line": 406,
     "need": "comp_req__health_monitor__cfg_cycle_multiple",
     "verify_type": "partially",
     "result": "passed",
@@ -242,7 +266,7 @@
   {
     "name": "JsonConfigurationLoaderTest__UsesConfiguredCycles",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 420,
+    "line": 422,
     "need": "comp_req__health_monitor__hb_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -254,7 +278,7 @@
   {
     "name": "JsonConfigurationLoaderTest__NoMonitorGivesNoMonitors",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 433,
+    "line": 435,
     "need": "comp_req__health_monitor__cfg_no_monitor",
     "verify_type": "partially",
     "result": "passed",
@@ -266,7 +290,7 @@
   {
     "name": "JsonConfigurationLoaderTest__RepeatedTagGivesInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 444,
+    "line": 446,
     "need": "comp_req__health_monitor__monitor_id",
     "verify_type": "partially",
     "result": "passed",
@@ -278,7 +302,7 @@
   {
     "name": "JsonConfigurationLoaderTest__EmptyDeadlinesGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 488,
+    "line": 518,
     "need": "comp_req__health_monitor__dl_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -290,7 +314,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 557,
     "need": "comp_req__health_monitor__lg_cfg_no_state",
     "verify_type": "partially",
     "result": "passed",
@@ -302,7 +326,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 557,
     "need": "comp_req__health_monitor__lg_cfg_no_initial",
     "verify_type": "partially",
     "result": "passed",
@@ -314,7 +338,7 @@
   {
     "name": "JsonConfigurationLoaderTest__LogicRuleViolationsGiveInvalidArgument",
     "file": "score/health_monitor/src/cpp/configuration/json_configuration_loader_test.cpp",
-    "line": 527,
+    "line": 557,
     "need": "comp_req__health_monitor__lg_cfg_undef_target",
     "verify_type": "partially",
     "result": "passed",
@@ -326,7 +350,7 @@
   {
     "name": "DeadlineMonitorImplTest__CreatesMonitorWithOneDeadline",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 139,
+    "line": 150,
     "need": "comp_req__health_monitor__dl_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -338,7 +362,7 @@
   {
     "name": "DeadlineMonitorImplTest__RejectsNoDeadlines",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 152,
+    "line": 163,
     "need": "comp_req__health_monitor__dl_cfg",
     "verify_type": "partially",
     "result": "passed",
@@ -350,7 +374,7 @@
   {
     "name": "DeadlineMonitorImplTest__AcceptsDistinctDeadlineTags",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 162,
+    "line": 173,
     "need": "comp_req__health_monitor__deadline_id",
     "verify_type": "partially",
     "result": "passed",
@@ -362,7 +386,7 @@
   {
     "name": "DeadlineMonitorImplTest__RejectsRepeatedDeadlineTagWithDifferentRanges",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 177,
+    "line": 188,
     "need": "comp_req__health_monitor__deadline_id",
     "verify_type": "partially",
     "result": "passed",
@@ -374,7 +398,7 @@
   {
     "name": "DeadlineMonitorImplTest__RejectsRepeatedDeadlineTagWithEqualRanges",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 192,
+    "line": 203,
     "need": "comp_req__health_monitor__deadline_id",
     "verify_type": "partially",
     "result": "passed",
@@ -384,9 +408,9 @@
     "url": ""
   },
   {
-    "name": "DeadlineMonitorImplTest__AcceptsRangeMaximumOf32Bits",
+    "name": "DeadlineMonitorImplTest__AcceptsRangeMaximumOf41Bits",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 206,
+    "line": 217,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -396,9 +420,9 @@
     "url": ""
   },
   {
-    "name": "DeadlineMonitorImplTest__RejectsRangeMaximumAbove32Bits",
+    "name": "DeadlineMonitorImplTest__RejectsRangeMaximumAbove41Bits",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 220,
+    "line": 231,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -408,9 +432,9 @@
     "url": ""
   },
   {
-    "name": "DeadlineMonitorImplTest__RejectsRangeMaximumAbove32BitsOfALaterDeadline",
+    "name": "DeadlineMonitorImplTest__RejectsRangeMaximumAbove41BitsOfALaterDeadline",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 234,
+    "line": 245,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -422,7 +446,7 @@
   {
     "name": "DeadlineMonitorImplTest__ConfiguredDeadlineCanBeTaken",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 251,
+    "line": 262,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -434,7 +458,7 @@
   {
     "name": "DeadlineMonitorImplTest__SecondTakeOfTheSameDeadlineFailsWithAlreadyTaken",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 267,
+    "line": 278,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -446,7 +470,7 @@
   {
     "name": "DeadlineMonitorImplTest__ReleasedDeadlineCanBeTakenAgain",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 282,
+    "line": 293,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -458,7 +482,7 @@
   {
     "name": "DeadlineMonitorImplTest__DeadlineStaysTakenWhileAMovedHandleHoldsIt",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 301,
+    "line": 312,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -470,7 +494,7 @@
   {
     "name": "DeadlineMonitorImplTest__RetakenDeadlineKeepsItsFailure",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 328,
+    "line": 339,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -482,7 +506,7 @@
   {
     "name": "DeadlineMonitorImplTest__RetakenDeadlineKeepsItsFailure",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 328,
+    "line": 339,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -494,7 +518,7 @@
   {
     "name": "DeadlineMonitorImplTest__ConcurrentTakersNeverHoldTheDeadlineTogether",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 355,
+    "line": 366,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -506,7 +530,7 @@
   {
     "name": "DeadlineMonitorImplTest__ConcurrentTakersNeverHoldTheDeadlineTogether",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 355,
+    "line": 366,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -518,7 +542,7 @@
   {
     "name": "DeadlineMonitorImplTest__UnknownDeadlineTagFailsWithUnknownTag",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 400,
+    "line": 411,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -530,7 +554,7 @@
   {
     "name": "DeadlineMonitorImplTest__TakingOneDeadlineDoesNotTakeTheOther",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 413,
+    "line": 424,
     "need": "comp_req__health_monitor__deadline_exclusive",
     "verify_type": "partially",
     "result": "passed",
@@ -542,7 +566,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopInsideTheRangePasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 434,
+    "line": 445,
     "need": "comp_req__health_monitor__time_range_bounds",
     "verify_type": "partially",
     "result": "passed",
@@ -554,7 +578,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopAtExactlyTheMinimumPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 455,
+    "line": 466,
     "need": "comp_req__health_monitor__time_range_bounds",
     "verify_type": "partially",
     "result": "passed",
@@ -566,7 +590,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopAtTheStartPassesForAZeroMinimum",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 476,
+    "line": 487,
     "need": "comp_req__health_monitor__time_range_bounds",
     "verify_type": "partially",
     "result": "passed",
@@ -578,7 +602,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopDuringTheClockReadOfEvaluatePasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 495,
+    "line": 506,
     "need": "comp_req__health_monitor__dl_no_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -590,7 +614,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopDuringTheClockReadOfEvaluatePasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 495,
+    "line": 506,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -602,7 +626,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopAtExactlyTheMaximumPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 525,
+    "line": 536,
     "need": "comp_req__health_monitor__time_range_bounds",
     "verify_type": "partially",
     "result": "passed",
@@ -614,7 +638,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopOneMillisecondBeforeTheMinimumFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 546,
+    "line": 557,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -626,7 +650,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopOneMillisecondBeforeTheMinimumFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 546,
+    "line": 557,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -636,9 +660,21 @@
     "url": ""
   },
   {
-    "name": "DeadlineMonitorImplTest__StopImmediatelyAfterStartFails",
+    "name": "DeadlineMonitorImplTest__StopAtExactlyTheMinimumOfARangeAbove32BitsPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 564,
+    "line": 575,
+    "need": "comp_req__health_monitor__time_range_bounds",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplTest__StopOneMillisecondBeforeTheMinimumOfARangeAbove32BitsFails",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 593,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -650,7 +686,19 @@
   {
     "name": "DeadlineMonitorImplTest__StopImmediatelyAfterStartFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 564,
+    "line": 611,
+    "need": "comp_req__health_monitor__dl_too_early",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplTest__StopImmediatelyAfterStartFails",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 611,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -662,7 +710,7 @@
   {
     "name": "DeadlineMonitorImplTest__EarlyStopAfterAnEvaluationInsideTheRangeFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 583,
+    "line": 630,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -674,7 +722,7 @@
   {
     "name": "DeadlineMonitorImplTest__EarlyStopAfterAnEvaluationInsideTheRangeFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 583,
+    "line": 630,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -686,7 +734,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopOneMillisecondAfterTheMaximumFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 605,
+    "line": 652,
     "need": "comp_req__health_monitor__dl_late_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -698,7 +746,7 @@
   {
     "name": "DeadlineMonitorImplTest__LateStopStillFailsInALaterEvaluation",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 622,
+    "line": 669,
     "need": "comp_req__health_monitor__dl_late_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -710,7 +758,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartThatEndsAtTheLargestTimestampPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 639,
+    "line": 686,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -722,7 +770,7 @@
   {
     "name": "DeadlineMonitorImplTest__RunningDeadlinePastTheLargestTimestampFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 670,
+    "line": 738,
     "need": "comp_req__health_monitor__dl_no_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -734,7 +782,7 @@
   {
     "name": "DeadlineMonitorImplTest__StopPastTheLargestTimestampFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 686,
+    "line": 754,
     "need": "comp_req__health_monitor__dl_late_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -746,7 +794,7 @@
   {
     "name": "DeadlineMonitorImplTest__DeadlineThatNeverStartedPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 703,
+    "line": 771,
     "need": "comp_req__health_monitor__dl_no_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -758,7 +806,7 @@
   {
     "name": "DeadlineMonitorImplTest__RunningDeadlineAtExactlyTheMaximumPasses",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 717,
+    "line": 785,
     "need": "comp_req__health_monitor__dl_no_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -770,7 +818,7 @@
   {
     "name": "DeadlineMonitorImplTest__RunningDeadlineOneMillisecondPastTheMaximumFails",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 734,
+    "line": 802,
     "need": "comp_req__health_monitor__dl_no_stop",
     "verify_type": "partially",
     "result": "passed",
@@ -781,54 +829,6 @@
   },
   {
     "name": "DeadlineMonitorImplTest__RunningDeadlinePastTheMaximumStillFailsInALaterEvaluation",
-    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 749,
-    "need": "comp_req__health_monitor__dl_no_stop",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "DeadlineMonitorImplTest__RunningDeadlinePastTheMaximumStillFailsInALaterEvaluation",
-    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 749,
-    "need": "comp_req__health_monitor__failure_latch",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "DeadlineMonitorImplTest__ThreeRunningDeadlinesPastTheirMaximaFail",
-    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 766,
-    "need": "comp_req__health_monitor__dl_no_stop",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "DeadlineMonitorImplTest__OnlyTheDeadlineThatMissedFailsTheEvaluation",
-    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 793,
-    "need": "comp_req__health_monitor__dl_no_stop",
-    "verify_type": "partially",
-    "result": "passed",
-    "result_text": "",
-    "repo_name": "score_lifecycle",
-    "hash": "",
-    "url": ""
-  },
-  {
-    "name": "DeadlineMonitorImplTest__EvaluateIgnoresTheHealthMonitorStart",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
     "line": 817,
     "need": "comp_req__health_monitor__dl_no_stop",
@@ -840,9 +840,57 @@
     "url": ""
   },
   {
+    "name": "DeadlineMonitorImplTest__RunningDeadlinePastTheMaximumStillFailsInALaterEvaluation",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 817,
+    "need": "comp_req__health_monitor__failure_latch",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplTest__ThreeRunningDeadlinesPastTheirMaximaFail",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 834,
+    "need": "comp_req__health_monitor__dl_no_stop",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplTest__OnlyTheDeadlineThatMissedFailsTheEvaluation",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 861,
+    "need": "comp_req__health_monitor__dl_no_stop",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
+    "name": "DeadlineMonitorImplTest__EvaluateIgnoresTheHealthMonitorStart",
+    "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
+    "line": 885,
+    "need": "comp_req__health_monitor__dl_no_stop",
+    "verify_type": "partially",
+    "result": "passed",
+    "result_text": "",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": ""
+  },
+  {
     "name": "DeadlineMonitorImplTest__StartAfterAnEarlyStopFailsWithDeadlineFailed",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 838,
+    "line": 906,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -854,7 +902,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartAfterAnEarlyStopFailsWithDeadlineFailed",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 838,
+    "line": 906,
     "need": "comp_req__health_monitor__failure_latch",
     "verify_type": "partially",
     "result": "passed",
@@ -866,7 +914,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartAfterALateStopFailsWithDeadlineFailed",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 862,
+    "line": 930,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -878,7 +926,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartAfterALateStopFailsWithDeadlineFailed",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 862,
+    "line": 930,
     "need": "comp_req__health_monitor__failure_latch",
     "verify_type": "partially",
     "result": "passed",
@@ -890,7 +938,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartOfAFailedDeadlineLeavesTheOtherDeadlineUsable",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 885,
+    "line": 953,
     "need": "comp_req__health_monitor__dl_failed_reuse",
     "verify_type": "partially",
     "result": "passed",
@@ -902,7 +950,7 @@
   {
     "name": "DeadlineMonitorImplTest__EvaluateFailsWhileTheTooEarlyErrorIsLogged",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 912,
+    "line": 980,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -914,7 +962,7 @@
   {
     "name": "DeadlineMonitorImplTest__EvaluateFailsWhileTheTooEarlyErrorIsLogged",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 912,
+    "line": 980,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -926,7 +974,7 @@
   {
     "name": "DeadlineMonitorImplTest__PassingEvaluationsDoNotLog",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 946,
+    "line": 1014,
     "need": "comp_req__health_monitor__detect_latency",
     "verify_type": "partially",
     "result": "passed",
@@ -938,7 +986,7 @@
   {
     "name": "DeadlineMonitorImplTest__StartAndStopInsideTheRangeNeverFailAConcurrentEvaluate",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 970,
+    "line": 1038,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -950,7 +998,7 @@
   {
     "name": "DeadlineMonitorImplTest__TakenDeadlineWorksAfterTheTakenMonitorIsDestroyed",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 1021,
+    "line": 1089,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -962,7 +1010,7 @@
   {
     "name": "DeadlineMonitorImplTest__LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 1053,
+    "line": 1121,
     "need": "comp_req__health_monitor__failure_log",
     "verify_type": "partially",
     "result": "passed",
@@ -974,7 +1022,7 @@
   {
     "name": "DeadlineMonitorImplTest__LogsItsOwnCopyOfTheTagsAfterTheConfiguredTextIsGone",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_monitor_impl_test.cpp",
-    "line": 1053,
+    "line": 1121,
     "need": "comp_req__health_monitor__dl_too_early",
     "verify_type": "partially",
     "result": "passed",
@@ -986,7 +1034,7 @@
   {
     "name": "DeadlineStateSnapshotTest__DefaultSnapshotIsStoppedAndNotRunningNorTooEarly",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 31,
+    "line": 30,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -998,7 +1046,7 @@
   {
     "name": "DeadlineStateSnapshotTest__SettingTheTimestampKeepsTheFlags",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 46,
+    "line": 45,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1010,7 +1058,7 @@
   {
     "name": "DeadlineStateSnapshotTest__SettingTheRunningFlagKeepsTheOtherFields",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 65,
+    "line": 64,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1022,7 +1070,7 @@
   {
     "name": "DeadlineStateSnapshotTest__SettingTheTooEarlyFlagKeepsTheOtherFields",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 83,
+    "line": 82,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1034,7 +1082,7 @@
   {
     "name": "DeadlineStateSnapshotTest__RawValueRoundTrips",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 101,
+    "line": 100,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1046,7 +1094,7 @@
   {
     "name": "DeadlineStateSnapshotTest__LargestTimestampRoundTrips",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 119,
+    "line": 118,
     "need": "comp_req__health_monitor__fail_silent",
     "verify_type": "partially",
     "result": "passed",
@@ -1058,7 +1106,7 @@
   {
     "name": "DeadlineStateTest__NewStateIsStopped",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 137,
+    "line": 147,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1070,7 +1118,7 @@
   {
     "name": "DeadlineStateTest__UpdateStoresTheResultAndReturnsThePreviousSnapshot",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 153,
+    "line": 163,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1082,7 +1130,7 @@
   {
     "name": "DeadlineStateTest__UpdateReturningNothingKeepsTheStateAndReturnsAnError",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 177,
+    "line": 187,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
@@ -1094,7 +1142,7 @@
   {
     "name": "DeadlineStateTest__UpdateReceivesTheCurrentSnapshot",
     "file": "score/health_monitor/src/cpp/deadline_monitor/deadline_state_test.cpp",
-    "line": 203,
+    "line": 213,
     "need": "comp_req__health_monitor__concurrency",
     "verify_type": "partially",
     "result": "passed",
