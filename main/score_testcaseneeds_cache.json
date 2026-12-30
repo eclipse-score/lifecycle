@@ -14,6 +14,20 @@
     "FullyVerifies": null
   },
   {
+    "name": "score/health_monitor/src/rust/wall_clock_tests",
+    "file": null,
+    "line": null,
+    "result": "passed",
+    "repo_name": "score_lifecycle",
+    "hash": "",
+    "url": "",
+    "TestType": null,
+    "DerivationTechnique": null,
+    "result_text": "",
+    "PartiallyVerifies": null,
+    "FullyVerifies": null
+  },
+  {
     "name": "score/health_monitor/src/rust/static_memory_tests",
     "file": null,
     "line": null,
