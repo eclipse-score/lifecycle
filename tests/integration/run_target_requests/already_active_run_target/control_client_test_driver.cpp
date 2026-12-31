@@ -47,8 +47,14 @@ TEST_F(RunTargetRequests, AlreadyActiveRunTarget)
     TEST_STEP("Request the already active Run Target")
     {
         const auto result = client->activate_run_target("Startup", ActivationType::Forced);
-        ASSERT_FALSE(result.has_value()) << "Request for the already active Run Target must be rejected";
-        EXPECT_EQ(result.error(), ExecErrc::kAlreadyInState);
+        EXPECT_TRUE(result.has_value()) << result.error().Message();
+    }
+
+    TEST_STEP("Callback for Startup")
+    {
+        // As per comp_req__launch_man__rt_already_active: "a state manager should be able to rely on getting the same
+        // number of notifications as the number of accepted activation requests."
+        WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "Startup");
     }
 }
 
