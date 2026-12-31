@@ -40,6 +40,7 @@ cc_library(
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/result",
         "@score_baselibs//score/result:error",
+        "@score_communication//score/mw/com",
     ],
 )
 
