@@ -14,7 +14,7 @@
 
 """Generate a compile_commands.json that clangd and clang-tidy can use.
 
-Builds the compile outputs, runs bazel-compile-commands and then rewrites its output so that it keeps
+Builds the targets if needed, runs bazel-compile-commands and then rewrites its output so that it keeps
 working when later builds use other toolchains or configurations:
 
 * All paths are absolute. Bazel's execroot/external directory only links the
@@ -22,8 +22,8 @@ working when later builds use other toolchains or configurations:
   another toolchain is used. We point at the (stable) output_base/external.
 * Exactly one entry is kept per source file. The same file is usually compiled
   several times (plain, test/mock injection transitions, host tools). We pick
-  the plain target configuration, and only fall back to the others when a file
-  has no plain entry (e.g. unit tests built only with the mock injection).
+  a variant that has been built, then the plain target configuration, and only
+  fall back to the others when a file has no plain entry.
 * Headers get their own entry, copied from a source file that includes them
   (found through the dependency files Bazel writes next to each object file).
   Without this, header-only targets such as test mocks have no entry and clangd
@@ -64,25 +64,30 @@ DROPPED_PREFIXES = (
     "-D__TIMESTAMP__",
 )
 INCLUDE_PREFIXES = ("-I", "-isystem", "-iquote")
+PARTIAL_BUILD_EXIT_CODE = (
+    3  # bazel: some targets failed but --keep_going built the rest
+)
 HEADER_SUFFIXES = {".h", ".hpp", ".hh", ".hxx", ".inc"}
 DEPENDENCY_FILE_TOKEN = re.compile(r"(?:\\ |[^\s])+")
 
 
-def build_compile_outputs(config: str, targets: list[str]) -> None:
-    # Compiling (without linking) creates the generated headers, virtual include
-    # directories and dependency files that the database refers to.
-    subprocess.run(
+def build_targets(config: str, targets: list[str]) -> None:
+    # --output_groups cannot be used to skip linking: it only applies to top-level
+    # targets, but most sources are compiled as dependencies of tests in a
+    # different configuration (mock injection).
+    build = subprocess.run(
         [
             "bazel",
             "build",
             f"--config={config}",
             "--keep_going",
-            "--output_groups=compilation_outputs",
             *targets,
         ],
         cwd=REPO_ROOT,
-        check=True,
+        check=False,
     )
+    if build.returncode not in (0, PARTIAL_BUILD_EXIT_CODE):
+        raise subprocess.CalledProcessError(build.returncode, build.args)
 
 
 def generate_raw_database(config: str, targets: list[str], output: Path) -> None:
@@ -160,7 +165,7 @@ def output_config(arguments: list[str]) -> str:
     return ""
 
 
-def preference(entry: dict) -> tuple[int, int, int]:
+def preference(entry: dict, dependency: Path | None) -> tuple[bool, bool, bool, int]:
     arguments = entry["arguments"]
     config = output_config(arguments)
     missing_include_dirs = sum(
@@ -170,7 +175,8 @@ def preference(entry: dict) -> tuple[int, int, int]:
     ) + sum(
         1 for arg in arguments if arg.startswith("-I") and not Path(arg[2:]).exists()
     )
-    return ("-exec" in config, "-ST-" in config, missing_include_dirs)
+    is_unbuilt = dependency is not None and not dependency.exists()
+    return (is_unbuilt, "-exec" in config, "-ST-" in config, missing_include_dirs)
 
 
 def dependency_file(arguments: list[str], execroot: Path) -> Path | None:
@@ -199,7 +205,9 @@ def add_header_entries(
     sources: dict[str, dict], dependency_files: dict[str, Path], execroot: Path
 ) -> list[dict]:
     headers: dict[str, dict] = {}
-    for source in sorted(sources.values(), key=preference):
+    for source in sorted(
+        sources.values(), key=lambda s: preference(s, dependency_files[s["file"]])
+    ):
         for header in repo_headers_used_by(dependency_files[source["file"]], execroot):
             if header in sources or header in headers:
                 continue
@@ -214,12 +222,12 @@ def add_header_entries(
     return list(headers.values())
 
 
-def transform(raw: list[dict]) -> list[dict]:
+def select_entries(raw: list[dict]) -> tuple[dict[str, dict], dict[str, Path | None]]:
     execroot = Path(raw[0]["directory"])
     output_base = execroot.parents[1]
 
     best: dict[str, dict] = {}
-    dependency_files: dict[str, Path] = {}
+    dependency_files: dict[str, Path | None] = {}
     for entry in raw:
         arguments = entry.get("arguments")
         if not arguments:
@@ -232,9 +240,26 @@ def transform(raw: list[dict]) -> list[dict]:
         candidate = {"directory": str(REPO_ROOT), "file": file, "arguments": arguments}
 
         current = best.get(file)
-        if current is None or preference(candidate) < preference(current):
+        if current is None or preference(candidate, dependency) < preference(
+            current, dependency_files[file]
+        ):
             best[file] = candidate
             dependency_files[file] = dependency
+    return best, dependency_files
+
+
+def is_built(dependency_files: dict[str, Path | None]) -> bool:
+    # Third-party sources that never compile on this platform have no dependency file.
+    return all(
+        path is None or path.exists()
+        for file, path in dependency_files.items()
+        if Path(file).is_relative_to(REPO_ROOT)
+    )
+
+
+def with_header_entries(
+    best: dict[str, dict], dependency_files: dict[str, Path | None], execroot: Path
+) -> list[dict]:
     sources = {file: entry for file, entry in best.items() if dependency_files[file]}
     return list(best.values()) + add_header_entries(sources, dependency_files, execroot)
 
@@ -248,9 +273,10 @@ def main() -> int:
         "--targets", nargs="+", default=["//..."], help="Bazel targets to cover"
     )
     parser.add_argument(
-        "--no-build",
-        action="store_true",
-        help="Skip building the compile outputs first",
+        "--build",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Build the targets: only when some are missing (auto), every time, or not at all",
     )
     parser.add_argument(
         "--input",
@@ -265,12 +291,20 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         raw_path = args.input or Path(tmp) / "raw_compile_commands.json"
         if args.input is None:
-            if not args.no_build:
-                build_compile_outputs(args.config, args.targets)
             generate_raw_database(args.config, args.targets, raw_path)
         raw = json.loads(raw_path.read_text(encoding="utf-8"))
 
-    database = transform(raw)
+    best, dependency_files = select_entries(raw)
+    needs_build = args.build == "always" or (
+        args.build == "auto" and not is_built(dependency_files)
+    )
+    if needs_build:
+        build_targets(args.config, args.targets)
+        best, dependency_files = select_entries(raw)
+    else:
+        print("Targets are already built, skipping the build")
+
+    database = with_header_entries(best, dependency_files, Path(raw[0]["directory"]))
     args.output.write_text(json.dumps(database, indent=1), encoding="utf-8")
     print(f"Wrote {len(database)} entries to {args.output}")
     return 0
