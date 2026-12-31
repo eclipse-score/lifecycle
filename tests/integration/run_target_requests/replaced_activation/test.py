@@ -17,7 +17,9 @@ from attribute_plugin import add_test_properties
 
 
 @add_test_properties(
-    partially_verifies=[],
+    partially_verifies=[
+        "comp_req__launch_man__force_rt_selection",
+    ],
     test_type="interface-test",
     derivation_technique="explorative-testing",
 )

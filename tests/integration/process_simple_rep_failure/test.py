@@ -24,9 +24,10 @@ from attribute_plugin import add_test_properties
         "feat_req__lifecycle__recovery_action_support",
         "comp_req__launch_man__process_launch_args",
         "comp_req__launch_man__failure_detect",
+        "comp_req__launch_man__ra_comp_fallback",
+        "comp_req__launch_man__ra_comp_switch_rt",
     ],
     fully_verifies=[
-        "comp_req__launch_man__ra_comp_switch_rt",
         "comp_req__launch_man__rc_lifecycle",
         "comp_req__launch_man__rc_os_state",
         "comp_req__launch_man__rt_comp_dep",

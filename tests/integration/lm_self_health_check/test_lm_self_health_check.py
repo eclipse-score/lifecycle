@@ -158,7 +158,10 @@ def launch_manager(target, remote_test_dir):
 
 
 @add_test_properties(
-    partially_verifies=["feat_req__lifecycle__lm_self_health_check"],
+    partially_verifies=[
+        "feat_req__lifecycle__lm_self_health_check",
+        "comp_req__launch_man__lm_ext_watchdog_notify",
+    ],
     test_type="requirements-based",
     derivation_technique="requirements-analysis",
 )
@@ -201,7 +204,10 @@ def test_launch_manager_services_watchdog_cyclically(launch_manager):
 
 
 @add_test_properties(
-    partially_verifies=["feat_req__lifecycle__lm_self_health_check"],
+    partially_verifies=[
+        "feat_req__lifecycle__lm_self_health_check",
+        "comp_req__launch_man__lm_ext_wdg_failed_test",
+    ],
     test_type="fault-injection",
     derivation_technique="requirements-analysis",
 )

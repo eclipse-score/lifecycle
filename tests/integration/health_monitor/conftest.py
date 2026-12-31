@@ -20,7 +20,8 @@ import pytest
 # Before the import below, so that pytest explains failed asserts in this module too.
 pytest.register_assert_rewrite("tests.integration.health_monitor.hm_helpers")
 
-from tests.integration.health_monitor.hm_helpers import HmApp, LaunchManagerSession  # noqa: E402
+from tests.integration.health_monitor.hm_helpers import HmApp  # noqa: E402
+from tests.utils.testing_utils.launch_manager import LaunchManagerSession  # noqa: E402
 from tests.utils.testing_utils.setup_test import deploy_test_binaries  # noqa: E402
 
 

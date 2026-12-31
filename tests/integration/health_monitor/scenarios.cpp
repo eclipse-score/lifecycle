@@ -211,13 +211,14 @@ bool RunLogicScenario(const LogicFault fault)
     constexpr MonitorTagView kLogicMonitorTag{"hm_app_logic"};
     constexpr std::array<StateTagView, 3> kStates{
         {StateTagView{"idle"}, StateTagView{"working"}, StateTagView{"reporting"}}};
+    // idle is added last, so a monitor that starts in the first added state fails.
     auto health_monitor_result{HealthMonitorBuilder{}
                                    .AddLogicMonitor(
                                        kLogicMonitorTag,
                                        LogicMonitorBuilder{kStates[0]}
-                                           .AddState(kStates[0], std::array<StateTagView, 1>{{kStates[1]}})
                                            .AddState(kStates[1], std::array<StateTagView, 1>{{kStates[2]}})
-                                           .AddState(kStates[2], std::array<StateTagView, 1>{{kStates[0]}}))
+                                           .AddState(kStates[2], std::array<StateTagView, 1>{{kStates[0]}})
+                                           .AddState(kStates[0], std::array<StateTagView, 1>{{kStates[1]}}))
                                    .WithInternalProcessingCycle(kInternalProcessingCycle)
                                    .WithSupervisorApiCycle(kSupervisorApiCycle)
                                    .Build()};

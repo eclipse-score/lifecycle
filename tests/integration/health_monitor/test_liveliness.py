@@ -22,6 +22,7 @@ from tests.integration.health_monitor.hm_helpers import LANGUAGES
         "feat_req__lifecycle__liveliness_detection",
         "feat_req__lifecycle__recovery_action_support",
         "feat_req__lifecycle__prog_lang",
+        "comp_req__health_monitor__alive_notify",
     ],
     test_type="fault-injection",
     derivation_technique="error-guessing",

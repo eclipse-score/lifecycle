@@ -28,7 +28,7 @@ A test target does not need its own plugin for fixtures that several test module
 Put them into a `conftest.py` next to the test modules and pass it in `data` of `integration_test`; pytest loads it for the test modules of that directory.
 Put classes and constants that the test modules import into a separate module in `deps`, since test modules must not import `conftest.py`.
 Register such modules with `pytest.register_assert_rewrite` in `conftest.py` before importing them, so that pytest explains their failed asserts.
-`integration_plugin` already registers `setup_test` and `target_utils` from `tests/utils/testing_utils` for every integration test.
+`integration_plugin` already registers `launch_manager`, `setup_test` and `target_utils` from `tests/utils/testing_utils` for every integration test.
 `tests/integration/health_monitor` does this:
 
 ```starlark

@@ -22,7 +22,6 @@ RUN_TIMEOUT_S = 30
 @add_test_properties(
     fully_verifies=[],
     partially_verifies=[
-        "comp_req__health_monitor__concurrency",
         "comp_req__health_monitor__cyclic_eval",
         "comp_req__health_monitor__alive_notify",
         "comp_req__health_monitor__hb_too_late",

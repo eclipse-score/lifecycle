@@ -17,6 +17,7 @@ import pytest
 
 # Before any test module imports them, so that pytest explains failed asserts in these helpers.
 pytest.register_assert_rewrite(
+    "tests.utils.testing_utils.launch_manager",
     "tests.utils.testing_utils.setup_test",
     "tests.utils.testing_utils.target_utils",
 )

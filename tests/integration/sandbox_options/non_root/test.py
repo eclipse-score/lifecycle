@@ -96,6 +96,15 @@ def test_sandbox_options_non_root(
     )
 
 
+@add_test_properties(
+    partially_verifies=[
+        "comp_req__launch_man__secpol_non_root",
+        "comp_req__launch_man__uid_gid_support",
+        "comp_req__launch_man__ra_rt_switch_rt",
+    ],
+    test_type="fault-injection",
+    derivation_technique="error-guessing",
+)
 def test_bad_sandbox_options_non_root(target, setup_test, remote_test_dir):
     """
     Objective: Verifies the launch manager fails when it is not root and is

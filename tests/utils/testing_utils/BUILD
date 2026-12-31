@@ -20,6 +20,7 @@ exports_files(
 py_library(
     name = "testing_utils",
     srcs = [
+        "launch_manager.py",
         "logs.py",
         "realtime_docker.py",
         "run_test.py",

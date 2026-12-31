@@ -17,7 +17,9 @@ from attribute_plugin import add_test_properties
 
 
 @add_test_properties(
-    partially_verifies=[],
+    partially_verifies=[
+        "feat_req__lifecycle__control_commands",
+    ],
     test_type="interface-test",
     derivation_technique="explorative-testing",
 )
