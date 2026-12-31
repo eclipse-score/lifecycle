@@ -58,6 +58,8 @@ Improvements
   C++ has the new ``TimeRange::Create()``, and Rust has the new ``TimeRange::from_range()``.
   The C++ constructor ``TimeRange(min, max)`` and Rust ``TimeRange::new()`` still abort or panic, and are deprecated
   (see `PR #1376 <https://github.com/eclipse-score/lifecycle/pull/1376>`_).
+- The config mapping script (`lifecycle_config.py`) now fails if `--schema` was provided and the
+  `jsonschema` library is unavailable. Previously, validation would be skipped.
 
 Bug Fixes
 ~~~~~~~~~
