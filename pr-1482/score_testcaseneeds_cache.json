@@ -20694,7 +20694,7 @@
   {
     "name": "test_missing_heartbeat_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_checkpoint.py",
-    "line": "49",
+    "line": "47",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20708,7 +20708,7 @@
   {
     "name": "test_missing_heartbeat_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_checkpoint.py",
-    "line": "49",
+    "line": "47",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20722,7 +20722,7 @@
   {
     "name": "test_too_early_heartbeat_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_checkpoint.py",
-    "line": "82",
+    "line": "72",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20736,7 +20736,7 @@
   {
     "name": "test_too_early_heartbeat_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_checkpoint.py",
-    "line": "82",
+    "line": "72",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20778,7 +20778,7 @@
   {
     "name": "test_deadline_stopped_too_early_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_deadline.py",
-    "line": "49",
+    "line": "47",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20792,7 +20792,7 @@
   {
     "name": "test_deadline_stopped_too_early_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_deadline.py",
-    "line": "49",
+    "line": "47",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20806,7 +20806,7 @@
   {
     "name": "test_deadline_not_stopped_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_deadline.py",
-    "line": "83",
+    "line": "72",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20820,7 +20820,7 @@
   {
     "name": "test_deadline_not_stopped_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_deadline.py",
-    "line": "83",
+    "line": "72",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20890,7 +20890,7 @@
   {
     "name": "test_invalid_transition_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_logical.py",
-    "line": "52",
+    "line": "49",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20904,7 +20904,7 @@
   {
     "name": "test_invalid_transition_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_logical.py",
-    "line": "52",
+    "line": "49",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20918,7 +20918,7 @@
   {
     "name": "test_transition_to_unknown_state_triggers_recovery[cpp]",
     "file": "tests/integration/health_monitor/test_logical.py",
-    "line": "88",
+    "line": "75",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -20932,7 +20932,7 @@
   {
     "name": "test_transition_to_unknown_state_triggers_recovery[rust]",
     "file": "tests/integration/health_monitor/test_logical.py",
-    "line": "88",
+    "line": "75",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -21436,7 +21436,7 @@
   {
     "name": "test_component_failure_without_recovery_action_activates_fallback_run_target",
     "file": "tests/integration/component_failure_without_recovery_action/test.py",
-    "line": "61",
+    "line": "47",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
