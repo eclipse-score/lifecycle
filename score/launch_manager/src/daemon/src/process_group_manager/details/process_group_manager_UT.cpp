@@ -1099,7 +1099,7 @@ class RegisterCallbackTest : public ProcessGroupManagerTest
 TEST_F(RegisterCallbackTest, CallbackIsRegistered)
 {
     EXPECT_CALL(*g_mock_graph, registerActiveRunTargetCallback);
-    process_group_manager_->registerActiveRunTargetCallback(&this->callback);
+    process_group_manager_->registerActiveRunTargetCallback(this->callback);
 }
 
 }  // namespace
