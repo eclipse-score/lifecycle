@@ -18,6 +18,7 @@ from attribute_plugin import add_test_properties
 
 @add_test_properties(
     fully_verifies=["comp_req__launch_man__force_rt_selection"],
+    partially_verifies=["feat_req__lifecycle__control_commands"],
     test_type="interface-test",
     derivation_technique="requirements-analysis",
 )

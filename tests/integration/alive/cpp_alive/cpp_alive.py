@@ -21,6 +21,7 @@ from attribute_plugin import add_test_properties
         "comp_req__launch_man__report_lang_support",
         "comp_req__launch_man__alive_failure",
         "comp_req__launch_man__report_liveliness",
+        "feat_req__lifecycle__liveliness_detection",
     ],
     test_type="requirements-based",
     derivation_technique="error-guessing",

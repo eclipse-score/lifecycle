@@ -20,6 +20,7 @@ from attribute_plugin import add_test_properties
     partially_verifies=[
         "comp_req__launch_man__alive_failure",
         "comp_req__launch_man__report_liveliness",
+        "feat_req__lifecycle__liveliness_detection",
     ],
     test_type="interface-test",
     derivation_technique="error-guessing",
