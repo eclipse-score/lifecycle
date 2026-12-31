@@ -39,6 +39,7 @@ std::string_view ToString(const LogicEvaluationError error) noexcept
 {
     switch (error)
     {
+        // COV_JUSTIFIED_START enum-logging
         case LogicEvaluationError::kInvalidState:
             return "InvalidState";
         case LogicEvaluationError::kInvalidTransition:
@@ -47,6 +48,7 @@ std::string_view ToString(const LogicEvaluationError error) noexcept
             return "UnmappedError";
         default:
             return "Unknown";
+            // COV_JUSTIFIED_STOP
     }
 }
 

@@ -78,6 +78,7 @@ std::string_view rlimitResourceName(const int resource) noexcept
 {
     switch (resource)
     {
+        // COV_JUSTIFIED_START enum-logging
         case RLIMIT_AS:
             return "RLIMIT_AS";
         case RLIMIT_CORE:
@@ -94,6 +95,7 @@ std::string_view rlimitResourceName(const int resource) noexcept
             return "RLIMIT_STACK";
         default:
             return "RLIMIT_<unknown>";
+            // COV_JUSTIFIED_STOP
     }
 }
 

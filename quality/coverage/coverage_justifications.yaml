@@ -25,3 +25,9 @@ justifications:
       Defensive guard for ensuring safe usage of join(). A started thread will always be joinable() until join() or detach()
       is called. In this case we are about to call join(), and we defensively check that the thread is joinable, to avoid
       an exception.
+  - id: enum-logging
+    category: other
+    platforms: [linux, qnx]
+    reason: >
+      The code section produces a human-readable string from an enum for logging purposes, including a default string for
+      any unexpected values. A name that is not accurate cannot produce a fault.
