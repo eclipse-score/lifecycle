@@ -1026,6 +1026,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
             },
             "alive_evaluation_cycle_ms": 250,
             "worker_threads": 8,
+            "self_health_check_interval_ms": 100,
         },
     }
     gen_config(str(tmp_path), config, "test_input.json")
@@ -1039,6 +1040,7 @@ def test_gen_config_maps_launch_manager_section(tmp_path):
     }
     assert output["alive_supervision"] == {"evaluation_cycle_ms": 250}
     assert output["worker_threads"] == 8
+    assert output["self_health_check_interval_ms"] == 100
 
 
 def test_gen_config_with_alive_supervision(tmp_path):
@@ -2014,4 +2016,19 @@ def test_schema_validation_worker_threads_range(schema_file, value, valid):
 
     config = _minimal_config_with_ready_timeout_ms(500)
     config["launch_manager"]["worker_threads"] = value
+    assert schema_validation(config, schema) is valid
+
+
+@pytest.mark.parametrize(
+    "value, valid",
+    [(1, True), (4294967295, True), (0, False), (4294967296, False), (1.5, False)],
+)
+def test_schema_validation_self_health_check_interval_ms_range(
+    schema_file, value, valid
+):
+    """launch_manager.self_health_check_interval_ms accepts integers from 1 to 4294967295."""
+    schema = load_json_file(schema_file)
+
+    config = _minimal_config_with_ready_timeout_ms(500)
+    config["launch_manager"]["self_health_check_interval_ms"] = value
     assert schema_validation(config, schema) is valid

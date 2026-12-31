@@ -160,6 +160,14 @@ score::cpp::expected<Config, IConfigLoader::Error> parseFlatbuffer(const std::ve
     }
     builder.setWorkerThreads(worker_threads);
 
+    // Convert self health check interval
+    if (!config->self_health_check_interval_ms().has_value() || (*config->self_health_check_interval_ms() == 0U))
+    {
+        LM_LOG_ERROR() << "LaunchManagerConfig::self_health_check_interval_ms is required and must be greater than 0";
+        return score::cpp::make_unexpected(IConfigLoader::Error::InvalidFormat);
+    }
+    builder.setSelfHealthCheckInterval(*config->self_health_check_interval_ms());
+
     return builder.build();
 }
 

@@ -1,6 +1,7 @@
 {
     "launch_manager": {
         "alive_evaluation_cycle_ms": 500,
-        "worker_threads": 16
+        "worker_threads": 16,
+        "self_health_check_interval_ms": 50
     }
 }

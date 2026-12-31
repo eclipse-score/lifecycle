@@ -110,5 +110,6 @@
     "alive_supervision": {
         "evaluation_cycle_ms": 4294967295
     },
-    "worker_threads": 64
+    "worker_threads": 64,
+    "self_health_check_interval_ms": 50
 }

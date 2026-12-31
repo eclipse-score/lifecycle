@@ -30,8 +30,9 @@ from tests.utils.testing_utils.target_utils import (
 
 logger = logging.getLogger(__name__)
 
-# The Launch Manager services its watchdog once per main loop iteration of 50 ms (kMainLoopCycleTimeMs).
-# That cycle is small next to stalls of the target of about 1 s, so the bound is twice such a stall.
+# The Launch Manager services its watchdog once per main loop iteration of self_health_check_interval_ms in config.json.
+SELF_HEALTH_CHECK_INTERVAL_MS = 200
+# That interval is small next to stalls of the target of about 1 s, so the bound is twice such a stall.
 MAX_SERVICE_GAP_MS = 2000
 
 
@@ -260,6 +261,41 @@ def test_hanging_control_loop_stops_watchdog_service(launch_manager):
         message="The Launch Manager did not service the watchdog again after the release",
     )
     logger.info("Test watchdog: %s", launch_manager.read_log().summary())
+
+
+@add_test_properties(
+    partially_verifies=["comp_req__launch_man__lm_ext_watchdog_cfg"],
+    test_type="requirements-based",
+    derivation_technique="requirements-analysis",
+)
+def test_watchdog_service_follows_configured_interval(launch_manager):
+    """
+    Objective: Verifies that the Launch Manager runs its internal health check, which services the watchdog, at the configured interval.
+
+    Test steps:
+    1. Start the Launch Manager built with the test watchdog, configured with a self_health_check_interval_ms of 200 ms.
+    2. Wait while the Launch Manager has no events to process, until its service calls cover ten intervals.
+
+    Expected Behaviour: The average gap between two service calls is at least the configured interval
+    and smaller than twice the configured interval.
+    """
+    start_ms = launch_manager.read_log().services()[-1]
+    observation_ms = 10 * SELF_HEALTH_CHECK_INTERVAL_MS
+
+    wait_until(
+        lambda: launch_manager.read_log().services()[-1] - start_ms >= observation_ms,
+        timeout_s=10.0,
+        message=f"The service calls of the Launch Manager did not cover {observation_ms} ms",
+    )
+
+    services = launch_manager.read_log().services()
+    services = services[services.index(start_ms) :]
+    average_gap_ms = _span_ms(services) / (len(services) - 1)
+    interval_ms = SELF_HEALTH_CHECK_INTERVAL_MS
+    assert interval_ms <= average_gap_ms < 2 * interval_ms, (
+        f"The Launch Manager serviced the watchdog every {average_gap_ms:.0f} ms, "
+        f"not every {SELF_HEALTH_CHECK_INTERVAL_MS} ms"
+    )
 
 
 def _span_ms(times: List[int]) -> int:

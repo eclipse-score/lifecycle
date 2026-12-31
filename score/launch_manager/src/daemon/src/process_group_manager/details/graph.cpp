@@ -272,7 +272,7 @@ void Graph::queueReadyNodes()
 
 void Graph::finalizeTransitionSuccess()
 {
-    // Also checked here; the main loop only samples every kMainLoopCycleTimeMs.
+    // Also checked here; the main loop only samples every self_health_check_interval_ms.
     if (cancelTransitionIfTimedOut(std::chrono::steady_clock::now()))
     {
         return;

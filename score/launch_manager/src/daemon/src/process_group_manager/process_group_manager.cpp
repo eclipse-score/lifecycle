@@ -92,6 +92,9 @@ ProcessGroupManager::ProcessGroupManager(
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG(process_interface_ != nullptr);
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
         configuration_.worker_threads_ > 0U, "GraphConfig::worker_threads_ must be set before construction");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(
+        configuration_.self_health_check_interval_ms_ > 0U,
+        "GraphConfig::self_health_check_interval_ms_ must be set before construction");
 }
 
 bool ProcessGroupManager::initialize()
@@ -234,8 +237,7 @@ void ProcessGroupManager::run()
 
         // Wait for a graph-relevant event (activation/deactivation completion or
         // unexpected termination). All Graph state mutations happen here, on the main thread.
-        if (event_queue_->waitForEvents(
-                std::chrono::milliseconds(score::mw::lifecycle::internal::kMainLoopCycleTimeMs)))
+        if (event_queue_->waitForEvents(std::chrono::milliseconds(configuration_.self_health_check_interval_ms_)))
         {
             processComponentEvents();
         }

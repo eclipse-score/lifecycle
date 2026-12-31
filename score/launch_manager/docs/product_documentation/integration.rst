@@ -67,7 +67,7 @@ Watchdog
 --------
 
 The **Launch Manager** services the watchdog implementation once per main loop iteration.
-The main loop iteration time is currently hardcoded, see :ref:`known limitations <lm_known_limitations_watchdog>` for details.
+The main loop waits at most ``launch_manager.self_health_check_interval_ms`` per iteration, so this interval must be smaller than the timeout of the watchdog.
 In case of a critical error detected by the **Launch Manager**, the **Launch Manager** process aborts.
 
 The default watchdog implementation is currently a placeholder that does not service any watchdog.
