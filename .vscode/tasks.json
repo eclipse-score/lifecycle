@@ -5,7 +5,7 @@
             "label": "Refresh compile commands",
             "type": "shell",
             "isBackground": true,
-            "command": "bazel-compile-commands --config=x86_64-linux",
+            "command": "bazel run --config=x86_64-linux //scripts:generate_cpp_compile_commands",
             "problemMatcher": [],
             "group": "none",
             "presentation": {
