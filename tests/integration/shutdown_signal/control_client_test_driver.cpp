@@ -105,7 +105,7 @@ TEST_F(ShutdownSignal, Daemon)
 
     TEST_STEP("Verify the graceful process was shut down by SIGTERM")
     {
-        VerifyPidGone(kGraceful, "graceful process");
+        ASSERT_NO_FATAL_FAILURE(VerifyPidGone(kGraceful, "graceful process"));
         EXPECT_TRUE(std::filesystem::exists(kGraceful.sigterm_received))
             << "The graceful process did not receive a SIGTERM during shutdown";
         // No code runs after SIGKILL, so this file proves that the process was not killed.
@@ -115,7 +115,7 @@ TEST_F(ShutdownSignal, Daemon)
 
     TEST_STEP("Verify the stubborn process received SIGTERM and was killed after the shutdown timeout")
     {
-        VerifyPidGone(kStubborn, "stubborn process");
+        ASSERT_NO_FATAL_FAILURE(VerifyPidGone(kStubborn, "stubborn process"));
         EXPECT_TRUE(std::filesystem::exists(kStubborn.sigterm_received))
             << "The stubborn process did not receive a SIGTERM during shutdown";
         EXPECT_FALSE(std::filesystem::exists(kStubborn.exited_gracefully));
@@ -123,7 +123,7 @@ TEST_F(ShutdownSignal, Daemon)
 
     TEST_STEP("Verify the process with a shutdown timeout of zero was killed without a SIGTERM")
     {
-        VerifyPidGone(kImmediate, "immediate process");
+        ASSERT_NO_FATAL_FAILURE(VerifyPidGone(kImmediate, "immediate process"));
 
         // note this doesn't 100% prove that SIGTERM wasn't sent as it could
         // have been fast. component_UT is used for this.

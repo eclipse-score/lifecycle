@@ -41,7 +41,8 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
 
     TEST_STEP("Force activate run_target_with_failing_component and wait for the file signalling recovery action start")
     {
-        BlockRunTargetActivation(*client, "run_target_with_failing_component", "fallback_gated");
+        ASSERT_NO_FATAL_FAILURE(
+            BlockRunTargetActivation(*client, "run_target_with_failing_component", "fallback_gated"));
     }
 
     TEST_STEP("Send non-forced request for queued_run_target during recovery action")
@@ -53,12 +54,12 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenRequestReceivedDuringRecove
 
     TEST_STEP("Release fallback_gated to complete recovery action")
     {
-        UnblockRunTargetActivation("fallback_gated");
+        ASSERT_NO_FATAL_FAILURE(UnblockRunTargetActivation("fallback_gated"));
     }
 
     TEST_STEP("Wait for gated process to terminate")
     {
-        WaitForGatedProcessExit("fallback_gated");
+        ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit("fallback_gated"));
     }
 
     TEST_STEP("Wait for fallback_run_target activation (recovery action completes)")

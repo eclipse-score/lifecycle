@@ -40,14 +40,14 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenR
 
     TEST_STEP("Block the activation queue with gated run target")
     {
-        BlockRunTargetActivation(*client, "run_target_gated", "gated");
+        ASSERT_NO_FATAL_FAILURE(BlockRunTargetActivation(*client, "run_target_gated", "gated"));
     }
 
     TEST_STEP("Fill the queue with max requests")
     {
-        FillActivationQueue(*client, [](int i) {
+        ASSERT_NO_FATAL_FAILURE(FillActivationQueue(*client, [](int i) {
             return "run_target_" + std::to_string(i);
-        });
+        }));
     }
 
     TEST_STEP("Attempt to queue another activation")
@@ -60,13 +60,13 @@ TEST_F(ActivationFixture, GivenAClientConnection_WhenActivationQueueIsFull_ThenR
 
     TEST_STEP("Release gated run target to process queue")
     {
-        UnblockRunTargetActivation("gated");
+        ASSERT_NO_FATAL_FAILURE(UnblockRunTargetActivation("gated"));
     }
 
     TEST_STEP("Wait for gated process to terminate")
     {
         WaitForActivation(RunTargetActivationSource::kStateManagerRequest, "run_target_gated");
-        WaitForGatedProcessExit("gated");
+        ASSERT_NO_FATAL_FAILURE(WaitForGatedProcessExit("gated"));
     }
 
     TEST_STEP("Verify all queued activations occur in FIFO order")
