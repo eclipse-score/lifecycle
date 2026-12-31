@@ -25,3 +25,8 @@ justifications:
       Defensive guard for ensuring safe usage of join(). A started thread will always be joinable() until join() or detach()
       is called. In this case we are about to call join(), and we defensively check that the thread is joinable, to avoid
       an exception.
+  - id: error-before-abort
+    category: defensive_programming
+    platforms: [linux, qnx]
+    reason: >
+      This error is returned to the caller moments before an abort is called, making the returned value difficult to verify.
