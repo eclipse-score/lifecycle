@@ -29,6 +29,7 @@ cc_library(
     deps = [
         "//score/launch_manager/src/daemon/src/common:log",
         "//score/launch_manager/src/daemon/src/watchdog:iwatchdog",
+        "@score_baselibs//score/language/futurecpp",
     ],
     # onCriticalError() is only referenced by libraries that are linked before this one. Without alwayslink, its
     # object file would not be pulled in, depending on the link order.

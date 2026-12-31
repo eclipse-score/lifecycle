@@ -16,26 +16,35 @@
 
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 
+#include <sys/mman.h>
+
 namespace score::mw::lifecycle::watchdog
 {
 
 /// @brief Default watchdog implementation.
-/// @details Placeholder that does not service any watchdog: all methods are no-ops and init() always succeeds. A
-/// proper default implementation will be provided later.
 class DefaultWatchdog final : public IWatchdog
 {
   public:
     DefaultWatchdog() noexcept = default;
 
-    /// @brief Does nothing.
-    /// @return Always true.
+    /// @brief Opens the heartbeat shared memory.
+    /// @return Whether creation succeeded.
     bool init() noexcept override;
 
-    /// @brief Does nothing.
+    /// @brief Increments the heartbeat.
     void serviceWatchdog() noexcept override;
 
-    /// @brief Does nothing.
+    /// @brief Closes the heartbeat shared memory.
     void deinit() noexcept override;
+
+    /// @brief Return the shared memory file descriptor.
+    /// @return The shared memory file descriptor,
+    ///         or -1 if the watchdog is not initialized.
+    int getFd() const noexcept;
+
+  private:
+    int fd_ = -1;
+    void* ptr_ = MAP_FAILED;
 };
 
 }  // namespace score::mw::lifecycle::watchdog
