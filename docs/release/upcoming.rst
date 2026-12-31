@@ -46,6 +46,8 @@ New Features
 
 - The number of worker threads of the Launch Manager, which start and stop components in parallel, is
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
+- The interval of the internal health check of the Launch Manager, which services the watchdog, is
+  configurable with ``launch_manager.self_health_check_interval_ms`` (default 50 ms).
 
 Improvements
 ~~~~~~~~~~~~

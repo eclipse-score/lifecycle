@@ -549,6 +549,12 @@
           "minimum": 4,
           "maximum": 64,
           "description": "Specifies the number of worker threads of the Launch Manager, i.e. how many components it can start or stop in parallel. A worker thread stays blocked until its component is ready. If not specified, a default of 16 worker threads is used."
+        },
+        "self_health_check_interval_ms": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 4294967295,
+          "description": "Specifies the interval, in milliseconds, of the internal health check of the Launch Manager, which services the watchdog. If not specified, a default of 50 milliseconds is used."
         }
       },
       "required": [

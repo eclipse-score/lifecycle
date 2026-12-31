@@ -132,7 +132,8 @@ std::vector<uint8_t> buildConfigWithComponents(
         irt,
         fallback,
         alive_sup,
-        16U /*worker_threads*/);
+        16U /*worker_threads*/,
+        50U /*self_health_check_interval_ms*/);
     return finishBuffer(fbb, config);
 }
 
@@ -152,7 +153,8 @@ std::vector<uint8_t> buildConfigWithRunTargets(
         irt,
         fallback,
         alive_sup,
-        16U /*worker_threads*/);
+        16U /*worker_threads*/,
+        50U /*self_health_check_interval_ms*/);
     return finishBuffer(fbb, config);
 }
 
@@ -190,7 +192,7 @@ class FlatbufferConfigLoaderTest : public ::testing::Test
         auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
         auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
         auto config = fb::CreateLaunchManagerConfig(
-            fbb, schema_version, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/);
+            fbb, schema_version, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/, 50U);
         return finishBuffer(fbb, config);
     }
 
@@ -217,6 +219,7 @@ TEST_F(FlatbufferConfigLoaderTest, LoadMinimalConfig)
     EXPECT_THAT(result->graph().initial_run_target_, Eq("Startup"));
     EXPECT_THAT(result->graph().components_.empty(), IsTrue());
     EXPECT_THAT(result->graph().run_targets_.empty(), IsTrue());
+    EXPECT_THAT(result->graph().self_health_check_interval_ms_, Eq(50U));
 }
 
 TEST_F(FlatbufferConfigLoaderTest, LoadSingleComponent)
@@ -397,7 +400,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadFallbackRunTarget)
         irt,
         fallback,
         alive_sup,
-        16U /*worker_threads*/);
+        16U /*worker_threads*/,
+        50U /*self_health_check_interval_ms*/);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -427,7 +431,8 @@ TEST_F(FlatbufferConfigLoaderTest, LoadAliveSupervision)
         irt,
         fallback,
         alive_sup,
-        16U /*worker_threads*/);
+        16U /*worker_threads*/,
+        50U /*self_health_check_interval_ms*/);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -791,8 +796,8 @@ TEST_F(FlatbufferConfigLoaderTest, MissingSchemaVersionReturnsInvalidFormat)
     auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
-    auto config =
-        fb::CreateLaunchManagerConfig(fbb, std::nullopt, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/);
+    auto config = fb::CreateLaunchManagerConfig(
+        fbb, std::nullopt, comps, rts, irt, fallback, alive_sup, 16U /*worker_threads*/, 50U);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -812,7 +817,47 @@ TEST_F(FlatbufferConfigLoaderTest, MissingWorkerThreadsReturnsInvalidFormat)
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, std::nullopt);
+        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, std::nullopt, 50U);
+
+    auto result = loadBuffer(finishBuffer(fbb, config));
+
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(FlatbufferConfigLoaderTest, MissingSelfHealthCheckIntervalReturnsInvalidFormat)
+{
+    RecordProperty("Description", "A config without self_health_check_interval_ms returns InvalidFormat.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__comp_dep_ver_run_time");
+
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto irt = fbb.CreateString("Startup");
+    auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
+    auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
+    auto config = fb::CreateLaunchManagerConfig(
+        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, 16U, std::nullopt);
+
+    auto result = loadBuffer(finishBuffer(fbb, config));
+
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
+}
+
+TEST_F(FlatbufferConfigLoaderTest, ZeroSelfHealthCheckIntervalReturnsInvalidFormat)
+{
+    RecordProperty("Description", "A config with a self_health_check_interval_ms of 0 returns InvalidFormat.");
+    RecordProperty("PartiallyVerifies", "comp_req__launch_man__lm_ext_watchdog_cfg");
+
+    ::flatbuffers::FlatBufferBuilder fbb;
+    auto irt = fbb.CreateString("Startup");
+    auto fallback = fb::CreateFallbackRunTarget(fbb, 0, 1000);
+    auto alive_sup = fb::CreateAliveSupervision(fbb, 1000);
+    auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
+    auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
+    auto config = fb::CreateLaunchManagerConfig(
+        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, 16U, 0U);
 
     auto result = loadBuffer(finishBuffer(fbb, config));
 
@@ -929,7 +974,15 @@ TEST_P(WorkerThreadsParameterizedTest, GivenWorkerThreadsBoundaryValues_WhenFlat
     auto comps = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::Component>>{});
     auto rts = fbb.CreateVector(std::vector<::flatbuffers::Offset<fb::RunTarget>>{});
     auto config = fb::CreateLaunchManagerConfig(
-        fbb, FlatbufferConfigLoader::kExpectedSchemaVersion, comps, rts, irt, fallback, alive_sup, GetParam().input);
+        fbb,
+        FlatbufferConfigLoader::kExpectedSchemaVersion,
+        comps,
+        rts,
+        irt,
+        fallback,
+        alive_sup,
+        GetParam().input,
+        50U);
 
     // When
     auto result = loadBuffer(finishBuffer(fbb, config));

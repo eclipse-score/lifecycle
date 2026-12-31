@@ -50,6 +50,8 @@ struct GraphConfig
     std::string initial_run_target_;
     /// @brief Number of worker threads that start and stop the components of the graph in parallel
     std::uint32_t worker_threads_{};
+    /// @brief Interval of the internal health check, which services the watchdog
+    std::uint32_t self_health_check_interval_ms_{};
 };
 
 struct AliveSupervisionConfig
@@ -110,6 +112,8 @@ class ConfigBuilder
     ConfigBuilder& setAliveSupervision(AliveSupervisionConfig alive_supervision);
     /// @brief Sets the number of worker threads.
     ConfigBuilder& setWorkerThreads(std::uint32_t worker_threads);
+    /// @brief Sets the interval of the internal health check.
+    ConfigBuilder& setSelfHealthCheckInterval(std::uint32_t self_health_check_interval_ms);
 
     /// @brief Builds and returns the @ref Config object.
     Config build();
@@ -121,6 +125,7 @@ class ConfigBuilder
     FallbackRunTargetConfig fallback_run_target_;
     AliveSupervisionConfig alive_supervision_;
     std::uint32_t worker_threads_{};
+    std::uint32_t self_health_check_interval_ms_{};
 };
 
 }  // namespace score::mw::lifecycle::internal::configuration

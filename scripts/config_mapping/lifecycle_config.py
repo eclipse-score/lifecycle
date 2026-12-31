@@ -75,7 +75,8 @@ score_defaults = json.loads("""
     },
     "launch_manager": {
         "alive_evaluation_cycle_ms": 500,
-        "worker_threads": 16
+        "worker_threads": 16,
+        "self_health_check_interval_ms": 50
     }
 }
 """)
@@ -476,6 +477,9 @@ def gen_config(output_dir, config, input_filename):
     }
 
     out["worker_threads"] = launch_manager.get("worker_threads", 16)
+    out["self_health_check_interval_ms"] = launch_manager.get(
+        "self_health_check_interval_ms", 50
+    )
 
     out_filename = output_filename(input_filename)
     with open(os.path.join(output_dir, out_filename), "w") as f:

@@ -60,6 +60,12 @@ ConfigBuilder& ConfigBuilder::setWorkerThreads(std::uint32_t worker_threads)
     return *this;
 }
 
+ConfigBuilder& ConfigBuilder::setSelfHealthCheckInterval(std::uint32_t self_health_check_interval_ms)
+{
+    self_health_check_interval_ms_ = self_health_check_interval_ms;
+    return *this;
+}
+
 Config ConfigBuilder::build()
 {
     return Config(
@@ -68,7 +74,8 @@ Config ConfigBuilder::build()
             std::move(run_targets_),
             std::move(fallback_run_target_),
             std::move(initial_run_target_),
-            worker_threads_},
+            worker_threads_,
+            self_health_check_interval_ms_},
         std::move(alive_supervision_));
 }
 

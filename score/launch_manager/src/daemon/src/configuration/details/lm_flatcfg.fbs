@@ -232,6 +232,8 @@ table LaunchManagerConfig {
   alive_supervision:AliveSupervision (required); // required
   // Number of worker threads, i.e. how many components the Launch Manager can start or stop in parallel.
   worker_threads:uint32 = null; // required
+  // Interval of the internal health check of the Launch Manager, which services the watchdog.
+  self_health_check_interval_ms:uint32 = null; // required
 }
 
 root_type LaunchManagerConfig;

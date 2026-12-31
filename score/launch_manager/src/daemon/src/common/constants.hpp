@@ -41,10 +41,6 @@ constexpr std::chrono::milliseconds kMaxSigKillDelay{2000};
 /// @brief Default timeout for Off state transition
 constexpr std::chrono::milliseconds kDefaultOffStateTransitionTimeout{3000};
 
-/// @brief The period at which the main loop services the watchdog
-constexpr std::int64_t kMainLoopCycleTimeMs{50};
-constexpr std::int64_t kMainLoopCycleTimeNs{kMainLoopCycleTimeMs * 1'000'000LL};
-
 enum class ProcessLimits : std::uint32_t
 {
     /// @brief Maximum number of processes allowed
