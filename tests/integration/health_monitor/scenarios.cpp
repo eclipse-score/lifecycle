@@ -55,7 +55,8 @@ bool RunHeartbeatScenario(const HeartbeatFault fault)
     constexpr MonitorTagView kHeartbeatMonitorTag{"hm_app_heartbeat"};
     auto health_monitor_result{
         HealthMonitorBuilder{}
-            .AddHeartbeatMonitor(kHeartbeatMonitorTag, HeartbeatMonitorBuilder{TimeRange{kHeartbeatMin, kHeartbeatMax}})
+            .AddHeartbeatMonitor(
+                kHeartbeatMonitorTag, HeartbeatMonitorBuilder{TimeRange::Create(kHeartbeatMin, kHeartbeatMax).value()})
             .WithInternalProcessingCycle(kInternalProcessingCycle)
             .WithSupervisorApiCycle(kSupervisorApiCycle)
             .Build()};
@@ -125,14 +126,14 @@ bool RunDeadlineScenario(const DeadlineFault fault)
 
     constexpr MonitorTagView kDeadlineMonitorTag{"hm_app_deadline"};
     constexpr DeadlineTagView kDeadlineTag{"hm_app_work"};
-    auto health_monitor_result{
-        HealthMonitorBuilder{}
-            .AddDeadlineMonitor(
-                kDeadlineMonitorTag,
-                DeadlineMonitorBuilder{}.AddDeadline(kDeadlineTag, TimeRange{kDeadlineMin, kDeadlineMax}))
-            .WithInternalProcessingCycle(kInternalProcessingCycle)
-            .WithSupervisorApiCycle(kSupervisorApiCycle)
-            .Build()};
+    auto health_monitor_result{HealthMonitorBuilder{}
+                                   .AddDeadlineMonitor(
+                                       kDeadlineMonitorTag,
+                                       DeadlineMonitorBuilder{}.AddDeadline(
+                                           kDeadlineTag, TimeRange::Create(kDeadlineMin, kDeadlineMax).value()))
+                                   .WithInternalProcessingCycle(kInternalProcessingCycle)
+                                   .WithSupervisorApiCycle(kSupervisorApiCycle)
+                                   .Build()};
     if (!health_monitor_result.has_value())
     {
         std::cerr << "Couldn't build the Health Monitor: " << health_monitor_result.error() << std::endl;

@@ -493,6 +493,7 @@ mod tests {
     use crate::tag::{DeadlineTagView, MonitorTagView, StateTagView};
     use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use core::time::Duration;
+    use std::sync::mpsc::{channel, Sender};
     use std::sync::Arc;
     use std::time::Instant;
     use thread::ThreadParameters;
@@ -566,12 +567,12 @@ mod tests {
     }
 
     fn def_heartbeat_monitor_builder() -> HeartbeatMonitorBuilder {
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
+        let range = TimeRange::from_range(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         HeartbeatMonitorBuilder::new(range)
     }
 
     fn def_deadline_monitor_builder() -> DeadlineMonitorBuilder {
-        let range = TimeRange::new(Duration::from_millis(100), Duration::from_millis(200));
+        let range = TimeRange::from_range(Duration::from_millis(100), Duration::from_millis(200)).unwrap();
         DeadlineMonitorBuilder::new().add_deadline("deadline", range)
     }
 
@@ -851,7 +852,7 @@ mod tests {
         const MONITOR_TAG: MonitorTagView = MonitorTagView::new("deadline_monitor");
         const DEADLINE_A: DeadlineTagView = DeadlineTagView::new("deadline_a");
         const DEADLINE_B: DeadlineTagView = DeadlineTagView::new("deadline_b");
-        let range = TimeRange::new(ms(100), ms(200));
+        let range = TimeRange::from_range(ms(100), ms(200)).unwrap();
         let mut health_monitor = HealthMonitorBuilder::new()
             .add_deadline_monitor(
                 MONITOR_TAG,
@@ -873,7 +874,7 @@ mod tests {
     #[test]
     fn health_monitor_builder_heartbeat_range_error_propagates() {
         // 2 * 10 ms does not exceed the default internal cycle of 100 ms.
-        let range = TimeRange::new(ms(10), ms(20));
+        let range = TimeRange::from_range(ms(10), ms(20)).unwrap();
         expect_invalid_argument(
             HealthMonitorBuilder::new().add_heartbeat_monitor("heartbeat_monitor", HeartbeatMonitorBuilder::new(range)),
         );
@@ -1290,5 +1291,47 @@ mod tests {
         let result = health_monitor.get_logic_monitor(logic_monitor_tag);
         assert!(result.is_err_and(|e| e == ErrorCode::AlreadyStarted));
         assert_eq!(probe.connects(), 1);
+    }
+
+    /// A supervisor client that reads the clock of the worker thread at each notification and sends the time.
+    struct TimingClient {
+        times: Sender<crate::common::Instant>,
+    }
+
+    impl SupervisorClient for TimingClient {
+        fn connect(&mut self) -> Result<(), ErrorCode> {
+            Ok(())
+        }
+
+        fn notify_alive(&self) {
+            self.times.send(crate::common::Instant::now()).unwrap();
+        }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn start_evaluates_with_the_configured_internal_cycle() {
+        // The first supervisor cycle starts on the clock of the thread that starts the monitor.
+        // On a new thread that clock is at zero, like the clock of the worker thread.
+        std::thread::spawn(|| {
+            let clock_start = crate::common::Instant::now();
+            let (times, received) = channel();
+            let mut health_monitor = HealthMonitorBuilder::new()
+                .add_logic_monitor("logic_monitor", def_logic_monitor_builder())
+                .with_internal_processing_cycle(ms(10))
+                .with_supervisor_api_cycle(ms(30))
+                .build()
+                .unwrap();
+            let _logic_monitor = health_monitor.get_logic_monitor("logic_monitor").unwrap();
+            health_monitor.start_with(TimingClient { times }).unwrap();
+
+            // An evaluation notifies only after more than one supervisor cycle, so the first notification is at 40 ms.
+            for expected in [ms(40), ms(70)] {
+                let time = received.recv_timeout(Duration::from_secs(5)).unwrap();
+                assert_eq!(time - clock_start, expected);
+            }
+        })
+        .join()
+        .unwrap();
     }
 }

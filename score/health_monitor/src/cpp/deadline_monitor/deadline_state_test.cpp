@@ -16,7 +16,6 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
-#include <limits>
 #include <optional>
 
 using namespace score::health_monitor::details;
@@ -24,7 +23,7 @@ using namespace score::health_monitor::details;
 namespace
 {
 
-constexpr std::uint32_t kLargestTimestamp{std::numeric_limits<std::uint32_t>::max()};
+constexpr std::uint64_t kLargestTimestamp{(std::uint64_t{1U} << 41U) - 1U};
 
 }  // namespace
 
@@ -105,7 +104,7 @@ TEST(DeadlineStateSnapshotTest, RawValueRoundTrips)
     RecordProperty("DerivationTechnique", "design-analysis");
     RecordProperty("Description", "Check that a snapshot built from a packed value returns it and reads its fields.");
 
-    const std::uint64_t raw{(std::uint64_t{42U} << 32U) | 0b1010U};
+    const std::uint64_t raw{(std::uint64_t{42U} << 23U) | 0b1010U};
 
     const DeadlineStateSnapshot snapshot{raw};
 
@@ -121,7 +120,8 @@ TEST(DeadlineStateSnapshotTest, LargestTimestampRoundTrips)
     RecordProperty("PartiallyVerifies", "comp_req__health_monitor__fail_silent");
     RecordProperty("TestType", "fault-injection");
     RecordProperty("DerivationTechnique", "boundary-values");
-    RecordProperty("Description", "Check that the timestamp 2^32 - 1 is stored without loss and without flag changes.");
+    RecordProperty(
+        "Description", "Check that the timestamp 2^41 - 1 is stored without loss and only the flags follow it.");
 
     DeadlineStateSnapshot snapshot{};
     snapshot.SetRunning();
@@ -129,9 +129,19 @@ TEST(DeadlineStateSnapshotTest, LargestTimestampRoundTrips)
     snapshot.SetTimestampMs(kLargestTimestamp);
 
     EXPECT_EQ(snapshot.TimestampMs(), kLargestTimestamp);
-    EXPECT_TRUE(snapshot.IsRunning());
-    EXPECT_TRUE(snapshot.IsStopped());
-    EXPECT_FALSE(snapshot.IsTooEarly());
+    EXPECT_EQ(snapshot.Raw(), 0xFFFF'FFFF'FF80'0003U);
+}
+
+TEST(DeadlineStateSnapshotDeathTest, TimestampAboveTheLargestAborts)
+{
+    RecordProperty("PartiallyVerifies", "comp_req__health_monitor__fail_silent");
+    RecordProperty("TestType", "fault-injection");
+    RecordProperty("DerivationTechnique", "boundary-values");
+    RecordProperty("Description", "Check that the timestamp 2^41 aborts.");
+
+    DeadlineStateSnapshot snapshot{};
+
+    EXPECT_DEATH(snapshot.SetTimestampMs(kLargestTimestamp + 1U), "");
 }
 
 TEST(DeadlineStateTest, NewStateIsStopped)

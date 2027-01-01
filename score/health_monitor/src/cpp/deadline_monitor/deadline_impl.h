@@ -34,7 +34,7 @@ class DeadlineImpl final : public Deadline
   public:
     /// @param state State of the deadline, which keeps a failure across takes.
     /// @param monitor_start Creation time of the monitor, the zero point of every timestamp of the deadline.
-    /// @pre `range.Max()` is at most `std::numeric_limits<std::uint32_t>::max()` milliseconds.
+    /// @pre `range.Max()` is at most `kDeadlineTimestampMaxMs` milliseconds.
     /// @pre `state` and `time` outlive the deadline.
     DeadlineImpl(
         const MonitorTagView monitor_tag,
@@ -52,7 +52,7 @@ class DeadlineImpl final : public Deadline
 
   private:
     /// @note A rejected start logs a warning after it leaves the state unchanged.
-    /// The process aborts if the expected end is later than 2^32 - 1 ms after the creation of the monitor.
+    /// The process aborts if the expected end is later than 2^41 - 1 ms after the creation of the monitor.
     score::Result<void> DoStart() noexcept override;
 
     /// @note A too-early stop sets the too-early flag before it logs an error.
@@ -61,15 +61,15 @@ class DeadlineImpl final : public Deadline
 
     /// @brief Returns the earliest allowed stop of a deadline that runs until `expected`.
     /// @pre `expected` is the timestamp that `DoStart()` stored.
-    std::uint32_t EarliestStopMs(const std::uint32_t expected) const noexcept;
+    std::uint64_t EarliestStopMs(const std::uint64_t expected) const noexcept;
 
     /// @brief Tag of the monitor, logged with each failure.
     MonitorTagView monitor_tag_;
     DeadlineTagView tag_;
     /// @brief Shortest allowed time from start to stop in milliseconds.
-    std::uint32_t range_min_ms_;
+    std::uint64_t range_min_ms_;
     /// @brief Longest allowed time from start to stop in milliseconds.
-    std::uint32_t range_max_ms_;
+    std::uint64_t range_max_ms_;
     DeadlineState& state_;
     const score::os::Time& time_;
     std::chrono::steady_clock::time_point monitor_start_;

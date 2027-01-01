@@ -18,11 +18,12 @@ use crate::log::ScoreDebug;
 /// Error codes of the health monitor API.
 ///
 /// The values and messages match the C++ `score::health_monitor::ErrorCode`.
+/// The value 1 is reserved for `NullParameter` of the C interface.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, ScoreDebug)]
 pub enum ErrorCode {
     /// No monitor or deadline has this tag.
-    UnknownTag = 1,
+    UnknownTag = 2,
     /// The monitor or deadline with this tag was already returned once.
     AlreadyTaken,
     /// `start()` found a monitor that the application did not take.
@@ -46,7 +47,7 @@ pub enum ErrorCode {
     /// An earlier invalid transition put the logic monitor in a failed state.
     InvalidState,
     /// The health monitor cannot connect to its supervisor.
-    SupervisorUnavailable = 11,
+    SupervisorUnavailable = 12,
 }
 
 impl ErrorCode {
@@ -82,17 +83,17 @@ mod tests {
 
     #[test]
     fn error_code_integer_values_are_stable() {
-        assert_eq!(ErrorCode::UnknownTag as u32, 1);
-        assert_eq!(ErrorCode::AlreadyTaken as u32, 2);
-        assert_eq!(ErrorCode::NotTaken as u32, 3);
-        assert_eq!(ErrorCode::AlreadyStarted as u32, 4);
-        assert_eq!(ErrorCode::NoMonitors as u32, 5);
-        assert_eq!(ErrorCode::InvalidArgument as u32, 6);
-        assert_eq!(ErrorCode::DeadlineRunning as u32, 7);
-        assert_eq!(ErrorCode::DeadlineFailed as u32, 8);
-        assert_eq!(ErrorCode::InvalidTransition as u32, 9);
-        assert_eq!(ErrorCode::InvalidState as u32, 10);
-        assert_eq!(ErrorCode::SupervisorUnavailable as u32, 11);
+        assert_eq!(ErrorCode::UnknownTag as u32, 2);
+        assert_eq!(ErrorCode::AlreadyTaken as u32, 3);
+        assert_eq!(ErrorCode::NotTaken as u32, 4);
+        assert_eq!(ErrorCode::AlreadyStarted as u32, 5);
+        assert_eq!(ErrorCode::NoMonitors as u32, 6);
+        assert_eq!(ErrorCode::InvalidArgument as u32, 7);
+        assert_eq!(ErrorCode::DeadlineRunning as u32, 8);
+        assert_eq!(ErrorCode::DeadlineFailed as u32, 9);
+        assert_eq!(ErrorCode::InvalidTransition as u32, 10);
+        assert_eq!(ErrorCode::InvalidState as u32, 11);
+        assert_eq!(ErrorCode::SupervisorUnavailable as u32, 12);
     }
 
     #[test]

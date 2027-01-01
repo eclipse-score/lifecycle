@@ -79,7 +79,8 @@ TEST(StressHealthMonitor, ManyHeartbeatMonitors)
         for (std::size_t index = 0U; index < kNumMonitors; ++index)
         {
             builder = std::move(builder).AddHeartbeatMonitor(
-                tags[index], HeartbeatMonitorBuilder{TimeRange{kHeartbeatRangeMin, kHeartbeatRangeMax}});
+                tags[index],
+                HeartbeatMonitorBuilder{TimeRange::Create(kHeartbeatRangeMin, kHeartbeatRangeMax).value()});
         }
     }
 

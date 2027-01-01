@@ -14,6 +14,12 @@
 load("@score_lifecycle_pip//:requirements.bzl", "requirement")
 load("@score_tooling//:defs.bzl", "score_py_pytest")
 
+# The C++ health monitor tests check that the runtime parser also rejects these files.
+exports_files(
+    glob(["invalid/*.json"]),
+    visibility = ["//score/health_monitor/src/cpp:__pkg__"],
+)
+
 score_py_pytest(
     name = "health_monitor_tests",
     srcs = [

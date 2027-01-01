@@ -16,6 +16,7 @@
 
 #include "score/health_monitor/src/cpp/internal/fetch_update.h"
 
+#include <score/assert.hpp>
 #include <score/expected.hpp>
 
 #include <atomic>
@@ -38,10 +39,13 @@ const std::uint64_t kDeadlineRunning{0b0010U};
 const std::uint64_t kDeadlineTooEarly{0b1000U};
 
 /// @brief Position of the timestamp in the packed value.
-const std::uint64_t kDeadlineTimestampShift{32U};
+const std::uint64_t kDeadlineTimestampShift{23U};
+
+/// @brief Largest deadline timestamp in milliseconds, about 69.7 years: the timestamp has 41 bits.
+const std::uint64_t kDeadlineTimestampMaxMs{(static_cast<std::uint64_t>(1U) << 41U) - 1U};
 
 /// @brief Expected end and flags of one deadline, packed into one 64-bit value.
-/// @note The timestamp takes the upper 32 bits, bits 4 to 31 are reserved, and the flags take the lower 4 bits.
+/// @note The timestamp takes the upper 41 bits, bits 4 to 22 are reserved, and the flags take the lower 4 bits.
 class DeadlineStateSnapshot final
 {
   public:
@@ -77,15 +81,18 @@ class DeadlineStateSnapshot final
     }
 
     /// @brief Returns the expected end of the deadline in milliseconds after the creation of the monitor.
-    std::uint32_t TimestampMs() const noexcept
+    std::uint64_t TimestampMs() const noexcept
     {
-        return static_cast<std::uint32_t>(raw_ >> kDeadlineTimestampShift);
+        return raw_ >> kDeadlineTimestampShift;
     }
 
     /// @brief Replaces the timestamp, keeps the flags and clears the reserved bits.
-    void SetTimestampMs(const std::uint32_t timestamp) noexcept
+    /// @pre `timestamp` is at most `kDeadlineTimestampMaxMs`.
+    void SetTimestampMs(const std::uint64_t timestamp) noexcept
     {
-        raw_ = (static_cast<std::uint64_t>(timestamp) << kDeadlineTimestampShift) | (raw_ & kDeadlineFlagsMask);
+        SCORE_LANGUAGE_FUTURECPP_PRECONDITION_PRD_MESSAGE(
+            timestamp <= kDeadlineTimestampMaxMs, "Deadline timestamp does not fit 41 bits");
+        raw_ = (timestamp << kDeadlineTimestampShift) | (raw_ & kDeadlineFlagsMask);
     }
 
     void SetRunning() noexcept

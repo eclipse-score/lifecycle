@@ -185,6 +185,7 @@ dependencies = [
  "alive_rs",
  "allocator",
  "containers",
+ "libc",
  "loom",
  "score_log",
  "score_testing_macros",

@@ -77,19 +77,19 @@ fn main_logic(
     let deadline_builder = deadline::DeadlineMonitorBuilder::new()
         .add_deadline(
             DEADLINE_1,
-            TimeRange::new(Duration::from_millis(50), Duration::from_millis(args.deadline_max)),
+            TimeRange::from_range(Duration::from_millis(50), Duration::from_millis(args.deadline_max))?,
         )
         // Not used, only shows that multiple deadlines can be added.
         .add_deadline(
             DEADLINE_2,
-            TimeRange::new(Duration::from_millis(2), Duration::from_millis(20)),
+            TimeRange::from_range(Duration::from_millis(2), Duration::from_millis(20))?,
         );
 
     // The time between two heartbeats is one loop iteration, about the delay of the deadline measurement.
-    let heartbeat_builder = heartbeat::HeartbeatMonitorBuilder::new(TimeRange::new(
+    let heartbeat_builder = heartbeat::HeartbeatMonitorBuilder::new(TimeRange::from_range(
         Duration::from_millis(10),
         Duration::from_millis(args.deadline_max + 100),
-    ));
+    )?);
 
     let logic_builder = logic::LogicMonitorBuilder::new(IDLE)
         .add_state(IDLE, &[MEASURING])
