@@ -18,6 +18,7 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 #include <charconv>
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <string>
 
@@ -28,7 +29,7 @@ namespace score::mw::lifecycle::internal
 inline std::string aliveInterfacePath(const IdentifierHash& component_name)
 {
     // digits10 is the number of digits that can be represented without change, the maximum value has one digit more
-    constexpr std::size_t kMaxNumberLength = std::numeric_limits<std::size_t>::digits10 + 1;
+    constexpr std::size_t kMaxNumberLength = std::numeric_limits<std::uint32_t>::digits10 + 1;
     std::array<char, kMaxNumberLength> buf{};
     std::to_chars_result result = std::to_chars(buf.begin(), buf.end(), component_name.data());
     SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(

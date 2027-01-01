@@ -14,6 +14,7 @@
 #include "score/mw/launch_manager/common/identifier_hash.hpp"
 
 #include <score/hash.hpp>
+#include <cstdint>
 #include <mutex>
 #include <unordered_map>
 
@@ -49,27 +50,29 @@ namespace score::mw::lifecycle
 //
 // In short:
 // - If k1 == k2 is true, h(k1) == h(k2) is also true.
-// - The probability of h(a) == h(b) for a != b should approach 1.0 / std::numeric_limits<std::size_t>::max().
+// - The probability of h(a) == h(b) for a != b should approach 1.0 / std::numeric_limits<std::uint32_t>::max().
 //     - This is small enough for initial implementation.
 
+// Keep the hashing algorithm in sync with fnv1a_32() in scripts/config_mapping/lifecycle_config.py, which validates
+// configurations against identifier hash collisions at build time.
 IdentifierHash::IdentifierHash(std::string_view id)
 {
-    hash_id_ = score::cpp::hash_bytes_fnv1a<std::size_t>(id.data(), id.size());
+    hash_id_ = score::cpp::hash_bytes_fnv1a<std::uint32_t>(id.data(), id.size());
     const std::lock_guard<std::mutex> lock(get_registry_mutex());
     get_registry().try_emplace(hash_id_, id);
 }
 
-IdentifierHash::IdentifierHash(std::size_t hash_id)
+IdentifierHash::IdentifierHash(std::uint32_t hash_id)
 {
     hash_id_ = hash_id;
 }
 
 std::optional<IdentifierHash> IdentifierHash::if_exists(std::string_view id)
 {
-    const std::size_t hash_id = score::cpp::hash_bytes_fnv1a<std::size_t>(id.data(), id.size());
+    const std::uint32_t hash_id = score::cpp::hash_bytes_fnv1a<std::uint32_t>(id.data(), id.size());
 
     const std::lock_guard<std::mutex> lock(get_registry_mutex());
-    const std::unordered_map<std::size_t, std::string>& registry = get_registry();
+    const std::unordered_map<std::uint32_t, std::string>& registry = get_registry();
 
     if (registry.find(hash_id) == registry.end())
     {
@@ -108,20 +111,20 @@ bool IdentifierHash::operator<(const IdentifierHash& other) const
 
 IdentifierHash::IdentifierHash()
 {
-    hash_id_ = score::cpp::hash_bytes_fnv1a<std::size_t>("", 0U);
+    hash_id_ = score::cpp::hash_bytes_fnv1a<std::uint32_t>("", 0U);
     const std::lock_guard<std::mutex> lock(get_registry_mutex());
     get_registry().try_emplace(hash_id_, "");
 }
 
-std::size_t IdentifierHash::data() const
+std::uint32_t IdentifierHash::data() const
 {
     return hash_id_;
 }
 
-std::unordered_map<std::size_t, std::string>& IdentifierHash::get_registry()
+std::unordered_map<std::uint32_t, std::string>& IdentifierHash::get_registry()
 {
     /// Static registry, which gets initialized per process.
-    static std::unordered_map<std::size_t, std::string> registry;
+    static std::unordered_map<std::uint32_t, std::string> registry;
     return registry;
 }
 

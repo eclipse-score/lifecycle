@@ -579,8 +579,54 @@ def check_cyclic_dependencies(config):
         get_process_dependencies(fallback)
 
 
+FNV1A_32_OFFSET_BASIS = 0x811C9DC5
+FNV1A_32_PRIME = 0x01000193
+FNV1A_32_MASK = 0xFFFFFFFF
+RESERVED_IDENTIFIER_NAMES = ("", "Off", "fallback_run_target")
+
+
+def fnv1a_32(value: str) -> int:
+    """Compute the 32-bit FNV-1a hash matching C++ hash_bytes_fnv1a<std::uint32_t>."""
+    # Keep in sync with IdentifierHash in
+    # score/launch_manager/src/daemon/src/common/identifier_hash.cpp.
+    digest = FNV1A_32_OFFSET_BASIS
+    for byte in value.encode("utf-8"):
+        digest ^= byte
+        digest = (digest * FNV1A_32_PRIME) & FNV1A_32_MASK
+    return digest
+
+
+def check_identifier_hash_collisions(config) -> bool:
+    """Verify no two identifiers share the same 32-bit FNV-1a IdentifierHash."""
+    success = True
+    seen_hashes: dict[int, str] = {}
+    for reserved in RESERVED_IDENTIFIER_NAMES:
+        seen_hashes.setdefault(fnv1a_32(reserved), reserved)
+
+    identifier_names = [
+        *config.get("components", {}).keys(),
+        *config.get("run_targets", {}).keys(),
+    ]
+    for name in identifier_names:
+        digest = fnv1a_32(name)
+        if digest in seen_hashes and seen_hashes[digest] != name:
+            report_error(
+                f"Identifier hash collision detected: '{name}' and "
+                f"'{seen_hashes[digest]}' produce the same 32-bit FNV-1a hash "
+                f"(0x{digest:08x}). Please rename one of them."
+            )
+            success = False
+        else:
+            seen_hashes[digest] = name
+
+    return success
+
+
 def custom_validations(config):
     success = True
+
+    if not check_identifier_hash_collisions(config):
+        success = False
 
     for component_name, component_config in config["components"].items():
         component_properties = component_config.get("component_properties", {})
