@@ -39,6 +39,10 @@ dwyu_make_cc_info_mapping(
         "@score_baselibs//score/os/utils:thread": {
             MAP_DIRECT_DEPS: [canonical("@score_baselibs//score/os/utils:thread_headers")],
         },
+        # score/memory/shared/shared_memory_factory.h is in a target that :shared depends on.
+        "@score_communication//score/memory/shared": {
+            MAP_EXPLICIT_DEPS: [canonical("@score_communication//score/memory/shared:shared_memory_factory")],
+        },
         # score/mw/com has no headers itself, it bundles :types, :runtime and the other mw::com targets.
         "@score_communication//score/mw/com": {
             MAP_DIRECT_DEPS: "all",
