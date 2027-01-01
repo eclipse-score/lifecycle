@@ -16396,7 +16396,7 @@
   {
     "name": "DefaultWatchdogTest__CreateWatchdogReturnsInstance",
     "file": "score/launch_manager/src/daemon/src/watchdog/default/default_watchdog_UT.cpp",
-    "line": "31",
+    "line": "34",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -16410,7 +16410,7 @@
   {
     "name": "DefaultWatchdogHeartbeatTest__ServiceIncrementsSharedHeartbeat",
     "file": "score/launch_manager/src/daemon/src/watchdog/default/default_watchdog_UT.cpp",
-    "line": "67",
+    "line": "62",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -16424,7 +16424,7 @@
   {
     "name": "DefaultWatchdogHeartbeatTest__InstancesHaveIndependentHeartbeats",
     "file": "score/launch_manager/src/daemon/src/watchdog/default/default_watchdog_UT.cpp",
-    "line": "86",
+    "line": "81",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -16438,7 +16438,7 @@
   {
     "name": "DefaultWatchdogHeartbeatTest__DeinitResetsHeartbeat",
     "file": "score/launch_manager/src/daemon/src/watchdog/default/default_watchdog_UT.cpp",
-    "line": "104",
+    "line": "99",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
@@ -16452,7 +16452,7 @@
   {
     "name": "DefaultCriticalErrorTest__OnCriticalError_Aborts",
     "file": "score/launch_manager/src/daemon/src/watchdog/default/default_watchdog_UT.cpp",
-    "line": "133",
+    "line": "129",
     "result": "passed",
     "repo_name": "score_lifecycle",
     "hash": "",
