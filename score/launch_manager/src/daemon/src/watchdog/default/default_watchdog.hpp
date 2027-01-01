@@ -14,18 +14,31 @@
 #ifndef SCORE_MW_LAUNCH_MANAGER_WATCHDOG_DEFAULT_DEFAULT_WATCHDOG_HPP_INCLUDED
 #define SCORE_MW_LAUNCH_MANAGER_WATCHDOG_DEFAULT_DEFAULT_WATCHDOG_HPP_INCLUDED
 
+#include "score/memory/shared/i_shared_memory_resource.h"
 #include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 
-#include <sys/mman.h>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace
+{
+
+using score::memory::shared::ISharedMemoryResource;
+
+}
 
 namespace score::mw::lifecycle::watchdog
 {
+
+using Heartbeat = std::atomic<std::uint64_t>;
 
 /// @brief Default watchdog implementation.
 class DefaultWatchdog final : public IWatchdog
 {
   public:
-    DefaultWatchdog() noexcept = default;
+    DefaultWatchdog(std::string&& heartbeat_path) noexcept;
 
     /// @brief Opens the heartbeat shared memory.
     /// @return Whether creation succeeded.
@@ -43,8 +56,9 @@ class DefaultWatchdog final : public IWatchdog
     int getFd() const noexcept;
 
   private:
-    int fd_ = -1;
-    void* ptr_ = MAP_FAILED;
+    std::string heartbeat_path_;
+    std::shared_ptr<ISharedMemoryResource> heartbeat_resource_;
+    Heartbeat* heartbeat_;
 };
 
 }  // namespace score::mw::lifecycle::watchdog

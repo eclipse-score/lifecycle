@@ -13,90 +13,87 @@
 
 #include "score/mw/launch_manager/watchdog/default/default_watchdog.hpp"
 #include "score/assert.hpp"
+#include "score/memory/shared/i_shared_memory_resource.h"
+#include "score/memory/shared/shared_memory_factory.h"
 #include "score/mw/launch_manager/common/log.hpp"
+#include "score/mw/launch_manager/watchdog/iwatchdog.hpp"
 #include "score/mw/launch_manager/watchdog/watchdog_factory.hpp"
 
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <memory>
+#include <new>
+#include <string>
+
+namespace
+{
+
+using score::memory::shared::ISharedMemoryResource;
+using score::memory::shared::SharedMemoryFactory;
+
+}  // namespace
 
 namespace score::mw::lifecycle::watchdog
 {
 
+DefaultWatchdog::DefaultWatchdog(std::string&& heartbeat_path) noexcept : heartbeat_path_(heartbeat_path)
+{
+}
+
 bool DefaultWatchdog::init() noexcept
 {
-    fd_ = shm_open("/launch_manager_watchdog", O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, 0);
+    SharedMemoryFactory::RemoveStaleArtefacts(heartbeat_path_);
 
-    if (fd_ == -1)
+    heartbeat_resource_ = SharedMemoryFactory::Create(
+        heartbeat_path_,
+        [](std::shared_ptr<ISharedMemoryResource> resource) {
+            static_cast<void>(resource->construct<Heartbeat>());
+        },
+        sizeof(Heartbeat),
+        SharedMemoryFactory::WorldReadable{});
+
+    if (heartbeat_resource_ == nullptr)
     {
-        LM_LOG_ERROR() << "Could not open heartbeat shared memory";
+        LM_LOG_ERROR() << "Could not create heartbeat shared memory" << heartbeat_path_;
         return false;
     }
 
-    if (shm_unlink("/launch_manager_watchdog") == -1)
-    {
-        LM_LOG_ERROR() << "Could not unlink heartbeat shared memory";
-        deinit();
-        return false;
-    }
-
-    if (ftruncate(fd_, sizeof(unsigned long)) == -1)
-    {
-        LM_LOG_ERROR() << "Could not resize heartbeat shared memory";
-        deinit();
-        return false;
-    }
-
-    ptr_ = mmap(nullptr, sizeof(unsigned long), PROT_WRITE, MAP_SHARED, fd_, 0);
-
-    if (ptr_ == MAP_FAILED)
-    {
-        LM_LOG_ERROR() << "Could not map heartbeart shared memory";
-        deinit();
-        return false;
-    }
+    heartbeat_ = static_cast<Heartbeat*>(heartbeat_resource_->getUsableBaseAddress());
 
     return true;
 }
 
 void DefaultWatchdog::serviceWatchdog() noexcept
 {
-    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(ptr_ != MAP_FAILED, "Watchdog must be initialised before service");
+    SCORE_LANGUAGE_FUTURECPP_ASSERT_DBG_MESSAGE(heartbeat_ != nullptr, "Watchdog must be initialised before service");
 
-    ++*static_cast<unsigned long*>(ptr_);
+    ++*heartbeat_;
 }
 
 void DefaultWatchdog::deinit() noexcept
 {
-    if (ptr_ != MAP_FAILED)
-    {
-        if (munmap(ptr_, sizeof(unsigned long)) == -1)
-        {
-            LM_LOG_ERROR() << "Could not unmap heartbeat shared memory";
-        }
-        ptr_ = MAP_FAILED;
-    }
+    heartbeat_ = nullptr;
 
-    if (fd_ != -1)
+    if (heartbeat_resource_ != nullptr)
     {
-        if (close(fd_) == -1)
-        {
-            LM_LOG_ERROR() << "Could not close heartbeat shared memory";
-        }
-        fd_ = -1;
+        SharedMemoryFactory::Remove(heartbeat_path_);
+        heartbeat_resource_.reset();
     }
 }
 
 int DefaultWatchdog::getFd() const noexcept
 {
-    return fd_;
+    if (heartbeat_resource_ == nullptr)
+    {
+        return -1;
+    }
+    else
+    {
+        return heartbeat_resource_->GetFileDescriptor();
+    }
 }
 
 std::unique_ptr<IWatchdog> createWatchdog(int /*argc*/, const char* /*argv*/[])
 {
-    return std::make_unique<DefaultWatchdog>();
+    return std::make_unique<DefaultWatchdog>("/launch_manager_watchdog");
 }
 
 }  // namespace score::mw::lifecycle::watchdog
