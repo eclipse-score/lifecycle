@@ -672,19 +672,21 @@ TEST_F(ConverterTest, ConvertFileStateValid)
     EXPECT_THAT(result->polling_interval, Eq(std::chrono::milliseconds{300}));
 }
 
-TEST_F(ConverterTest, ConvertFileStateDefaultsToExists)
+TEST_F(ConverterTest, ConvertFileStateWithoutStateReturnsError)
 {
-    RecordProperty("Description", "convertFileState defaults state to Exists if it is not set.");
+    RecordProperty(
+        "Description",
+        "convertFileState returns InvalidFormat if state is not configured, as the configuration script always "
+        "defaults it.");
     ::flatbuffers::FlatBufferBuilder fbb;
-    // state is omitted from the buffer since it matches the schema default
-    auto fs = fb::CreateFileStateDirect(fbb, "/tmp/ready", fb::FileExistenceState::Exists, 10 /*polling_interval_ms*/);
+    auto fs =
+        fb::CreateFileStateDirect(fbb, "/tmp/ready", ::flatbuffers::nullopt /*state*/, 10 /*polling_interval_ms*/);
     fbb.Finish(fs);
     const auto* ptr = ::flatbuffers::GetRoot<fb::FileState>(fbb.GetBufferPointer());
 
     auto result = convertFileState(*ptr);
-    ASSERT_THAT(result.has_value(), IsTrue());
-    EXPECT_THAT(result->state, Eq(FileExistenceState::Exists));
-    EXPECT_THAT(result->polling_interval, Eq(std::chrono::milliseconds{10}));
+    ASSERT_THAT(result.has_value(), IsFalse());
+    EXPECT_THAT(result.error(), Eq(IConfigLoader::Error::InvalidFormat));
 }
 
 TEST_F(ConverterTest, ConvertFileStateWithoutPollingIntervalReturnsError)

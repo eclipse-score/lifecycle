@@ -1,6 +1,61 @@
 {
+    "deployment_config": {
+        "ready_timeout_ms": 500,
+        "shutdown_timeout_ms": 500,
+        "environmental_variables": {},
+        "bin_dir": "/opt",
+        "activation_attempts": 1,
+        "activation_retry_delay_ms": 0,
+        "recovery_action": {
+            "switch_run_target": {
+                "run_target": "fallback_run_target"
+            }
+        },
+        "sandbox": {
+            "uid": 1000,
+            "gid": 1000,
+            "supplementary_group_ids": [],
+            "security_policy": "",
+            "scheduling_policy": "SCHED_OTHER",
+            "scheduling_priority": 0,
+            "rlimits": {},
+            "umask": "077"
+        }
+    },
+    "component_properties": {
+        "binary_name": "",
+        "application_profile": {
+            "application_type": "Reporting_And_Supervised",
+            "is_self_terminating": false,
+            "alive_supervision": {
+                "reporting_cycle_ms": 500,
+                "failed_cycles_tolerance": 2,
+                "min_indications": 1,
+                "max_indications": 3
+            }
+        },
+        "depends_on": [],
+        "process_arguments": [],
+        "ready_condition": {
+            "process_state": "Running"
+        }
+    },
+    "run_target": {
+        "description": "",
+        "depends_on": [],
+        "transition_timeout_ms": 3000,
+        "recovery_action": {
+            "switch_run_target": {
+                "run_target": "fallback_run_target"
+            }
+        }
+    },
     "launch_manager": {
         "alive_evaluation_cycle_ms": 500,
         "worker_threads": 16
+    },
+    "file_state": {
+        "state": "Exists",
+        "polling_interval_ms": 10
     }
 }

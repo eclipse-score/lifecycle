@@ -204,12 +204,12 @@ ready_condition.file_state.state (string, optional)
     * ``"Exists"``: The component is ready when the file at ``file_path`` exists.
     * ``"NotExisting"``: The component is ready when the file at ``file_path`` does not exist.
 
-    Default: ``"Exists"``
+    Default: :ref:`lm_conf_s_core_standard_defaults`
 
 ready_condition.file_state.polling_interval_ms (integer, optional)
     Description: Specifies the time interval, in milliseconds, at which the **Launch Manager** checks the file existence state.
     Constraint: Must be greater than 0.
-    Default: ``10``
+    Default: :ref:`lm_conf_s_core_standard_defaults`
 
 ready_condition.delay_ms (integer, optional)
     Description: Specifies a fixed time, in milliseconds, after which the component is considered ready. Intended for components without an observable ready state.
@@ -248,12 +248,12 @@ working_dir (string, optional)
 activation_attempts (integer, optional)
     Description: Specifies the total number of attempts, including the first one, the **Launch Manager** makes to activate a component if it fails to reach its **Ready State**. A value of 1 means the component is started once and not retried. If the component fails to reach its **Ready State** after all attempts, the corresponding **Run Target** activation or recovery action fails.
     Constraint: Must be between 1 and 255 inclusive.
-    Default: 1
+    Default: :ref:`lm_conf_s_core_standard_defaults`
 
 activation_retry_delay_ms (integer, optional)
     Description: Specifies the delay duration, in milliseconds, that the **Launch Manager** waits before each activation retry.
     Constraint: Must be between 0 and 4294967295 inclusive.
-    Default: 0
+    Default: :ref:`lm_conf_s_core_standard_defaults`
 
 recovery_action (object, optional)
     Description: Specifies the recovery action to execute when the component malfunctions outside of a **Run Target** activation. Either ``restart`` to reactivate only this component, or ``switch_run_target`` to switch to another **Run Target**.
@@ -319,7 +319,7 @@ sandbox.affinity_mask (string, optional)
 sandbox.umask (string, optional)
     Description: Specifies the file mode creation mask (umask) applied to the component's process, as an octal string (e.g. ``"077"``). Permission bits set in the mask are removed from the files and directories the component creates.
     Constraint: Must be an octal string in the range ``"0"`` to ``"0777"``.
-    Default: ``"077"``
+    Default: :ref:`lm_conf_s_core_standard_defaults`
 
 .. _lm_conf_launch_manager_root_properties:
 
@@ -472,39 +472,14 @@ S-CORE standard defaults
 
 The **Launch Manager** guarantees the availability of these specific default values, which are applied when no corresponding configuration is found in the explicit definition of a property (e.g., within a component's ``deployment_config``, a **Run Target's** settings, or the ``launch_manager`` section) or within the user-defined ``defaults`` section.
 
-The full, canonical definitions for these S-CORE standard defaults are provided in separate JSON files, shown below:
+The configuration generator reads the following file directly.
+The ``file_state`` section applies only to file-based ready conditions.
+An omitted ``working_dir`` inherits the effective ``bin_dir`` of the component.
 
-launch_manager
-  Defines default values for the optional settings in the ``launch_manager`` section, such as ``alive_evaluation_cycle_ms`` and ``worker_threads``.
+.. dropdown:: launch_manager_defaults.json
 
-  .. dropdown:: launch_manager_defaults.json
-
-     .. literalinclude:: default_values/launch_manager_defaults.json
-        :language: json
-
-run_target
-  Defines default values for ``run_target`` properties, including the basic structure, behavior, and recovery actions for a **Run Target**.
-
-  .. dropdown:: run_target_defaults.json
-
-     .. literalinclude:: default_values/run_target_defaults.json
-        :language: json
-
-component_properties
-  Defines default values for ``component_properties``, which specify fundamental characteristics and operational parameters for individual components.
-
-  .. dropdown:: component_properties_defaults.json
-
-     .. literalinclude:: default_values/component_properties_defaults.json
-        :language: json
-
-deployment_config
-  Defines default values for ``deployment_config``, covering aspects of how a component is deployed and managed, such as resource limits and recovery.
-
-  .. dropdown:: deployment_config_defaults.json
-
-     .. literalinclude:: default_values/deployment_config_defaults.json
-        :language: json
+   .. literalinclude:: default_values/launch_manager_defaults.json
+      :language: json
 
 fallback_run_target
   The ``fallback_run_target`` is a critical configuration option within the **Launch Manager**.

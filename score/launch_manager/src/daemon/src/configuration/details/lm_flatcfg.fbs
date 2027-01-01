@@ -63,8 +63,8 @@ table ApplicationProfile {
 table FileState {
   // Absolute path to the file being watched.
   file_path:string (required); // required
-  // Existence state of the file. Defaults to Exists if not specified.
-  state:FileExistenceState = Exists; // optional, defaults to Exists
+  // Existence state of the file.
+  state:FileExistenceState = null; // required
   // Time in milliseconds to wait between each poll if the file is present.
   polling_interval_ms:uint32 = null; // required
 }

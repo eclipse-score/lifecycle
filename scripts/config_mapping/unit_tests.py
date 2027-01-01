@@ -941,6 +941,27 @@ def test_custom_validations_multiple_errors(full_valid_config):
 # ---------------------------------------------------------------------------
 
 
+def test_generator_uses_standard_defaults_for_missing_fields(tmp_path):
+    """gen_config should fill omitted fields with the same defaults as preprocessing."""
+    config = _config_with_file_state({"file_path": "/tmp/ready"})
+    processed = preprocess_defaults(score_defaults, config)
+    gen_config(str(tmp_path), processed, "complete.json")
+
+    del processed["launch_manager"]["worker_threads"]
+    del processed["run_targets"]["Startup"]["transition_timeout_ms"]
+    del processed["components"]["c1"]["deployment_config"]["sandbox"]["umask"]
+    gen_config(str(tmp_path), processed, "partial.json")
+
+    with open(tmp_path / "complete_gen.json") as f:
+        complete = json.load(f)
+    with open(tmp_path / "partial_gen.json") as f:
+        partial = json.load(f)
+    assert partial == complete
+    assert (
+        complete["worker_threads"] == score_defaults["launch_manager"]["worker_threads"]
+    )
+
+
 def test_gen_config_minimal(tmp_path):
     """gen_config should produce a valid output file with minimal configuration."""
     config = {

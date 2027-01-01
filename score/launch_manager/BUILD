@@ -16,6 +16,12 @@ load("//tests/utils/bazel:unit_test.bzl", "lm_cc_test")
 
 package(default_visibility = ["//visibility:public"])
 
+filegroup(
+    name = "config_defaults",
+    srcs = ["docs/product_documentation/default_values/launch_manager_defaults.json"],
+    visibility = ["//scripts/config_mapping:__subpackages__"],
+)
+
 alias(
     name = "schema",
     actual = "//score/launch_manager/src/daemon/src/configuration/config_schema:launch_manager.schema.json",
