@@ -267,6 +267,72 @@ Two instances of ``LmControlService`` are required, one used by the
       "applicationID": 1000
     }
 
+Addon configuration
+^^^^^^^^^^^^^^^^^^^
+
+Instead of adding ``LmControlService`` to the regular ``mw::com`` config of the
+**State Manager**, it can be defined in a separate ``mw::com`` addon config.
+If the environment variable ``LIFECYCLE_CONTROL_ADDON_CFG_PATH`` is set, the
+first call of ``ILmControl::Create()`` adds the addon config at this path to
+the regular config, which must already be loaded.
+
+Example: ``LIFECYCLE_CONTROL_ADDON_CFG_PATH=/opt/state_manager/etc/lm_control_addon_config.json``
+
+The regular config must then not define ``LmControlService`` or the
+``StateManager/LaunchManager/Instance`` instance, otherwise ``mw::com``
+terminates the process. If the environment variable is not set, both are
+expected in the regular config.
+
+The instance needs the same settings as ``StateManager/LaunchManager/Instance``
+in the regular config above: the ``instanceId`` of the **Launch Manager**
+instance, the event, and the methods with their ``queueSize``. ``mw::com``
+needs them to connect to the methods of ``LmControlService``.
+
+.. code-block:: json
+
+  {
+    "serviceTypes": [
+      {
+        "serviceTypeName": "/score/mw/lifecycle/LmControlService",
+        "version": { "major": 1, "minor": 0 },
+        "bindings": [
+          {
+            "binding": "SHM",
+            "serviceId": 7101,
+            "events": [
+              { "eventName": "ActivationResult", "eventId": 1 }
+            ],
+            "methods": [
+              { "methodName": "ActivateRunTarget", "methodId": 2 },
+              { "methodName": "GetActiveRunTarget", "methodId": 3 }
+            ]
+          }
+        ]
+      }
+    ],
+    "serviceInstances": [
+      {
+        "instanceSpecifier": "StateManager/LaunchManager/Instance",
+        "serviceTypeName": "/score/mw/lifecycle/LmControlService",
+        "version": { "major": 1, "minor": 0 },
+        "instances": [
+          {
+            "instanceId": 1,
+            "asil-level": "QM",
+            "binding": "SHM",
+            "events": [
+              { "eventName": "ActivationResult" }
+            ],
+            "methods": [
+              { "methodName": "ActivateRunTarget", "queueSize": 1 },
+              { "methodName": "GetActiveRunTarget", "queueSize": 1 }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+
 Implementation
 ==============
 

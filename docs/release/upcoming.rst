@@ -46,6 +46,9 @@ New Features
 
 - The number of worker threads of the Launch Manager, which start and stop components in parallel, is
   configurable with ``launch_manager.worker_threads`` (4 to 64, default 16).
+- The ``lmcontrol`` library can add ``LmControlService`` from an ``mw::com`` addon config, given in the
+  environment variable ``LIFECYCLE_CONTROL_ADDON_CFG_PATH``, instead of the regular ``mw::com`` config of the
+  State Manager.
 
 Improvements
 ~~~~~~~~~~~~
