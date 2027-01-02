@@ -210,6 +210,11 @@
     "name": "pr-1484 (d631b74)"
   },
   {
+    "version": "pr-1485",
+    "url": "https://eclipse-score.github.io/lifecycle/pr-1485/",
+    "name": "pr-1485 (bde6487)"
+  },
+  {
     "version": "pr-902",
     "url": "https://eclipse-score.github.io/lifecycle/pr-902/"
   },
@@ -264,10 +269,5 @@
   {
     "version": "v0.9.0",
     "url": "https://eclipse-score.github.io/lifecycle/v0.9.0/"
-  },
-  {
-    "version": "pr-1485",
-    "url": "https://eclipse-score.github.io/lifecycle/pr-1485/",
-    "name": "pr-1485 (bde6487)"
   }
 ]
