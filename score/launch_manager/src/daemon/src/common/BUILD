@@ -19,9 +19,22 @@ cc_library(
     hdrs = ["assertion_handler.hpp"],
     include_prefix = "score/mw/launch_manager/common",
     strip_include_prefix = "/score/launch_manager/src/daemon/src/common",
-    visibility = ["//score/launch_manager:__subpackages__"],
+    visibility = [
+        "//score/health_monitor/src/cpp:__pkg__",
+        "//score/launch_manager:__subpackages__",
+        "//tests:__subpackages__",
+    ],
     deps = ["@score_baselibs//score/language/futurecpp"],
     alwayslink = True,
+)
+
+lm_cc_test(
+    name = "assertion_handler_UT",
+    srcs = ["assertion_handler_UT.cpp"],
+    deps = [
+        "@googletest//:gtest_main",
+        "@score_baselibs//score/language/futurecpp",
+    ],
 )
 
 cc_library(
@@ -78,6 +91,9 @@ cc_library(
     deps = select({
         "//config:lm_use_cout_log": [],
         "//conditions:default": ["@score_baselibs//score/mw/log"],
+    }) + select({
+        "//config:assertion_handler_enabled": [":assertion_handler"],
+        "//conditions:default": [],
     }) + [
         "@score_baselibs//score/language/futurecpp",
         "@score_baselibs//score/mw/log:frontend",

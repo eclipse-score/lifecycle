@@ -147,3 +147,19 @@ label_flag(
     build_setting_default = "//score/launch_manager/src/daemon/src/watchdog/default:default_watchdog",
     visibility = ["//visibility:public"],
 )
+
+# Enabled by integration_test() so integration binaries link the assertion handler.
+# Disabled by default so production builds are unaffected.
+bool_flag(
+    name = "enable_assertion_handler",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "assertion_handler_enabled",
+    flag_values = {
+        ":enable_assertion_handler": "True",
+    },
+    visibility = ["//score:__subpackages__"],
+)

@@ -83,6 +83,7 @@ def integration_test(
     """
 
     install_name = install_name or name
+    debug_binaries_name = "{}_debug_binaries".format(name)
     bin_pkg_name = "{}_binaries_pkg".format(name)
     lm_config_name = "{}_lm_config".format(name)
     lm_config_pkg_name = "{}_lm_config_pkg".format(name)
@@ -90,11 +91,30 @@ def integration_test(
     files_pkg_name = "{}_files_pkg".format(name)
     test_tar_name = "{}_test_tar".format(name)
 
+    # sanitizers make the CI fail https://github.com/eclipse-score/lifecycle/issues/1015
+    # bazel rejects duplicate labels, so skip constraints the test already adds
+    extra_target_compatible_with = kwargs.pop("target_compatible_with", [])
+    user_labels = [Label(t) for t in extra_target_compatible_with]
+    extra_target_compatible_with = extra_target_compatible_with + [
+        c
+        for c in NO_SANITIZER_CONSTRAINTS
+        if c not in user_labels
+    ]
+
+    _integration_binaries(
+        name = debug_binaries_name,
+        srcs = binaries,
+        target_compatible_with = extra_target_compatible_with,
+        testonly = True,
+    )
+
     pkg_files(
         name = bin_pkg_name,
-        srcs = binaries,
+        srcs = [":{}".format(debug_binaries_name)],
         attributes = pkg_attributes(mode = "0555"),
         prefix = "tests/{}".format(install_name),
+        target_compatible_with = extra_target_compatible_with,
+        testonly = True,
     )
 
     if config:
@@ -131,18 +151,10 @@ def integration_test(
                [":{}".format(mw_com_config_pkg_name), ":{}".format(files_pkg_name)],
         # tests are incompatible with sanitizers so also
         # dont build the tars
-        target_compatible_with = NO_SANITIZER_CONSTRAINTS,
+        target_compatible_with = extra_target_compatible_with,
+        testonly = True,
     )
 
-    # sanitizers make the CI fail https://github.com/eclipse-score/lifecycle/issues/1015
-    # bazel rejects duplicate labels, so skip constraints the test already adds
-    extra_target_compatible_with = kwargs.pop("target_compatible_with", [])
-    user_labels = [Label(t) for t in extra_target_compatible_with]
-    extra_target_compatible_with = extra_target_compatible_with + [
-        c
-        for c in NO_SANITIZER_CONSTRAINTS
-        if c not in user_labels
-    ]
     linux = "@platforms//os:linux"
     qnx = "@platforms//os:qnx"
     docker_os_constraint = [] if linux in extra_target_compatible_with else [linux]
@@ -226,6 +238,40 @@ def integration_test(
         }),
         **kwargs
     )
+
+_DEBUG_ASSERT_CXXOPT = "-DSCORE_LANGUAGE_FUTURECPP_ASSERT_LEVEL_DEBUG"
+
+def _integration_binaries_transition_impl(settings, _attr):
+    cxxopts = list(settings["//command_line_option:cxxopt"])
+    if _DEBUG_ASSERT_CXXOPT not in cxxopts:
+        cxxopts.append(_DEBUG_ASSERT_CXXOPT)
+    return {
+        "//command_line_option:cxxopt": cxxopts,
+        "@score_lifecycle//config:enable_assertion_handler": True,
+    }
+
+_integration_binaries_transition = transition(
+    implementation = _integration_binaries_transition_impl,
+    inputs = ["//command_line_option:cxxopt"],
+    outputs = [
+        "//command_line_option:cxxopt",
+        "@score_lifecycle//config:enable_assertion_handler",
+    ],
+)
+
+def _integration_binaries_impl(ctx):
+    return [DefaultInfo(files = depset(transitive = [t[DefaultInfo].files for t in ctx.attr.srcs]))]
+
+_integration_binaries = rule(
+    implementation = _integration_binaries_impl,
+    doc = "Builds integration test binaries with debug asserts and the assertion handler enabled.",
+    attrs = {
+        "srcs": attr.label_list(
+            allow_files = True,
+            cfg = _integration_binaries_transition,
+        ),
+    },
+)
 
 def _watchdog_transition_impl(_settings, attr):
     return {"//config:watchdog_impl": str(attr.watchdog)}

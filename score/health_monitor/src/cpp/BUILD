@@ -170,7 +170,10 @@ cc_library(
     deps = [
         ":health_monitor_base",
         ":supervisor_client",
-    ],
+    ] + select({
+        "//config:assertion_handler_enabled": ["//score/launch_manager/src/daemon/src/common:assertion_handler"],
+        "//conditions:default": [],
+    }),
 )
 
 # gmock classes for tests of application code that takes the health monitor interfaces.

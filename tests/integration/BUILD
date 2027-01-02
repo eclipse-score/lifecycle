@@ -26,6 +26,7 @@ test_suite(
         "//tests/integration/component_restart/recovery_succeeds:component_restart_recovery_succeeds",
         "//tests/integration/crash_ignores_dependents",
         "//tests/integration/crash_on_startup",
+        "//tests/integration/debug_asserts",
         "//tests/integration/explicit_fallback_request",
         "//tests/integration/fallback_run_target_failures/activation_failure:fallback_run_target_activation_failure",
         "//tests/integration/fallback_run_target_failures/activation_timeout:fallback_run_target_activation_timeout",
